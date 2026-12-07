@@ -299,6 +299,9 @@ function waFallbackEmail_(to) {
   } finally { lock.releaseLock(); }
 }
 
+// تجربة: يحط رسالة تجربة في طابور الواتساب، بعدها شغّل جهاز المكتب يدوي ويوصل المدير
+function testWaAlert() { waEnqueue_('✅ تجربة تنبيهات نظام رشف للتشغيل — لو وصلتك هالرسالة فالربط شغّال.', ''); }
+
 // تشغيل مرة وحدة: يولّد مفتاح الجسر ويحفظه في Script Properties.
 // انسخ المفتاح من السجل (Execution log) لإعدادات جهاز المكتب، وما يتشارك مع أحد.
 function setupWaBridge() {
