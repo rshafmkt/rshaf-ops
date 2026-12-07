@@ -1,0 +1,50 @@
+rules_version = '2';
+// قواعد أمان قاعدة «نظام رشف»
+// - ما فيه قراءة ولا كتابة بدون تسجيل دخول.
+// - الدخول وحده ما يكفي: لازم يكون للحساب صلاحية في roles/{uid}.
+// - roles يعدّلها المدير العام فقط، وكل واحد يقرأ صلاحيته.
+// - حساب الربط (integration) يقرأ البيانات (للنسخة الاحتياطية) ويكتب في imports فقط.
+// - حساب الفرع (branch) يقرأ القوائم والجدولة، ويقرأ ويسجّل تنفيذ مهام فرعه فقط.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.uid); }
+    function hasRole() { return signedIn() && exists(roleDoc()); }
+    function role() { return get(roleDoc()).data.role; }
+    function isSuper() { return hasRole() && role() == 'super'; }
+    function isStaff() { return hasRole() && role() in ['super', 'supervisor']; }
+
+    match /roles/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isSuper());
+      allow write: if isSuper();
+    }
+
+    function isBranch() { return hasRole() && role() == 'branch'; }
+    function myBranch() { return get(roleDoc()).data.branchId; }
+
+    match /opsLists/{docId} {
+      allow read: if isBranch();
+    }
+    match /opsSchedules/{docId} {
+      allow read: if isBranch();
+    }
+    match /opsRuns/{docId} {
+      allow read: if isBranch() && resource.data.branchId == myBranch();
+      allow create, update: if isBranch() && request.resource.data.branchId == myBranch()
+        && docId.matches('.*_' + myBranch() + '_[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+    match /opsPhotos/{docId} {
+      allow create: if isBranch() && request.resource.data.branchId == myBranch();
+    }
+
+    match /imports/{docId} {
+      allow read: if isStaff();
+      allow write: if hasRole() && role() in ['super', 'integration'];
+    }
+
+    match /{collection}/{docId=**} {
+      allow read: if collection != 'roles' && collection != 'imports' && hasRole() && role() in ['super', 'supervisor', 'integration'];
+      allow write: if collection != 'roles' && collection != 'imports' && isStaff();
+    }
+  }
+}

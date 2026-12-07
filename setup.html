@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>إعداد الدخول — نظام رشف</title>
+<style>
+body{margin:0;background:#F2F2F7;color:#1C1C1E;font:15px/1.7 -apple-system,"Segoe UI",Tahoma,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:22px;margin:0 0 6px}
+.card{background:#fff;border-radius:14px;padding:18px;margin:16px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+h2{font-size:17px;margin:0 0 8px}
+p{margin:0 0 10px;color:#3A3A3C}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #D1D1D6;border-radius:10px;font-size:18px;letter-spacing:3px;text-align:center;font-family:monospace}
+button{margin-top:14px;width:100%;padding:13px;border:0;border-radius:10px;background:#5046E5;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}
+.log{background:#F9F9FB;border-radius:10px;padding:10px;font-size:13px;max-height:320px;overflow:auto;white-space:pre-wrap;margin-top:12px;display:none}
+.warn{background:#FEF3C7;color:#92400E;border-radius:10px;padding:10px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>إعداد الدخول الآمن</h1>
+<p>هالصفحة تستخدم مرة وحدة عند التحويل للدخول الآمن، وبعدها لتغيير كلمة سر المدير العام.</p>
+
+<div class="card">
+<h2>١. الإعداد لأول مرة</h2>
+<p>ينشئ حساب المدير العام بكلمة سر جديدة، ويحوّل كل المشرفين بكلماتهم الحالية لحسابات دخول، ويمسح كلمات السر من القاعدة.</p>
+<div class="warn">لازم يتم قبل نشر قواعد الأمان (firestore.rules). بعد النشر هالقسم يتوقف من نفسه.</div>
+<label for="s-new">كلمة سر المدير العام الجديدة (10 أرقام)</label>
+<input id="s-new" inputmode="numeric" maxlength="10" autocomplete="off">
+<label for="s-new2">أعد كتابتها</label>
+<input id="s-new2" inputmode="numeric" maxlength="10" autocomplete="off">
+<button id="s-btn">ابدأ الإعداد</button>
+<div class="log" id="s-log"></div>
+</div>
+
+<div class="card">
+<h2>٢. تغيير كلمة سر المدير العام</h2>
+<label for="c-old">كلمة السر الحالية</label>
+<input id="c-old" inputmode="numeric" maxlength="10" autocomplete="off">
+<label for="c-new">كلمة السر الجديدة</label>
+<input id="c-new" inputmode="numeric" maxlength="10" autocomplete="off">
+<label for="c-new2">أعد كتابتها</label>
+<input id="c-new2" inputmode="numeric" maxlength="10" autocomplete="off">
+<button id="c-btn">غيّر كلمة السر</button>
+<div class="log" id="c-log"></div>
+</div>
+<div class="card">
+<h2>٣. حساب الربط مع سيستم التقارير</h2>
+<p>ينشئ حساب لسكربت التقارير: يكتب أرقام المبيعات وتعليقات قوقل ماب الشهرية، ويقرأ البيانات عشان النسخة الاحتياطية الأسبوعية. ما يقدر يعدّل ولا يحذف أي بيانات. إنشاء حساب جديد يلغي القديم.</p>
+<label for="i-pin">كلمة سر المدير العام</label>
+<input id="i-pin" inputmode="numeric" maxlength="10" autocomplete="off">
+<button id="i-btn">أنشئ حساب الربط</button>
+<div class="log" id="i-log"></div>
+<div id="i-out" style="display:none;margin-top:12px">
+<div class="warn">انسخ الاثنين لإعدادات سكربت التقارير (Script Properties). ما راح يظهرون مرة ثانية.</div>
+<label>OPS_EMAIL</label><input id="i-email" readonly style="font-size:13px;letter-spacing:0">
+<button type="button" class="cp" data-for="i-email">نسخ</button>
+<label>OPS_PASSWORD</label><input id="i-pass" readonly style="font-size:13px;letter-spacing:0">
+<button type="button" class="cp" data-for="i-pass">نسخ</button>
+</div>
+</div>
+</div>
+
+<script src="config.js"></script>
+<script>
+var FB=window.RS_FB||'https://firestore.googleapis.com/v1/projects/'+RS_CONFIG.projectId+'/databases/(default)/documents';
+var KEY=window.RS_KEY||RS_CONFIG.apiKey;
+if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div style="background:#FEF2F2;color:#B91C1C;padding:12px;text-align:center;font-weight:700;">النسخة ما انربطت بقاعدة البيانات — عبّ ملف config.js</div>');});
+</script>
+<script src="auth.js"></script>
+<script>
+{
+  const $=id=>document.getElementById(id);
+  const okPin=v=>/^\d{10}$/.test(v);
+  function logger(id){const el=$(id);el.style.display='block';el.textContent='';return m=>{el.textContent+=m+'\n';el.scrollTop=el.scrollHeight;};}
+
+  async function fsReq(method,path,body){
+    const r=await fetch(FB+path+(path.includes('?')?'&':'?')+'key='+KEY,{method,headers:await authHeaders({'Content-Type':'application/json'}),body:body?JSON.stringify(body):undefined});
+    if(!r.ok){const e=new Error('خطأ من القاعدة ('+r.status+')');e.status=r.status;throw e;}
+    const t=await r.text();return t?JSON.parse(t):{};
+  }
+  const str=v=>({stringValue:String(v)});
+  async function setRole(uid,role,empId){
+    const fields={role:str(role)};if(empId)fields.empId=str(empId);
+    await fsReq('PATCH','/roles/'+encodeURIComponent(uid),{fields});
+  }
+  async function listAll(col){
+    let all=[],tok='';
+    for(let i=0;i<50;i++){
+      const d=await fsReq('GET','/'+col+'?pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):''));
+      all=all.concat(d.documents||[]);if(!d.nextPageToken)break;tok=d.nextPageToken;
+    }
+    return all;
+  }
+
+  $('s-btn').addEventListener('click',async()=>{
+    const a=$('s-new').value.trim(),b=$('s-new2').value.trim();
+    const log=logger('s-log');
+    if(!okPin(a)){log('كلمة السر لازم تكون 10 أرقام');return;}
+    if(a!==b){log('الكلمتين مو متطابقة');return;}
+    $('s-btn').disabled=true;
+    try{
+      authSignOut();
+      let roles;
+      try{roles=await listAll('roles');}
+      catch(e){if(e.status===403){log('القاعدة مقفلة بقواعد الأمان، يعني الإعداد تم قبل. لتغيير كلمة السر استخدم القسم الثاني.');return;}throw e;}
+      if(roles.some(d=>d.fields&&d.fields.role&&d.fields.role.stringValue==='super')){log('فيه مدير عام معرّف من قبل. لتغيير كلمة السر استخدم القسم الثاني.');return;}
+
+      const emps=await listAll('employees');
+      const withPin=emps.filter(d=>d.fields&&d.fields.pin&&okPin(d.fields.pin.stringValue||''));
+      if(withPin.some(d=>d.fields.pin.stringValue===a)){log('كلمة السر هذي مستخدمة لمشرف. اختر غيرها.');return;}
+
+      log('⏳ إنشاء حساب المدير العام...');
+      const adminUid=await authAccountFor(a);
+      await authSignIn(a);
+      await setRole(adminUid,'super');
+      log('✅ حساب المدير العام جاهز');
+
+      let done=0,fail=0;
+      for(const d of emps){
+        const id=d.name.split('/').pop(),f=d.fields||{};
+        const name=f.name&&f.name.stringValue||id;
+        const pin=f.pin&&f.pin.stringValue||'';
+        if(!okPin(pin)){log('• '+name+': بدون كلمة سر، تنضاف من صفحة المشرفين');continue;}
+        try{
+          const uid=await authAccountFor(pin);
+          const ex=await authRoleOf(uid);
+          if(ex&&ex.empId&&ex.empId!==id){log('⚠️ '+name+': كلمة السر نفسها لمشرف ثاني، تتغيّر من صفحة المشرفين');fail++;continue;}
+          await setRole(uid,'supervisor',id);
+          await fsReq('PATCH','/employees/'+encodeURIComponent(id)+'?updateMask.fieldPaths=authUid&updateMask.fieldPaths=pin',{fields:{authUid:str(uid),pin:str('')}});
+          log('✅ '+name);done++;
+        }catch(e){log('❌ '+name+': '+e.message);fail++;}
+      }
+      log('\nتم تحويل '+done+' مشرف'+(fail?'، و'+fail+' يحتاجون مراجعة':'')+'.');
+      log('الخطوة الجاية: انشر قواعد الأمان (firestore.rules) من Firebase، وبعدها غيّر كلمات سر المشرفين من صفحة المشرفين.');
+    }catch(e){log('❌ '+e.message);}
+    finally{authSignOut();$('s-btn').disabled=false;}
+  });
+
+  $('c-btn').addEventListener('click',async()=>{
+    const o=$('c-old').value.trim(),a=$('c-new').value.trim(),b=$('c-new2').value.trim();
+    const log=logger('c-log');
+    if(!okPin(o)||!okPin(a)){log('كلمة السر لازم تكون 10 أرقام');return;}
+    if(a!==b){log('الكلمتين الجديدتين مو متطابقة');return;}
+    if(a===o){log('الجديدة نفس القديمة');return;}
+    $('c-btn').disabled=true;
+    try{
+      let oldUid;
+      try{oldUid=await authSignIn(o);}catch(e){log(_isBadLogin(e)?'كلمة السر الحالية غير صحيحة':'❌ '+e.message);return;}
+      const me=await authRoleOf(oldUid);
+      if(!me||me.role!=='super'){log('هذي مو كلمة سر المدير العام');return;}
+      const newUid=await authAccountFor(a);
+      const ex=await authRoleOf(newUid);
+      if(ex&&ex.role!=='super'){log('كلمة السر الجديدة مستخدمة لمشرف. اختر غيرها.');return;}
+      await setRole(newUid,'super');
+      await fsReq('DELETE','/roles/'+encodeURIComponent(oldUid));
+      log('✅ تم. كلمة السر القديمة ما عادت تفتح النظام.');
+    }catch(e){log('❌ '+e.message);}
+    finally{authSignOut();$('c-btn').disabled=false;}
+  });
+  $('i-btn').addEventListener('click',async()=>{
+    const pin=$('i-pin').value.trim();const log=logger('i-log');$('i-out').style.display='none';
+    if(!okPin(pin)){log('كلمة السر لازم تكون 10 أرقام');return;}
+    $('i-btn').disabled=true;
+    try{
+      let uid;
+      try{uid=await authSignIn(pin);}catch(e){log(_isBadLogin(e)?'كلمة السر غير صحيحة':'❌ '+e.message);return;}
+      const me=await authRoleOf(uid);
+      if(!me||me.role!=='super'){log('هذي مو كلمة سر المدير العام');return;}
+      const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');
+      const email='sync-'+rnd(8).toLowerCase()+'@'+AUTH_DOMAIN,pass=rnd(24);
+      const j=await _idt('accounts:signUp',{email,password:pass,returnSecureToken:true});
+      await setRole(j.localId,'integration');
+      let cfg={};try{cfg=await fsReq('GET','/appConfig/main');}catch(e){}
+      const old=cfg.fields&&cfg.fields.integrationUid&&cfg.fields.integrationUid.stringValue;
+      if(old&&old!==j.localId){try{await fsReq('DELETE','/roles/'+encodeURIComponent(old));}catch(e){}}
+      await fsReq('PATCH','/appConfig/main?updateMask.fieldPaths=integrationUid',{fields:{integrationUid:str(j.localId)}});
+      $('i-email').value=email;$('i-pass').value=pass;$('i-out').style.display='block';
+      log('✅ تم'+(old?'، والحساب القديم انلغى':''));
+    }catch(e){log('❌ '+e.message);}
+    finally{authSignOut();$('i-btn').disabled=false;$('i-pin').value='';}
+  });
+  document.querySelectorAll('.cp').forEach(b=>b.addEventListener('click',async()=>{
+    const el=$(b.dataset.for);el.select();
+    try{await navigator.clipboard.writeText(el.value);b.textContent='✅ انسخ';}catch(e){b.textContent='انسخه يدوي';}
+  }));
+}
+</script>
+</body>
+</html>
