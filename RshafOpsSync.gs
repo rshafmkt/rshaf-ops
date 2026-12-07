@@ -21,7 +21,7 @@
  * ويبقى آخر 8 نسخ. فيها بيانات الموظفين (أسماء وجوالات)، فالمجلد يبقى خاص وما يتشارك.
  */
 var OPS = {
-  PROJECT: 'rshaf-system',
+  PROJECT: 'rshaf-ops',            // مشروع Firebase للنسخة الثانية
   MONTHLY_DATA_ID: '1gwRAY6DIk7VCbbZcliyydhMx9aUFGTKtU_ZKsxak5a4',   // Rshaf Monthly Data (تبويب لكل شهر yyyy-MM)
   REVIEWS_ID: '1DuaYMV-C6gjAO-O4pOOgsTrcAf05fan0yCF81k3cK0o',        // متابعة آراء العملاء - رشف
   REVIEWS_TAB: 'Google Reviews',
