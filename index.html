@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="نظام رشف">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,Tahoma,sans-serif;}
 body{background:#F2F2F7;min-height:100vh;direction:rtl;}
@@ -105,6 +107,47 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 .sbname{font-size:13px;font-weight:500;flex:1;}
 .sbbtns{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;}
 .sbbtn{font-size:10px;padding:3px 8px;border:none;border-radius:5px;cursor:pointer;}
+
+/* ══ تحسين الواجهة (7/12) ══ */
+*{font-family:'IBM Plex Sans Arabic',Arial,Tahoma,sans-serif;}
+body{-webkit-font-smoothing:antialiased;color:#1C1C1E;}
+button,input,select,textarea{font-family:inherit;}
+/* شاشة الدخول */
+.pdisp{gap:9px;letter-spacing:0;font-size:0;}
+.pdot{width:12px;height:12px;border-radius:50%;background:#D1D1D6;transition:background .12s,transform .12s;}
+.pdot.on{background:#5046E5;transform:scale(1.15);}
+.pdisp.err .pdot{background:#FFB3AE;}
+.pbox{max-width:320px;}
+.lhint{font-size:11px;color:#8E8E93;text-align:center;margin-top:10px;}
+@media (hover:none){.lhint{display:none;}}
+/* الشريط العلوي والبطاقات */
+.topbar,.bbar{position:sticky;top:0;z-index:20;}
+.xbtn{padding:7px 12px;font-size:13px;}
+.rtag,.rtagg{font-size:11px;}
+.mcard{transition:transform .12s,box-shadow .12s,border-color .12s;}
+.mname{line-height:1.4;}
+@media (hover:hover){.mcard:hover{border-color:#C7C2FF;box-shadow:0 4px 14px rgba(80,70,229,.12);transform:translateY(-1px);}}
+/* لوحة «اليوم» في الصفحة الرئيسية */
+.today-card{background:linear-gradient(135deg,#5046E5,#7C6CF2);color:#fff;border-radius:16px;padding:15px;margin-bottom:14px;cursor:pointer;box-shadow:0 6px 18px rgba(80,70,229,.25);}
+.today-card .tc-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700;font-size:15px;}
+.today-card .tc-go{font-size:12px;background:rgba(255,255,255,.2);border-radius:99px;padding:4px 11px;}
+.today-card .tc-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
+.today-card .tc-s{background:rgba(255,255,255,.14);border-radius:10px;padding:8px 4px;text-align:center;}
+.today-card .tc-n{font-size:20px;font-weight:700;line-height:1.2;}
+.today-card .tc-l{font-size:11px;opacity:.9;}
+.today-card .tc-s.bad{background:#fff;color:#DC2626;}
+/* شريط التقدم */
+.pbar{height:7px;background:#ECECF1;border-radius:99px;overflow:hidden;}
+.pbar>i{display:block;height:100%;background:#16A34A;border-radius:99px;transition:width .3s;}
+/* أهداف لمس أكبر على الجوال */
+.fok,.fcancel{min-height:44px;}
+/* الكمبيوتر: المحتوى في الوسط بعرض مريح */
+@media (min-width:900px){
+  .body{width:100%;max-width:1080px;margin:0 auto;padding:22px 24px;}
+  .topbar,.bbar{padding-left:max(24px,calc((100% - 1080px)/2 + 24px));padding-right:max(24px,calc((100% - 1080px)/2 + 24px));}
+  .mgrid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;}
+  .mcard{min-height:104px;}
+}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -133,7 +176,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="ltitle">نظام رشف</div>
   <div class="lsub">أدخل كلمة السر للدخول</div>
   <div class="pbox">
-    <div class="pdisp" id="pdisp">••••••••••</div>
+    <div class="pdisp" id="pdisp" role="status" aria-label="كلمة السر"></div>
     <div class="npad">
       <button class="nb" onclick="add('1')">1</button>
       <button class="nb" onclick="add('2')">2</button>
@@ -150,6 +193,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
     </div>
     <button class="lbtn" id="lbtn" disabled onclick="doLogin()">دخول</button>
     <div class="lerr" id="lerr"></div>
+    <div class="lhint">تقدر تكتب الأرقام من الكيبورد وتضغط Enter</div>
   </div>
 </div>
 
@@ -165,6 +209,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   </div>
   <div class="body">
     <div class="greet"><div class="gname">مرحباً، صالح 👋</div><div class="gsub">اختر القسم المطلوب</div></div>
+    <div class="today-card" id="ops-today-card" style="display:none;" onclick="opsBellOpen()"></div>
     <div class="mgrid" id="mgrid"></div>
   </div>
 </div>
@@ -431,11 +476,22 @@ var p='', emps=[], subs=[], curEmp=null, selM={}, editEmpId=null, curRole='super
 
 // ── PIN ──
 function upd(){
-  document.getElementById('pdisp').textContent='●'.repeat(p.length)+'•'.repeat(10-p.length);
+  var dots='';for(var i=0;i<10;i++)dots+='<span class="pdot'+(i<p.length?' on':'')+'"></span>';
+  document.getElementById('pdisp').innerHTML=dots;
   document.getElementById('lbtn').disabled=p.length!==10;
 }
 function add(k){if(p.length<10){p+=k;upd();}document.getElementById('lerr').textContent='';document.getElementById('pdisp').classList.remove('err');}
 function del(){p=p.slice(0,-1);upd();document.getElementById('lerr').textContent='';document.getElementById('pdisp').classList.remove('err');}
+// الكيبورد في شاشة الدخول: أرقام، مسح، Enter
+document.addEventListener('keydown',function(e){
+  var lg=document.getElementById('pg-login');if(!lg||!lg.classList.contains('on'))return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  var k=e.key;if(/^[٠-٩]$/.test(k))k=String('٠١٢٣٤٥٦٧٨٩'.indexOf(k));
+  if(/^[0-9]$/.test(k)){add(k);e.preventDefault();}
+  else if(k==='Backspace'){del();e.preventDefault();}
+  else if(k==='Enter'&&p.length===10){doLogin();e.preventDefault();}
+});
+document.addEventListener('DOMContentLoaded',function(){if(document.getElementById('pdisp'))upd();});
 
 
 
@@ -478,7 +534,7 @@ async function doLogin(){
   }finally{_loggingIn=false;upd();}
 }
 
-function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;closeM();go('pg-login');}
+function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;closeM();go('pg-login');}
 
 // ── NAV ──
 function go(id){var el=document.getElementById(id);if(!el){console.error('Page not found:',id);return;}document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');}

@@ -80,6 +80,7 @@ function opsAllBranches(){
   });
   return out;
 }
+function opsBar(d,t){var w=t?Math.round(d*100/t):0;return '<div class="pbar" title="'+d+' من '+t+'"><i style="width:'+w+'%"></i></div>';}
 function opsChip(st){var c=OPS_ST[st];return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+c[0]+'</span>';}
 function opsPct(done,missed){return done+missed?Math.round(done/(done+missed)*100)+'%':'—';}
 
@@ -120,7 +121,7 @@ async function opsRenderToday(){
   var byB={};items.forEach(function(i){(byB[i.b.id]=byB[i.b.id]||{b:i.b,items:[]}).items.push(i);});
   Object.keys(byB).forEach(function(k){
     var g=byB[k],d=0,m=0;g.items.forEach(function(i){if(i.status==='done')d++;if(i.status==='missed')m++;});
-    h+='<div class="card" style="padding:12px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:14px;">'+g.b.name+'</b><span style="font-size:13px;font-weight:800;color:#5046E5;">'+opsPct(d,m)+'</span></div>';
+    h+='<div class="card" style="padding:12px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:14px;">'+g.b.name+'</b><span style="font-size:13px;font-weight:800;color:#5046E5;">'+opsPct(d,m)+'</span></div><div style="margin-bottom:6px;">'+opsBar(d,g.items.length)+'</div>';
     g.items.forEach(function(i){
       h+='<div '+(i.run?'onclick="opsShowRun(\''+i.id+'\')" style="cursor:pointer;':'style="')+'display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #F2F2F7;font-size:12px;">'+
         '<span style="flex:none;width:44px;color:#636366;direction:ltr;text-align:right;">'+i.s.start+'</span><span style="flex:1;">'+i.s.listName+(i.run&&i.run.by?' <span style="color:#8E8E93;">· '+i.run.by+'</span>':'')+'</span>'+opsChip(i.status)+'</div>';
@@ -355,13 +356,16 @@ async function opsBranchInit(){
     _ops.runs=opsIndex(runs);
     var items=opsItemsFor(now.date,[{id:curBranch.id,name:curBranch.name}],_ops.runs,now);
     _ops.branchItems=items;
-    var h='<div style="font-size:12px;color:#636366;margin-bottom:10px;">'+OPS_DAYS[opsDow(now.date)]+' '+now.date+'</div>';
+    var bd=items.filter(function(x){return x.status==='done';}).length,bo=items.filter(function(x){return x.status==='open';}).length;
+    var h='<div class="bsum" style="background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:13px;margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="font-size:15px;">'+OPS_DAYS[opsDow(now.date)]+' <span style="font-weight:500;color:#636366;font-size:13px;">'+now.date+'</span></b>'+
+      '<span style="font-size:13px;font-weight:700;color:#16A34A;">خلصت '+bd+' من '+items.length+'</span></div>'+opsBar(bd,items.length)+
+      (bo?'<div style="font-size:12px;color:#5046E5;font-weight:700;margin-top:8px;">👇 عندك '+bo+' مهمة متاحة الحين، اضغط عليها وابدأ</div>':'')+'</div>';
     if(!items.length)h+='<div class="empty-st">ما فيه مهام اليوم</div>';
     items.forEach(function(i,k){
       var can=i.status==='open';
       h+='<div class="card" '+(can?'onclick="opsOpenRun('+k+')" style="cursor:pointer;':'style="')+'padding:13px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(can?'border:2px solid #5046E5;':'')+'">'+
         '<div style="flex:none;text-align:center;direction:ltr;font-size:12px;color:#636366;line-height:1.3;">'+i.s.start+'<br>'+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
-        '<div style="flex:1;"><b style="font-size:14px;">'+i.s.listName+'</b>'+(i.run&&i.run.by?'<div style="font-size:11px;color:#8E8E93;">'+i.run.by+'</div>':'')+'</div>'+opsChip(i.status)+'</div>';
+        '<div style="flex:1;"><b style="font-size:14px;">'+i.s.listName+'</b>'+(i.run&&i.run.by?'<div style="font-size:11px;color:#8E8E93;">'+i.run.by+'</div>':'')+'</div>'+(can?'<span style="flex:none;background:#5046E5;color:#fff;font-size:13px;font-weight:700;padding:9px 14px;border-radius:10px;">ابدأ ←</span>':opsChip(i.status))+'</div>';
     });
     h+='<button onclick="opsBranchInit()" style="width:100%;padding:10px;background:#F2F2F7;border:none;border-radius:10px;font-size:12px;cursor:pointer;margin-top:6px;">↻ تحديث</button>';
     body.innerHTML=h;
@@ -489,6 +493,15 @@ async function opsBellRefresh(){
     var n=items.filter(function(x){return x.status==='missed';}).length;
     el.textContent='🔔 '+n+' مهمة فاتت';
     el.style.display=n?'inline-block':'none';
+    var tc=document.getElementById('ops-today-card');
+    if(tc){
+      var t={done:0,missed:0,open:0,next:0};items.forEach(function(x){t[x.status]++;});
+      tc.innerHTML=items.length?'<div class="tc-h"><span>🗓️ مهام الفروع اليوم</span><span class="tc-go">التفاصيل ←</span></div>'+
+        '<div class="tc-g">'+[['done','خلصت'],['missed','فاتت'],['open','متاحة الحين'],['next','جاية']].map(function(k){
+          return '<div class="tc-s'+(k[0]==='missed'&&t.missed?' bad':'')+'"><div class="tc-n">'+t[k[0]]+'</div><div class="tc-l">'+k[1]+'</div></div>';}).join('')+'</div>'
+        :'<div class="tc-h" style="margin:0;"><span>🗓️ مهام الفروع اليوم</span><span class="tc-go">ما فيه مهام مجدولة اليوم ←</span></div>';
+      tc.style.display='block';
+    }
   }catch(e){console.warn('ops bell',e);}
   _opsBellT=setTimeout(opsBellRefresh,10*60*1000);
 }
