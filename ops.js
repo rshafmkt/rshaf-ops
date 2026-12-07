@@ -14,7 +14,7 @@ var OPS_TYPES={ok:'تم',check:'صح',yes_no:'نعم / لا',photo:'صورة',ca
 var OPS_MEDIA={photo:1,camera:1,file:1,voice:1};
 var OPS_DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 var OPS_KEEP_DAYS=14;
-var OPS_ST={done:['خلصت','#16A34A','#ECFDF5'],missed:['فاتت','#DC2626','#FEF2F2'],open:['متاحة الحين','#5046E5','#EEF0FF'],next:['جاية','#636366','#F2F2F7']};
+var OPS_ST={done:['خلصت','#16A34A','#ECFDF5'],missed:['فاتت','#DC2626','#FEF2F2'],open:['متاحة الحين','#003B72','#E8EFF8'],next:['جاية','#636366','#F2F2F7']};
 var _ops={lists:[],scheds:[],runs:{},tab:'today',date:''};
 var curBranch=null;
 
@@ -80,6 +80,16 @@ function opsAllBranches(){
   });
   return out;
 }
+// عدّاد الأرقام وحلقة الإنجاز (يحترم «تقليل الحركة»)
+function opsAnimateCard(el){
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.querySelectorAll('[data-count]').forEach(function(n){
+    var to=parseInt(n.getAttribute('data-count'),10)||0;if(reduce||!to||!window.requestAnimationFrame){n.textContent=to;return;}
+    var t0=null;function step(ts){if(!t0)t0=ts;var p=Math.min(1,(ts-t0)/700),e=1-Math.pow(1-p,3);n.textContent=Math.round(to*e);if(p<1)requestAnimationFrame(step);}
+    requestAnimationFrame(step);
+  });
+  var v=el.querySelector('.val');if(v){var off=v.getAttribute('data-off');if(reduce)v.style.transition='none';requestAnimationFrame(function(){requestAnimationFrame(function(){v.setAttribute('stroke-dashoffset',off);});});}
+}
 function opsBar(d,t){var w=t?Math.round(d*100/t):0;return '<div class="pbar" title="'+d+' من '+t+'"><i style="width:'+w+'%"></i></div>';}
 function opsChip(st){var c=OPS_ST[st];return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+c[0]+'</span>';}
 function opsPct(done,missed){return done+missed?Math.round(done/(done+missed)*100)+'%':'—';}
@@ -100,7 +110,7 @@ function renderOpsAdmin(){
   var tabs=[['today','اليوم'],['report','التقرير'],['lists','القوائم'],['scheds','الجدولة'],['logins','دخول الفروع']];
   var h='<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;">'+tabs.map(function(t){
     return '<button onclick="opsTab(\''+t[0]+'\')" style="flex:1;white-space:nowrap;padding:9px 10px;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;'+
-      (_ops.tab===t[0]?'background:#5046E5;color:#fff;':'background:#F2F2F7;color:#3A3A3C;')+'">'+t[1]+'</button>';}).join('')+'</div><div id="ops-tab"></div>';
+      (_ops.tab===t[0]?'background:#003B72;color:#fff;':'background:#F2F2F7;color:#3A3A3C;')+'">'+t[1]+'</button>';}).join('')+'</div><div id="ops-tab"></div>';
   body.innerHTML=h;
   ({today:opsRenderToday,report:opsRenderReport,lists:opsRenderLists,scheds:opsRenderScheds,logins:opsRenderLogins})[_ops.tab]();
 }
@@ -121,7 +131,7 @@ async function opsRenderToday(){
   var byB={};items.forEach(function(i){(byB[i.b.id]=byB[i.b.id]||{b:i.b,items:[]}).items.push(i);});
   Object.keys(byB).forEach(function(k){
     var g=byB[k],d=0,m=0;g.items.forEach(function(i){if(i.status==='done')d++;if(i.status==='missed')m++;});
-    h+='<div class="card" style="padding:12px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:14px;">'+g.b.name+'</b><span style="font-size:13px;font-weight:800;color:#5046E5;">'+opsPct(d,m)+'</span></div><div style="margin-bottom:6px;">'+opsBar(d,g.items.length)+'</div>';
+    h+='<div class="card" style="padding:12px;margin-bottom:10px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:14px;">'+g.b.name+'</b><span style="font-size:13px;font-weight:800;color:#003B72;">'+opsPct(d,m)+'</span></div><div style="margin-bottom:6px;">'+opsBar(d,g.items.length)+'</div>';
     g.items.forEach(function(i){
       h+='<div '+(i.run?'onclick="opsShowRun(\''+i.id+'\')" style="cursor:pointer;':'style="')+'display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #F2F2F7;font-size:12px;">'+
         '<span style="flex:none;width:44px;color:#636366;direction:ltr;text-align:right;">'+i.s.start+'</span><span style="flex:1;">'+i.s.listName+(i.run&&i.run.by?' <span style="color:#8E8E93;">· '+i.run.by+'</span>':'')+'</span>'+opsChip(i.status)+'</div>';
@@ -173,7 +183,7 @@ function opsRenderReport(){
   el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px;">'+
     '<div><label class="flbl">من</label><input type="date" class="finp" id="ops-rf" value="'+from+'" style="margin:0;"/></div>'+
     '<div><label class="flbl">إلى</label><input type="date" class="finp" id="ops-rt" value="'+to+'" style="margin:0;"/></div>'+
-    '<button onclick="opsRunReport()" style="padding:11px 14px;background:#5046E5;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">عرض</button></div><div id="ops-rep"></div>';
+    '<button onclick="opsRunReport()" style="padding:11px 14px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">عرض</button></div><div id="ops-rep"></div>';
   opsRunReport();
 }
 async function opsRunReport(){
@@ -195,7 +205,7 @@ async function opsRunReport(){
     if(!rows.length)return '';
     return '<div class="sechd">'+title+'</div><div class="card" style="padding:4px 12px;margin-bottom:12px;">'+rows.map(function(r){
       var p=r.done+r.missed?Math.round(r.done/(r.done+r.missed)*100):0;
-      return '<div style="padding:8px 0;border-bottom:1px solid #F2F2F7;"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><b>'+r.n+'</b><span>'+r.done+' خلصت · '+r.missed+' فاتت · <b style="color:#5046E5;">'+opsPct(r.done,r.missed)+'</b></span></div>'+
+      return '<div style="padding:8px 0;border-bottom:1px solid #F2F2F7;"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><b>'+r.n+'</b><span>'+r.done+' خلصت · '+r.missed+' فاتت · <b style="color:#003B72;">'+opsPct(r.done,r.missed)+'</b></span></div>'+
         '<div style="height:6px;background:#F2F2F7;border-radius:3px;overflow:hidden;"><div style="height:100%;width:'+p+'%;background:'+(p>=80?'#16A34A':p>=50?'#D97706':'#DC2626')+';"></div></div></div>';}).join('')+'</div>';
   }
   out.innerHTML=(table('حسب الفرع',byB)+table('حسب القائمة',byL))||'<div class="empty-st">ما فيه مهام في هذي الفترة</div>';
@@ -205,14 +215,14 @@ async function opsRunReport(){
 function opsRenderLists(){
   var el=document.getElementById('ops-tab');
   var act=_ops.lists.filter(function(l){return l.active!==false;});
-  var h='<button onclick="opsEditList(\'\')" style="width:100%;padding:11px;background:#5046E5;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ قائمة جديدة</button>';
+  var h='<button onclick="opsEditList(\'\')" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ قائمة جديدة</button>';
   var have={};act.forEach(function(l){have[l.name]=1;});
   var left=OPS_SEED.filter(function(x){return !have[x[0]];}).length;
-  if(left)h+='<button onclick="opsImportSeed()" style="width:100%;padding:10px;background:#EEF0FF;color:#5046E5;border:none;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;">📥 استيراد قوائم ريموتلي ('+left+')</button>';
+  if(left)h+='<button onclick="opsImportSeed()" style="width:100%;padding:10px;background:#E8EFF8;color:#003B72;border:none;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;">📥 استيراد قوائم ريموتلي ('+left+')</button>';
   if(!act.length)h+='<div class="empty-st">ما فيه قوائم</div>';
   act.forEach(function(l){
     h+='<div class="card" style="padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:8px;"><div style="flex:1;"><b style="font-size:13px;">'+l.name+'</b><div style="font-size:11px;color:#8E8E93;">'+(l.steps||[]).length+' خطوة'+(l.desc?' · '+l.desc:'')+'</div></div>'+
-      '<button data-id="'+l.id+'" onclick="opsEditList(this.getAttribute(\'data-id\'))" style="padding:6px 11px;background:#EEF0FF;color:#5046E5;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">تعديل</button></div>';
+      '<button data-id="'+l.id+'" onclick="opsEditList(this.getAttribute(\'data-id\'))" style="padding:6px 11px;background:#E8EFF8;color:#003B72;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">تعديل</button></div>';
   });
   el.innerHTML=h;
 }
@@ -272,7 +282,7 @@ async function opsArchiveList(){
 function opsRenderScheds(){
   var el=document.getElementById('ops-tab'),br=opsAllBranches(),bn={};br.forEach(function(b){bn[b.id]=b.name;});
   var act=_ops.scheds.filter(function(s){return s.active!==false;}).sort(function(a,b){return opsMin(a.start)-opsMin(b.start);});
-  var h='<button onclick="opsNewSched()" style="width:100%;padding:11px;background:#5046E5;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ جدولة جديدة</button>';
+  var h='<button onclick="opsNewSched()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ جدولة جديدة</button>';
   if(!act.length)h+='<div class="empty-st">ما فيه جدولات</div>';
   act.forEach(function(s){
     var days=(s.days||[]).length===7?'كل يوم':(s.days||[]).map(function(d){return OPS_DAYS[d];}).join('، ');
@@ -319,14 +329,14 @@ function opsRenderLogins(){
   var h='<div style="font-size:12px;color:#636366;margin-bottom:10px;line-height:1.7;">كل فرع له كلمة سر من 10 أرقام يدخل فيها جوال أو تابلت الفرع، ويشوف مهام فرعه بس. الموظف يكتب اسمه وهو ينفّذ.</div>';
   opsAllBranches().forEach(function(b){
     h+='<div class="card" style="padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:8px;"><div style="flex:1;"><b style="font-size:13px;">'+b.name+'</b><div style="font-size:11px;color:'+(auth[b.id]?'#16A34A':'#8E8E93')+';">'+(auth[b.id]?'🔐 الدخول مفعّل':'بدون كلمة سر')+'</div></div>'+
-      '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="opsBranchPin(this)" style="padding:6px 11px;background:#EEF0FF;color:#5046E5;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">'+(auth[b.id]?'تغيير':'تفعيل')+'</button></div>';
+      '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="opsBranchPin(this)" style="padding:6px 11px;background:#E8EFF8;color:#003B72;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">'+(auth[b.id]?'تغيير':'تفعيل')+'</button></div>';
   });
   el.innerHTML=h;
 }
 function opsBranchPin(btn){
   window._opsPinB={id:btn.getAttribute('data-id'),name:btn.getAttribute('data-n')};
   showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+'</div><input class="finp" id="ob-pin" inputmode="numeric" maxlength="10" placeholder="0000000000" autocomplete="off" style="font-family:monospace;letter-spacing:3px;font-size:16px;text-align:center;"/>'+
-    '<button onclick="document.getElementById(\'ob-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" style="display:block;margin-bottom:11px;padding:5px 12px;background:#F2F2F7;border:none;border-radius:7px;font-size:11px;color:#5046E5;cursor:pointer;">🔀 توليد عشوائي</button>'+
+    '<button onclick="document.getElementById(\'ob-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" style="display:block;margin-bottom:11px;padding:5px 12px;background:#F2F2F7;border:none;border-radius:7px;font-size:11px;color:#003B72;cursor:pointer;">🔀 توليد عشوائي</button>'+
     '<div style="font-size:11px;color:#8E8E93;margin-bottom:10px;">اكتبها في مكان آمن قبل الحفظ. الكلمة القديمة تتوقف.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="opsSaveBranchPin()">حفظ</button></div>');
 }
@@ -359,13 +369,13 @@ async function opsBranchInit(){
     var bd=items.filter(function(x){return x.status==='done';}).length,bo=items.filter(function(x){return x.status==='open';}).length;
     var h='<div class="bsum" style="background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:13px;margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="font-size:15px;">'+OPS_DAYS[opsDow(now.date)]+' <span style="font-weight:500;color:#636366;font-size:13px;">'+now.date+'</span></b>'+
       '<span style="font-size:13px;font-weight:700;color:#16A34A;">خلصت '+bd+' من '+items.length+'</span></div>'+opsBar(bd,items.length)+
-      (bo?'<div style="font-size:12px;color:#5046E5;font-weight:700;margin-top:8px;">👇 عندك '+bo+' مهمة متاحة الحين، اضغط عليها وابدأ</div>':'')+'</div>';
+      (bo?'<div style="font-size:12px;color:#003B72;font-weight:700;margin-top:8px;">👇 عندك '+bo+' مهمة متاحة الحين، اضغط عليها وابدأ</div>':'')+'</div>';
     if(!items.length)h+='<div class="empty-st">ما فيه مهام اليوم</div>';
     items.forEach(function(i,k){
       var can=i.status==='open';
-      h+='<div class="card" '+(can?'onclick="opsOpenRun('+k+')" style="cursor:pointer;':'style="')+'padding:13px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(can?'border:2px solid #5046E5;':'')+'">'+
+      h+='<div class="card'+(can?' ops-open-pulse':'')+'" '+(can?'onclick="opsOpenRun('+k+')" style="cursor:pointer;':'style="')+'padding:13px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(can?'border:2px solid var(--brand);':'')+'">'+
         '<div style="flex:none;text-align:center;direction:ltr;font-size:12px;color:#636366;line-height:1.3;">'+i.s.start+'<br>'+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
-        '<div style="flex:1;"><b style="font-size:14px;">'+i.s.listName+'</b>'+(i.run&&i.run.by?'<div style="font-size:11px;color:#8E8E93;">'+i.run.by+'</div>':'')+'</div>'+(can?'<span style="flex:none;background:#5046E5;color:#fff;font-size:13px;font-weight:700;padding:9px 14px;border-radius:10px;">ابدأ ←</span>':opsChip(i.status))+'</div>';
+        '<div style="flex:1;"><b style="font-size:14px;">'+i.s.listName+'</b>'+(i.run&&i.run.by?'<div style="font-size:11px;color:#8E8E93;">'+i.run.by+'</div>':'')+'</div>'+(can?'<span style="flex:none;background:#003B72;color:#fff;font-size:13px;font-weight:700;padding:9px 14px;border-radius:10px;">ابدأ ←</span>':opsChip(i.status))+'</div>';
     });
     h+='<button onclick="opsBranchInit()" style="width:100%;padding:10px;background:#F2F2F7;border:none;border-radius:10px;font-size:12px;cursor:pointer;margin-top:6px;">↻ تحديث</button>';
     body.innerHTML=h;
@@ -387,7 +397,7 @@ function opsField(st){
     case 'date':h+='<input type="date" id="'+id+'" class="finp" style="margin:0;"/>';break;
     case 'time':h+='<input type="time" id="'+id+'" class="finp" style="margin:0;"/>';break;
     case 'datetime':h+='<input type="datetime-local" id="'+id+'" class="finp" style="margin:0;"/>';break;
-    case 'stopwatch':h+='<div style="display:flex;gap:8px;align-items:center;"><button type="button" onclick="opsSW(\''+st.id+'\')" id="'+id+'-btn" style="padding:10px 14px;background:#EEF0FF;color:#5046E5;border:none;border-radius:9px;font-weight:700;cursor:pointer;">▶ ابدأ</button><input type="number" id="'+id+'" class="finp" readonly style="margin:0;width:110px;" placeholder="ثانية"/></div>';break;
+    case 'stopwatch':h+='<div style="display:flex;gap:8px;align-items:center;"><button type="button" onclick="opsSW(\''+st.id+'\')" id="'+id+'-btn" style="padding:10px 14px;background:#E8EFF8;color:#003B72;border:none;border-radius:9px;font-weight:700;cursor:pointer;">▶ ابدأ</button><input type="number" id="'+id+'" class="finp" readonly style="margin:0;width:110px;" placeholder="ثانية"/></div>';break;
   }
   return h+'</div>';
 }
@@ -496,11 +506,23 @@ async function opsBellRefresh(){
     var tc=document.getElementById('ops-today-card');
     if(tc){
       var t={done:0,missed:0,open:0,next:0};items.forEach(function(x){t[x.status]++;});
-      tc.innerHTML=items.length?'<div class="tc-h"><span>🗓️ مهام الفروع اليوم</span><span class="tc-go">التفاصيل ←</span></div>'+
-        '<div class="tc-g">'+[['done','خلصت'],['missed','فاتت'],['open','متاحة الحين'],['next','جاية']].map(function(k){
-          return '<div class="tc-s'+(k[0]==='missed'&&t.missed?' bad':'')+'"><div class="tc-n">'+t[k[0]]+'</div><div class="tc-l">'+k[1]+'</div></div>';}).join('')+'</div>'
-        :'<div class="tc-h" style="margin:0;"><span>🗓️ مهام الفروع اليوم</span><span class="tc-go">ما فيه مهام مجدولة اليوم ←</span></div>';
+      var tot=items.length,pct=tot?Math.round(t.done*100/tot):0,C=2*Math.PI*36;
+      tc.innerHTML='<div class="tc-top"><div class="tc-ring"><svg width="86" height="86" viewBox="0 0 86 86"><circle class="trk" cx="43" cy="43" r="36" fill="none" stroke-width="9"/>'+
+        '<circle class="val" cx="43" cy="43" r="36" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'" data-off="'+(C*(1-pct/100)).toFixed(1)+'"/></svg><b><span data-count="'+pct+'">0</span>%</b></div>'+
+        '<div class="tc-head"><div class="tc-title">'+(window.rsIcon?rsIcon('ops_tasks',19):'')+'مهام الفروع اليوم</div>'+
+        '<div class="tc-desc">'+(tot?('خلص '+t.done+' من '+tot+' مهمة في كل الفروع'+(t.missed?'، و'+t.missed+' فاتت وتحتاج متابعة':'')):'ما فيه مهام مجدولة اليوم. أضف جدولة من «الجدولة».')+'</div>'+
+        '<span class="tc-go">التفاصيل'+(window.rsIcon?rsIcon('chev',14):' ←')+'</span></div></div>'+
+        (tot?'<div class="tc-g">'+[['done','خلصت'],['missed','فاتت'],['open','متاحة الحين'],['next','جاية']].map(function(k){
+          return '<div class="tc-s'+(k[0]==='missed'&&t.missed?' bad':'')+'"><div class="tc-n" data-count="'+t[k[0]]+'">0</div><div class="tc-l">'+k[1]+'</div></div>';}).join('')+'</div>':'');
       tc.style.display='block';
+      opsAnimateCard(tc);
+      var at=document.getElementById('ops-attn');
+      if(at){
+        var miss=items.filter(function(x){return x.status==='missed';}).slice(0,4);
+        at.innerHTML=miss.length?'<div class="attn-h">'+(window.rsIcon?rsIcon('bell',16):'')+'يحتاج انتباهك</div>'+miss.map(function(x){
+          return '<div class="attn-i" onclick="opsBellOpen()"><span class="t">'+x.s.start+'</span><span class="n">'+x.s.listName+'<small>'+x.b.name+'</small></span>'+opsChip('missed')+'</div>';}).join(''):'';
+        at.style.display=miss.length?'block':'none';
+      }
     }
   }catch(e){console.warn('ops bell',e);}
   _opsBellT=setTimeout(opsBellRefresh,10*60*1000);
