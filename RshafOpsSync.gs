@@ -160,7 +160,9 @@ function readReviews_(periods) {
 // ── الكتابة في الموقع ──
 function opsSignIn_() {
   var p = PropertiesService.getScriptProperties();
-  var key = p.getProperty('OPS_API_KEY'), email = p.getProperty('OPS_EMAIL'), pass = p.getProperty('OPS_PASSWORD');
+  // تنظيف القيم لو انلصقت مع علامات تنصيص أو مسافات أو فاصلة
+  var clean = function (v) { return v ? String(v).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '') : v; };
+  var key = clean(p.getProperty('OPS_API_KEY')), email = clean(p.getProperty('OPS_EMAIL')), pass = clean(p.getProperty('OPS_PASSWORD'));
   if (!key || !email || !pass) throw new Error('أضف OPS_API_KEY وOPS_EMAIL وOPS_PASSWORD في Script Properties');
   var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + key, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
