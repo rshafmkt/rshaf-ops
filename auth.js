@@ -84,5 +84,5 @@ async function authRoleOf(uid){
   if(!r.ok){var e=new Error('تعذّر قراءة الصلاحية ('+r.status+')');e.status=r.status;throw e;}
   var d=await r.json(),f=d.fields||{};
   var g=function(k){return f[k]&&f[k].stringValue||'';};
-  return {role:g('role'),empId:g('empId'),branchId:g('branchId'),branchName:g('branchName')};
+  return {role:g('role'),empId:g('empId'),branchId:g('branchId'),branchName:g('branchName'),shiftId:g('shiftId'),shiftName:g('shiftName'),shiftNameEn:g('shiftNameEn')};
 }

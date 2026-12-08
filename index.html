@@ -134,14 +134,15 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 </div>
 <!-- LOGIN -->
 <div id="pg-login" class="pg on">
+  <button type="button" class="lang-btn lang-fixed" onclick="rsToggleLang()">English</button>
   <div class="lside" aria-hidden="true"></div>
   <div class="lwaves" aria-hidden="true"></div>
   <div class="lmain">
   <div class="lbrand">
     <img class="llogo" src="icons/logo-navy.png" alt="رشف" width="150" height="76"/>
     <div class="logo">ر</div>
-    <div class="ltitle">نظام التشغيل</div>
-    <div class="lsub">أدخل كلمة السر للدخول</div>
+    <div class="ltitle" data-en="Operations">نظام التشغيل</div>
+    <div class="lsub" data-en="Enter your 10-digit passcode">أدخل كلمة السر للدخول</div>
   </div>
   <div class="pbox">
     <div class="pdisp" id="pdisp" role="status" aria-label="كلمة السر"></div>
@@ -159,9 +160,9 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
       <button class="nb" onclick="add('0')">0</button>
       <button class="nb nd" onclick="del()">⌫</button>
     </div>
-    <button class="lbtn" id="lbtn" disabled onclick="doLogin()">دخول</button>
+    <button class="lbtn" id="lbtn" disabled onclick="doLogin()" data-en="Sign in">دخول</button>
     <div class="lerr" id="lerr"></div>
-    <div class="lhint">تقدر تكتب الأرقام من الكيبورد وتضغط Enter</div>
+    <div class="lhint" data-en="You can type the digits on your keyboard and press Enter">تقدر تكتب الأرقام من الكيبورد وتضغط Enter</div>
   </div>
   <div class="lfoot">RSHAF OPS</div>
   </div>
@@ -262,11 +263,11 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 </div>
 <div id="pg-branch" class="pg">
   <div class="topbar">
-    <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="br-title">الفرع</div><div class="tb-sub">مهام اليوم</div></div></div>
+    <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="br-title">الفرع</div><div class="tb-sub" data-en="Today's tasks">مهام اليوم</div></div></div>
     <div style="display:flex;align-items:center;gap:9px;">
-      <span class="rtagg">فرع</span>
+      <button type="button" class="xbtn lang-btn" onclick="rsToggleLang()">English</button>
       <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
-      <span class="xbtn" onclick="doLogout()">خروج</span>
+      <span class="xbtn" onclick="doLogout()" data-en="Log out">خروج</span>
     </div>
   </div>
   <div class="body" id="br-body"><div class="load-st">جاري التحميل...</div></div>
@@ -482,7 +483,7 @@ async function doLogin(){
   var pin=p;
   try{
     try{await authSignIn(pin);}
-    catch(e){_loginErr(_isBadLogin(e)?'كلمة السر غير صحيحة':'تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
+    catch(e){_loginErr(_isBadLogin(e)?L('كلمة السر غير صحيحة','Wrong passcode'):L('تعذّر الاتصال بالخادم — ','Could not reach the server — ')+(e&&e.message||'')+L('. حاول بعد قليل','. Try again shortly'));return;}
     var r=null;
     try{r=await authRoleOf(_auth.uid);}
     catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
@@ -491,7 +492,7 @@ async function doLogin(){
       go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();});return;
     }
     if(r&&r.role==='branch'&&r.branchId){
-      curRole='branch';curUser=null;curBranch={id:r.branchId,name:r.branchName||''};
+      curRole='branch';curUser=null;curBranch={id:r.branchId,name:r.branchName||'',shiftId:r.shiftId||'',shiftName:r.shiftName||'',shiftNameEn:r.shiftNameEn||''};
       go('pg-branch');opsBranchInit();return;
     }
     if(r&&r.role==='supervisor'&&r.empId){
@@ -505,14 +506,14 @@ async function doLogin(){
       }
     }
     authSignOut();
-    _loginErr('هذا الحساب غير مفعّل — راجع المدير');
+    _loginErr(L('هذا الحساب غير مفعّل — راجع المدير','This account is not active — contact your manager'));
   }finally{_loggingIn=false;upd();}
 }
 
 function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;closeM();go('pg-login');}
 
 // ── NAV ──
-function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');}
+function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.rsApplyLang)rsApplyLang();}
 function go(id){var el=document.getElementById(id);if(!el){console.error('Page not found:',id);return;}
   var cur=document.querySelector('.pg.on');
   if(cur!==el&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!window.RS_NOW){document.startViewTransition(function(){_go(el);});}else _go(el);}
@@ -1216,6 +1217,7 @@ function rsToggleTheme(){var r=document.documentElement,t=r.getAttribute('data-t
   var apply=function(){r.setAttribute('data-theme',t);try{localStorage.setItem('rs_theme',t);}catch(e){}rsThemeIcon();};
   if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(apply);else apply();}
 document.addEventListener('DOMContentLoaded',rsThemeIcon);
+document.addEventListener('DOMContentLoaded',function(){if(window.rsApplyLang)rsApplyLang();});
 function renderVisits(){
   var body=document.getElementById('visits-body');if(!body)return;
   // Show pending requests
