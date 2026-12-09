@@ -81,14 +81,14 @@ async function attRenderToday(){
   var byS={};logs.forEach(function(l){byS[l.subId]=l;});_att.logs=byS;
   var now=opsNow(),t={on:0,late:0,out:0,absent:0,wait:0,off:0,leave:0};
   var rows=list.map(function(s){var lg=byS[s.id],k=attStatus(s,lg,_att.date,now);t[k]++;return {s:s,lg:lg,k:k};});
-  var h='<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;">'+
+  var h='<div class="d-grid cols-repeat-4-minmax-0-1fr gap-6 mb-12">'+
     [['on',t.on+t.out],['late',t.late],['absent',t.absent],['wait',t.wait]].map(function(x){var c=ATT_ST[x[0]];return '<div class="ops-stat" style="background:'+c[2]+';color:'+c[1]+';"><b>'+x[1]+'</b><span>'+(x[0]==='on'?'حضروا':c[0])+'</span></div>';}).join('')+'</div>';
   var byB={};rows.forEach(function(r){var b=(r.s.att.branchName||'بدون فرع');(byB[b]=byB[b]||[]).push(r);});
   Object.keys(byB).forEach(function(b){
-    h+='<div class="card" style="padding:12px;margin-bottom:10px;"><b style="font-size:14px;">'+esc(b)+'</b>';
+    h+='<div class="p-12 mb-10 card"><b class="fs-14">'+esc(b)+'</b>';
     byB[b].forEach(function(r){
-      var lg=r.lg,tm=lg&&lg.in?'<span style="direction:ltr;">'+lg.in.hm+(lg.out?' – '+lg.out.hm:'')+'</span>':'<span style="direction:ltr;">'+(r.s.att.start||'')+'</span>';
-      h+='<div class="ops-row" '+(lg?'onclick="attShowLog(\''+esc(r.s.id)+'\')"':'')+'><span style="flex:none;width:86px;color:#636366;font-size:12px;">'+tm+'</span><span style="flex:1;">'+esc(r.s.name)+'</span>'+attChip(r.k,lg&&lg.in&&lg.in.lateMin>0?' '+lg.in.lateMin+' د':'')+'</div>';
+      var lg=r.lg,tm=lg&&lg.in?'<span class="dir-ltr">'+lg.in.hm+(lg.out?' – '+lg.out.hm:'')+'</span>':'<span class="dir-ltr">'+(r.s.att.start||'')+'</span>';
+      h+='<div class="ops-row" '+(lg?'onclick="attShowLog(\''+esc(r.s.id)+'\')"':'')+'><span class="flex-none w-86 c-text-2 fs-12">'+tm+'</span><span class="flex-1">'+esc(r.s.name)+'</span>'+attChip(r.k,lg&&lg.in&&lg.in.lateMin>0?' '+lg.in.lateMin+' د':'')+'</div>';
     });
     h+='</div>';
   });
@@ -100,16 +100,16 @@ async function attShowLog(subId){
   var ph=[];try{ph=await opsQuery('attPhotos',[['subId','EQUAL',subId],['date','EQUAL',lg.date]]);}catch(e){}
   var pm={};ph.forEach(function(p){pm[p.id]=p.data;});
   function part(k,t){var x=lg[k];if(!x)return '';
-    return '<div style="padding:9px 0;border-top:1px solid #F2F2F7;"><b style="font-size:13px;">'+t+' <span style="direction:ltr;">'+x.hm+'</span></b>'+
-      '<div style="font-size:12px;color:#636366;margin:4px 0;">'+(x.bio?'✓ بصمة الجوال':'')+(x.dist!=null?' · على بُعد '+x.dist+' م من الفرع':' · موقع الفرع غير محدد')+(x.lateMin>0?' · تأخير '+x.lateMin+' د':'')+(x.earlyMin>0?' · خروج مبكر '+x.earlyMin+' د':'')+'</div>'+
-      (pm[x.photoId]?'<img src="'+pm[x.photoId]+'" style="max-width:220px;border-radius:10px;"/>':'')+'</div>';}
-  showM('<div class="shtitle">'+esc(lg.name)+'</div><div style="font-size:12px;color:#636366;margin-bottom:6px;">'+esc(lg.branchName||'')+' · '+lg.date+' · الدوام '+esc(lg.start||'')+'–'+esc(lg.end||'')+'</div>'+part('in','الحضور')+part('out','الانصراف')+
+    return '<div class="p-9-0 bdt-1-solid-border"><b class="fs-13">'+t+' <span class="dir-ltr">'+x.hm+'</span></b>'+
+      '<div class="fs-12 c-text-2 m-4-0">'+(x.bio?'✓ بصمة الجوال':'')+(x.dist!=null?' · على بُعد '+x.dist+' م من الفرع':' · موقع الفرع غير محدد')+(x.lateMin>0?' · تأخير '+x.lateMin+' د':'')+(x.earlyMin>0?' · خروج مبكر '+x.earlyMin+' د':'')+'</div>'+
+      (pm[x.photoId]?'<img src="'+pm[x.photoId]+'" class="maxw-220 r-10"/>':'')+'</div>';}
+  showM('<div class="shtitle">'+esc(lg.name)+'</div><div class="fs-12 c-text-2 mb-6">'+esc(lg.branchName||'')+' · '+lg.date+' · الدوام '+esc(lg.start||'')+'–'+esc(lg.end||'')+'</div>'+part('in','الحضور')+part('out','الانصراف')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
 }
 // ── الشهر ──
 async function attRenderMonth(){
   var el=document.getElementById('att-tab');
-  el.innerHTML='<div style="display:flex;gap:8px;"><input type="month" class="finp" id="att-m" value="'+_att.month+'" onchange="_att.month=this.value;attRenderMonth();" style="flex:1;"/><button onclick="attCsv()" style="flex:none;padding:0 14px;margin-bottom:11px;background:#E8EFF8;color:#003B72;border:none;border-radius:10px;font-weight:700;cursor:pointer;">تنزيل CSV</button></div><div id="att-mo"><div class="load-st">جاري التحميل...</div></div>';
+  el.innerHTML='<div class="d-flex gap-8"><input type="month" class="flex-1 finp" id="att-m" value="'+_att.month+'" onchange="_att.month=this.value;attRenderMonth();"/><button onclick="attCsv()" class="flex-none p-0-14 mb-11 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">تنزيل CSV</button></div><div id="att-mo"><div class="load-st">جاري التحميل...</div></div>';
   var m=_att.month,from=m+'-01',to=opsAddDays(opsAddDays(from,32).slice(0,7)+'-01',-1),now=opsNow();if(to>now.date)to=now.date;
   var logs=[];try{logs=await opsQuery('attLogs',[['date','GREATER_THAN_OR_EQUAL',from],['date','LESS_THAN_OR_EQUAL',m+'-31']]);}catch(e){}
   var idx={};logs.forEach(function(l){idx[l.subId+'_'+l.date]=l;});
@@ -125,8 +125,8 @@ async function attRenderMonth(){
   });
   var out=document.getElementById('att-mo');
   if(!list.length){out.innerHTML='<div class="empty-st">ما فيه موظفين مفعّل لهم الحضور</div>';return;}
-  out.innerHTML='<div class="card" style="padding:4px 12px;overflow-x:auto;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:#636366;"><th style="text-align:right;padding:8px 4px;">الموظف</th><th>حضور</th><th>تأخير</th><th>دقائق</th><th>إجازة</th><th>غياب</th></tr>'+
-    _att.monthRows.map(function(r){return '<tr style="border-top:1px solid #F2F2F7;"><td style="padding:8px 4px;">'+esc(r.s.name)+'<div style="color:#8E8E93;font-size:11px;">'+esc(r.s.att.branchName||'')+'</div></td><td style="text-align:center;">'+r.days+'</td><td style="text-align:center;color:'+(r.late?'#D97706':'inherit')+';">'+r.late+'</td><td style="text-align:center;">'+r.lateMin+'</td><td style="text-align:center;">'+r.leave+'</td><td style="text-align:center;color:'+(r.absent?'#DC2626':'inherit')+';font-weight:700;">'+r.absent+'</td></tr>';}).join('')+'</table></div>';
+  out.innerHTML='<div class="p-4-12 ofx-auto card"><table class="w-100p fs-12 bc-collapse"><tr class="c-text-2"><th class="ta-right p-8-4">الموظف</th><th>حضور</th><th>تأخير</th><th>دقائق</th><th>إجازة</th><th>غياب</th></tr>'+
+    _att.monthRows.map(function(r){return '<tr class="bdt-1-solid-border"><td class="p-8-4">'+esc(r.s.name)+'<div class="c-text-3 fs-11">'+esc(r.s.att.branchName||'')+'</div></td><td class="ta-center">'+r.days+'</td><td style="text-align:center;color:'+(r.late?'#D97706':'inherit')+';">'+r.late+'</td><td class="ta-center">'+r.lateMin+'</td><td class="ta-center">'+r.leave+'</td><td style="text-align:center;color:'+(r.absent?'#DC2626':'inherit')+';font-weight:700;">'+r.absent+'</td></tr>';}).join('')+'</table></div>';
 }
 function attCsv(){
   var rows=_att.monthRows||[];if(!rows.length){alert('ما فيه بيانات');return;}
@@ -138,11 +138,11 @@ function attCsv(){
 // ── الموظفين: إعدادات الحضور لكل موظف ──
 function attRenderStaff(){
   var el=document.getElementById('att-tab'),list=attScopeSubs();
-  var h='<div style="font-size:12px;color:#636366;line-height:1.7;margin-bottom:10px;">'+(curRole==='super'?'كل الموظفين.':'الموظفين اللي تحتك بس.')+' فعّل الحضور وحدد الفرع ووقت الدوام، وبعدها اعطِ الموظف كلمة سر يدخل فيها من جواله ويسجّل حضوره ببصمة جواله.</div>';
+  var h='<div class="fs-12 c-text-2 lh-1_7 mb-10">'+(curRole==='super'?'كل الموظفين.':'الموظفين اللي تحتك بس.')+' فعّل الحضور وحدد الفرع ووقت الدوام، وبعدها اعطِ الموظف كلمة سر يدخل فيها من جواله ويسجّل حضوره ببصمة جواله.</div>';
   if(!list.length)h+='<div class="empty-st">ما فيه موظفين</div>';
   list.forEach(function(s){var a=s.att||{};
-    h+='<div class="card rs-in list-row" style="margin-bottom:8px;"><span class="list-ico" style="'+(a.enabled?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div style="flex:1;min-width:0;"><b style="font-size:14px;">'+esc(s.name)+'</b><div style="font-size:12px;color:#636366;margin-top:2px;">'+(a.enabled?esc(a.branchName||'')+' · <span style="direction:ltr;">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>'+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
-      '<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" style="padding:8px 13px;background:#E8EFF8;color:#003B72;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">ضبط</button></div>';
+    h+='<div class="mb-8 card rs-in list-row"><span class="list-ico" style="'+(a.enabled?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+(a.enabled?esc(a.branchName||'')+' · <span class="dir-ltr">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>'+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
+      '<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" class="p-8-13 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">ضبط</button></div>';
   });
   el.innerHTML=h;
 }
@@ -150,14 +150,14 @@ function attEditStaff(id){
   var s=(subs||[]).find(function(x){return x.id===id;});if(!s)return;var a=s.att||{};window._attEdit=id;
   var br=opsAllBranches();
   showM('<div class="shtitle">الحضور — '+esc(s.name)+'</div>'+
-    '<label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;"><input type="checkbox" id="at-on"'+(a.enabled?' checked':'')+' style="width:20px;height:20px;"/> تفعيل الحضور لهذا الموظف</label>'+
+    '<label class="d-flex ai-center gap-8 fs-14 mb-10"><input type="checkbox" id="at-on"'+(a.enabled?' checked':'')+' class="w-20 h-20"/> تفعيل الحضور لهذا الموظف</label>'+
     '<label class="flbl">الفرع</label><select class="finp" id="at-br"><option value="">— اختر —</option>'+br.map(function(b){return '<option value="'+esc(b.id)+'"'+(a.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div><label class="flbl">بداية الدوام</label><input type="time" class="finp" id="at-st" value="'+esc(a.start||'08:00')+'"/></div><div><label class="flbl">نهاية الدوام</label><input type="time" class="finp" id="at-en" value="'+esc(a.end||'16:00')+'"/></div></div>'+
-    '<label class="flbl">أيام الإجازة الأسبوعية</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">'+OPS_DAYS.map(function(d,i){return '<label style="font-size:12px;background:#F2F2F7;padding:6px 10px;border-radius:8px;"><input type="checkbox" class="at-off" value="'+i+'"'+((a.off||[]).map(Number).indexOf(i)>-1?' checked':'')+'/> '+d+'</label>';}).join('')+'</div>'+
+    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">بداية الدوام</label><input type="time" class="finp" id="at-st" value="'+esc(a.start||'08:00')+'"/></div><div><label class="flbl">نهاية الدوام</label><input type="time" class="finp" id="at-en" value="'+esc(a.end||'16:00')+'"/></div></div>'+
+    '<label class="flbl">أيام الإجازة الأسبوعية</label><div class="d-flex wrap-wrap gap-6 mb-12">'+OPS_DAYS.map(function(d,i){return '<label class="fs-12 bg-surface-2 p-6-10 r-8"><input type="checkbox" class="at-off" value="'+i+'"'+((a.off||[]).map(Number).indexOf(i)>-1?' checked':'')+'/> '+d+'</label>';}).join('')+'</div>'+
     '<div class="sechd">الدخول من جوال الموظف</div>'+
-    '<div style="font-size:12px;color:#636366;margin-bottom:8px;">'+(a.uid?'الدخول مفعّل. تقدر تغيّر كلمة السر أو تفك ربط الجوال لو غيّر جواله.':'أعطه كلمة سر من 10 أرقام. أول مرة يسجّل فيها حضور، جواله وبصمته يرتبطون فيه.')+'</div>'+
-    '<div style="display:flex;gap:6px;margin-bottom:12px;"><input class="finp" id="at-pin" inputmode="numeric" maxlength="10" placeholder="كلمة سر جديدة (اختياري)" autocomplete="off" style="margin:0;font-family:monospace;letter-spacing:2px;"/><button type="button" onclick="document.getElementById(\'at-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" style="flex:none;padding:0 12px;background:#F2F2F7;border:none;border-radius:10px;cursor:pointer;">'+(window.rsIcon?rsIcon('shuffle',16):'🎲')+'</button></div>'+
-    (a.uid?'<button type="button" onclick="attResetDevice()" style="width:100%;padding:10px;background:#FFF7ED;color:#D97706;border:none;border-radius:10px;font-weight:700;cursor:pointer;margin-bottom:12px;">فك ربط الجوال (يربط جوال جديد أول مرة يسجّل)</button>':'')+
+    '<div class="fs-12 c-text-2 mb-8">'+(a.uid?'الدخول مفعّل. تقدر تغيّر كلمة السر أو تفك ربط الجوال لو غيّر جواله.':'أعطه كلمة سر من 10 أرقام. أول مرة يسجّل فيها حضور، جواله وبصمته يرتبطون فيه.')+'</div>'+
+    '<div class="d-flex gap-6 mb-12"><input class="m-0 ff-monospace ls-2 finp" id="at-pin" inputmode="numeric" maxlength="10" placeholder="كلمة سر جديدة (اختياري)" autocomplete="off"/><button type="button" onclick="document.getElementById(\'at-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="flex-none p-0-12 bg-surface-2 bd-none r-10 cur-pointer">'+(window.rsIcon?rsIcon('shuffle',16):'🎲')+'</button></div>'+
+    (a.uid?'<button type="button" onclick="attResetDevice()" class="w-100p p-10 bg-warn-soft c-warn bd-none r-10 fw-700 cur-pointer mb-12">فك ربط الجوال (يربط جوال جديد أول مرة يسجّل)</button>':'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="attSaveStaff()">حفظ</button></div>');
 }
 async function attSaveStaff(){
@@ -192,14 +192,14 @@ async function attResetDevice(){
 // ── المواقع والإعدادات (المدير العام) ──
 function attRenderSettings(){
   var el=document.getElementById('att-tab'),c=_att.cfg||ATT_DEF;
-  var h='<div class="card" style="margin-bottom:12px;"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div><label class="flbl">نطاق الفرع (متر)</label><input type="number" class="finp" id="as-rad" min="30" max="2000" value="'+c.radius+'"/></div><div><label class="flbl">سماح التأخير (دقيقة)</label><input type="number" class="finp" id="as-gr" min="0" max="120" value="'+c.grace+'"/></div></div>'+
-    '<button onclick="attSaveCfg()" style="width:100%;padding:10px;background:#003B72;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">حفظ</button></div>'+
-    '<div style="font-size:12px;color:#636366;line-height:1.7;margin-bottom:10px;">موقع كل فرع: الأسهل تفتح الصفحة وأنت داخل الفرع وتضغط «موقعي الحالي». أو الصق الإحداثيات من قوقل ماب (مثال 26.3260, 43.9750).</div>';
+  var h='<div class="mb-12 card"><div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">نطاق الفرع (متر)</label><input type="number" class="finp" id="as-rad" min="30" max="2000" value="'+c.radius+'"/></div><div><label class="flbl">سماح التأخير (دقيقة)</label><input type="number" class="finp" id="as-gr" min="0" max="120" value="'+c.grace+'"/></div></div>'+
+    '<button onclick="attSaveCfg()" class="w-100p p-10 bg-navy c-fff bd-none r-10 fw-700 cur-pointer">حفظ</button></div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-10">موقع كل فرع: الأسهل تفتح الصفحة وأنت داخل الفرع وتضغط «موقعي الحالي». أو الصق الإحداثيات من قوقل ماب (مثال 26.3260, 43.9750).</div>';
   opsAllBranches().forEach(function(b){var g=_att.geo[b.id];
-    h+='<div class="card rs-in" style="margin-bottom:8px;"><div class="list-row"><span class="list-ico" style="'+(g?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon('branch',20):'')+'</span><div style="flex:1;"><b style="font-size:14px;">'+esc(b.name)+'</b><div style="font-size:12px;color:#636366;direction:ltr;text-align:right;">'+(g?g.lat.toFixed(5)+', '+g.lng.toFixed(5):'الموقع غير محدد')+'</div></div></div>'+
-      '<div style="display:flex;gap:6px;margin-top:8px;"><input class="finp" id="ag-'+esc(b.id)+'" dir="ltr" placeholder="lat, lng" value="'+(g?g.lat+', '+g.lng:'')+'" style="margin:0;"/>'+
-      '<button data-id="'+esc(b.id)+'" onclick="attHere(this.getAttribute(\'data-id\'))" style="flex:none;padding:0 10px;background:#F2F2F7;border:none;border-radius:9px;font-size:12px;cursor:pointer;">موقعي الحالي</button>'+
-      '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="attSaveGeo(this)" style="flex:none;padding:0 12px;background:#E8EFF8;color:#003B72;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">حفظ</button></div></div>';
+    h+='<div class="mb-8 card rs-in"><div class="list-row"><span class="list-ico" style="'+(g?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon('branch',20):'')+'</span><div class="flex-1"><b class="fs-14">'+esc(b.name)+'</b><div class="fs-12 c-text-2 dir-ltr ta-right">'+(g?g.lat.toFixed(5)+', '+g.lng.toFixed(5):'الموقع غير محدد')+'</div></div></div>'+
+      '<div class="d-flex gap-6 mt-8"><input class="m-0 finp" id="ag-'+esc(b.id)+'" dir="ltr" placeholder="lat, lng" value="'+(g?g.lat+', '+g.lng:'')+'"/>'+
+      '<button data-id="'+esc(b.id)+'" onclick="attHere(this.getAttribute(\'data-id\'))" class="flex-none p-0-10 bg-surface-2 bd-none r-9 fs-12 cur-pointer">موقعي الحالي</button>'+
+      '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="attSaveGeo(this)" class="flex-none p-0-12 bg-brand-soft c-brand bd-none r-9 fs-12 fw-700 cur-pointer">حفظ</button></div></div>';
   });
   el.innerHTML=h;
 }
@@ -231,19 +231,19 @@ async function attMeInit(){
     s._today=r[0];s._yday=r[1];
     var open=attOpenLog(),lg=s._today;
     var h='<div class="att-me card"><div class="att-me-clock" id="att-clock">'+opsHHMM(now.min)+'</div>'+
-      '<div style="color:#636366;font-size:13px;">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' · '+now.date+'</div>'+
-      '<div style="font-size:13px;margin-top:6px;">'+esc(s.branchName||'')+' · '+L('الدوام','Shift')+' <span style="direction:ltr;">'+esc(s.start||'')+'–'+esc(s.end||'')+'</span></div></div>';
+      '<div class="c-text-2 fs-13">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' · '+now.date+'</div>'+
+      '<div class="fs-13 mt-6">'+esc(s.branchName||'')+' · '+L('الدوام','Shift')+' <span class="dir-ltr">'+esc(s.start||'')+'–'+esc(s.end||'')+'</span></div></div>';
     if(lg&&lg.in&&lg.out){
       h+='<div class="att-done">✓ '+L('سجّلت حضورك وانصرافك اليوم','You checked in and out today')+'<div><span dir="ltr">'+lg.in.hm+' – '+lg.out.hm+'</span></div></div>';
     }else{
       var isOut=!!open;
       h+='<button class="att-big '+(isOut?'out':'')+'" onclick="attPunch()">'+(window.rsIcon?rsIcon(isOut?'logout':'check',30):'')+'<span>'+(isOut?L('تسجيل انصراف','Check out'):L('تسجيل حضور','Check in'))+'</span></button>';
-      if(isOut)h+='<div style="text-align:center;font-size:13px;color:#16A34A;margin-top:10px;">'+L('حضورك مسجّل الساعة ','Checked in at ')+'<span dir="ltr">'+open.in.hm+'</span></div>';
+      if(isOut)h+='<div class="ta-center fs-13 c-ok mt-10">'+L('حضورك مسجّل الساعة ','Checked in at ')+'<span dir="ltr">'+open.in.hm+'</span></div>';
     }
-    h+='<button class="att-leave-btn" onclick="attLeaveForm()">🌴 '+L('طلب إجازة','Request leave')+'</button><div id="att-me-leaves"></div>';
-    h+='<div class="att-steps"><div>👆 '+L('بصمة جوالك','Your phone fingerprint')+'</div><div>📍 '+L('داخل الفرع','Inside the branch')+'</div><div>🤳 '+L('صورة مباشرة','Live selfie')+'</div></div>';
+    h+='<button class="att-leave-btn" onclick="attLeaveForm()">'+ic('leaves')+L('طلب إجازة','Request leave')+'</button><div id="att-me-leaves"></div>';
+    h+='<div class="att-steps"><div>👆 '+L('بصمة جوالك','Your phone fingerprint')+'</div><div>'+ic('pin')+L('داخل الفرع','Inside the branch')+'</div><div>'+ic('camera')+L('صورة مباشرة','Live selfie')+'</div></div>';
     body.innerHTML=h;attMeLeaves();
-  }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، حاول مرة ثانية','Could not load, try again')+'</div><button onclick="attMeInit()" style="width:100%;padding:10px;">↻</button>';}
+  }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، حاول مرة ثانية','Could not load, try again')+'</div><button onclick="attMeInit()" class="w-100p p-10">↻</button>';}
 }
 // السجل المفتوح (حضور بدون انصراف): اليوم، أو أمس لو الدوام يعدّي نص الليل
 function attOpenLog(){
@@ -317,10 +317,10 @@ function attRenderLeaves(){
   var el=document.getElementById('att-tab'),L2=_att.leaves||[];
   var pend=L2.filter(function(x){return x.status==='pending';}),done=L2.filter(function(x){return x.status!=='pending';}).slice(0,30);
   var row=function(x){var st=x.status==='approved'?['موافق عليها','#16A34A','#ECFDF5']:x.status==='rejected'?['مرفوضة','#DC2626','#FEF2F2']:['تنتظر','#D97706','#FFF7ED'];
-    return '<div class="card rs-in" style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b style="font-size:14px;">'+esc(x.name)+'</b><span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+st[1]+';background:'+st[2]+';">'+st[0]+'</span></div>'+
-      '<div style="font-size:12px;color:#636366;margin-top:4px;">'+attLeaveType(x.type)+' · '+x.days+' يوم · <span style="direction:ltr;">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
-      (x.note?'<div style="font-size:12px;margin-top:4px;">'+esc(x.note)+'</div>':'')+
-      (x.status==='pending'?'<div style="display:flex;gap:8px;margin-top:10px;"><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'approved\')" style="flex:1;padding:9px;background:#16A34A;color:#fff;border:none;border-radius:9px;font-weight:700;cursor:pointer;">موافقة</button><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'rejected\')" style="flex:1;padding:9px;background:#FEF2F2;color:#DC2626;border:none;border-radius:9px;font-weight:700;cursor:pointer;">رفض</button></div>':'')+'</div>';};
+    return '<div class="mb-8 card rs-in"><div class="d-flex jc-space-between gap-8 ai-center"><b class="fs-14">'+esc(x.name)+'</b><span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+st[1]+';background:'+st[2]+';">'+st[0]+'</span></div>'+
+      '<div class="fs-12 c-text-2 mt-4">'+attLeaveType(x.type)+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
+      (x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+
+      (x.status==='pending'?'<div class="d-flex gap-8 mt-10"><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'approved\')" class="flex-1 p-9 bg-16a34a c-fff bd-none r-9 fw-700 cur-pointer">موافقة</button><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'rejected\')" class="flex-1 p-9 bg-bad-soft c-bad bd-none r-9 fw-700 cur-pointer">رفض</button></div>':'')+'</div>';};
   el.innerHTML=(pend.length?'<div class="sechd">تنتظر قرارك ('+pend.length+')</div>'+pend.map(row).join(''):'<div class="empty-st">ما فيه طلبات إجازة تنتظر</div>')+(done.length?'<div class="sechd">السابقة</div>'+done.map(row).join(''):'');
 }
 async function attDecide(id,status){
@@ -354,14 +354,14 @@ async function attMeLeaves(){
       var st=x.status==='approved'?L('موافق عليها','Approved'):x.status==='rejected'?L('مرفوضة','Rejected'):L('تنتظر الموافقة','Pending');
       var c=x.status==='approved'?'#16A34A':x.status==='rejected'?'#DC2626':'#D97706';
       var t=ATT_LEAVE_TYPES.find(function(y){return y[0]===x.type;})||['',x.type,x.type];
-      return '<div class="ops-row" style="cursor:default;"><span style="flex:1;">'+L(t[1],t[2])+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div style="font-size:12px;color:#8E8E93;">'+L('ما فيه طلبات','No requests')+'</div>');
+      return '<div class="cur-default ops-row"><span class="flex-1">'+L(t[1],t[2])+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
   }catch(e){box.innerHTML='';}
 }
 function attLeaveForm(){
   var t=opsNow().date;
   showM('<div class="shtitle">'+L('طلب إجازة','Leave request')+'</div>'+
     '<label class="flbl">'+L('النوع','Type')+'</label><select class="finp" id="lv-type">'+ATT_LEAVE_TYPES.map(function(x){return '<option value="'+x[0]+'">'+L(x[1],x[2])+'</option>';}).join('')+'</select>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div><label class="flbl">'+L('من','From')+'</label><input type="date" class="finp" id="lv-from" value="'+t+'"/></div><div><label class="flbl">'+L('إلى','To')+'</label><input type="date" class="finp" id="lv-to" value="'+t+'"/></div></div>'+
+    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">'+L('من','From')+'</label><input type="date" class="finp" id="lv-from" value="'+t+'"/></div><div><label class="flbl">'+L('إلى','To')+'</label><input type="date" class="finp" id="lv-to" value="'+t+'"/></div></div>'+
     '<label class="flbl">'+L('ملاحظة (اختياري)','Note (optional)')+'</label><textarea class="finp" id="lv-note" rows="2" maxlength="300"></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="attSendLeave()">'+L('إرسال','Send')+'</button></div>');
 }

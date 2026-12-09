@@ -3,14 +3,14 @@ function renderAdminDailyHome(body){
   var empOpts=emps.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var curEmpId=emps.length?emps[0].id:'';
   var h='<label class="flbl">المشرف</label>'+
-    '<select class="finp" id="dr-emp-sel" onchange="refreshAdminDailyList()" style="margin-bottom:14px;">'+empOpts+'</select>';
+    '<select class="mb-14 finp" id="dr-emp-sel" onchange="refreshAdminDailyList()">'+empOpts+'</select>';
   var savedReports=Object.values(dailyReports).filter(function(d){
     return d.empId===curEmpId&&d.isReport&&d.savedAt;
   }).sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
   var today=bizDate();
-  h+='<button onclick="openNewAdminReport()" style="width:100%;padding:13px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:16px;">+ إنشاء تقرير جديد</button>';
+  h+='<button onclick="openNewAdminReport()" class="w-100p p-13 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer mb-16">+ إنشاء تقرير جديد</button>';
   if(!savedReports.length){
-    h+='<div class="empty-st"><div style="font-size:40px;">📋</div><div style="font-size:13px;margin-top:10px;">لا توجد تقارير محفوظة</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('list')+'</div><div class="fs-13 mt-10">لا توجد تقارير محفوظة</div></div>';
   } else {
     h+='<div class="sechd">التقارير المحفوظة ('+savedReports.length+')</div>';
     savedReports.forEach(function(r){
@@ -18,12 +18,12 @@ function renderAdminDailyHome(body){
       var isToday=r.date===today;
       var isLate=!isReportOnTime(r.date,reportUploadTime(r));
       h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(isToday?'#003B72':isLate?'#DC2626':'#E5E5EA')+';padding:13px;margin-bottom:10px;">'+
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'+
-        '<div style="font-size:13px;font-weight:700;">'+dateLabel+'</div>'+
+        '<div class="d-flex ai-center jc-space-between mb-8">'+
+        '<div class="fs-13 fw-700">'+dateLabel+'</div>'+
         rptStatusBadge(r)+'</div>'+
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'+
-        '<button onclick="openExistingAdminReport(\''+r.empId+'\',\''+r.date+'\')" style="padding:9px;background:#F3F7FC;color:#003B72;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">عرض / تعديل</button>'+
-        '<button onclick="exportAdminReportByDate(\''+r.empId+'\',\''+r.date+'\')" style="padding:9px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🖨️ PDF</button>'+
+        '<div class="d-grid cols-1fr-1fr gap-8">'+
+        '<button onclick="openExistingAdminReport(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-brand-tint c-brand bd-none r-8 fs-12 fw-600 cur-pointer">عرض / تعديل</button>'+
+        '<button onclick="exportAdminReportByDate(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-surface-2 c-text bd-none r-8 fs-12 fw-600 cur-pointer">'+ic('printer')+'PDF</button>'+
         '</div></div>';
     });
   }
@@ -38,21 +38,21 @@ function refreshAdminDailyList(){
   var savedReports=Object.values(dailyReports).filter(function(d){return d.empId===empId&&d.isReport&&d.savedAt;}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
   var today=bizDate();
   var reportsHtml='<div class="sechd">التقارير المحفوظة ('+savedReports.length+')</div>';
-  if(!savedReports.length)reportsHtml='<div class="empty-st" style="padding:20px;"><div style="font-size:13px;color:#8E8E93;">لا توجد تقارير محفوظة</div></div>';
+  if(!savedReports.length)reportsHtml='<div class="p-20 empty-st"><div class="fs-13 c-text-3">لا توجد تقارير محفوظة</div></div>';
   else savedReports.forEach(function(r){
     var dateLabel=_ymd(r.date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
     var upT=reportUploadTime(r);
     var onT=isReportOnTime(r.date,upT);
     var savedTime=upT?new Date(upT).toLocaleString('ar',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
     var borderColor=r.date===today?'#003B72':onT?'#E5E5EA':'#DC2626';
-    var statusBadge=onT?'<span style="color:#16A34A;font-size:12px;">✅ في الوقت</span>':'<span style="color:#DC2626;font-size:11px;font-weight:600;">⚠️ متأخر</span>';
+    var statusBadge=onT?'<span class="c-ok fs-12">'+ic('check')+'في الوقت</span>':'<span class="c-bad fs-11 fw-600">'+ic('alert')+'متأخر</span>';
     reportsHtml+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+borderColor+';padding:13px;margin-bottom:10px;">'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">'+
-      '<div style="font-size:13px;font-weight:700;">'+dateLabel+'</div>'+statusBadge+'</div>'+
+      '<div class="d-flex ai-center jc-space-between mb-4">'+
+      '<div class="fs-13 fw-700">'+dateLabel+'</div>'+statusBadge+'</div>'+
       (savedTime?'<div style="font-size:10px;color:'+(onT?'#8E8E93':'#DC2626')+';margin-bottom:6px;">رُفع: '+savedTime+(onT?'':' — آخر موعد: '+reportDeadline(r.date).toLocaleString('ar',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})+' (لا يُحتسب)')+'</div>':'')+
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'+
-      '<button onclick="openExistingAdminReport(\''+r.empId+'\',\''+r.date+'\')" style="padding:9px;background:#F3F7FC;color:#003B72;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">عرض/تعديل</button>'+
-      '<button onclick="exportAdminReportByDate(\''+r.empId+'\',\''+r.date+'\')" style="padding:9px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🖨️ PDF</button>'+
+      '<div class="d-grid cols-1fr-1fr gap-8">'+
+      '<button onclick="openExistingAdminReport(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-brand-tint c-brand bd-none r-8 fs-12 fw-600 cur-pointer">عرض/تعديل</button>'+
+      '<button onclick="exportAdminReportByDate(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-surface-2 c-text bd-none r-8 fs-12 fw-600 cur-pointer">'+ic('printer')+'PDF</button>'+
       '</div></div>';
   });
   // Update only the reports section (after the button)
@@ -73,10 +73,10 @@ function openNewAdminReport(){
   var empOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===empId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var today=bizDate();
   body.innerHTML=
-    '<button onclick="initDailyPage()" style="background:none;border:none;color:#003B72;font-size:13px;cursor:pointer;margin-bottom:10px;">← رجوع</button>'+
+    '<button onclick="initDailyPage()" class="bg-none bd-none c-brand fs-13 cur-pointer mb-10">← رجوع</button>'+
     '<label class="flbl">المشرف</label><select class="finp" id="dr-emp">'+empOpts+'</select>'+
     '<label class="flbl">اليوم</label><input class="finp" type="date" id="dr-date" value="'+today+'"/>'+
-    '<button onclick="loadAndRenderDaily()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:14px;">عرض زيارات اليوم</button>'+
+    '<button onclick="loadAndRenderDaily()" class="w-100p p-11 bg-navy c-fff bd-none r-10 fs-14 fw-600 cur-pointer mb-14">عرض زيارات اليوم</button>'+
     '<div id="dr-content"></div>';
 }
 
@@ -84,7 +84,7 @@ function openExistingAdminReport(empId,date){
   var body=document.getElementById('daily-body');if(!body)return;
   var empOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===empId?' selected':'')+'>'+e.name+'</option>';}).join('');
   body.innerHTML=
-    '<button onclick="initDailyPage()" style="background:none;border:none;color:#003B72;font-size:13px;cursor:pointer;margin-bottom:10px;">← رجوع</button>'+
+    '<button onclick="initDailyPage()" class="bg-none bd-none c-brand fs-13 cur-pointer mb-10">← رجوع</button>'+
     '<label class="flbl">المشرف</label><select class="finp" id="dr-emp">'+empOpts+'</select>'+
     '<label class="flbl">اليوم</label><input class="finp" type="date" id="dr-date" value="'+date+'"/>'+
     '<div id="dr-content"><div class="load-st">جاري التحميل...</div></div>';
@@ -134,11 +134,11 @@ async function saveAdminReport(){
   var el2=document.getElementById('dr-content');
   if(el2){
     var badge=document.createElement('div');
-    badge.innerHTML='<div style="text-align:center;padding:14px;background:#ECFDF5;border-radius:11px;margin-top:10px;"><div style="font-size:28px;">✅</div><div style="font-size:14px;font-weight:700;color:#065F46;">تم الحفظ</div></div>'+
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px;">'+
-      '<button onclick="exportAdminReport()" style="padding:11px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">🖨️ PDF</button>'+
-      '<button onclick="sendReportWhatsApp()" style="padding:11px;background:#25D366;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">📱 واتساب</button></div>'+
-      '<button onclick="initDailyPage()" style="width:100%;margin-top:9px;padding:11px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;">← العودة للتقارير</button>';
+    badge.innerHTML='<div class="ta-center p-14 bg-ok-soft r-11 mt-10"><div class="fs-28">'+ic('check')+'</div><div class="fs-14 fw-700 c-ok">تم الحفظ</div></div>'+
+      '<div class="d-grid cols-1fr-1fr gap-9 mt-10">'+
+      '<button onclick="exportAdminReport()" class="p-11 bg-navy c-fff bd-none r-10 fs-13 fw-600 cur-pointer">'+ic('printer')+'PDF</button>'+
+      '<button onclick="sendReportWhatsApp()" class="p-11 bg-25d366 c-fff bd-none r-10 fs-13 fw-600 cur-pointer">'+ic('phone')+'واتساب</button></div>'+
+      '<button onclick="initDailyPage()" class="w-100p mt-9 p-11 bg-surface-2 c-text bd-none r-10 fs-13 fw-600 cur-pointer">← العودة للتقارير</button>';
     el2.appendChild(badge);
   }
 }
@@ -153,13 +153,13 @@ function exportAdminReport(){
     var b=obj.b,i=obj.i;var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var hasMorn=brV.some(function(v){return v.time==='morning';});var hasEve=brV.some(function(v){return v.time==='evening';});
     var notes=brV.filter(function(v){return v.note;}).map(function(v){return(v.time==='morning'?'☀':'🌙')+' '+v.note;}).join(' | ');
-    return '<tr><td style="padding:8px 10px;border-bottom:1px solid #F2F2F7;font-weight:700;">'+b.name+(b.region?' <small style="color:#8E8E93;">'+b.region+'</small>':'')+'</td><td style="padding:8px 10px;border-bottom:1px solid #F2F2F7;text-align:center;">'+(hasMorn?'☀ ':'')+(hasEve?'🌙 ':'')+brV.length+'</td><td style="padding:8px 10px;border-bottom:1px solid #F2F2F7;font-size:11px;color:#003B72;">'+notes+'</td></tr>';
+    return '<tr><td class="p-8-10 bdb-1-solid-border fw-700">'+b.name+(b.region?' <small class="c-text-3">'+b.region+'</small>':'')+'</td><td class="p-8-10 bdb-1-solid-border ta-center">'+(hasMorn?'☀ ':'')+(hasEve?'🌙 ':'')+brV.length+'</td><td class="p-8-10 bdb-1-solid-border fs-11 c-brand">'+notes+'</td></tr>';
   }).join('');
-  var platRows=PLATFORMS.map(function(pl){var sk='plt_'+pl.replace(/ /g,'_');return '<tr><td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;font-weight:600;color:#636366;width:28%;">'+pl+'</td><td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;">'+(report[sk]||'—')+'</td></tr>';}).join('');
+  var platRows=PLATFORMS.map(function(pl){var sk='plt_'+pl.replace(/ /g,'_');return '<tr><td class="p-7-10 bdb-1-solid-border fw-600 c-text-2 w-28p">'+pl+'</td><td class="p-7-10 bdb-1-solid-border">'+(report[sk]||'—')+'</td></tr>';}).join('');
   var html='<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Tahoma,Arial;direction:rtl;padding:24px;font-size:13px;color:#1C1C1E;}h1{color:#003B72;font-size:20px;margin-bottom:2px;}.sub{color:#8E8E93;font-size:12px;margin-bottom:4px;}.st{font-size:13px;font-weight:700;color:#003B72;margin:16px 0 7px;padding-bottom:4px;border-bottom:2px solid #E8EFF8;}table{width:100%;border-collapse:collapse;}th{background:#F9F9FB;padding:8px 10px;text-align:right;}@media print{@page{margin:1.5cm;}}</style></head><body>'+
-    '<h1>📋 التقرير اليومي</h1><div class="sub">'+emp.name+' · '+(emp.role||'مشرف')+'</div><div class="sub">'+dateLabel+'</div>'+
-    '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th style="text-align:center;">عدد</th><th>ملاحظات الزيارة</th></tr>'+branchRows+'</table>'+
-    (report.generalNote?'<div class="st">ملاحظات عامة</div><div style="background:#F9F9FB;border-radius:9px;padding:12px;line-height:1.8;">'+report.generalNote+'</div>':'')+
+    '<h1>'+ic('list')+'التقرير اليومي</h1><div class="sub">'+emp.name+' · '+(emp.role||'مشرف')+'</div><div class="sub">'+dateLabel+'</div>'+
+    '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th class="ta-center">عدد</th><th>ملاحظات الزيارة</th></tr>'+branchRows+'</table>'+
+    (report.generalNote?'<div class="st">ملاحظات عامة</div><div class="bg-surface r-9 p-12 lh-1_8">'+report.generalNote+'</div>':'')+
     '<div class="st">المنصات</div><table>'+platRows+'</table></body></html>';
   var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);
@@ -182,7 +182,7 @@ async function loadAndRenderDaily(){
   try{var dr=await fbGet('dailyReports');dailyReports={};dr.forEach(function(d){dailyReports[d.empId+'_'+d.date+'_'+(d.isReport?'rpt':(d.branchIdx!==undefined?d.branchIdx:'x'))]=d;});}catch(e){}
   var branches=(emp.branches||[]).filter(function(b){return b&&b.name;});
   var dayVisits=visitsList.filter(function(v){return v.empId===empId&&v.date===date;});
-  if(!dayVisits.length){el.innerHTML='<div class="empty-st"><div style="font-size:36px;">📋</div><div style="font-size:13px;margin-top:10px;">لا توجد زيارات في هذا اليوم</div></div>';return;}
+  if(!dayVisits.length){el.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('list')+'</div><div class="fs-13 mt-10">لا توجد زيارات في هذا اليوم</div></div>';return;}
   var visitedIdxs={};dayVisits.forEach(function(v){visitedIdxs[parseInt(v.branchIdx)]=true;});
   var visitedList=[];branches.forEach(function(b,i){if(visitedIdxs[i])visitedList.push({b:b,i:i});});
   var rptKey=empId+'_'+date+'_rpt';
@@ -193,29 +193,29 @@ async function loadAndRenderDaily(){
     var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var hasMorn=brV.some(function(v){return v.time==='morning';});
     var hasEve=brV.some(function(v){return v.time==='evening';});
-    h+='<div style="background:#fff;border-radius:12px;border:1.5px solid #003B72;padding:12px;margin-bottom:9px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;">';
-    h+='<div style="font-size:14px;font-weight:700;">'+b.name+'</div>';
+    h+='<div class="bg-surface r-12 bd-1_5-solid-brand p-12 mb-9">';
+    h+='<div class="d-flex ai-center jc-space-between">';
+    h+='<div class="fs-14 fw-700">'+b.name+'</div>';
     h+='<span>'+(hasMorn?'☀️ ':'')+(hasEve?'🌙 ':'')+brV.length+' زيارة</span></div>';
-    brV.forEach(function(v){if(v.note)h+='<div style="font-size:11px;color:#003B72;background:#F3F7FC;padding:4px 8px;border-radius:6px;margin-top:5px;">'+(v.time==='morning'?'☀️':'🌙')+' '+v.note+'</div>';});
+    brV.forEach(function(v){if(v.note)h+='<div class="fs-11 c-brand bg-brand-tint p-4-8 r-6 mt-5">'+(v.time==='morning'?'☀️':'🌙')+' '+v.note+'</div>';});
     h+='</div>';
   });
-  h+='<div class="sechd">ملاحظات التقرير <span style="color:#DC2626;font-size:10px;">* إجبارية</span></div>';
-  h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:14px;margin-bottom:13px;">';
-  h+='<label class="flbl">ملاحظات عامة <span style="color:#DC2626;">*</span></label>';
-  h+='<textarea class="finp" id="rpt-general" rows="3" style="resize:none;height:72px;margin-bottom:11px;" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
+  h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* إجبارية</span></div>';
+  h+='<div class="bg-surface r-12 bd-1-solid-border p-14 mb-13">';
+  h+='<label class="flbl">ملاحظات عامة <span class="c-bad">*</span></label>';
+  h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
   PLATFORMS.forEach(function(pl){
     var sk='plt_'+pl.replace(/ /g,'_');
-    h+='<label class="flbl">'+pl+' <span style="color:#DC2626;">*</span></label>';
-    h+='<input class="finp" id="rpt-'+sk+'" value="'+(existRpt[sk]||'')+'" placeholder="ملاحظة '+pl+'..." style="margin-bottom:9px;"/>';
+    h+='<label class="flbl">'+pl+' <span class="c-bad">*</span></label>';
+    h+='<input class="mb-9 finp" id="rpt-'+sk+'" value="'+(existRpt[sk]||'')+'" placeholder="ملاحظة '+pl+'..."/>';
   });
   h+='</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">';
-  h+='<button id="save-rpt-btn" onclick="saveAdminReport()" style="padding:13px;background:#34C759;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;">💾 حفظ</button>';
-  h+='<button onclick="exportAdminReport()" style="padding:13px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;">🖨️ PDF</button>';
+  h+='<div class="d-grid cols-1fr-1fr gap-10 mb-20">';
+  h+='<button id="save-rpt-btn" onclick="saveAdminReport()" class="p-13 bg-34c759 c-fff bd-none r-11 fs-14 fw-700 cur-pointer">'+ic('save')+'حفظ</button>';
+  h+='<button onclick="exportAdminReport()" class="p-13 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer">'+ic('printer')+'PDF</button>';
   h+='</div>';
   var saved=existRpt.savedAt?true:false;
-  if(saved){h+='<div style="text-align:center;padding:10px;background:#ECFDF5;border-radius:10px;margin-bottom:10px;cursor:pointer;" onclick="exportAdminReport()">✅ تم الحفظ · '+new Date(existRpt.savedAt).toLocaleDateString('ar')+'<br><small>اضغط لفتح PDF</small></div>';}
+  if(saved){h+='<div class="ta-center p-10 bg-ok-soft r-10 mb-10 cur-pointer" onclick="exportAdminReport()">'+ic('check')+'تم الحفظ · '+new Date(existRpt.savedAt).toLocaleDateString('ar')+'<br><small>اضغط لفتح PDF</small></div>';}
   window._rptEmpId=empId;window._rptDate=date;window._rptVisited=visitedList;
   el.innerHTML=h;
 }
@@ -235,28 +235,28 @@ async function loadSupDailyContent(){
   var visitedIdxs={};dayVisits.forEach(function(v){visitedIdxs[parseInt(v.branchIdx)]=true;});
   var visitedList=[];branches.forEach(function(b,i){if(visitedIdxs[i])visitedList.push({b:b,i:i});});
   var rptKey=emp.id+'_'+date+'_rpt';var existRpt=dailyReports[rptKey]||{};
-  var h=visitedList.length?'<div class="sechd">الفروع المزارة ('+visitedList.length+')</div>':'<div style="background:#FFFBEB;border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px;color:#92400E;text-align:center;">لا توجد زيارات هذا اليوم — يمكنك كتابة ملاحظاتك</div>';
+  var h=visitedList.length?'<div class="sechd">الفروع المزارة ('+visitedList.length+')</div>':'<div class="bg-warn-soft r-10 p-10 mb-10 fs-12 c-warn ta-center">لا توجد زيارات هذا اليوم — يمكنك كتابة ملاحظاتك</div>';
   visitedList.forEach(function(obj){
     var b=obj.b,i=obj.i;
     var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var hasMorn=brV.some(function(v){return v.time==='morning';});var hasEve=brV.some(function(v){return v.time==='evening';});
-    h+='<div style="background:#fff;border-radius:12px;border:1.5px solid #003B72;padding:12px;margin-bottom:9px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;"><div style="font-size:14px;font-weight:700;">'+b.name+'</div><span>'+(hasMorn?'☀️ ':'')+(hasEve?'🌙 ':'')+brV.length+' زيارة</span></div>';
-    brV.forEach(function(v){if(v.note)h+='<div style="font-size:11px;color:#003B72;background:#F3F7FC;padding:4px 8px;border-radius:6px;margin-top:5px;">'+(v.time==='morning'?'☀️':'🌙')+' '+v.note+'</div>';});
+    h+='<div class="bg-surface r-12 bd-1_5-solid-brand p-12 mb-9">';
+    h+='<div class="d-flex ai-center jc-space-between"><div class="fs-14 fw-700">'+b.name+'</div><span>'+(hasMorn?'☀️ ':'')+(hasEve?'🌙 ':'')+brV.length+' زيارة</span></div>';
+    brV.forEach(function(v){if(v.note)h+='<div class="fs-11 c-brand bg-brand-tint p-4-8 r-6 mt-5">'+(v.time==='morning'?'☀️':'🌙')+' '+v.note+'</div>';});
     h+='</div>';
   });
-  h+='<div class="sechd">ملاحظات التقرير <span style="color:#DC2626;font-size:10px;">* إجبارية</span></div>';
-  h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:14px;margin-bottom:13px;">';
-  h+='<label class="flbl">ملاحظات عامة <span style="color:#DC2626;">*</span></label>';
-  h+='<textarea class="finp" id="rpt-general" rows="3" style="resize:none;height:72px;margin-bottom:11px;" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
+  h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* إجبارية</span></div>';
+  h+='<div class="bg-surface r-12 bd-1-solid-border p-14 mb-13">';
+  h+='<label class="flbl">ملاحظات عامة <span class="c-bad">*</span></label>';
+  h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
   PLATFORMS.forEach(function(pl){var sk='plt_'+pl.replace(/ /g,'_');
-    h+='<label class="flbl">'+pl+' <span style="color:#DC2626;">*</span></label>';
-    h+='<input class="finp" id="rpt-'+sk+'" value="'+(existRpt[sk]||'')+'" placeholder="ملاحظة '+pl+'..." style="margin-bottom:9px;"/>';
+    h+='<label class="flbl">'+pl+' <span class="c-bad">*</span></label>';
+    h+='<input class="mb-9 finp" id="rpt-'+sk+'" value="'+(existRpt[sk]||'')+'" placeholder="ملاحظة '+pl+'..."/>';
   });
   h+='</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
-  h+='<button id="save-rpt-btn" onclick="saveSupReport()" style="padding:13px;background:#34C759;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;">💾 حفظ</button>';
-  h+='<button onclick="exportSupReport()" style="padding:13px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;">🖨️ PDF</button>';
+  h+='<div class="d-grid cols-1fr-1fr gap-10 mb-14">';
+  h+='<button id="save-rpt-btn" onclick="saveSupReport()" class="p-13 bg-34c759 c-fff bd-none r-11 fs-14 fw-700 cur-pointer">'+ic('save')+'حفظ</button>';
+  h+='<button onclick="exportSupReport()" class="p-13 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer">'+ic('printer')+'PDF</button>';
   h+='</div>';
   window._rptEmpId=emp.id;window._rptDate=date;window._rptVisited=visitedList;
   el.innerHTML=h;
@@ -287,11 +287,11 @@ async function saveSupReport(){
   if(btn){btn.disabled=false;btn.textContent='✓ تم';}
   var container=document.getElementById('sdr-content');
   if(container){var badge=document.createElement('div');
-    badge.innerHTML='<div style="text-align:center;padding:12px;background:#ECFDF5;border-radius:10px;margin-top:10px;"><div style="font-size:20px;">✅</div><div style="font-size:13px;font-weight:700;color:#065F46;">تم الحفظ</div></div>'+
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px;">'+
-      '<button onclick="exportSupReport()" style="padding:10px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">🖨️ PDF</button>'+
-      '<button onclick="sendReportWhatsApp()" style="padding:10px;background:#25D366;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">📱 واتساب</button></div>'+
-      '<button onclick="goSupDailyList()" style="width:100%;margin-top:9px;padding:10px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">← العودة</button>';
+    badge.innerHTML='<div class="ta-center p-12 bg-ok-soft r-10 mt-10"><div class="fs-20">'+ic('check')+'</div><div class="fs-13 fw-700 c-ok">تم الحفظ</div></div>'+
+      '<div class="d-grid cols-1fr-1fr gap-9 mt-9">'+
+      '<button onclick="exportSupReport()" class="p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('printer')+'PDF</button>'+
+      '<button onclick="sendReportWhatsApp()" class="p-10 bg-25d366 c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('phone')+'واتساب</button></div>'+
+      '<button onclick="goSupDailyList()" class="w-100p mt-9 p-10 bg-surface-2 c-text bd-none r-9 fs-13 fw-600 cur-pointer">← العودة</button>';
     container.appendChild(badge);}
 }
 
@@ -303,13 +303,13 @@ function exportSupReport(){
   var dateLabel=new Date(date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   var brRows=visited.map(function(obj){var b=obj.b,i=obj.i;var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var notes=brV.filter(function(v){return v.note;}).map(function(v){return(v.time==='morning'?'☀':'🌙')+' '+v.note;}).join(' | ');
-    return '<tr><td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;font-weight:700;">'+b.name+'</td><td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;text-align:center;">'+brV.length+'</td><td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;font-size:11px;color:#003B72;">'+notes+'</td></tr>';
+    return '<tr><td class="p-7-10 bdb-1-solid-border fw-700">'+b.name+'</td><td class="p-7-10 bdb-1-solid-border ta-center">'+brV.length+'</td><td class="p-7-10 bdb-1-solid-border fs-11 c-brand">'+notes+'</td></tr>';
   }).join('');
-  var plRows=PLATFORMS.map(function(pl){var sk='plt_'+pl.replace(/ /g,'_');return'<tr><td style="padding:6px 10px;border-bottom:1px solid #F2F2F7;font-weight:600;color:#636366;width:28%;">'+pl+'</td><td style="padding:6px 10px;border-bottom:1px solid #F2F2F7;">'+(report[sk]||'—')+'</td></tr>';}).join('');
+  var plRows=PLATFORMS.map(function(pl){var sk='plt_'+pl.replace(/ /g,'_');return'<tr><td class="p-6-10 bdb-1-solid-border fw-600 c-text-2 w-28p">'+pl+'</td><td class="p-6-10 bdb-1-solid-border">'+(report[sk]||'—')+'</td></tr>';}).join('');
   var html='<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Tahoma;direction:rtl;padding:24px;font-size:13px;}h1{color:#003B72;font-size:20px;margin-bottom:2px;}.sub{color:#8E8E93;font-size:12px;margin-bottom:4px;}.st{font-size:13px;font-weight:700;color:#003B72;margin:14px 0 7px;padding-bottom:4px;border-bottom:2px solid #E8EFF8;}table{width:100%;border-collapse:collapse;}th{background:#F9F9FB;padding:7px 10px;text-align:right;}@media print{@page{margin:1.5cm;}}</style></head><body>'+
-    '<h1>📋 التقرير اليومي</h1><div class="sub">'+emp.name+' · '+(emp.role||'مشرف')+'</div><div class="sub">'+dateLabel+'</div>'+
-    '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th style="text-align:center;">عدد</th><th>ملاحظات</th></tr>'+brRows+'</table>'+
-    (report.generalNote?'<div class="st">ملاحظات عامة</div><div style="background:#F9F9FB;border-radius:8px;padding:11px;line-height:1.8;">'+report.generalNote+'</div>':'')+
+    '<h1>'+ic('list')+'التقرير اليومي</h1><div class="sub">'+emp.name+' · '+(emp.role||'مشرف')+'</div><div class="sub">'+dateLabel+'</div>'+
+    '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th class="ta-center">عدد</th><th>ملاحظات</th></tr>'+brRows+'</table>'+
+    (report.generalNote?'<div class="st">ملاحظات عامة</div><div class="bg-surface r-8 p-11 lh-1_8">'+report.generalNote+'</div>':'')+
     '<div class="st">المنصات</div><table>'+plRows+'</table></body></html>';
   var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);
@@ -350,16 +350,16 @@ function printMonthlyReview(empId,monthStr){
   var visitEval=evalVisits(emp,year,month);var avg=visitEval.avg;
   var c=avg>=90?'#16A34A':avg>=70?'#D97706':avg>=50?'#F97316':'#DC2626';
   var weekRows=visitEval.weeks.map(function(wk){var wc=wk.pct>=90?'#16A34A':wk.pct>=70?'#D97706':wk.pct>=50?'#F97316':'#DC2626';
-    return'<tr><td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;">'+wk.start+' ← '+wk.end+(wk.fullWeek?'':' ('+wk.workDays+' أيام)')+'</td>'+
-      '<td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;text-align:center;">'+wk.actual+'/'+wk.target+'</td>'+
+    return'<tr><td class="p-7-10 bdb-1-solid-border">'+wk.start+' ← '+wk.end+(wk.fullWeek?'':' ('+wk.workDays+' أيام)')+'</td>'+
+      '<td class="p-7-10 bdb-1-solid-border ta-center">'+wk.actual+'/'+wk.target+'</td>'+
       '<td style="padding:7px 10px;border-bottom:1px solid #F2F2F7;text-align:center;font-weight:700;color:'+wc+';">'+wk.pct+'%</td></tr>';
   }).join('');
   var html='<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Tahoma;direction:rtl;padding:28px;font-size:13px;}h1{color:#003B72;font-size:20px;}.sub{color:#8E8E93;font-size:12px;margin-bottom:18px;}.score{font-size:48px;font-weight:900;color:'+c+';}table{width:100%;border-collapse:collapse;}th{background:#003B72;color:#fff;padding:8px 10px;text-align:right;}</style></head><body>'+
-    '<h1>📊 التقييم الشهري</h1><div class="sub">'+emp.name+' · '+monthLabel+'</div>'+
-    '<div style="background:#F9F9FB;border-radius:12px;padding:18px;margin-bottom:20px;display:flex;align-items:center;gap:20px;"><div class="score">'+avg+'%</div>'+
-    '<div><div style="font-size:15px;font-weight:600;">الزيارات الأسبوعية</div><div style="font-size:12px;color:#8E8E93;">'+(avg>=90?'ممتاز':avg>=70?'جيد جداً':avg>=50?'جيد':'يحتاج تحسين')+'</div></div></div>'+
-    '<table><thead><tr><th>الأسبوع</th><th style="text-align:center;">الزيارات</th><th style="text-align:center;">النسبة</th></tr></thead><tbody>'+weekRows+'</tbody>'+
-    '<tfoot><tr style="background:#F9F9FB;font-weight:700;"><td style="padding:8px 10px;">المتوسط</td><td></td><td style="padding:8px 10px;text-align:center;color:'+c+';">'+avg+'%</td></tr></tfoot></table></body></html>';
+    '<h1>'+ic('chart')+'التقييم الشهري</h1><div class="sub">'+emp.name+' · '+monthLabel+'</div>'+
+    '<div class="bg-surface r-12 p-18 mb-20 d-flex ai-center gap-20"><div class="score">'+avg+'%</div>'+
+    '<div><div class="fs-15 fw-600">الزيارات الأسبوعية</div><div class="fs-12 c-text-3">'+(avg>=90?'ممتاز':avg>=70?'جيد جداً':avg>=50?'جيد':'يحتاج تحسين')+'</div></div></div>'+
+    '<table><thead><tr><th>الأسبوع</th><th class="ta-center">الزيارات</th><th class="ta-center">النسبة</th></tr></thead><tbody>'+weekRows+'</tbody>'+
+    '<tfoot><tr class="bg-surface fw-700"><td class="p-8-10">المتوسط</td><td></td><td style="padding:8px 10px;text-align:center;color:'+c+';">'+avg+'%</td></tr></tfoot></table></body></html>';
   var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
@@ -376,8 +376,8 @@ function editSubFromSup(id){
     '<label class="flbl">الدور</label><input class="finp" id="sr" value="'+(s.role||'')+'"/>'+
     '<label class="flbl">الجوال</label><input class="finp" id="sph" type="tel" value="'+(s.phone||'')+'"/>'+
     '<div class="fgrid">'+
-    '<div><label class="flbl">انتهاء التثقيف</label><input class="finp" id="she" type="date" value="'+(s.healthEduExpiry||'')+'" style="margin-bottom:0;"/></div>'+
-    '<div><label class="flbl">انتهاء الشهادة</label><input class="finp" id="shc" type="date" value="'+(s.healthCertExpiry||'')+'" style="margin-bottom:0;"/></div>'+
+    '<div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s.healthEduExpiry||'')+'"/></div>'+
+    '<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s.healthCertExpiry||'')+'"/></div>'+
     '</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="saveSubFromSup(window._editSubId)">حفظ</button></div>');
@@ -549,16 +549,16 @@ function renderSupReview(body){
   var c=avg>=90?'#16A34A':avg>=70?'#D97706':avg>=50?'#F97316':'#DC2626';
   var dash=Math.round(175.9*avg/100);
   var h=sel;
-  h+='<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:16px;margin-bottom:14px;text-align:center;">'+
-    '<div style="position:relative;width:80px;height:80px;margin:0 auto 10px;">'+
-    '<svg width="80" height="80" style="transform:rotate(-90deg);">'+
+  h+='<div class="bg-surface r-13 bd-1-solid-border p-16 mb-14 ta-center">'+
+    '<div class="pos-relative w-80 h-80 m-0-auto-10">'+
+    '<svg width="80" height="80" class="tf-rotate-90deg">'+
     '<circle cx="40" cy="40" r="32" fill="none" stroke="#E5E5EA" stroke-width="8"/>'+
     '<circle cx="40" cy="40" r="32" fill="none" stroke="'+c+'" stroke-width="8" stroke-dasharray="'+Math.round(201.1*avg/100)+' 201.1" stroke-linecap="round"/>'+
     '</svg>'+
-    '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">'+
+    '<div class="pos-absolute top-50p left-50p tf-translate-50p-50p">'+
     '<div style="font-size:18px;font-weight:900;color:'+c+';">'+avg+'%</div></div></div>'+
-    '<div style="font-size:15px;font-weight:700;">تقييم الزيارات</div>'+
-    '<div style="font-size:12px;color:#8E8E93;">'+(avg>=90?'ممتاز 🌟':avg>=70?'جيد جداً ✓':avg>=50?'جيد':'يحتاج تحسين')+'</div></div>';
+    '<div class="fs-15 fw-700">تقييم الزيارات</div>'+
+    '<div class="fs-12 c-text-3">'+(avg>=90?'ممتاز 🌟':avg>=70?'جيد جداً ✓':avg>=50?'جيد':'يحتاج تحسين')+'</div></div>';
   // بناء قائمة الأقسام لـ accordion
   var supSections=[];
 
@@ -619,37 +619,37 @@ function renderSupReview(body){
   // رسم الأقسام — accordion
   supSections.forEach(function(sec,si){
     var aid='sup-acc-'+si;
-    h+='<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;margin-bottom:10px;overflow:hidden;">';
+    h+='<div class="bg-surface r-13 bd-1-solid-border mb-10 of-hidden">';
     // رأس
-    h+='<div class="sup-acc-hd" data-aid="'+aid+'" style="display:flex;align-items:center;padding:12px 14px;cursor:pointer;gap:8px;">';
-    h+='<span style="font-size:16px;">'+sec.icon+'</span>';
-    h+='<div style="flex:1;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">';
-    h+='<span style="font-size:13px;font-weight:600;">'+sec.label+'</span>';
+    h+='<div class="d-flex ai-center p-12-14 cur-pointer gap-8 sup-acc-hd" data-aid="'+aid+'">';
+    h+='<span class="fs-16">'+sec.icon+'</span>';
+    h+='<div class="flex-1">';
+    h+='<div class="d-flex ai-center jc-space-between mb-4">';
+    h+='<span class="fs-13 fw-600">'+sec.label+'</span>';
     h+='<span style="font-size:15px;font-weight:800;color:'+sec.color+';">'+sec.pct+'%</span></div>';
-    h+='<div style="height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;">';
+    h+='<div class="h-5 bg-border r-3 of-hidden">';
     h+='<div style="height:100%;width:'+Math.min(100,sec.pct)+'%;background:'+sec.color+';border-radius:3px;"></div></div>';
-    h+='<div style="font-size:10px;color:#8E8E93;margin-top:4px;">'+sec.detail+'</div>';
+    h+='<div class="fs-10 c-text-3 mt-4">'+sec.detail+'</div>';
     h+='</div>';
-    h+='<span id="arr-'+aid+'" style="font-size:12px;color:#8E8E93;transition:transform .2s;flex-shrink:0;">▼</span>';
+    h+='<span id="arr-'+aid+'" class="fs-12 c-text-3 tr-transform-_2s shrink-0">▼</span>';
     h+='</div>';
     // تفاصيل
-    h+='<div id="'+aid+'" style="display:none;border-top:1px solid #F2F2F7;padding:10px 14px;">';
+    h+='<div id="'+aid+'" class="bdt-1-solid-border p-10-14" style="display:none">';
     if(sec.rows&&sec.rows.length){
       sec.rows.forEach(function(r){
-        h+='<div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px dotted #F5F5F5;">';
-        h+='<span style="color:#1C1C1E;">'+r.name+(r.onLeave?' 🌴':'')+'</span>';
+        h+='<div class="d-flex jc-space-between fs-11 p-4-0 bdb-1-dotted-border">';
+        h+='<span class="c-text">'+r.name+(r.onLeave?' 🌴':'')+'</span>';
         if(r.onLeave){
-          h+='<span style="color:#8E8E93;">إجازة</span>';
+          h+='<span class="c-text-3">إجازة</span>';
         } else {
           h+='<span style="font-weight:700;color:'+(r.ok?'#16A34A':'#DC2626')+';">'+r.done+'/'+r.needed+'</span>';
         }
         h+='</div>';
       });
     } else if(sec.extra){
-      h+='<div style="font-size:11px;color:#636366;">'+sec.extra+'</div>';
+      h+='<div class="fs-11 c-text-2">'+sec.extra+'</div>';
     } else {
-      h+='<div style="font-size:11px;color:#636366;">'+sec.detail+'</div>';
+      h+='<div class="fs-11 c-text-2">'+sec.detail+'</div>';
     }
     h+='</div></div>';
   });
@@ -658,22 +658,22 @@ function renderSupReview(body){
   visitEval.weeks.forEach(function(wk,wi){
     var wc=wk.pct>=90?'#16A34A':wk.pct>=70?'#D97706':wk.pct>=50?'#F97316':'#DC2626';
     var wid='wk-detail-'+wi;
-    h+='<div style="background:#fff;border-radius:10px;border:1px solid #E5E5EA;margin-bottom:8px;overflow:hidden;">';
+    h+='<div class="bg-surface r-10 bd-1-solid-border mb-8 of-hidden">';
     // رأس الأسبوع — قابل للضغط
-    h+='<div class="wk-acc-hd" data-wid="'+wid+'" style="display:flex;align-items:center;padding:11px;cursor:pointer;gap:8px;">';
-    h+='<div style="flex:1;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">';
-    h+='<div style="font-size:11px;color:#8E8E93;">'+wk.start+' ← '+wk.end+(wk.fullWeek?'':' ('+wk.workDays+' أيام)')+'</div>';
+    h+='<div class="d-flex ai-center p-11 cur-pointer gap-8 wk-acc-hd" data-wid="'+wid+'">';
+    h+='<div class="flex-1">';
+    h+='<div class="d-flex ai-center jc-space-between mb-5">';
+    h+='<div class="fs-11 c-text-3">'+wk.start+' ← '+wk.end+(wk.fullWeek?'':' ('+wk.workDays+' أيام)')+'</div>';
     h+='<div style="font-size:13px;font-weight:700;color:'+wc+';">'+wk.pct+'%</div></div>';
-    h+='<div style="display:flex;align-items:center;gap:8px;">';
-    h+='<div style="flex:1;height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;">';
+    h+='<div class="d-flex ai-center gap-8">';
+    h+='<div class="flex-1 h-5 bg-border r-3 of-hidden">';
     h+='<div style="height:100%;width:'+wk.pct+'%;background:'+wc+';border-radius:3px;"></div></div>';
     h+='<div style="font-size:11px;color:'+wc+';font-weight:600;">'+wk.actual+'/'+wk.target+'</div></div>';
     h+='</div>';
-    h+='<span id="arr-'+wid+'" style="font-size:11px;color:#8E8E93;transition:transform .2s;">▼</span>';
+    h+='<span id="arr-'+wid+'" class="fs-11 c-text-3 tr-transform-_2s">▼</span>';
     h+='</div>';
     // تفاصيل الزيارات في الأسبوع
-    h+='<div id="'+wid+'" style="display:none;border-top:1px solid #F2F2F7;padding:8px 12px;">';
+    h+='<div id="'+wid+'" class="bdt-1-solid-border p-8-12" style="display:none">';
     var wkStart=new Date(wk.start.split('-').reverse().join('-')+'T00:00:00');
     var wkEnd=new Date(wk.end.split('-').reverse().join('-')+'T00:00:00');
     // تحويل التاريخ من dd-mm-yyyy إلى yyyy-mm-dd للمقارنة
@@ -687,13 +687,13 @@ function renderSupReview(body){
         var bname=v.branchName||v.branchId||'—';
         var bObj=(emp.branches||[]).find(function(b){return b.branchId===v.branchId;});
         if(bObj) bname=bObj.name;
-        h+='<div style="display:flex;justify-content:space-between;font-size:10px;padding:3px 0;border-bottom:1px dotted #F5F5F5;">';
+        h+='<div class="d-flex jc-space-between fs-10 p-3-0 bdb-1-dotted-border">';
         h+='<span>'+(v.time==='morning'?'☀️':'🌙')+' '+bname+'</span>';
-        h+='<span style="color:#8E8E93;">'+v.date+'</span>';
+        h+='<span class="c-text-3">'+v.date+'</span>';
         h+='</div>';
       });
     } else {
-      h+='<div style="font-size:11px;color:#8E8E93;">لا توجد زيارات هذا الأسبوع</div>';
+      h+='<div class="fs-11 c-text-3">لا توجد زيارات هذا الأسبوع</div>';
     }
     h+='</div></div>';
   });
@@ -735,8 +735,8 @@ function reportDeadline(reportDate){
 function rptStatusBadge(r){
   var up=reportUploadTime(r),ok=isReportOnTime(r.date,up);
   var t=up?new Date(up).toLocaleString('ar',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
-  return ok?'<span style="color:#16A34A;font-size:12px;">✅ في الوقت</span>'
-    :'<span style="color:#DC2626;font-size:11px;font-weight:700;">⚠️ متأخر'+(t?' · '+t:'')+'</span>';
+  return ok?'<span class="c-ok fs-12">'+ic('check')+'في الوقت</span>'
+    :'<span class="c-bad fs-11 fw-700">'+ic('alert')+'متأخر'+(t?' · '+t:'')+'</span>';
 }
 function reportUploadTime(rep){return rep?(rep._createTime||rep.firstSavedAt||rep.savedAt||''):'';}
 function isReportOnTime(reportDate, savedAt){
@@ -766,10 +766,10 @@ function dailyMissingHtml(de){
     var wd=(de.days||[]).filter(function(d){return d.wk===w.wkKey;});
     var missing=wd.filter(function(d){return !d.reported;}),late=wd.filter(function(d){return d.late;});
     var ok=w.done>=w.required;
-    h+='<div style="border-top:1px dotted #E5E5EA;padding:4px 0;font-size:10px;">';
-    h+='<div style="display:flex;justify-content:space-between;"><span style="color:#636366;">'+lbl(w.start)+' ← '+lbl(w.end)+(w.days<7?' ('+w.days+' أيام من الأسبوع)':'')+'</span><b style="color:'+(ok?'#16A34A':'#DC2626')+';">'+w.done+'/'+w.required+(ok?' ✓':'')+'</b></div>';
+    h+='<div class="bdt-1-dotted-border p-4-0 fs-10">';
+    h+='<div class="d-flex jc-space-between"><span class="c-text-2">'+lbl(w.start)+' ← '+lbl(w.end)+(w.days<7?' ('+w.days+' أيام من الأسبوع)':'')+'</span><b style="color:'+(ok?'#16A34A':'#DC2626')+';">'+w.done+'/'+w.required+(ok?' ✓':'')+'</b></div>';
     if(missing.length)h+='<div style="color:'+(ok?'#8E8E93':'#DC2626')+';">بدون تقرير: '+missing.map(function(d){return lbl(d.date);}).join('، ')+(ok?' (أوف)':'')+'</div>';
-    if(late.length)h+='<div style="color:#D97706;">⚠️ متأخر: '+late.map(function(d){return lbl(d.date)+(d.uploadedAt?' (رُفع '+new Date(d.uploadedAt).toLocaleString('ar',{weekday:'short',hour:'2-digit',minute:'2-digit'})+')':'');}).join('، ')+'</div>';
+    if(late.length)h+='<div class="c-warn">'+ic('alert')+'متأخر: '+late.map(function(d){return lbl(d.date)+(d.uploadedAt?' (رُفع '+new Date(d.uploadedAt).toLocaleString('ar',{weekday:'short',hour:'2-digit',minute:'2-digit'})+')':'');}).join('، ')+'</div>';
     h+='</div>';
   });
   return h;

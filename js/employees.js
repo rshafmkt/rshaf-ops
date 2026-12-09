@@ -35,7 +35,7 @@ function avs(){return['a0','a1','a2','a3','a4'];}
 // ── EMPS ──
 function renderEmps(){
   var el=document.getElementById('emp-list');if(!el)return;
-  if(!emps.length){el.innerHTML='<div class="empty-st"><div style="font-size:44px;">👥</div><div style="font-size:13px;margin-top:10px;">لا يوجد موظفون</div></div>';return;}
+  if(!emps.length){el.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('employees')+'</div><div class="fs-13 mt-10">لا يوجد موظفون</div></div>';return;}
   el.innerHTML=emps.map(function(e,i){
     var s=score(e);
     return '<div class="card" onclick="openDet(\''+e.id+'\')"><div class="crow">'+
@@ -54,37 +54,37 @@ function openDet(id){
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mh=mods.map(function(mid){
     var m=MODS.find(function(x){return x.id===mid;});if(!m)return'';
-    return '<div class="prow"><span style="font-size:15px;">'+m.i+'</span><span style="font-size:12px;flex:1;">'+m.n+'</span>'+
-      (m.pts?'<span style="font-size:13px;font-weight:700;color:#003B72;">'+(pts[mid]||0)+'</span><span style="font-size:11px;color:#8E8E93;"> نقطة</span>':'<span style="font-size:11px;color:#8E8E93;">بدون نقاط</span>')+
+    return '<div class="prow"><span class="fs-15">'+m.i+'</span><span class="fs-12 flex-1">'+m.n+'</span>'+
+      (m.pts?'<span class="fs-13 fw-700 c-brand">'+(pts[mid]||0)+'</span><span class="fs-11 c-text-3"> نقطة</span>':'<span class="fs-11 c-text-3">بدون نقاط</span>')+
       '</div>';
   }).join('');
   var ih='';
   if(e.phone||e.healthEduExpiry||e.healthCertExpiry){
     ih='<div class="sechd">البيانات</div><div class="infosec">';
-    if(e.phone)ih+='<div class="inforow"><span class="infoico">📱</span><div class="infotxt"><div class="infolvl">الجوال</div><div class="infoval">'+e.phone+'</div></div></div>';
-    if(e.healthCertExpiry)ih+='<div class="inforow"><span class="infoico">📋</span><div class="infotxt"><div class="infolvl">الشهادة الصحية</div><div class="infoval">'+e.healthCertExpiry+'</div></div>'+expBadge(e.healthCertExpiry)+'</div>';
-    if(e.healthEduExpiry)ih+='<div class="inforow"><span class="infoico">🏥</span><div class="infotxt"><div class="infolvl">التثقيف الصحي</div><div class="infoval">'+e.healthEduExpiry+'</div></div>'+expBadge(e.healthEduExpiry)+'</div>';
+    if(e.phone)ih+='<div class="inforow"><span class="infoico">'+ic('phone')+'</span><div class="infotxt"><div class="infolvl">الجوال</div><div class="infoval">'+e.phone+'</div></div></div>';
+    if(e.healthCertExpiry)ih+='<div class="inforow"><span class="infoico">'+ic('list')+'</span><div class="infotxt"><div class="infolvl">الشهادة الصحية</div><div class="infoval">'+e.healthCertExpiry+'</div></div>'+expBadge(e.healthCertExpiry)+'</div>';
+    if(e.healthEduExpiry)ih+='<div class="inforow"><span class="infoico">'+ic('stethoscope')+'</span><div class="infotxt"><div class="infolvl">التثقيف الصحي</div><div class="infoval">'+e.healthEduExpiry+'</div></div>'+expBadge(e.healthEduExpiry)+'</div>';
     ih+='</div>';
   }
   var sh=mySubs.length?mySubs.map(function(s){
     var onLeave=isOnLeave(s);
-    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span style="font-size:15px;">👤</span>'+
-      '<div class="sbname">'+s.name+(onLeave?' <span class="leavebadge">🌴</span>':'')+'<br><span style="font-size:10px;color:#8E8E93;">'+(s.role||'')+'</span></div>'+
+    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span class="fs-15">'+ic('user')+'</span>'+
+      '<div class="sbname">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'</span>':'')+'<br><span class="fs-10 c-text-3">'+(s.role||'')+'</span></div>'+
       '<div class="sbbtns">'+
-      '<button class="sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')" style="color:#92400E;background:#FEF3C7;">🌴</button>'+
-      '<button class="sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')" style="color:#003B72;background:#E8EFF8;">نقل</button>'+
+      '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves')+'</button>'+
+      '<button class="c-brand bg-brand-soft sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')">نقل</button>'+
       '</div></div>';
-  }).join(''):'<div style="color:#8E8E93;font-size:12px;">لا يوجد موظفون فرعيون</div>';
+  }).join(''):'<div class="c-text-3 fs-12">لا يوجد موظفون فرعيون</div>';
   document.getElementById('emp-det').innerHTML=
-    '<div class="card" style="text-align:center;padding:18px;">'+
-    '<div class="av '+avs()[idx%5]+'" style="margin:0 auto 10px;width:54px;height:54px;font-size:19px;">'+(e.name||'؟')[0]+'</div>'+
-    '<div style="font-size:17px;font-weight:700;">'+e.name+'</div>'+
-    '<div style="font-size:12px;color:#8E8E93;">'+(e.role||'موظف')+'</div>'+
-    (e.authUid?'<div style="font-size:10px;background:#ECFDF5;color:#065F46;border-radius:5px;padding:2px 10px;display:inline-block;margin-top:7px;">🔐 الدخول مفعّل</div>':'<div style="font-size:10px;background:#FEF3C7;color:#92400E;border-radius:5px;padding:2px 10px;display:inline-block;margin-top:7px;">بدون كلمة سر</div>')+
-    '<div style="margin-top:12px;font-size:26px;font-weight:800;" class="'+scls(s)+'">'+s+' نقطة</div>'+
-    (onLeaveCnt?'<div style="font-size:11px;color:#92400E;margin-top:5px;">🌴 '+onLeaveCnt+' بإجازة</div>':'')+
+    '<div class="ta-center p-18 card">'+
+    '<div class="m-0-auto-10 w-54 h-54 fs-19 av '+avs()[idx%5]+'">'+(e.name||'؟')[0]+'</div>'+
+    '<div class="fs-17 fw-700">'+e.name+'</div>'+
+    '<div class="fs-12 c-text-3">'+(e.role||'موظف')+'</div>'+
+    (e.authUid?'<div class="fs-10 bg-ok-soft c-ok r-5 p-2-10 d-inline-block mt-7">'+ic('lock')+'الدخول مفعّل</div>':'<div class="fs-10 bg-warn-soft c-warn r-5 p-2-10 d-inline-block mt-7">بدون كلمة سر</div>')+
+    '<div class="mt-12 fs-26 fw-800 '+scls(s)+'">'+s+' نقطة</div>'+
+    (onLeaveCnt?'<div class="fs-11 c-warn mt-5">'+ic('leaves')+onLeaveCnt+' بإجازة</div>':'')+
     '</div>'+
-    '<div class="sechd">الأقسام</div>'+(mh||'<div style="color:#8E8E93;font-size:12px;">لا توجد أقسام</div>')+
+    '<div class="sechd">الأقسام</div>'+(mh||'<div class="c-text-3 fs-12">لا توجد أقسام</div>')+
     ih+
     '<div class="sechd">الموظفون الفرعيون</div>'+sh+
     '<button class="dbtn" onclick="delEmp(\''+e.id+'\',\''+e.name+'\')">حذف '+e.name+'</button>';
@@ -96,7 +96,7 @@ async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=em
 
 // ── ADD/EDIT EMP ──
 function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
-function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div style="color:#8E8E93;font-size:11px;padding:6px 0;">فعّل أقساماً لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span style="font-size:14px;">'+m.i+'</span><span style="font-size:11px;flex:1;">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span style="font-size:10px;color:#8E8E93;"> نقطة</span></div>';}).join('');}
+function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">فعّل أقساماً لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
 function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=!selM[id];if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);}
 function gpFn(){document.getElementById('m-pin').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join('');}
 function empForm(e){
@@ -108,13 +108,13 @@ function empForm(e){
   h+='<label class="flbl">الاسم</label><input class="finp" id="m-name" value="'+(e?e.name||'':'')+'" placeholder="مثال: خالد العتيبي"/>';
   h+='<label class="flbl">الدور</label><input class="finp" id="m-role" value="'+(e?e.role||'':'')+'" placeholder="مثال: مشرف فرع"/>';
   h+='<label class="flbl">الجوال</label><input class="finp" id="m-phone" type="tel" value="'+(e?e.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
-  h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'" style="margin-bottom:0;"/></div>';
-  h+='<div><label class="flbl">انتهاء الشهادة</label><input class="finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'" style="margin-bottom:0;"/></div></div>';
-  h+='<label class="flbl" style="margin-top:11px;">كلمة السر</label>';
-  h+='<input class="finp" id="m-pin" type="text" maxlength="10" inputmode="numeric" value="" placeholder="'+(e&&e.authUid?'اتركها فاضية لإبقاء كلمة السر الحالية':'0000000000')+'" autocomplete="off" style="font-family:monospace;letter-spacing:3px;font-size:15px;text-align:center;"/>';
-  h+='<button onclick="gpFn()" style="display:block;margin-bottom:11px;padding:5px 12px;background:#F2F2F7;border:none;border-radius:7px;font-size:11px;color:#003B72;cursor:pointer;">🔀 توليد عشوائي</button>';
-  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">🔍 مدير الجودة تظهر له دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. اختر أدناه أي أقسام إضافية تظهر له. نقاطه من التقييم الشهري ← «⚙️ نقاط الأقسام».</div>';
-  h+='<label style="display:flex;align-items:center;gap:8px;padding:9px 11px;background:#FFFBEB;border-radius:9px;margin-bottom:11px;font-size:12px;font-weight:600;color:#92400E;cursor:pointer;"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' style="width:17px;height:17px;"/> 🌴 مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
+  h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
+  h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
+  h+='<label class="mt-11 flbl">كلمة السر</label>';
+  h+='<input class="ff-monospace ls-3 fs-15 ta-center finp" id="m-pin" type="text" maxlength="10" inputmode="numeric" value="" placeholder="'+(e&&e.authUid?'اتركها فاضية لإبقاء كلمة السر الحالية':'0000000000')+'" autocomplete="off"/>';
+  h+='<button onclick="gpFn()" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-11 c-brand cur-pointer">'+ic('shuffle')+'توليد عشوائي</button>';
+  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'مدير الجودة تظهر له دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. اختر أدناه أي أقسام إضافية تظهر له. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
+  h+='<label class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<div id="m-supmods">';
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
   h+='<div class="sechd">النقاط</div><div id="pt-grid">'+buildPT(pts)+'</div>';
@@ -186,21 +186,21 @@ async function _linkRole(uid,empId,oldUid,mods){
 function renderSubs(){
   _refreshSettingsIfOpen();
   var el=document.getElementById('sub-list');if(!el)return;
-  if(!subs.length){el.innerHTML='<div class="empty-st"><div style="font-size:44px;">👤</div><div style="font-size:13px;margin-top:10px;">لا يوجد موظفون فرعيون</div></div>';return;}
+  if(!subs.length){el.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('user')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';return;}
   el.innerHTML=subs.map(function(s){
     var sup=emps.find(function(e){return e.id===s.supervisorId;});
     var onLeave=isOnLeave(s);
     return '<div class="card"><div class="crow">'+
-      '<div class="av a1" style="font-size:17px;">👤</div>'+
-      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">🌴</span>':'')+
+      '<div class="fs-17 av a1">'+ic('user')+'</div>'+
+      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'</span>':'')+
       (s.healthCertExpiry?' '+expBadge(s.healthCertExpiry):'')+
       '</div><div class="cs">'+(s.role||'موظف فرعي')+' · '+(sup?'مشرف: '+sup.name:'غير معيّن')+'</div></div>'+
       '<div class="sbbtns">'+
-      '<button class="sbbtn" onclick="editSub(\''+s.id+'\')" style="color:#065F46;background:#ECFDF5;">تعديل</button>'+
-      (onLeave?'<button class="sbbtn" onclick="cancelLeave(\''+s.id+'\')" style="color:#065F46;background:#ECFDF5;">إلغاء إجازة</button>':
-               '<button class="sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')" style="color:#92400E;background:#FEF3C7;">🌴</button>')+
-      '<button class="sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')" style="color:#003B72;background:#E8EFF8;">نقل</button>'+
-      '<button class="sbbtn" onclick="delSub(\''+s.id+'\')" style="color:#DC2626;background:#FEF2F2;">حذف</button>'+
+      '<button class="c-ok bg-ok-soft sbbtn" onclick="editSub(\''+s.id+'\')">تعديل</button>'+
+      (onLeave?'<button class="c-ok bg-ok-soft sbbtn" onclick="cancelLeave(\''+s.id+'\')">إلغاء إجازة</button>':
+               '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves')+'</button>')+
+      '<button class="c-brand bg-brand-soft sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')">نقل</button>'+
+      '<button class="c-bad bg-bad-soft sbbtn" onclick="delSub(\''+s.id+'\')">حذف</button>'+
       '</div></div></div>';
   }).join('');
 }
@@ -210,9 +210,9 @@ function subForm(s){
   h+='<label class="flbl">الاسم</label><input class="finp" id="sn" value="'+(s?s.name||'':'')+'" placeholder="مثال: محمد العمري"/>';
   h+='<label class="flbl">الدور</label><input class="finp" id="sr" value="'+(s?s.role||'':'')+'" placeholder="مثال: موظف كاشير"/>';
   h+='<label class="flbl">الجوال</label><input class="finp" id="sph" type="tel" value="'+(s?s.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
-  h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="finp" id="she" type="date" value="'+(s?s.healthEduExpiry||'':'')+'" style="margin-bottom:0;"/></div>';
-  h+='<div><label class="flbl">انتهاء الشهادة</label><input class="finp" id="shc" type="date" value="'+(s?s.healthCertExpiry||'':'')+'" style="margin-bottom:0;"/></div></div>';
-  h+='<label class="flbl" style="margin-top:11px;">تعيين للمشرف</label>';
+  h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s?s.healthEduExpiry||'':'')+'"/></div>';
+  h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s?s.healthCertExpiry||'':'')+'"/></div></div>';
+  h+='<label class="mt-11 flbl">تعيين للمشرف</label>';
   h+='<select class="finp" id="ss"><option value="">— اختر المشرف —</option>'+supOpts+'</select>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveSub(\''+(s?s.id:'')+'\')">'+( s?'حفظ':'إضافة')+'</button></div>';
   showM(h);
@@ -375,9 +375,9 @@ function periodSelectorHtml(curKey,changeFn,shiftFn,selId){
   }
   if(!found){var q=periodFromKey(curKey);opts+='<option value="'+q.key+'" selected>'+periodLabel(q)+'</option>';}
   var btn='padding:8px 12px;background:#F2F2F7;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;';
-  return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:12px;">'+
+  return '<div class="d-flex gap-6 ai-center mb-12">'+
     '<button onclick="'+shiftFn+'(-1)" style="'+btn+'" title="السابق">→</button>'+
-    '<select class="finp"'+(selId?' id="'+selId+'"':'')+' style="margin:0;flex:1;" onchange="'+changeFn+'(this.value)">'+opts+'</select>'+
+    '<select class="m-0 flex-1 finp"'+(selId?' id="'+selId+'"':'')+' onchange="'+changeFn+'(this.value)">'+opts+'</select>'+
     '<button onclick="'+shiftFn+'(1)" style="'+btn+'" title="التالي"'+(curKey===cur.key?' disabled':'')+'>←</button></div>';
 }
 function _shiftPeriodKey(curKey,dir){

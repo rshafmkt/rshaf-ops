@@ -76,11 +76,11 @@ function bonusCalculatorHtml(list,month,year){
   var td='padding:6px 5px;font-size:11px;white-space:nowrap;border-bottom:1px solid #F2F2F7;';
   var tot={};function add(e,k,v){if(!e||!v)return;(tot[e.id]=tot[e.id]||{name:e.name,primary:0,oversight:0})[k]+=v;}
   var sumEmp=0;
-  var h='<div style="background:#fff;border-radius:13px;border:1.5px solid #003B72;padding:13px;margin-top:14px;">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><div style="font-size:14px;font-weight:800;">🧮 حاسبة توزيع البونص</div>'+
-    '<button onclick="exportBonusCalcPDF('+month+','+year+')" style="padding:7px 12px;background:#DC2626;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">📄 PDF</button></div>';
-  h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:10px;line-height:1.7;">لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع: الموظفون '+BONUS_RATES.employees+' ريال (تُقسم بالتساوي)، المشرف '+BONUS_RATES.primary+' ريال، مدير التشغيل '+BONUS_RATES.oversight+' ريال. أدخل عدد موظفي كل فرع، وعدد ملاحظات كل مشرف خلال الشهر (كل ملاحظة تخصم '+BONUS_NOTE_DEDUCT+' ريال من نصيبه).</div>';
-  h+='<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;text-align:center;"><tr>'+
+  var h='<div class="bg-surface r-13 bd-1_5-solid-brand p-13 mt-14">';
+  h+='<div class="d-flex jc-space-between ai-center mb-4"><div class="fs-14 fw-800">'+ic('calculator')+'حاسبة توزيع البونص</div>'+
+    '<button onclick="exportBonusCalcPDF('+month+','+year+')" class="p-7-12 bg-dc2626 c-fff bd-none r-8 fs-12 fw-700 cur-pointer">'+ic('file')+'PDF</button></div>';
+  h+='<div class="fs-10 c-text-3 mb-10 lh-1_7">لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع: الموظفون '+BONUS_RATES.employees+' ريال (تُقسم بالتساوي)، المشرف '+BONUS_RATES.primary+' ريال، مدير التشغيل '+BONUS_RATES.oversight+' ريال. أدخل عدد موظفي كل فرع، وعدد ملاحظات كل مشرف خلال الشهر (كل ملاحظة تخصم '+BONUS_NOTE_DEDUCT+' ريال من نصيبه).</div>';
+  h+='<div class="ofx-auto"><table class="w-100p bc-collapse ta-center"><tr>'+
     ['الفرع','المبيعات','البونص','الموظفون','نصيب الموظفين','للموظف','المشرف','مدير التشغيل'].map(function(x){return '<th style="'+th+'">'+x+'</th>';}).join('')+'</tr>';
   var shown=0;
   list.forEach(function(item){
@@ -89,29 +89,29 @@ function bonusCalculatorHtml(list,month,year){
     if(!on)return; // الجدول للفروع المستحقة فقط
     shown++;
     add(item.emp,'primary',sh.primary);add(sh.ovEmp,'oversight',sh.oversight);sumEmp+=sh.empPool;
-    h+='<tr style="'+(on?'':'opacity:.5;')+'"><td style="'+td+'text-align:right;font-weight:700;">'+item.branch.name+'<div style="font-size:9px;color:#8E8E93;font-weight:500;">'+item.emp.name+(sh.ovEmp?' · مدير التشغيل: '+sh.ovEmp.name:'')+'</div></td>'+
+    h+='<tr style="'+(on?'':'opacity:.5;')+'"><td style="'+td+'text-align:right;font-weight:700;">'+item.branch.name+'<div class="fs-9 c-text-3 fw-500">'+item.emp.name+(sh.ovEmp?' · مدير التشغيل: '+sh.ovEmp.name:'')+'</div></td>'+
       '<td style="'+td+'">'+(sh.sales?_fmtNum(sh.sales):'—')+'</td>'+
-      '<td style="'+td+'color:'+(r.tier===1?'#16A34A':r.tier?'#D97706':'#DC2626')+';font-weight:700;">'+r.bonusPct+'%'+(r.tier===0.5?'<div style="font-size:9px;">× نصف المبلغ</div>':'')+'</td>'+
-      '<td style="'+td+'"><input type="number" min="0" value="'+(sh.empCount||'')+'" data-bid="'+item.bid+'" data-bname="'+item.branch.name+'" onchange="saveBonusEmpCount(this,'+month+','+year+')" style="width:48px;padding:4px;border:1px solid #C6D7EB;border-radius:6px;text-align:center;font-size:12px;"/></td>'+
+      '<td style="'+td+'color:'+(r.tier===1?'#16A34A':r.tier?'#D97706':'#DC2626')+';font-weight:700;">'+r.bonusPct+'%'+(r.tier===0.5?'<div class="fs-9">× نصف المبلغ</div>':'')+'</td>'+
+      '<td style="'+td+'"><input type="number" min="0" value="'+(sh.empCount||'')+'" data-bid="'+item.bid+'" data-bname="'+item.branch.name+'" onchange="saveBonusEmpCount(this,'+month+','+year+')" class="w-48 p-4 bd-1-solid-c6d7eb r-6 ta-center fs-12"/></td>'+
       '<td style="'+td+'font-weight:700;">'+(on?_sar(sh.empPool):'—')+'</td>'+
       '<td style="'+td+'color:#16A34A;font-weight:700;">'+(on&&sh.empCount?_sar(sh.perEmp):'—')+'</td>'+
       '<td style="'+td+'">'+(on?_sar(sh.primary):'—')+'</td>'+
       '<td style="'+td+'">'+(on&&sh.ovEmp?_sar(sh.oversight):'—')+'</td></tr>';
   });
   h+='</table></div>';
-  if(!shown)h+='<div style="font-size:12px;color:#8E8E93;text-align:center;padding:12px;">لا توجد فروع مستحقة للبونص هذا الشهر</div>';
-  h+='<div style="font-size:12px;font-weight:700;margin:12px 0 6px;">نصيب المشرفين</div>';
+  if(!shown)h+='<div class="fs-12 c-text-3 ta-center p-12">لا توجد فروع مستحقة للبونص هذا الشهر</div>';
+  h+='<div class="fs-12 fw-700 m-12-0-6">نصيب المشرفين</div>';
   var ids=Object.keys(tot);
-  if(!ids.length)h+='<div style="font-size:11px;color:#8E8E93;">لا يوجد استحقاق هذا الشهر</div>';
+  if(!ids.length)h+='<div class="fs-11 c-text-3">لا يوجد استحقاق هذا الشهر</div>';
   ids.forEach(function(id){var t=tot[id],nt=_supNet(id,t.primary+t.oversight,month,year);
-    h+='<div style="background:#F3F7FC;border-radius:9px;padding:9px 11px;margin-bottom:8px;font-size:12px;">'+
-      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;"><span style="font-size:11px;color:#636366;">ملاحظات '+t.name+' هذا الشهر</span>'+
-      '<input type="number" min="0" value="'+(_supNotesManual(id,month,year)||'')+'" placeholder="0" data-eid="'+id+'" data-ename="'+t.name+'" onchange="saveSupNotes(this,'+month+','+year+')" style="width:52px;padding:4px;border:1px solid #FCA5A5;border-radius:6px;text-align:center;font-size:12px;"/>'+
-      (_supNotesVisits(id,month,year)?'<span style="font-size:11px;color:#636366;">+ '+_supNotesVisits(id,month,year)+' من الزيارات</span>':'')+
-      (nt.deduction?'<span style="font-size:11px;color:#DC2626;font-weight:700;">−'+_sar(nt.deduction)+'</span>':'')+'</div>'+
-      '<div style="display:flex;justify-content:space-between;align-items:center;"><b>'+t.name+'</b><span style="font-size:10px;color:#636366;">فروعه '+_sar(t.primary)+(t.oversight?' + مدير التشغيل '+_sar(t.oversight):'')+(nt.deduction?' − ملاحظات '+_sar(nt.deduction):'')+'</span><b style="color:#16A34A;">'+_sar(nt.net)+'</b></div></div>';
+    h+='<div class="bg-brand-tint r-9 p-9-11 mb-8 fs-12">'+
+      '<div class="d-flex ai-center gap-8 mb-7"><span class="fs-11 c-text-2">ملاحظات '+t.name+' هذا الشهر</span>'+
+      '<input type="number" min="0" value="'+(_supNotesManual(id,month,year)||'')+'" placeholder="0" data-eid="'+id+'" data-ename="'+t.name+'" onchange="saveSupNotes(this,'+month+','+year+')" class="w-52 p-4 bd-1-solid-bad r-6 ta-center fs-12"/>'+
+      (_supNotesVisits(id,month,year)?'<span class="fs-11 c-text-2">+ '+_supNotesVisits(id,month,year)+' من الزيارات</span>':'')+
+      (nt.deduction?'<span class="fs-11 c-bad fw-700">−'+_sar(nt.deduction)+'</span>':'')+'</div>'+
+      '<div class="d-flex jc-space-between ai-center"><b>'+t.name+'</b><span class="fs-10 c-text-2">فروعه '+_sar(t.primary)+(t.oversight?' + مدير التشغيل '+_sar(t.oversight):'')+(nt.deduction?' − ملاحظات '+_sar(nt.deduction):'')+'</span><b class="c-ok">'+_sar(nt.net)+'</b></div></div>';
   });
-  h+='<div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 2px;"><span>إجمالي نصيب الموظفين</span><b>'+_sar(sumEmp)+'</b></div>';
+  h+='<div class="d-flex jc-space-between fs-12 p-6-2"><span>إجمالي نصيب الموظفين</span><b>'+_sar(sumEmp)+'</b></div>';
   return h+'</div>';
 }
 // ملاحظات المشرف في الشهر (تُحفظ في bonusData بمفتاح sup_<id>)
@@ -133,22 +133,22 @@ function exportBonusCalcPDF(month,year){
     var sh=calcBonusShares(item,month,year),r=sh.res;
     if(!(r.salesAchieved&&sh.sales>0))return;
     add(item.emp,'primary',sh.primary);add(sh.ovEmp,'oversight',sh.oversight);sumEmp+=sh.empPool;
-    rows+='<tr><td style="text-align:right;"><b>'+esc(item.branch.name)+'</b><br><small>'+esc(item.emp.name)+(sh.ovEmp?' · مدير التشغيل: '+esc(sh.ovEmp.name):'')+'</small></td>'+
+    rows+='<tr><td class="ta-right"><b>'+esc(item.branch.name)+'</b><br><small>'+esc(item.emp.name)+(sh.ovEmp?' · مدير التشغيل: '+esc(sh.ovEmp.name):'')+'</small></td>'+
       '<td>'+_fmtNum(sh.sales)+'</td><td>'+r.bonusPct+'%'+(r.tier===0.5?'<br><small>× نصف المبلغ</small>':'')+'</td><td>'+(sh.empCount||'—')+'</td>'+
       '<td><b>'+_sar(sh.empPool)+'</b></td>'+
       '<td>'+(sh.empCount?_sar(sh.perEmp):'—')+'</td><td>'+_sar(sh.primary)+'</td><td>'+(sh.ovEmp?_sar(sh.oversight):'—')+'</td></tr>';
   });
-  var sups='';Object.keys(tot).forEach(function(id){var t=tot[id],nt=_supNet(id,t.primary+t.oversight,month,year);sups+='<tr><td style="text-align:right;"><b>'+esc(t.name)+'</b></td><td>'+_sar(t.primary)+'</td><td>'+(t.oversight?_sar(t.oversight):'—')+'</td><td>'+(nt.notes||0)+(nt.deduction?'<br><small style="color:#DC2626;">−'+_sar(nt.deduction)+'</small>':'')+'</td><td><b>'+_sar(nt.net)+'</b></td></tr>';});
+  var sups='';Object.keys(tot).forEach(function(id){var t=tot[id],nt=_supNet(id,t.primary+t.oversight,month,year);sups+='<tr><td class="ta-right"><b>'+esc(t.name)+'</b></td><td>'+_sar(t.primary)+'</td><td>'+(t.oversight?_sar(t.oversight):'—')+'</td><td>'+(nt.notes||0)+(nt.deduction?'<br><small class="c-bad">−'+_sar(nt.deduction)+'</small>':'')+'</td><td><b>'+_sar(nt.net)+'</b></td></tr>';});
   var html='<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>حاسبة البونص — '+_monthName(month)+' '+year+'</title>'+
     '<style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#1C1C1E;}h1{font-size:20px;margin:0 0 4px;}p{color:#636366;font-size:12px;margin:0 0 14px;}'+
     'table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;}th{background:#003B72;color:#fff;padding:7px 5px;}td{border-bottom:1px solid #E5E5EA;padding:7px 5px;text-align:center;}small{color:#8E8E93;}'+
     'h2{font-size:15px;margin:10px 0 6px;}.tot{font-size:13px;}@media print{body{padding:8px;}}</style></head><body>'+
-    '<h1>🧮 حاسبة توزيع البونص — '+_monthName(month)+' '+year+'</h1>'+
+    '<h1>'+ic('calculator')+'حاسبة توزيع البونص — '+_monthName(month)+' '+year+'</h1>'+
     '<p>لكل 1000 ريال من المبيعات × نسبة بونص الفرع: الموظفون '+BONUS_RATES.employees+' ريال، المشرف '+BONUS_RATES.primary+' ريال، مدير التشغيل '+BONUS_RATES.oversight+' ريال. فروع 95%–99.99% يُصرف لها نصف المبلغ. كل ملاحظة على المشرف خلال الشهر تخصم '+BONUS_NOTE_DEDUCT+' ريال من نصيبه.</p>'+
     (rows?'<table><tr><th>الفرع</th><th>المبيعات</th><th>البونص</th><th>الموظفون</th><th>نصيب الموظفين</th><th>للموظف</th><th>المشرف</th><th>مدير التشغيل</th></tr>'+rows+'</table>':'<p>لا توجد فروع مستحقة للبونص هذا الشهر.</p>')+
     '<h2>نصيب المشرفين</h2><table><tr><th>المشرف</th><th>من فروعه</th><th>مدير التشغيل</th><th>الملاحظات</th><th>الصافي</th></tr>'+(sups||'<tr><td colspan="5">—</td></tr>')+'</table>'+
     '<div class="tot">إجمالي نصيب الموظفين: <b>'+_sar(sumEmp)+'</b></div>'+
-    '<p style="margin-top:16px;">تاريخ الإصدار: '+new Date().toLocaleString('ar-SA')+'</p></body></html>';
+    '<p class="mt-16">تاريخ الإصدار: '+new Date().toLocaleString('ar-SA')+'</p></body></html>';
   var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
@@ -163,13 +163,13 @@ function supBonusEntitlementHtml(emp,month,year){
   _bonusBranchList().forEach(function(item){
     var sh=calcBonusShares(item,month,year);if(!sh.res.salesAchieved||!sh.sales)return;
     if(item.emp.id===emp.id)mine+=sh.primary;
-    else if(sh.ovEmp&&sh.ovEmp.id===emp.id){ov+=sh.oversight;ovRows+='<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;"><span>👁️ '+item.branch.name+' ('+sh.res.bonusPct+'%)</span><b>'+_sar(sh.oversight)+'</b></div>';}
+    else if(sh.ovEmp&&sh.ovEmp.id===emp.id){ov+=sh.oversight;ovRows+='<div class="d-flex jc-space-between fs-11 p-3-0"><span>'+ic('eye')+item.branch.name+' ('+sh.res.bonusPct+'%)</span><b>'+_sar(sh.oversight)+'</b></div>';}
   });
   var nt=_supNet(emp.id,mine+ov,month,year);
-  var h='<div style="background:#1C1C1E;color:#fff;border-radius:13px;padding:13px;margin-bottom:12px;">'+
-    '<div style="font-size:12px;color:#8E8E93;">استحقاقك من البونص هذا الشهر</div><div style="font-size:26px;font-weight:900;color:#34C759;">'+_sar(nt.net)+'</div>'+
-    '<div style="font-size:11px;color:#C7C7CC;">من فروعك '+_sar(mine)+(ov?' · مدير التشغيل '+_sar(ov):'')+(nt.notes?' · <span style="color:#FF6961;">'+nt.notes+' ملاحظة −'+_sar(nt.deduction)+'</span>':'')+'</div>';
-  if(ovRows)h+='<div style="margin-top:8px;border-top:1px solid #2C2C2E;padding-top:6px;">'+ovRows+'</div>';
+  var h='<div class="bg-ink c-fff r-13 p-13 mb-12">'+
+    '<div class="fs-12 c-text-3">استحقاقك من البونص هذا الشهر</div><div class="fs-26 fw-900 c-ok">'+_sar(nt.net)+'</div>'+
+    '<div class="fs-11 c-text-3">من فروعك '+_sar(mine)+(ov?' · مدير التشغيل '+_sar(ov):'')+(nt.notes?' · <span class="c-bad">'+nt.notes+' ملاحظة −'+_sar(nt.deduction)+'</span>':'')+'</div>';
+  if(ovRows)h+='<div class="mt-8 bdt-1-solid-2c2c2e pt-6">'+ovRows+'</div>';
   return h+'</div>';
 }
 
@@ -251,9 +251,9 @@ function renderBonusAdminPage(body){
 
   var h='';
   // فلاتر الشهر
-  h+='<div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;">';
-  h+='<select id="bn-month" onchange="renderBonusResults()" style="flex:1;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+monthOpts+'</select>';
-  h+='<select id="bn-year" onchange="renderBonusResults()" style="width:80px;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+yearOpts+'</select>';
+  h+='<div class="d-flex gap-8 mb-10 ai-center">';
+  h+='<select id="bn-month" onchange="renderBonusResults()" class="flex-1 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+monthOpts+'</select>';
+  h+='<select id="bn-year" onchange="renderBonusResults()" class="w-80 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+yearOpts+'</select>';
   h+='</div>';
   // أزرار رفع البيانات
 
@@ -274,7 +274,7 @@ function renderBonusResults(){
   var allBranches=_bonusBranchList();
 
   if(!allBranches.length){
-    body.innerHTML='<div style="text-align:center;padding:30px;color:#8E8E93;"><div style="font-size:40px;">🎁</div><div style="font-size:13px;margin-top:10px;">جاري تحميل الفروع...</div></div>';
+    body.innerHTML='<div class="ta-center p-30 c-text-3"><div class="fs-40">'+ic('bonus')+'</div><div class="fs-13 mt-10">جاري تحميل الفروع...</div></div>';
     setTimeout(function(){if(emps.length)renderBonusResults();else fbGet('employees').then(function(r){emps=r;renderBonusResults();});},1000);
     return;
   }
@@ -286,81 +286,81 @@ function renderBonusResults(){
 
   var h='';
   // ── ملخص ──
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">';
-  h+='<div style="background:#F0FDF4;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:22px;font-weight:800;color:#16A34A;">'+qualified.length+'</div><div style="font-size:10px;color:#16A34A;">✓ مستحق (95% فأكثر)</div></div>';
-  h+='<div style="background:#FEF2F2;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:22px;font-weight:800;color:#DC2626;">'+(allBranches.length-qualified.length)+'</div><div style="font-size:10px;color:#DC2626;">✗ غير مستحق</div></div>';
+  h+='<div class="d-grid cols-1fr-1fr gap-8 mb-10">';
+  h+='<div class="bg-ok-soft r-10 p-10 ta-center"><div class="fs-22 fw-800 c-ok">'+qualified.length+'</div><div class="fs-10 c-ok">✓ مستحق (95% فأكثر)</div></div>';
+  h+='<div class="bg-bad-soft r-10 p-10 ta-center"><div class="fs-22 fw-800 c-bad">'+(allBranches.length-qualified.length)+'</div><div class="fs-10 c-bad">✗ غير مستحق</div></div>';
   h+='</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:14px;">';
-  h+='<button onclick="openBonusDataEntry('+month+','+year+')" style="padding:11px;background:#1C1C1E;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">✏️ إدخال بيانات الفروع</button>';
-  h+='<button onclick="exportBonusExcel('+month+','+year+')" style="padding:11px 14px;background:#16A34A;color:#fff;border:none;border-radius:10px;font-size:13px;cursor:pointer;" title="تصدير Excel">📊</button>';
+  h+='<div class="d-grid cols-1fr-auto gap-8 mb-14">';
+  h+='<button onclick="openBonusDataEntry('+month+','+year+')" class="p-11 bg-ink c-fff bd-none r-10 fs-13 fw-700 cur-pointer">'+ic('edit')+'إدخال بيانات الفروع</button>';
+  h+='<button onclick="exportBonusExcel('+month+','+year+')" class="p-11-14 bg-16a34a c-fff bd-none r-10 fs-13 cur-pointer" title="تصدير Excel">'+ic('chart')+'</button>';
   h+='</div>';
 
   // ══ 3 مربعات الأقسام ══
-  h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;">';
-  h+='<div onclick="toggleBonusSec(this)" id="btn-s1" style="background:#003B72;color:#fff;border-radius:12px;padding:13px 10px;text-align:center;cursor:pointer;"><div style="font-size:24px;margin-bottom:5px;">🧾</div><div style="font-size:12px;font-weight:700;">متوسط الفاتورة</div><div style="font-size:9px;opacity:.8;margin-top:2px;">50+50 نقطة</div><div id="arr-s1" style="margin-top:6px;font-size:10px;opacity:.7;">▼ عرض</div></div>';
-  h+='<div onclick="toggleBonusSec(this)" id="btn-s2" style="background:#4285F4;color:#fff;border-radius:12px;padding:13px 10px;text-align:center;cursor:pointer;"><div style="font-size:24px;margin-bottom:5px;">🗺️</div><div style="font-size:12px;font-weight:700;">رضا العملاء</div><div style="font-size:9px;opacity:.8;margin-top:2px;">جوجل ماب</div><div id="arr-s2" style="margin-top:6px;font-size:10px;opacity:.7;">▼ عرض</div></div>';
-  h+='<div onclick="toggleBonusSec(this)" id="btn-s3" style="background:#16A34A;color:#fff;border-radius:12px;padding:13px 10px;text-align:center;cursor:pointer;"><div style="font-size:24px;margin-bottom:5px;">✨</div><div style="font-size:12px;font-weight:700;">الخدمة والتحضير</div><div style="font-size:9px;opacity:.8;margin-top:2px;">إدخال يدوي</div><div id="arr-s3" style="margin-top:6px;font-size:10px;opacity:.7;">▼ عرض</div></div>';
+  h+='<div class="d-grid cols-repeat-3-1fr gap-8 mb-16">';
+  h+='<div onclick="toggleBonusSec(this)" id="btn-s1" class="bg-navy c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('income')+'</div><div class="fs-12 fw-700">متوسط الفاتورة</div><div class="fs-9 op-_8 mt-2">50+50 نقطة</div><div id="arr-s1" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
+  h+='<div onclick="toggleBonusSec(this)" id="btn-s2" class="bg-4285f4 c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('visits')+'</div><div class="fs-12 fw-700">رضا العملاء</div><div class="fs-9 op-_8 mt-2">جوجل ماب</div><div id="arr-s2" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
+  h+='<div onclick="toggleBonusSec(this)" id="btn-s3" class="bg-16a34a c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('sparkles')+'</div><div class="fs-12 fw-700">الخدمة والتحضير</div><div class="fs-9 op-_8 mt-2">إدخال يدوي</div><div id="arr-s3" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
   h+="</div>";
 
   h+='</div>';
 
   // ══ محتوى القسم الأول ══
-  h+='<div id="sec-s1" style="display:none;margin-bottom:14px;">';
-  h+='<div style="font-size:12px;font-weight:700;color:#003B72;margin-bottom:8px;">🧾 هدف متوسط الفاتورة</div>';
-  if(!qualified.length){h+='<div style="font-size:12px;color:#8E8E93;text-align:center;padding:12px;">لا توجد فروع حققت هدف المبيعات</div>';}
+  h+='<div id="sec-s1" class="mb-14" style="display:none">';
+  h+='<div class="fs-12 fw-700 c-brand mb-8">'+ic('income')+'هدف متوسط الفاتورة</div>';
+  if(!qualified.length){h+='<div class="fs-12 c-text-3 ta-center p-12">لا توجد فروع حققت هدف المبيعات</div>';}
   qualified.forEach(function(item){
     var res=calcBranchBonus(item.branch,item.bid,month,year);
     var c2=res.avgPts>=80?'#16A34A':res.avgPts>=50?'#D97706':'#DC2626';
     var prevOk=res.prevAvg!==null&&res.actualAvg!==null&&res.actualAvg>=res.prevAvg+0.5;
     var tgtOk=res.actualAvg!==null&&res.targetAvg>0&&res.actualAvg>=res.targetAvg;
-    h+='<div style="background:#fff;border-radius:10px;border:1px solid #E5E5EA;padding:11px;margin-bottom:7px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">';
-    h+='<div><div style="font-size:13px;font-weight:700;">'+item.branch.name+'</div>';
-    h+='<div style="font-size:10px;color:#8E8E93;">'+item.emp.name+'</div></div>';
-    h+='<div style="font-size:20px;font-weight:900;color:'+c2+';">'+res.avgPts+'<span style="font-size:11px;">/100</span></div></div>';
-    h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">';
+    h+='<div class="bg-surface r-10 bd-1-solid-border p-11 mb-7">';
+    h+='<div class="d-flex ai-center jc-space-between mb-7">';
+    h+='<div><div class="fs-13 fw-700">'+item.branch.name+'</div>';
+    h+='<div class="fs-10 c-text-3">'+item.emp.name+'</div></div>';
+    h+='<div style="font-size:20px;font-weight:900;color:'+c2+';">'+res.avgPts+'<span class="fs-11">/100</span></div></div>';
+    h+='<div class="d-grid cols-1fr-1fr gap-6">';
     h+='<div style="background:'+(prevOk?'#F0FDF4':'#FEF2F2')+';border-radius:7px;padding:7px;">';
-    h+='<div style="font-size:9px;color:#636366;">تجاوز الشهر الماضي</div>';
+    h+='<div class="fs-9 c-text-2">تجاوز الشهر الماضي</div>';
     h+='<div style="font-size:12px;font-weight:700;color:'+(prevOk?'#16A34A':'#DC2626')+';">'+(prevOk?'✓ +50':'✗ 0')+'</div>';
-    if(res.prevAvg!==null)h+='<div style="font-size:9px;color:#8E8E93;">'+_fmtNum(res.prevAvg)+' ← '+_fmtNum(res.actualAvg)+'</div>';
+    if(res.prevAvg!==null)h+='<div class="fs-9 c-text-3">'+_fmtNum(res.prevAvg)+' ← '+_fmtNum(res.actualAvg)+'</div>';
     h+='</div>';
     h+='<div style="background:'+(tgtOk?'#F0FDF4':'#FEF2F2')+';border-radius:7px;padding:7px;">';
-    h+='<div style="font-size:9px;color:#636366;">تحقيق الهدف</div>';
+    h+='<div class="fs-9 c-text-2">تحقيق الهدف</div>';
     h+='<div style="font-size:12px;font-weight:700;color:'+(tgtOk?'#16A34A':'#DC2626')+';">'+(tgtOk?'✓ +50':'✗ 0')+'</div>';
-    if(res.targetAvg>0)h+='<div style="font-size:9px;color:#8E8E93;">هدف: '+_fmtNum(res.targetAvg)+'</div>';
+    if(res.targetAvg>0)h+='<div class="fs-9 c-text-3">هدف: '+_fmtNum(res.targetAvg)+'</div>';
     h+='</div></div></div>';
   });
   h+='</div>';
 
   // ══ محتوى القسم الثاني ══
-  h+='<div id="sec-s2" style="display:none;margin-bottom:14px;">';
-  h+='<div style="font-size:12px;font-weight:700;color:#4285F4;margin-bottom:8px;">🗺️ رضا العملاء — جوجل ماب</div>';
-  if(!qualified.length){h+='<div style="font-size:12px;color:#8E8E93;text-align:center;padding:12px;">لا توجد فروع حققت هدف المبيعات</div>';}
+  h+='<div id="sec-s2" class="mb-14" style="display:none">';
+  h+='<div class="fs-12 fw-700 c-4285f4 mb-8">'+ic('visits')+'رضا العملاء — جوجل ماب</div>';
+  if(!qualified.length){h+='<div class="fs-12 c-text-3 ta-center p-12">لا توجد فروع حققت هدف المبيعات</div>';}
   qualified.forEach(function(item){
     var res=calcBranchBonus(item.branch,item.bid,month,year);
     var c2=res.satisfactionPts>=80?'#16A34A':res.satisfactionPts>=50?'#D97706':'#DC2626';
     var key=(item.bid||item.branch.name)+'_'+year+'_'+month;
     var d=_bonusData[key]||{};
-    h+='<div style="background:#fff;border-radius:10px;border:1px solid #E5E5EA;padding:11px;margin-bottom:7px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">';
-    h+='<div><div style="font-size:13px;font-weight:700;">'+item.branch.name+'</div>';
-    h+='<div style="font-size:10px;color:#8E8E93;">'+item.emp.name+'</div></div>';
-    h+='<div style="font-size:20px;font-weight:900;color:'+c2+';">'+res.satisfactionPts+'<span style="font-size:11px;">/100</span></div></div>';
-    h+='<div style="height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;margin-bottom:7px;">';
+    h+='<div class="bg-surface r-10 bd-1-solid-border p-11 mb-7">';
+    h+='<div class="d-flex ai-center jc-space-between mb-7">';
+    h+='<div><div class="fs-13 fw-700">'+item.branch.name+'</div>';
+    h+='<div class="fs-10 c-text-3">'+item.emp.name+'</div></div>';
+    h+='<div style="font-size:20px;font-weight:900;color:'+c2+';">'+res.satisfactionPts+'<span class="fs-11">/100</span></div></div>';
+    h+='<div class="h-5 bg-border r-3 of-hidden mb-7">';
     h+='<div style="height:100%;width:'+res.satisfactionPts+'%;background:'+c2+';border-radius:3px;"></div></div>';
-    h+='<div style="display:flex;gap:5px;flex-wrap:wrap;font-size:10px;">';
-    h+='<span style="background:#FEF2F2;color:#DC2626;padding:3px 7px;border-radius:5px;">سلبي: '+res.gmapNeg+'</span>';
-    h+='<span style="background:#F0FDF4;color:#16A34A;padding:3px 7px;border-radius:5px;">إيجابي: '+res.gmapPos+'</span>';
-    if(res.netNeg>0)h+='<span style="background:#FEF2F2;color:#DC2626;padding:3px 7px;border-radius:5px;">خصم: −'+(res.netNeg*10)+'</span>';
-    if(!d.gmapNeg&&!d.gmapPos)h+='<span style="background:#FFFBEB;color:#D97706;padding:3px 7px;border-radius:5px;">⚠️ لم تُسحب بيانات جوجل</span>';
+    h+='<div class="d-flex gap-5 wrap-wrap fs-10">';
+    h+='<span class="bg-bad-soft c-bad p-3-7 r-5">سلبي: '+res.gmapNeg+'</span>';
+    h+='<span class="bg-ok-soft c-ok p-3-7 r-5">إيجابي: '+res.gmapPos+'</span>';
+    if(res.netNeg>0)h+='<span class="bg-bad-soft c-bad p-3-7 r-5">خصم: −'+(res.netNeg*10)+'</span>';
+    if(!d.gmapNeg&&!d.gmapPos)h+='<span class="bg-warn-soft c-warn p-3-7 r-5">'+ic('alert')+'لم تُسحب بيانات جوجل</span>';
     h+='</div></div>';
   });
   h+='</div>';
 
   // ══ محتوى القسم الثالث ══
-  h+='<div id="sec-s3" style="display:none;margin-bottom:14px;">';
-  h+='<div style="font-size:12px;font-weight:700;color:#16A34A;margin-bottom:8px;">✨ الخدمة وجودة التحضير</div>';
-  if(!qualified.length){h+='<div style="font-size:12px;color:#8E8E93;text-align:center;padding:12px;">لا توجد فروع حققت هدف المبيعات</div>';}
+  h+='<div id="sec-s3" class="mb-14" style="display:none">';
+  h+='<div class="fs-12 fw-700 c-ok mb-8">'+ic('sparkles')+'الخدمة وجودة التحضير</div>';
+  if(!qualified.length){h+='<div class="fs-12 c-text-3 ta-center p-12">لا توجد فروع حققت هدف المبيعات</div>';}
   qualified.forEach(function(item){
     var res=calcBranchBonus(item.branch,item.bid,month,year);
     var key=(item.bid||item.branch.name)+'_'+year+'_'+month;
@@ -369,26 +369,26 @@ function renderBonusResults(){
     var excelPos=parseInt(d.excelPos)||0;
     var pts=Math.max(0,100-excelNeg*5);
     var c2=pts>=80?'#16A34A':pts>=50?'#D97706':'#DC2626';
-    h+='<div style="background:#fff;border-radius:10px;border:1px solid #E5E5EA;padding:11px;margin-bottom:7px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">';
-    h+='<div><div style="font-size:13px;font-weight:700;">'+item.branch.name+'</div>';
-    h+='<div style="font-size:10px;color:#8E8E93;">'+item.emp.name+'</div></div>';
-    h+='<div style="font-size:20px;font-weight:900;color:'+c2+';">'+pts+'<span style="font-size:11px;">/100</span></div></div>';
-    h+='<div style="height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;margin-bottom:7px;">';
+    h+='<div class="bg-surface r-10 bd-1-solid-border p-11 mb-7">';
+    h+='<div class="d-flex ai-center jc-space-between mb-7">';
+    h+='<div><div class="fs-13 fw-700">'+item.branch.name+'</div>';
+    h+='<div class="fs-10 c-text-3">'+item.emp.name+'</div></div>';
+    h+='<div style="font-size:20px;font-weight:900;color:'+c2+';">'+pts+'<span class="fs-11">/100</span></div></div>';
+    h+='<div class="h-5 bg-border r-3 of-hidden mb-7">';
     h+='<div style="height:100%;width:'+pts+'%;background:'+c2+';border-radius:3px;"></div></div>';
-    h+='<div style="display:flex;gap:5px;flex-wrap:wrap;font-size:10px;">';
-    h+='<span style="background:#FEF2F2;color:#DC2626;padding:3px 7px;border-radius:5px;">شكاوى: '+excelNeg+' (−'+(excelNeg*5)+')</span>';
-    h+='<span style="background:#F0FDF4;color:#16A34A;padding:3px 7px;border-radius:5px;">إيجابي: '+excelPos+'</span>';
+    h+='<div class="d-flex gap-5 wrap-wrap fs-10">';
+    h+='<span class="bg-bad-soft c-bad p-3-7 r-5">شكاوى: '+excelNeg+' (−'+(excelNeg*5)+')</span>';
+    h+='<span class="bg-ok-soft c-ok p-3-7 r-5">إيجابي: '+excelPos+'</span>';
 
     h+='</div></div>';
   });
   h+='</div>';
 
   // ══ النتيجة النهائية ══
-  h+='<div style="background:#1C1C1E;border-radius:12px;padding:13px;">';
-  h+='<div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:10px;">🎁 النتيجة النهائية</div>';
+  h+='<div class="bg-ink r-12 p-13">';
+  h+='<div class="fs-13 fw-700 c-fff mb-10">'+ic('bonus')+'النتيجة النهائية</div>';
   if(!qualified.length){
-    h+='<div style="font-size:12px;color:#8E8E93;text-align:center;padding:8px;">لا توجد فروع حققت هدف المبيعات هذا الشهر</div>';
+    h+='<div class="fs-12 c-text-3 ta-center p-8">لا توجد فروع حققت هدف المبيعات هذا الشهر</div>';
   } else {
     qualified.forEach(function(item){
       var res=calcBranchBonus(item.branch,item.bid,month,year);
@@ -401,10 +401,10 @@ function renderBonusResults(){
     var total=res.avgPts+res.satisfactionPts+s3;
       var pct=res.bonusPct;
       var c2=pct>=80?'#34C759':pct>=50?'#FF9F0A':'#FF453A';
-      h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2C2C2E;">';
-      h+='<div style="font-size:12px;font-weight:600;color:#fff;">'+item.branch.name+'<div style="font-size:10px;font-weight:500;color:'+(res.tier<1?'#FF9F0A':'#8E8E93')+';">المبيعات '+res.salesPct+'%'+(res.tier<1?' — يُصرف نصف المبلغ':'')+'</div></div>';
-      h+='<div style="display:flex;align-items:center;gap:8px;">';
-      h+='<span style="font-size:10px;color:#636366;">'+res.avgPts+'+'+res.satisfactionPts+'+'+s3+'='+total+'</span>';
+      h+='<div class="d-flex ai-center jc-space-between p-8-0 bdb-1-solid-2c2c2e">';
+      h+='<div class="fs-12 fw-600 c-fff">'+item.branch.name+'<div style="font-size:10px;font-weight:500;color:'+(res.tier<1?'#FF9F0A':'#8E8E93')+';">المبيعات '+res.salesPct+'%'+(res.tier<1?' — يُصرف نصف المبلغ':'')+'</div></div>';
+      h+='<div class="d-flex ai-center gap-8">';
+      h+='<span class="fs-10 c-text-2">'+res.avgPts+'+'+res.satisfactionPts+'+'+s3+'='+total+'</span>';
       h+='<span style="font-size:20px;font-weight:900;color:'+c2+';">'+pct+'%</span></div>';
       h+='</div>';
     });
@@ -437,11 +437,11 @@ function toggleBonusSec(el){var id=el.id.replace('btn-','');
 function _bonusBandCell(label,pts,max,icon){
   var pct=Math.round(pts/max*100);
   var c=pct>=80?'#16A34A':pct>=50?'#D97706':'#DC2626';
-  return '<div style="background:#F9F9FB;border-radius:9px;padding:9px;text-align:center;">'+
-    '<div style="font-size:14px;">'+icon+'</div>'+
-    '<div style="font-size:11px;color:#636366;margin:2px 0;">'+label+'</div>'+
+  return '<div class="bg-surface r-9 p-9 ta-center">'+
+    '<div class="fs-14">'+icon+'</div>'+
+    '<div class="fs-11 c-text-2 m-2-0">'+label+'</div>'+
     '<div style="font-size:15px;font-weight:800;color:'+c+';">'+pts+'/'+max+'</div>'+
-    '<div style="height:4px;background:#E5E5EA;border-radius:2px;overflow:hidden;margin-top:4px;">'+
+    '<div class="h-4 bg-border r-2 of-hidden mt-4">'+
     '<div style="height:100%;width:'+pct+'%;background:'+c+';border-radius:2px;"></div></div></div>';
 }
 
@@ -467,11 +467,11 @@ function openApifyPull(){
   var key=window._apifyKey||'';
   if(!key){alert('أدخل مفتاح Apify أولاً');return;}
 
-  var html='<div class="shtitle">🗺️ سحب تعليقات جوجل ماب</div>';
-  html+='<div style="font-size:12px;color:#636366;margin-bottom:10px;">سيتم سحب تعليقات '+withPlaceId.length+' فرع لشهر '+_monthName(month)+' '+year+'</div>';
-  html+='<div id="apify-log" style="background:#F9F9FB;border-radius:9px;padding:10px;font-size:11px;max-height:200px;overflow-y:auto;margin-bottom:10px;"></div>';
+  var html='<div class="shtitle">'+ic('visits')+'سحب تعليقات جوجل ماب</div>';
+  html+='<div class="fs-12 c-text-2 mb-10">سيتم سحب تعليقات '+withPlaceId.length+' فرع لشهر '+_monthName(month)+' '+year+'</div>';
+  html+='<div id="apify-log" class="bg-surface r-9 p-10 fs-11 maxh-200 ofy-auto mb-10"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button>';
-  html+='<button class="fok" id="fok" onclick="runApifyPull('+month+','+year+')">🚀 ابدأ السحب</button></div>';
+  html+='<button class="fok" id="fok" onclick="runApifyPull('+month+','+year+')">'+ic('rocket')+'ابدأ السحب</button></div>';
   showM(html);
 }
 
@@ -494,7 +494,7 @@ async function runApifyPull(month,year){
 
   for(var i=0;i<branchList.length;i++){
     var item=branchList[i];
-    if(log)log.innerHTML+='<div>⏳ '+item.branch.name+'...</div>';
+    if(log)log.innerHTML+='<div>'+ic('hourglass')+item.branch.name+'...</div>';
     try{
       // نسحب فقط تعليقات الشهر المحدد بتواريخ دقيقة
       var resp=await fetch('https://api.apify.com/v2/acts/compass~google-maps-reviews-scraper/run-sync-get-dataset-items?token='+key,{
@@ -526,12 +526,12 @@ async function runApifyPull(month,year){
       var positive=filtered.filter(function(r){return (r.stars||r.rating||0)>=4;});
 
       await _saveBonusData(item.bid,item.branch.name,month,year,{gmapNeg:negative.length,gmapPos:positive.length});
-      if(log)log.innerHTML+='<div style="color:#16A34A;">✓ '+item.branch.name+': '+negative.length+' سلبي، '+positive.length+' إيجابي</div>';
+      if(log)log.innerHTML+='<div class="c-ok">✓ '+item.branch.name+': '+negative.length+' سلبي، '+positive.length+' إيجابي</div>';
     }catch(e){
-      if(log)log.innerHTML+='<div style="color:#DC2626;">❌ '+item.branch.name+': '+e.message+'</div>';
+      if(log)log.innerHTML+='<div class="c-bad">'+ic('x')+item.branch.name+': '+e.message+'</div>';
     }
   }
-  if(log)log.innerHTML+='<div style="font-weight:700;color:#003B72;margin-top:6px;">✅ اكتمل السحب</div>';
+  if(log)log.innerHTML+='<div class="fw-700 c-brand mt-6">'+ic('check')+'اكتمل السحب</div>';
   if(btn){btn.disabled=false;btn.textContent='✓ تم';}
   renderBonusResults();
 }
@@ -540,13 +540,13 @@ async function runApifyPull(month,year){
 function openExcelUpload(){
   var month=parseInt((document.getElementById('bn-month')||{value:new Date().getMonth()+1}).value);
   var year=parseInt((document.getElementById('bn-year')||{value:new Date().getFullYear()}).value);
-  var html='<div class="shtitle">📊 رفع Excel — انستقرام / واتس</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;margin-bottom:10px;">الملف يحتوي على: اسم الفرع، التعليق، المصدر<br>تعليقات جوجل ماب لا تُحسب من هنا</div>';
-  html+='<div style="background:#F9F9FB;border:2px dashed #C7C7CC;border-radius:10px;padding:20px;text-align:center;cursor:pointer;margin-bottom:8px;" onclick="document.getElementById(\'bx-file\').click()">';
-  html+='<div style="font-size:28px;margin-bottom:6px;">📂</div>';
-  html+='<div style="font-size:12px;color:#636366;" id="bx-label">اضغط لاختيار ملف Excel</div></div>';
+  var html='<div class="shtitle">'+ic('chart')+'رفع Excel — انستقرام / واتس</div>';
+  html+='<div class="fs-11 c-text-3 mb-10">الملف يحتوي على: اسم الفرع، التعليق، المصدر<br>تعليقات جوجل ماب لا تُحسب من هنا</div>';
+  html+='<div class="bg-surface bd-2-dashed-border-2 r-10 p-20 ta-center cur-pointer mb-8" onclick="document.getElementById(\'bx-file\').click()">';
+  html+='<div class="fs-28 mb-6">'+ic('folder')+'</div>';
+  html+='<div class="fs-12 c-text-2" id="bx-label">اضغط لاختيار ملف Excel</div></div>';
   html+='<input type="file" id="bx-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleBonusExcel(this,'+month+','+year+')"/>';
-  html+='<div id="bx-preview" style="max-height:180px;overflow-y:auto;margin-bottom:8px;"></div>';
+  html+='<div id="bx-preview" class="maxh-180 ofy-auto mb-8"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(html);
 }
@@ -563,7 +563,7 @@ function handleBonusExcel(input,month,year){
       var rows=XLSX.utils.sheet_to_json(ws,{defval:''});
 
       var preview=document.getElementById('bx-preview');
-      if(preview)preview.innerHTML='<div style="font-size:11px;color:#003B72;">⏳ جاري التحليل...</div>';
+      if(preview)preview.innerHTML='<div class="fs-11 c-brand">'+ic('hourglass')+'جاري التحليل...</div>';
 
       // تحليل مباشر بدون AI — كل صف فيه: اسم الفرع، التعليق، المصدر
       var KNOWN_BRANCHES=[
@@ -610,7 +610,7 @@ function handleBonusExcel(input,month,year){
       }).map(function(b){
         return{name:b,excelNeg:branchStats[b].neg,excelPos:branchStats[b].pos,productNeg:branchStats[b].prodNeg};
       });
-      var resultH='<div style="font-size:11px;font-weight:700;color:#003B72;margin-bottom:6px;">تم التعرف على '+branches.length+' فرع:</div>';
+      var resultH='<div class="fs-11 fw-700 c-brand mb-6">تم التعرف على '+branches.length+' فرع:</div>';
 
       for(var i=0;i<branches.length;i++){
         var br=branches[i];
@@ -623,9 +623,9 @@ function handleBonusExcel(input,month,year){
         });
         if(matched){
           await _saveBonusData(matched.bid,matched.branch.name,month,year,{excelNeg:br.excelNeg||0,excelPos:br.excelPos||0,productNeg:br.productNeg||0});
-          resultH+='<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #F2F2F7;">';
-          resultH+='<span style="font-size:12px;font-weight:600;">'+matched.branch.name+'</span>';
-          resultH+='<span style="font-size:11px;color:#636366;">سلبي: '+br.excelNeg+' · إيجابي: '+br.excelPos+'</span></div>';
+          resultH+='<div class="d-flex ai-center jc-space-between p-5-0 bdb-1-solid-border">';
+          resultH+='<span class="fs-12 fw-600">'+matched.branch.name+'</span>';
+          resultH+='<span class="fs-11 c-text-2">سلبي: '+br.excelNeg+' · إيجابي: '+br.excelPos+'</span></div>';
         }
       }
 
@@ -633,7 +633,7 @@ function handleBonusExcel(input,month,year){
       renderBonusResults();
     }catch(err){
       var prev=document.getElementById('bx-preview');
-      if(prev)prev.innerHTML='<div style="color:#DC2626;font-size:12px;">❌ '+err.message+'</div>';
+      if(prev)prev.innerHTML='<div class="c-bad fs-12">'+ic('x')+err.message+'</div>';
     }
   };
   reader.readAsArrayBuffer(file);
@@ -643,20 +643,20 @@ function handleBonusExcel(input,month,year){
 function openBonusManual(bid,bname,month,year){
   var key=(bid||bname)+'_'+year+'_'+month;
   var d=_bonusData[key]||{};
-  var html='<div class="shtitle">✏️ بيانات — '+bname+'</div>';
+  var html='<div class="shtitle">'+ic('edit')+'بيانات — '+bname+'</div>';
   // القسم الثاني: رضا العملاء
-  html+='<div style="background:#EBF3FB;border-radius:9px;padding:10px;margin-bottom:10px;">';
-  html+='<div style="font-size:12px;font-weight:700;color:#4285F4;margin-bottom:8px;">🗺️ رضا العملاء (جوجل ماب)</div>';
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">';
-  html+='<div><label class="flbl">شكاوى (≤3⭐)</label><input class="finp" id="bm-gneg" type="number" min="0" value="'+(d.gmapNeg||0)+'" style="margin-bottom:0;"/></div>';
-  html+='<div><label class="flbl">إيجابية (≥4⭐)</label><input class="finp" id="bm-gpos" type="number" min="0" value="'+(d.gmapPos||0)+'" style="margin-bottom:0;"/></div>';
+  html+='<div class="bg-brand-soft r-9 p-10 mb-10">';
+  html+='<div class="fs-12 fw-700 c-4285f4 mb-8">'+ic('visits')+'رضا العملاء (جوجل ماب)</div>';
+  html+='<div class="d-grid cols-1fr-1fr gap-8">';
+  html+='<div><label class="flbl">شكاوى (≤3'+ic('star')+')</label><input class="mb-0 finp" id="bm-gneg" type="number" min="0" value="'+(d.gmapNeg||0)+'"/></div>';
+  html+='<div><label class="flbl">إيجابية (≥4'+ic('star')+')</label><input class="mb-0 finp" id="bm-gpos" type="number" min="0" value="'+(d.gmapPos||0)+'"/></div>';
   html+='</div></div>';
   // القسم الثالث: الخدمة والتحضير
-  html+='<div style="background:#ECFDF5;border-radius:9px;padding:10px;margin-bottom:10px;">';
-  html+='<div style="font-size:12px;font-weight:700;color:#16A34A;margin-bottom:8px;">✨ الخدمة وجودة التحضير</div>';
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">';
-  html+='<div><label class="flbl">شكاوى الخدمة</label><input class="finp" id="bm-eneg" type="number" min="0" value="'+(d.excelNeg||0)+'" style="margin-bottom:0;"/></div>';
-  html+='<div><label class="flbl">تعليقات إيجابية</label><input class="finp" id="bm-epos" type="number" min="0" value="'+(d.excelPos||0)+'" style="margin-bottom:0;"/></div>';
+  html+='<div class="bg-ok-soft r-9 p-10 mb-10">';
+  html+='<div class="fs-12 fw-700 c-ok mb-8">'+ic('sparkles')+'الخدمة وجودة التحضير</div>';
+  html+='<div class="d-grid cols-1fr-1fr gap-8">';
+  html+='<div><label class="flbl">شكاوى الخدمة</label><input class="mb-0 finp" id="bm-eneg" type="number" min="0" value="'+(d.excelNeg||0)+'"/></div>';
+  html+='<div><label class="flbl">تعليقات إيجابية</label><input class="mb-0 finp" id="bm-epos" type="number" min="0" value="'+(d.excelPos||0)+'"/></div>';
   html+='</div></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveBonusManual(\''+bid+'\',\''+bname+'\','+month+','+year+')">حفظ</button></div>';
@@ -696,10 +696,10 @@ async function _saveBonusData(bid,bname,month,year,updates){
 // ── إعدادات فرع (Place ID) ──
 function openBonusSettings(bid,bname){
   var s=_bonusSettings[bid||bname]||{};
-  var html='<div class="shtitle">⚙️ إعدادات — '+bname+'</div>';
+  var html='<div class="shtitle">'+ic('settings')+'إعدادات — '+bname+'</div>';
   html+='<label class="flbl">Google Place ID</label>';
   html+='<input class="finp" id="bs-pid" placeholder="ChIJ..." value="'+(s.placeId||'')+'"/>';
-  html+='<div style="font-size:10px;color:#8E8E93;margin-top:-8px;margin-bottom:10px;">ابحث عن Place ID في Google Maps → شارك → انسخ الرابط → استخرج الـ ID</div>';
+  html+='<div class="fs-10 c-text-3 mt-n8 mb-10">ابحث عن Place ID في Google Maps → شارك → انسخ الرابط → استخرج الـ ID</div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveBonusSettings(\''+bid+'\',\''+bname+'\')">حفظ</button></div>';
   showM(html);
@@ -743,9 +743,9 @@ function renderSupBonusPage(body){
   var yearOpts='';
   for(var yi=curYear-1;yi<=curYear+1;yi++) yearOpts+='<option value="'+yi+'"'+(yi===curYear?' selected':'')+'>'+yi+'</option>';
 
-  var h='<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center;">';
-  h+='<select id="sb-month" onchange="renderSupBonusResults()" style="flex:1;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+monthOpts+'</select>';
-  h+='<select id="sb-year" onchange="renderSupBonusResults()" style="width:80px;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+yearOpts+'</select>';
+  var h='<div class="d-flex gap-8 mb-14 ai-center">';
+  h+='<select id="sb-month" onchange="renderSupBonusResults()" class="flex-1 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+monthOpts+'</select>';
+  h+='<select id="sb-year" onchange="renderSupBonusResults()" class="w-80 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+yearOpts+'</select>';
   h+='</div>';
   h+='<div id="sup-bonus-results"></div>';
   body.innerHTML=h;
@@ -766,21 +766,21 @@ function renderSupBonusResults(){
 
     h+='<div style="background:#fff;border-radius:13px;border:1.5px solid '+(res.salesAchieved?'#34C759':res.hasData?'#FF3B30':'#E5E5EA')+';padding:13px;margin-bottom:10px;">';
     h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:'+(res.salesAchieved?'10px':'0')+'">';
-    h+='<div><div style="font-size:14px;font-weight:700;">'+b.name+'</div>';
-    if(b.region)h+='<div style="font-size:10px;color:#8E8E93;">'+b.region+'</div>';
+    h+='<div><div class="fs-14 fw-700">'+b.name+'</div>';
+    if(b.region)h+='<div class="fs-10 c-text-3">'+b.region+'</div>';
     h+='</div>';
-    if(!res.hasData)h+='<span style="font-size:11px;color:#8E8E93;">لم ترفع نتائج</span>';
-    else if(!res.hasTarget)h+='<span style="font-size:11px;color:#8E8E93;">لا يوجد هدف</span>';
-    else if(!res.salesAchieved)h+='<div style="text-align:center;"><div style="font-size:22px;">❌</div><div style="font-size:10px;color:#DC2626;font-weight:700;">لم يحقق التارقت ('+res.salesPct+'%)</div></div>';
-    else h+='<div style="text-align:center;"><div style="font-size:28px;font-weight:900;color:'+bc+';">'+res.bonusPct+'%</div><div style="font-size:11px;color:'+bc+';">نسبة البونص'+(res.tier<1?' — يُصرف نصف المبلغ (المبيعات '+res.salesPct+'%)':'')+'</div></div>';
+    if(!res.hasData)h+='<span class="fs-11 c-text-3">لم ترفع نتائج</span>';
+    else if(!res.hasTarget)h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
+    else if(!res.salesAchieved)h+='<div class="ta-center"><div class="fs-22">'+ic('x')+'</div><div class="fs-10 c-bad fw-700">لم يحقق التارقت ('+res.salesPct+'%)</div></div>';
+    else h+='<div class="ta-center"><div style="font-size:28px;font-weight:900;color:'+bc+';">'+res.bonusPct+'%</div><div style="font-size:11px;color:'+bc+';">نسبة البونص'+(res.tier<1?' — يُصرف نصف المبلغ (المبيعات '+res.salesPct+'%)':'')+'</div></div>';
     h+='</div>';
 
     var sh=calcBonusShares({emp:curUser,branch:b,bid:bid},month,year);
-    if(res.salesAchieved&&sh.sales)h+='<div style="background:#F0FDF4;border-radius:9px;padding:8px 10px;margin-bottom:8px;font-size:11px;line-height:1.8;">'+
-      'المبيعات: <b>'+_sar(sh.sales)+'</b><br>نصيب الموظفين: <b>'+_sar(sh.empPool)+'</b>'+(sh.empCount?' — <b>'+_sar(sh.perEmp)+'</b> لكل موظف ('+sh.empCount+' موظف)':' <span style="color:#8E8E93;">(لم يُحدَّد عدد الموظفين)</span>')+
-      '<br>نصيبك: <b style="color:#16A34A;">'+_sar(sh.primary)+'</b></div>';
+    if(res.salesAchieved&&sh.sales)h+='<div class="bg-ok-soft r-9 p-8-10 mb-8 fs-11 lh-1_8">'+
+      'المبيعات: <b>'+_sar(sh.sales)+'</b><br>نصيب الموظفين: <b>'+_sar(sh.empPool)+'</b>'+(sh.empCount?' — <b>'+_sar(sh.perEmp)+'</b> لكل موظف ('+sh.empCount+' موظف)':' <span class="c-text-3">(لم يُحدَّد عدد الموظفين)</span>')+
+      '<br>نصيبك: <b class="c-ok">'+_sar(sh.primary)+'</b></div>';
     if(res.salesAchieved){
-      h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">';
+      h+='<div class="d-grid cols-repeat-3-1fr gap-6">';
       h+=_bonusBandCell('متوسط الفاتورة',res.avgPts,100,'🧾');
       h+=_bonusBandCell('رضا العملاء',res.satisfactionPts,100,'⭐');
       h+=_bonusBandCell('جودة التحضير',res.servicePts,100,'✨');
@@ -789,7 +789,7 @@ function renderSupBonusResults(){
     h+='</div>';
   });
 
-  if(!branches.length)h='<div class="empty-st"><div style="font-size:40px;">🎁</div><div style="font-size:13px;margin-top:10px;">لا توجد فروع</div></div>';
+  if(!branches.length)h='<div class="empty-st"><div class="fs-40">'+ic('bonus')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
   body.innerHTML=h;
 }
 
@@ -802,48 +802,48 @@ function openBonusStars(bid,bname,month,year){
   var gmapPos=parseInt(d.gmapPos)||0;
   var total=[5,4,3,2,1].reduce(function(s,n){return s+(parseInt(stars[n])||0);},0);
 
-  var html='<div class="shtitle">⭐ تقييمات جوجل ماب — '+bname+'</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:12px;">'+_monthName(month)+' '+year+'</div>';
+  var html='<div class="shtitle">'+ic('star')+'تقييمات جوجل ماب — '+bname+'</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-12">'+_monthName(month)+' '+year+'</div>';
 
   // ملخص
-  html+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">';
-  html+='<div style="background:#F0FDF4;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#16A34A;">'+gmapPos+'</div><div style="font-size:10px;color:#16A34A;">إيجابي ≥4⭐</div></div>';
-  html+='<div style="background:#FEF2F2;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#DC2626;">'+gmapNeg+'</div><div style="font-size:10px;color:#DC2626;">سلبي ≤3⭐</div></div>';
-  html+='<div style="background:#F9F9FB;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#003B72;">'+(gmapPos+gmapNeg)+'</div><div style="font-size:10px;color:#636366;">الإجمالي</div></div>';
+  html+='<div class="d-grid cols-repeat-3-1fr gap-8 mb-12">';
+  html+='<div class="bg-ok-soft r-10 p-10 ta-center"><div class="fs-20 fw-800 c-ok">'+gmapPos+'</div><div class="fs-10 c-ok">إيجابي ≥4'+ic('star')+'</div></div>';
+  html+='<div class="bg-bad-soft r-10 p-10 ta-center"><div class="fs-20 fw-800 c-bad">'+gmapNeg+'</div><div class="fs-10 c-bad">سلبي ≤3'+ic('star')+'</div></div>';
+  html+='<div class="bg-surface r-10 p-10 ta-center"><div class="fs-20 fw-800 c-brand">'+(gmapPos+gmapNeg)+'</div><div class="fs-10 c-text-2">الإجمالي</div></div>';
   html+='</div>';
 
   // توزيع النجوم (قراءة فقط إذا في بيانات)
   if(total>0){
-    html+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:10px;">';
-    html+='<div style="font-size:12px;font-weight:700;margin-bottom:10px;">توزيع النجوم</div>';
+    html+='<div class="bg-surface r-12 bd-1-solid-border p-12 mb-10">';
+    html+='<div class="fs-12 fw-700 mb-10">توزيع النجوم</div>';
     [5,4,3,2,1].forEach(function(s){
       var cnt=parseInt(stars[s])||0;
       var pct=total>0?Math.round(cnt/total*100):0;
       var cl=s>=4?'#16A34A':s===3?'#D97706':'#DC2626';
-      html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;">';
+      html+='<div class="d-flex ai-center gap-8 mb-7">';
       html+='<div style="font-size:13px;font-weight:700;min-width:22px;color:'+cl+';">'+s+'⭐</div>';
-      html+='<div style="flex:1;height:8px;background:#E5E5EA;border-radius:4px;overflow:hidden;">';
+      html+='<div class="flex-1 h-8 bg-border r-4 of-hidden">';
       html+='<div style="height:100%;width:'+pct+'%;background:'+cl+';border-radius:4px;"></div></div>';
       html+='<div style="font-size:12px;font-weight:700;color:'+cl+';min-width:28px;">'+cnt+'</div>';
-      html+='<div style="font-size:10px;color:#8E8E93;min-width:32px;">'+pct+'%</div>';
+      html+='<div class="fs-10 c-text-3 minw-32">'+pct+'%</div>';
       html+='</div>';
     });
     html+='</div>';
   }
 
   // إدخال يدوي
-  html+='<div style="background:#F9F9FB;border-radius:10px;padding:10px;margin-bottom:4px;">';
-  html+='<div style="font-size:11px;font-weight:700;color:#636366;margin-bottom:8px;">إدخال عدد كل نجمة</div>';
-  html+='<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">';
+  html+='<div class="bg-surface r-10 p-10 mb-4">';
+  html+='<div class="fs-11 fw-700 c-text-2 mb-8">إدخال عدد كل نجمة</div>';
+  html+='<div class="d-grid cols-repeat-5-1fr gap-6">';
   [5,4,3,2,1].forEach(function(s){
     var cl=s>=4?'#16A34A':s===3?'#D97706':'#DC2626';
-    html+='<div style="text-align:center;">';
+    html+='<div class="ta-center">';
     html+='<div style="font-size:11px;color:'+cl+';font-weight:700;margin-bottom:4px;">'+s+'⭐</div>';
-    html+='<input id="st-'+s+'" type="number" min="0" value="'+(parseInt(stars[s])||0)+'" onchange="updateStarsSummary()" style="width:100%;border:1px solid #E5E5EA;border-radius:7px;padding:5px;font-size:12px;text-align:center;outline:none;"/>';
+    html+='<input id="st-'+s+'" type="number" min="0" value="'+(parseInt(stars[s])||0)+'" onchange="updateStarsSummary()" class="w-100p bd-1-solid-border r-7 p-5 fs-12 ta-center ol-none"/>';
     html+='</div>';
   });
   html+='</div>';
-  html+='<div id="stars-summary" style="font-size:10px;color:#8E8E93;margin-top:8px;text-align:center;"></div>';
+  html+='<div id="stars-summary" class="fs-10 c-text-3 mt-8 ta-center"></div>';
   html+='</div>';
 
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button>';
@@ -899,12 +899,12 @@ function openBonusDataEntry(month,year){
     return '<option value="'+item.bid+'">'+item.branch.name+'</option>';
   }).join('');
 
-  var html='<div class="shtitle">✏️ إدخال بيانات البونص</div>';
+  var html='<div class="shtitle">'+ic('edit')+'إدخال بيانات البونص</div>';
   html+='<label class="flbl">اختر الفرع</label>';
   html+='<select class="finp" id="bde-branch" onchange="loadBonusEntryData('+month+','+year+')">';
   html+='<option value="">— اختر فرع —</option>'+branchOpts;
   html+='</select>';
-  html+='<div id="bde-form" style="margin-top:10px;"></div>';
+  html+='<div id="bde-form" class="mt-10"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveBonusEntry('+month+','+year+')" disabled>حفظ</button></div>';
 
@@ -923,9 +923,9 @@ async function bonusMapsHint(item,month,year){
     var saved=(_branchMap()[item.bid||item.branch.name]||{}).maps;
     var pick=saved&&names.indexOf(saved)>-1?saved:_matchExt(item.branch.name,names);
     window._bdeMaps={rows:imp.rows,item:item};
-    var h='<div style="background:#EBF3FB;border-radius:9px;padding:10px;font-size:12px;">';
-    h+='<div style="font-weight:700;color:#4285F4;margin-bottom:6px;">🗺️ من شيت تعليقات قوقل ماب</div>';
-    h+='<select class="finp" id="bde-mapsel" onchange="bonusMapsShow()" style="margin-bottom:6px;font-size:12px;padding:6px;"><option value="">— اختر الفرع في قوقل ماب —</option>'+
+    var h='<div class="bg-brand-soft r-9 p-10 fs-12">';
+    h+='<div class="fw-700 c-4285f4 mb-6">'+ic('visits')+'من شيت تعليقات قوقل ماب</div>';
+    h+='<select class="mb-6 fs-12 p-6 finp" id="bde-mapsel" onchange="bonusMapsShow()"><option value="">— اختر الفرع في قوقل ماب —</option>'+
       names.map(function(n){return '<option'+(n===pick?' selected':'')+'>'+n+'</option>';}).join('')+'</select>';
     h+='<div id="bde-mapsval"></div></div>';
     box.innerHTML=h;bonusMapsShow();
@@ -935,8 +935,8 @@ function bonusMapsShow(){
   var el=document.getElementById('bde-mapsval'),sel=document.getElementById('bde-mapsel');if(!el||!sel)return;
   var r=(window._bdeMaps.rows||[]).find(function(x){return x.name===sel.value;});
   if(!r){el.innerHTML='';return;}
-  el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>شكاوى (3⭐ أو أقل): <b>'+(r.neg||0)+'</b> · إيجابية (4⭐ فأكثر): <b>'+(r.pos||0)+'</b></span>'+
-    '<button onclick="bonusMapsUse()" style="flex:none;padding:6px 12px;background:#4285F4;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">استخدم الرقم</button></div>';
+  el.innerHTML='<div class="d-flex ai-center jc-space-between gap-8"><span>شكاوى (3'+ic('star')+'أو أقل): <b>'+(r.neg||0)+'</b> · إيجابية (4'+ic('star')+'فأكثر): <b>'+(r.pos||0)+'</b></span>'+
+    '<button onclick="bonusMapsUse()" class="flex-none p-6-12 bg-4285f4 c-fff bd-none r-8 fs-12 fw-700 cur-pointer">استخدم الرقم</button></div>';
 }
 async function bonusMapsUse(){
   var sel=document.getElementById('bde-mapsel');var r=(window._bdeMaps.rows||[]).find(function(x){return x.name===sel.value;});if(!r)return;
@@ -959,30 +959,30 @@ function loadBonusEntryData(month,year){
   var totalNeg=(parseInt(d.gmapNeg)||0)+(parseInt(d.excelNeg)||0);
   var totalPos=(parseInt(d.gmapPos)||0)+(parseInt(d.excelPos)||0);
 
-  var html='<div id="bde-maps" style="margin-bottom:8px;"></div>';
-  html+='<div style="background:#F9F9FB;border-radius:10px;padding:12px;">';
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">';
+  var html='<div id="bde-maps" class="mb-8"></div>';
+  html+='<div class="bg-surface r-10 p-12">';
+  html+='<div class="d-grid cols-1fr-1fr gap-10">';
   setTimeout(function(){bonusMapsHint(item,month,year);},0);
 
   // خانة 1: التقييمات السلبية
-  html+='<div style="background:#FEF2F2;border-radius:9px;padding:10px;text-align:center;">';
-  html+='<div style="font-size:11px;font-weight:700;color:#DC2626;margin-bottom:6px;">👎 تقييمات سلبية</div>';
-  html+='<div style="font-size:10px;color:#636366;margin-bottom:6px;">كل تقييم سلبي يخصم 5 نقاط</div>';
-  html+='<input id="bde-neg" type="number" min="0" max="100" value="'+totalNeg+'" style="width:100%;border:2px solid #FCA5A5;border-radius:8px;padding:10px;font-size:22px;font-weight:800;text-align:center;outline:none;color:#DC2626;background:#fff;"/>';
+  html+='<div class="bg-bad-soft r-9 p-10 ta-center">';
+  html+='<div class="fs-11 fw-700 c-bad mb-6">👎 تقييمات سلبية</div>';
+  html+='<div class="fs-10 c-text-2 mb-6">كل تقييم سلبي يخصم 5 نقاط</div>';
+  html+='<input id="bde-neg" type="number" min="0" max="100" value="'+totalNeg+'" class="w-100p bd-2-solid-bad r-8 p-10 fs-22 fw-800 ta-center ol-none c-bad bg-surface"/>';
   html+='</div>';
 
   // خانة 2: شكاوى الخدمة والجودة
-  html+='<div style="background:#FEF9EE;border-radius:9px;padding:10px;text-align:center;">';
-  html+='<div style="font-size:11px;font-weight:700;color:#D97706;margin-bottom:6px;">⚠️ شكاوى الخدمة والجودة</div>';
-  html+='<div style="font-size:10px;color:#636366;margin-bottom:6px;">جودة التحضير والخدمة (كل شكوى −5)</div>';
-  html+='<input id="bde-srv" type="number" min="0" max="100" value="'+(parseInt(d.excelNeg)||0)+'" style="width:100%;border:2px solid #FCD34D;border-radius:8px;padding:10px;font-size:22px;font-weight:800;text-align:center;outline:none;color:#D97706;background:#fff;"/>';
+  html+='<div class="bg-warn-soft r-9 p-10 ta-center">';
+  html+='<div class="fs-11 fw-700 c-warn mb-6">'+ic('alert')+'شكاوى الخدمة والجودة</div>';
+  html+='<div class="fs-10 c-text-2 mb-6">جودة التحضير والخدمة (كل شكوى −5)</div>';
+  html+='<input id="bde-srv" type="number" min="0" max="100" value="'+(parseInt(d.excelNeg)||0)+'" class="w-100p bd-2-solid-warn r-8 p-10 fs-22 fw-800 ta-center ol-none c-warn bg-surface"/>';
   html+='</div>';
   html+='</div>';
 
   // معاينة النتيجة
-  html+='<div id="bde-preview" style="margin-top:10px;background:#fff;border-radius:8px;padding:10px;text-align:center;border:1px solid #E5E5EA;">';
-  html+='<div style="font-size:11px;color:#8E8E93;margin-bottom:4px;">معاينة التأثير</div>';
-  html+='<div style="font-size:13px;color:#636366;">اكتب الأرقام لترى النتيجة</div>';
+  html+='<div id="bde-preview" class="mt-10 bg-surface r-8 p-10 ta-center bd-1-solid-border">';
+  html+='<div class="fs-11 c-text-3 mb-4">معاينة التأثير</div>';
+  html+='<div class="fs-13 c-text-2">اكتب الأرقام لترى النتيجة</div>';
   html+='</div>';
   html+='</div>';
 
@@ -1014,8 +1014,8 @@ function updateBonusEntryPreview(month,year){
   var pct=Math.min(100,Math.round(total/3));
   var c2=pct>=80?'#16A34A':pct>=50?'#D97706':'#DC2626';
 
-  prev.innerHTML='<div style="font-size:10px;color:#8E8E93;margin-bottom:4px;">معاينة</div>'+
-    '<div style="display:flex;justify-content:center;gap:12px;font-size:11px;color:#636366;">'+
+  prev.innerHTML='<div class="fs-10 c-text-3 mb-4">معاينة</div>'+
+    '<div class="d-flex jc-center gap-12 fs-11 c-text-2">'+
     '<span>متوسط الفاتورة: '+res.avgPts+'</span>'+
     '<span>رضا: '+satisfPts+'</span>'+
     '<span>خدمة: '+srvPts+'</span></div>'+

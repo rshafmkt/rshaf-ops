@@ -1,6 +1,6 @@
 // ── المشرفون ──
 function _setSupsHtml(){
-  var h='<button onclick="openAddEmp()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ إضافة مشرف</button>';
+  var h='<button onclick="openAddEmp()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-12">+ إضافة مشرف</button>';
   if(!emps.length)return h+'<div class="empty-st">لا يوجد مشرفون</div>';
   emps.forEach(function(e){
     var t=supType(e);
@@ -8,18 +8,18 @@ function _setSupsHtml(){
     var nOv=0,nQ=0;
     emps.forEach(function(x){if(supType(x)==='quality')return;(x.branches||[]).forEach(function(b){if(b&&b.name&&b.oversightSupId===e.id)nOv++;if(b&&b.name&&qEnabled(b)&&!b.isLabBranch)nQ++;});});
     var nSubs=subs.filter(function(s){return s.supervisorId===e.id;}).length;
-    h+='<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:13px;margin-bottom:10px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">';
-    h+='<div style="font-size:14px;font-weight:700;">'+e.name+'</div>';
-    h+='<div style="display:flex;gap:6px;"><button data-id="'+e.id+'" onclick="curEmp=this.getAttribute(\'data-id\');openEditEmp();" style="padding:5px 11px;background:#E8EFF8;color:#003B72;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">الأقسام والبيانات</button>'+
-      '<button data-id="'+e.id+'" onclick="setOpenDet(this)" style="padding:5px 11px;background:#F2F2F7;border:none;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;">التفاصيل ›</button></div></div>';
-    h+='<label class="flbl">نوع الإشراف</label><select class="finp" data-id="'+e.id+'" onchange="setSupType(this)" style="margin-bottom:8px;">';
+    h+='<div class="bg-surface r-13 bd-1-solid-border p-13 mb-10">';
+    h+='<div class="d-flex ai-center jc-space-between gap-8 mb-8">';
+    h+='<div class="fs-14 fw-700">'+e.name+'</div>';
+    h+='<div class="d-flex gap-6"><button data-id="'+e.id+'" onclick="curEmp=this.getAttribute(\'data-id\');openEditEmp();" class="p-5-11 bg-brand-soft c-brand bd-none r-8 fs-11 fw-700 cur-pointer">الأقسام والبيانات</button>'+
+      '<button data-id="'+e.id+'" onclick="setOpenDet(this)" class="p-5-11 bg-surface-2 bd-none r-8 fs-11 fw-600 cur-pointer">التفاصيل ›</button></div></div>';
+    h+='<label class="flbl">نوع الإشراف</label><select class="mb-8 finp" data-id="'+e.id+'" onchange="setSupType(this)">';
     Object.keys(SUP_TYPES).forEach(function(k){h+='<option value="'+k+'"'+(k===t?' selected':'')+'>'+SUP_TYPES[k]+'</option>';});
     h+='</select>';
-    h+='<div style="font-size:11px;color:#636366;">'+
+    h+='<div class="fs-11 c-text-2">'+
       (t==='quality'?'🔍 يشرف على '+nQ+' فرع (المفعّل لها مشرف الجودة)':'🏪 '+nBr+' فرع أساسي'+(t==='branch_oversight'?' · 👁️ '+nOv+' فرع تشغيل':''))+
       ' · 👥 '+nSubs+' موظف</div>';
-    if(t!=='branch_oversight'&&nOv)h+='<div style="font-size:10px;color:#D97706;margin-top:4px;">⚠️ معيّن مدير تشغيل على '+nOv+' فرع لكن نوعه ليس «مدير تشغيل»</div>';
+    if(t!=='branch_oversight'&&nOv)h+='<div class="fs-10 c-warn mt-4">'+ic('alert')+'معيّن مدير تشغيل على '+nOv+' فرع لكن نوعه ليس «مدير تشغيل»</div>';
     h+='</div>';
   });
   return h;
@@ -36,12 +36,12 @@ async function setSupType(el){
 function _setSubsHtml(){
   var f=window._setSubFilter||'';
   var q=(window._setSubSearch||'').trim();
-  var h='<button onclick="openAddSub()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:10px;">+ إضافة موظف</button>';
-  h+='<div style="display:flex;gap:6px;margin-bottom:12px;">';
-  h+='<select class="finp" style="margin:0;flex:1;" onchange="window._setSubFilter=this.value;renderSettings();"><option value="">كل المشرفين</option>'+
+  var h='<button onclick="openAddSub()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-10">+ إضافة موظف</button>';
+  h+='<div class="d-flex gap-6 mb-12">';
+  h+='<select class="m-0 flex-1 finp" onchange="window._setSubFilter=this.value;renderSettings();"><option value="">كل المشرفين</option>'+
     emps.map(function(e){return '<option value="'+e.id+'"'+(f===e.id?' selected':'')+'>'+e.name+'</option>';}).join('')+
     '<option value="__none"'+(f==='__none'?' selected':'')+'>غير معيّن</option><option value="__leave"'+(f==='__leave'?' selected':'')+'>في إجازة</option></select>';
-  h+='<input class="finp" style="margin:0;flex:1;" placeholder="🔍 بحث بالاسم" value="'+esc(q)+'" onchange="window._setSubSearch=this.value;renderSettings();"/></div>';
+  h+='<input class="m-0 flex-1 finp" placeholder="🔍 بحث بالاسم" value="'+esc(q)+'" onchange="window._setSubSearch=this.value;renderSettings();"/></div>';
   var list=subs.filter(function(s){
     if(f==='__none'&&s.supervisorId)return false;
     if(f==='__leave'&&!isOnLeave(s))return false;
@@ -49,24 +49,24 @@ function _setSubsHtml(){
     if(q&&(s.name||'').indexOf(q)===-1)return false;
     return true;
   });
-  h+='<div style="font-size:11px;color:#8E8E93;margin-bottom:8px;">'+list.length+' موظف</div>';
+  h+='<div class="fs-11 c-text-3 mb-8">'+list.length+' موظف</div>';
   list.forEach(function(s){
     var onLeave=isOnLeave(s),hc=certDaysLeft(s.healthCertExpiry),he=certDaysLeft(s.healthEduExpiry);
     h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:9px;'+(subCertAlert(s)?RED_BOX:'')+'">';
-    h+='<div style="font-size:14px;font-weight:700;">'+s.name+(onLeave?' <span class="leavebadge">🌴 إجازة</span>':'')+(s.isLabEmp?' <span style="font-size:10px;color:#8E8E93;">🧪 معمل</span>':'')+'</div>';
-    h+='<div style="font-size:11px;color:#636366;margin:3px 0 6px;">'+(s.role||'موظف')+' · '+(s.supervisorId?'المشرف: '+_empName(s.supervisorId):'<span style="color:#DC2626;">غير معيّن</span>')+(s.phone?' · '+s.phone:'')+'</div>';
+    h+='<div class="fs-14 fw-700">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+(s.isLabEmp?' <span class="fs-10 c-text-3">'+ic('lab')+'معمل</span>':'')+'</div>';
+    h+='<div class="fs-11 c-text-2 m-3-0-6">'+(s.role||'موظف')+' · '+(s.supervisorId?'المشرف: '+_empName(s.supervisorId):'<span class="c-bad">غير معيّن</span>')+(s.phone?' · '+s.phone:'')+'</div>';
     if(s.healthCertExpiry||s.healthEduExpiry){
-      h+='<div style="font-size:10px;margin-bottom:6px;">'+
-        (s.healthCertExpiry?'<span style="color:'+(hc<=30?'#DC2626':'#636366')+';">🩺 الشهادة: '+s.healthCertExpiry+(hc<0?' (منتهية)':hc<=30?' ('+hc+' يوم)':'')+'</span> ':'')+
-        (s.healthEduExpiry?'<span style="color:'+(he<=30?'#DC2626':'#636366')+';"> · 🏥 التثقيف: '+s.healthEduExpiry+'</span>':'')+'</div>';
+      h+='<div class="fs-10 mb-6">'+
+        (s.healthCertExpiry?'<span style="color:'+(hc<=30?'#DC2626':'#636366')+';">'+ic('stethoscope')+'الشهادة: '+s.healthCertExpiry+(hc<0?' (منتهية)':hc<=30?' ('+hc+' يوم)':'')+'</span> ':'')+
+        (s.healthEduExpiry?'<span style="color:'+(he<=30?'#DC2626':'#636366')+';"> · '+ic('stethoscope')+'التثقيف: '+s.healthEduExpiry+'</span>':'')+'</div>';
     }
-    if(onLeave||s.leaveStart)h+='<div style="font-size:10px;color:#92400E;margin-bottom:6px;">'+leaveTxt(s)+'</div>';
-    h+='<div class="sbbtns" style="justify-content:flex-start;">'+
-      '<button class="sbbtn" onclick="editSub(\''+s.id+'\')" style="color:#065F46;background:#ECFDF5;">تعديل</button>'+
-      (s.leaveStart?'<button class="sbbtn" onclick="cancelLeave(\''+s.id+'\')" style="color:#065F46;background:#ECFDF5;">إنهاء الإجازة</button>':
-        '<button class="sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')" style="color:#92400E;background:#FEF3C7;">🌴 إجازة</button>')+
-      '<button class="sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')" style="color:#003B72;background:#E8EFF8;">نقل</button>'+
-      '<button class="sbbtn" onclick="delSub(\''+s.id+'\')" style="color:#DC2626;background:#FEF2F2;">حذف</button>'+
+    if(onLeave||s.leaveStart)h+='<div class="fs-10 c-warn mb-6">'+leaveTxt(s)+'</div>';
+    h+='<div class="jc-flex-start sbbtns">'+
+      '<button class="c-ok bg-ok-soft sbbtn" onclick="editSub(\''+s.id+'\')">تعديل</button>'+
+      (s.leaveStart?'<button class="c-ok bg-ok-soft sbbtn" onclick="cancelLeave(\''+s.id+'\')">إنهاء الإجازة</button>':
+        '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves')+'إجازة</button>')+
+      '<button class="c-brand bg-brand-soft sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')">نقل</button>'+
+      '<button class="c-bad bg-bad-soft sbbtn" onclick="delSub(\''+s.id+'\')">حذف</button>'+
       '</div></div>';
   });
   return h;
@@ -74,7 +74,7 @@ function _setSubsHtml(){
 
 // ── الفروع ──
 function _setBranchesHtml(){
-  var h='<button onclick="setAddBranch()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ إضافة فرع</button>';
+  var h='<button onclick="setAddBranch()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-12">+ إضافة فرع</button>';
   var hasQuality=emps.some(function(e){return supType(e)==='quality';});
   var n=0;
   emps.forEach(function(e){
@@ -87,30 +87,30 @@ function _setBranchesHtml(){
         return '<option value="'+o.id+'"'+(b.oversightSupId===o.id?' selected':'')+'>'+o.name+(supType(o)==='branch_oversight'?'':' ⚠️')+'</option>';}).join('');
       var offs=[];PERM_TYPES.forEach(function(t){if(!branchPerm(b,'primary',t.k))offs.push(t.n);});
       var A=' data-eid="'+e.id+'" data-idx="'+i+'" ';
-      h+='<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:13px;margin-bottom:10px;">';
-      h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">';
-      h+='<div><div style="font-size:14px;font-weight:700;">🏪 '+b.name+'</div><div style="font-size:10px;color:#8E8E93;">'+(b.region?b.region+' · ':'')+(b.startDate?'يبدأ '+b.startDate:'بدون تاريخ بدء')+(b.isLabBranch?' · 🧪 معمل':'')+'</div></div>';
-      h+='<button'+A+'onclick="setBranchBtn(this,\'edit\')" style="padding:5px 10px;background:#E8EFF8;color:#003B72;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">تعديل</button></div>';
-      h+='<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:12px;">';
-      h+='<span style="color:#636366;">المشرف الأساسي</span><div style="display:flex;justify-content:space-between;align-items:center;"><b>'+e.name+'</b>'+
-        '<button'+A+'onclick="setBranchBtn(this,\'transfer\')" style="padding:4px 9px;background:#ECFDF5;color:#065F46;border:none;border-radius:6px;font-size:10px;font-weight:600;cursor:pointer;">نقل ↔</button></div>';
-      h+='<span style="color:#636366;">مدير التشغيل</span><select class="finp"'+A+'onchange="setBranchField(this,\'oversightSupId\',this.value)" style="margin:0;padding:6px 8px;font-size:12px;">'+ovOpts+'</select>';
-      if(b.oversightSupId)h+='<span style="color:#636366;">هدف مدير التشغيل/أسبوع</span><div style="display:flex;gap:6px;align-items:center;">'+
-        '☀️<input type="number" min="0" class="finp"'+A+'value="'+(b.ovTargetMorning||0)+'" onchange="setBranchField(this,\'ovTargetMorning\',Math.max(0,parseInt(this.value)||0))" style="margin:0;padding:5px;width:56px;text-align:center;"/>'+
-        '🌙<input type="number" min="0" class="finp"'+A+'value="'+(b.ovTargetEvening||0)+'" onchange="setBranchField(this,\'ovTargetEvening\',Math.max(0,parseInt(this.value)||0))" style="margin:0;padding:5px;width:56px;text-align:center;"/></div>';
+      h+='<div class="bg-surface r-13 bd-1-solid-border p-13 mb-10">';
+      h+='<div class="d-flex jc-space-between ai-center mb-8">';
+      h+='<div><div class="fs-14 fw-700">'+ic('branch')+b.name+'</div><div class="fs-10 c-text-3">'+(b.region?b.region+' · ':'')+(b.startDate?'يبدأ '+b.startDate:'بدون تاريخ بدء')+(b.isLabBranch?' · 🧪 معمل':'')+'</div></div>';
+      h+='<button'+A+'onclick="setBranchBtn(this,\'edit\')" class="p-5-10 bg-brand-soft c-brand bd-none r-7 fs-11 fw-600 cur-pointer">تعديل</button></div>';
+      h+='<div class="d-grid cols-auto-1fr gap-6-10 ai-center fs-12">';
+      h+='<span class="c-text-2">المشرف الأساسي</span><div class="d-flex jc-space-between ai-center"><b>'+e.name+'</b>'+
+        '<button'+A+'onclick="setBranchBtn(this,\'transfer\')" class="p-4-9 bg-ok-soft c-ok bd-none r-6 fs-10 fw-600 cur-pointer">نقل ↔</button></div>';
+      h+='<span class="c-text-2">مدير التشغيل</span><select class="m-0 p-6-8 fs-12 finp"'+A+'onchange="setBranchField(this,\'oversightSupId\',this.value)">'+ovOpts+'</select>';
+      if(b.oversightSupId)h+='<span class="c-text-2">هدف مدير التشغيل/أسبوع</span><div class="d-flex gap-6 ai-center">'+
+        '☀️<input type="number" min="0" class="m-0 p-5 w-56 ta-center finp"'+A+'value="'+(b.ovTargetMorning||0)+'" onchange="setBranchField(this,\'ovTargetMorning\',Math.max(0,parseInt(this.value)||0))"/>'+
+        '🌙<input type="number" min="0" class="m-0 p-5 w-56 ta-center finp"'+A+'value="'+(b.ovTargetEvening||0)+'" onchange="setBranchField(this,\'ovTargetEvening\',Math.max(0,parseInt(this.value)||0))"/></div>';
       var dups=emps.filter(function(o){return o.id!==e.id&&supType(o)!=='quality'&&(o.branches||[]).some(function(x){return x&&x.name===b.name;});});
       var vo=_isOvCopy(b,e);
-      h+='<span style="color:#636366;">زيارات فقط</span><label style="display:flex;align-items:center;gap:6px;cursor:pointer;flex-wrap:wrap;"><input type="checkbox"'+A+(vo?' checked':'')+' onchange="setBranchField(this,\'visitsOnly\',this.checked)" style="width:18px;height:18px;accent-color:#003B72;"/>'+
-        (vo?'مدير التشغيل: زيارات فقط بدون تقييمات'+(b.visitsOnly===undefined?' <span style="font-size:10px;color:#8E8E93;">(تلقائي)</span>':''):'لا')+(dups.length?' <span style="font-size:10px;color:#D97706;font-weight:700;">⚠️ مكرر عند '+dups.map(function(o){return o.name;}).join('، ')+'</span>':'')+'</label>';
-      h+='<span style="color:#636366;">مدير الجودة</span><label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox"'+A+(qEnabled(b)?' checked':'')+' onchange="setBranchField(this,\'qualityEnabled\',this.checked)" style="width:18px;height:18px;accent-color:#003B72;"/>'+
-        (qEnabled(b)?'يشرف عليه':'لا يشرف عليه')+(hasQuality?'':' <span style="font-size:10px;color:#D97706;">(لا يوجد مدير جودة)</span>')+'</label>';
-      if(hasQuality&&qEnabled(b)&&!b.visitsOnly)h+='<span style="color:#636366;">زيارات الجودة/أسبوع</span><div style="display:flex;gap:6px;align-items:center;">'+
-        '☀️<input type="number" min="0" class="finp"'+A+'value="'+(b.qTargetMorning||0)+'" onchange="setBranchField(this,\'qTargetMorning\',Math.max(0,parseInt(this.value)||0))" style="margin:0;padding:5px;width:56px;text-align:center;"/>'+
-        '🌙<input type="number" min="0" class="finp"'+A+'value="'+(b.qTargetEvening||0)+'" onchange="setBranchField(this,\'qTargetEvening\',Math.max(0,parseInt(this.value)||0))" style="margin:0;padding:5px;width:56px;text-align:center;"/></div>';
+      h+='<span class="c-text-2">زيارات فقط</span><label class="d-flex ai-center gap-6 cur-pointer wrap-wrap"><input type="checkbox"'+A+(vo?' checked':'')+' onchange="setBranchField(this,\'visitsOnly\',this.checked)" class="w-18 h-18 accent-brand"/>'+
+        (vo?'مدير التشغيل: زيارات فقط بدون تقييمات'+(b.visitsOnly===undefined?' <span class="fs-10 c-text-3">(تلقائي)</span>':''):'لا')+(dups.length?' <span class="fs-10 c-warn fw-700">'+ic('alert')+'مكرر عند '+dups.map(function(o){return o.name;}).join('، ')+'</span>':'')+'</label>';
+      h+='<span class="c-text-2">مدير الجودة</span><label class="d-flex ai-center gap-6 cur-pointer"><input type="checkbox"'+A+(qEnabled(b)?' checked':'')+' onchange="setBranchField(this,\'qualityEnabled\',this.checked)" class="w-18 h-18 accent-brand"/>'+
+        (qEnabled(b)?'يشرف عليه':'لا يشرف عليه')+(hasQuality?'':' <span class="fs-10 c-warn">(لا يوجد مدير جودة)</span>')+'</label>';
+      if(hasQuality&&qEnabled(b)&&!b.visitsOnly)h+='<span class="c-text-2">زيارات الجودة/أسبوع</span><div class="d-flex gap-6 ai-center">'+
+        '☀️<input type="number" min="0" class="m-0 p-5 w-56 ta-center finp"'+A+'value="'+(b.qTargetMorning||0)+'" onchange="setBranchField(this,\'qTargetMorning\',Math.max(0,parseInt(this.value)||0))"/>'+
+        '🌙<input type="number" min="0" class="m-0 p-5 w-56 ta-center finp"'+A+'value="'+(b.qTargetEvening||0)+'" onchange="setBranchField(this,\'qTargetEvening\',Math.max(0,parseInt(this.value)||0))"/></div>';
       h+='</div>';
-      h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:9px;border-top:1px solid #F2F2F7;">';
+      h+='<div class="d-flex jc-space-between ai-center mt-10 pt-9 bdt-1-solid-border">';
       h+='<span style="font-size:10px;color:'+(offs.length?'#D97706':'#8E8E93')+';">'+(offs.length?'موقوف للأساسي: '+offs.join('، '):'كل الصلاحيات مفعّلة للأساسي')+'</span>';
-      h+='<button'+A+'onclick="openPermMatrix(this)" style="padding:6px 11px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">🔐 الصلاحيات</button></div>';
+      h+='<button'+A+'onclick="openPermMatrix(this)" class="p-6-11 bg-navy c-fff bd-none r-8 fs-11 fw-700 cur-pointer">'+ic('lock')+'الصلاحيات</button></div>';
       h+='</div>';
     });
   });
@@ -145,22 +145,22 @@ function openPermMatrix(el){
   var eid=el.getAttribute('data-eid'),idx=parseInt(el.getAttribute('data-idx'));
   var emp=emps.find(function(e){return e.id===eid;});var b=emp&&(emp.branches||[])[idx];if(!b)return;
   window._permEid=eid;window._permIdx=idx;
-  var h='<div class="shtitle">🔐 صلاحيات '+b.name+'</div>';
-  h+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:10px;">الأساسي: '+emp.name+(b.oversightSupId?' · مدير التشغيل: '+_empName(b.oversightSupId):'')+(qEnabled(b)?' · مدير الجودة مفعّل':'')+'</div>';
-  h+='<table style="width:100%;border-collapse:collapse;font-size:12px;"><tr><th style="text-align:right;padding:6px;"></th>';
-  PERM_ROLES.forEach(function(r){h+='<th style="padding:6px;font-size:11px;">'+r.n+'</th>';});
+  var h='<div class="shtitle">'+ic('lock')+'صلاحيات '+b.name+'</div>';
+  h+='<div class="fs-11 c-text-3 ta-center mb-10">الأساسي: '+emp.name+(b.oversightSupId?' · مدير التشغيل: '+_empName(b.oversightSupId):'')+(qEnabled(b)?' · مدير الجودة مفعّل':'')+'</div>';
+  h+='<table class="w-100p bc-collapse fs-12"><tr><th class="ta-right p-6"></th>';
+  PERM_ROLES.forEach(function(r){h+='<th class="p-6 fs-11">'+r.n+'</th>';});
   h+='</tr>';
   PERM_TYPES.forEach(function(t){
-    h+='<tr style="border-top:1px solid #F2F2F7;"><td style="padding:8px 6px;font-weight:600;">'+t.n+'</td>';
+    h+='<tr class="bdt-1-solid-border"><td class="p-8-6 fw-600">'+t.n+'</td>';
     PERM_ROLES.forEach(function(r){
       var allowed=!r.only||r.only.indexOf(t.k)!==-1;
       var inactive=(r.k==='oversight'&&!b.oversightSupId)||(r.k==='quality'&&!qEnabled(b));
-      h+='<td style="text-align:center;">'+(allowed?'<input type="checkbox" class="perm-cb" data-role="'+r.k+'" data-type="'+t.k+'"'+(branchPerm(b,r.k,t.k)?' checked':'')+(inactive?' style="opacity:.4;width:18px;height:18px;"':' style="width:18px;height:18px;accent-color:#003B72;"')+'/>':'<span style="color:#C7C7CC;">—</span>')+'</td>';
+      h+='<td class="ta-center">'+(allowed?'<input type="checkbox" class="op-_4 w-18 h-18 perm-cb" data-role="'+r.k+'" data-type="'+t.k+'"'+(branchPerm(b,r.k,t.k)?' checked':'')+(inactive?'':' style="width:18px;height:18px;accent-color:#003B72;"')+'/>':'<span class="c-text-3">—</span>')+'</td>';
     });
     h+='</tr>';
   });
   h+='</table>';
-  h+='<div style="font-size:10px;color:#8E8E93;margin-top:8px;line-height:1.6;">• إيقاف صلاحية عن الأساسي يُخرج الفرع من ذلك البند في تقييمه الشهري.<br>• مدير التشغيل: زيارات فقط بدون تقييمات.<br>• عمود الباهت غير فعّال حتى تعيّن مدير تشغيل أو تفعّل مدير الجودة للفرع.</div>';
+  h+='<div class="fs-10 c-text-3 mt-8 lh-1_6">• إيقاف صلاحية عن الأساسي يُخرج الفرع من ذلك البند في تقييمه الشهري.<br>• مدير التشغيل: زيارات فقط بدون تقييمات.<br>• عمود الباهت غير فعّال حتى تعيّن مدير تشغيل أو تفعّل مدير الجودة للفرع.</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="savePermMatrix()">حفظ</button></div>';
   showM(h);
 }
@@ -221,13 +221,13 @@ function customFormsFor(emp){
 
 // ── واجهة المنشئ في الإعدادات ──
 function _setReportsHtml(){
-  var h='<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:13px;margin-bottom:14px;">'+
+  var h='<div class="bg-surface r-13 bd-1-solid-border p-13 mb-14">'+
     '<label class="flbl" for="set-wa">رقم واتساب استلام التقرير اليومي</label>'+
-    '<div style="display:flex;gap:8px;"><input class="finp" id="set-wa" type="tel" inputmode="numeric" value="'+reportWa()+'" style="margin-bottom:0;direction:ltr;text-align:left;"/>'+
-    '<button id="set-wa-btn" onclick="saveReportWa()" style="flex:none;padding:0 16px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">حفظ</button></div>'+
-    '<div style="font-size:11px;color:#8E8E93;margin-top:6px;">التقرير اليومي للمشرفين يفتح واتساب على هذا الرقم.</div></div>';
-  h+='<button onclick="openFormEditor(\'\')" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ نموذج / تقرير جديد</button>';
-  h+='<div style="font-size:11px;color:#8E8E93;margin-bottom:10px;line-height:1.6;">النماذج الحالية مأخوذة من البرنامج كما هي. تعديل البنود يسري على التقييمات الجديدة فقط، والتقييمات السابقة تبقى ببنودها.</div>';
+    '<div class="d-flex gap-8"><input class="mb-0 dir-ltr ta-left finp" id="set-wa" type="tel" inputmode="numeric" value="'+reportWa()+'"/>'+
+    '<button id="set-wa-btn" onclick="saveReportWa()" class="flex-none p-0-16 bg-navy c-fff bd-none r-10 fs-13 fw-700 cur-pointer">حفظ</button></div>'+
+    '<div class="fs-11 c-text-3 mt-6">التقرير اليومي للمشرفين يفتح واتساب على هذا الرقم.</div></div>';
+  h+='<button onclick="openFormEditor(\'\')" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-12">+ نموذج / تقرير جديد</button>';
+  h+='<div class="fs-11 c-text-3 mb-10 lh-1_6">النماذج الحالية مأخوذة من البرنامج كما هي. تعديل البنود يسري على التقييمات الجديدة فقط، والتقييمات السابقة تبقى ببنودها.</div>';
   [['النماذج الأساسية',false],['نماذج مضافة',true]].forEach(function(g){
     var keys=allFormKeys().filter(function(k){return (k.indexOf('custom_')===0)===g[1];});
     if(!keys.length)return;
@@ -235,19 +235,19 @@ function _setReportsHtml(){
     keys.forEach(function(k){
       var d=formDef(k),n=formItems(k).length;
       h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(d.active===false?'opacity:.55;':'')+'">'+
-        '<span style="font-size:20px;">'+(d.icon||'📝')+'</span><div style="flex:1;"><div style="font-size:13px;font-weight:700;">'+d.name+'</div>'+
-        '<div style="font-size:10px;color:#8E8E93;">'+n+' بند · '+FORM_SCALES[d.scale]+' · '+FORM_TARGETS[d.target]+' · يعبّئه: '+FORM_ROLES[d.role]+
-        (d.perMonth?' · '+d.perMonth+'/شهر':'')+(d.overridden?' · <span style="color:#D97706;">معدّل</span>':'')+(d.active===false?' · موقوف':'')+'</div></div>'+
-        '<button data-key="'+k+'" onclick="openFormEditor(this.getAttribute(\'data-key\'))" style="padding:6px 11px;background:#E8EFF8;color:#003B72;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">تعديل</button></div>';
+        '<span class="fs-20">'+(d.icon||'📝')+'</span><div class="flex-1"><div class="fs-13 fw-700">'+d.name+'</div>'+
+        '<div class="fs-10 c-text-3">'+n+' بند · '+FORM_SCALES[d.scale]+' · '+FORM_TARGETS[d.target]+' · يعبّئه: '+FORM_ROLES[d.role]+
+        (d.perMonth?' · '+d.perMonth+'/شهر':'')+(d.overridden?' · <span class="c-warn">معدّل</span>':'')+(d.active===false?' · موقوف':'')+'</div></div>'+
+        '<button data-key="'+k+'" onclick="openFormEditor(this.getAttribute(\'data-key\'))" class="p-6-11 bg-brand-soft c-brand bd-none r-8 fs-11 fw-700 cur-pointer">تعديل</button></div>';
     });
   });
   return h;
 }
 function _feSecBlock(sec,i){
-  return '<div class="fe-sec" style="background:#F9F9FB;border-radius:10px;padding:10px;margin-bottom:8px;">'+
-    '<div style="display:flex;gap:6px;margin-bottom:6px;"><input class="finp fe-title" style="margin:0;flex:1;" placeholder="عنوان القسم (اختياري)" value="'+esc(sec.sec||'')+'"/>'+
-    '<button onclick="this.closest(\'.fe-sec\').remove()" style="padding:0 10px;background:#FEF2F2;color:#DC2626;border:none;border-radius:8px;cursor:pointer;">✕</button></div>'+
-    '<textarea class="finp fe-items" rows="5" style="margin:0;resize:vertical;font-size:12px;line-height:1.7;" placeholder="بند في كل سطر">'+esc((sec.items||[]).join('\n'))+'</textarea></div>';
+  return '<div class="bg-surface r-10 p-10 mb-8 fe-sec">'+
+    '<div class="d-flex gap-6 mb-6"><input class="m-0 flex-1 finp fe-title" placeholder="عنوان القسم (اختياري)" value="'+esc(sec.sec||'')+'"/>'+
+    '<button onclick="this.closest(\'.fe-sec\').remove()" class="p-0-10 bg-bad-soft c-bad bd-none r-8 cur-pointer">✕</button></div>'+
+    '<textarea class="m-0 rsz-vertical fs-12 lh-1_7 finp fe-items" rows="5" placeholder="بند في كل سطر">'+esc((sec.items||[]).join('\n'))+'</textarea></div>';
 }
 function openFormEditor(key){
   var isNew=!key;
@@ -257,20 +257,20 @@ function openFormEditor(key){
   window._feKey=key||('custom_'+Date.now());window._feBuiltin=!!d.builtin;
   var sel=function(id,map,val,dis){return '<select class="finp" id="'+id+'"'+(dis?' disabled':'')+'>'+Object.keys(map).map(function(k){return '<option value="'+k+'"'+(k===val?' selected':'')+'>'+map[k]+'</option>';}).join('')+'</select>';};
   var h='<div class="shtitle">'+(isNew?'نموذج جديد':'تعديل: '+d.name)+'</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr 70px;gap:8px;"><div><label class="flbl">الاسم</label><input class="finp" id="fe-name" value="'+esc(d.name)+'"/></div><div><label class="flbl">رمز</label><input class="finp" id="fe-icon" value="'+esc(d.icon||'📝')+'" style="text-align:center;"/></div></div>';
+  h+='<div class="d-grid cols-1fr-70 gap-8"><div><label class="flbl">الاسم</label><input class="finp" id="fe-name" value="'+esc(d.name)+'"/></div><div><label class="flbl">رمز</label><input class="ta-center finp" id="fe-icon" value="'+esc(d.icon||'📝')+'"/></div></div>';
   if(d.builtin){
-    h+='<div style="font-size:11px;color:#636366;background:#F2F2F7;border-radius:9px;padding:8px 10px;margin-bottom:10px;">'+FORM_SCALES[d.scale]+' · '+FORM_TARGETS[d.target]+' · يعبّئه: '+FORM_ROLES[d.role]+'</div>';
+    h+='<div class="fs-11 c-text-2 bg-surface-2 r-9 p-8-10 mb-10">'+FORM_SCALES[d.scale]+' · '+FORM_TARGETS[d.target]+' · يعبّئه: '+FORM_ROLES[d.role]+'</div>';
     if(d.role==='quality')h+='<label class="flbl">المطلوب شهرياً لكل '+(d.target==='branch'?'فرع':'موظف')+'</label><input class="finp" type="number" min="1" id="fe-per" value="'+(d.perMonth||1)+'"/>';
   } else {
     h+='<div class="fgrid"><div><label class="flbl">يُقيَّم فيه</label>'+sel('fe-target',FORM_TARGETS,d.target)+'</div><div><label class="flbl">طريقة التقييم</label>'+sel('fe-scale',FORM_SCALES,d.scale)+'</div></div>';
     h+='<div class="fgrid"><div><label class="flbl">يعبّئه</label>'+sel('fe-role',FORM_ROLES,d.role)+'</div><div><label class="flbl">المطلوب شهرياً (لكل موظف/فرع)</label><input class="finp" type="number" min="1" id="fe-per" value="'+(d.perMonth||1)+'"/></div></div>';
-    h+='<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px;"><input type="checkbox" id="fe-active"'+(d.active!==false?' checked':'')+' style="width:18px;height:18px;accent-color:#003B72;"/> مفعّل</label>';
-    h+='<div style="font-size:10px;color:#8E8E93;margin:-4px 0 10px;">نقاط النموذج في التقييم الشهري تُحدَّد من «⚙️ نقاط الأقسام» لكل مشرف.</div>';
+    h+='<label class="d-flex ai-center gap-8 fs-13 mb-10"><input type="checkbox" id="fe-active"'+(d.active!==false?' checked':'')+' class="w-18 h-18 accent-brand"/> مفعّل</label>';
+    h+='<div class="fs-10 c-text-3 m-n4-0-10">نقاط النموذج في التقييم الشهري تُحدَّد من «'+ic('settings')+'نقاط الأقسام» لكل مشرف.</div>';
   }
   h+='<div class="sechd">البنود</div><div id="fe-secs">'+secs.map(_feSecBlock).join('')+'</div>';
-  h+='<button onclick="document.getElementById(\'fe-secs\').insertAdjacentHTML(\'beforeend\',_feSecBlock({sec:\'\',items:[]}))" style="width:100%;padding:8px;background:#F2F2F7;border:none;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">+ قسم</button>';
-  if(d.builtin&&d.overridden)h+='<button onclick="resetFormDef()" style="width:100%;padding:8px;background:#FFFBEB;color:#92400E;border:none;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">↺ استعادة بنود البرنامج الأصلية</button>';
-  if(!d.builtin&&!isNew)h+='<button onclick="deleteFormDef()" style="width:100%;padding:8px;background:#FEF2F2;color:#DC2626;border:none;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">حذف النموذج</button>';
+  h+='<button onclick="document.getElementById(\'fe-secs\').insertAdjacentHTML(\'beforeend\',_feSecBlock({sec:\'\',items:[]}))" class="w-100p p-8 bg-surface-2 bd-none r-9 fs-12 fw-600 cur-pointer mb-6">+ قسم</button>';
+  if(d.builtin&&d.overridden)h+='<button onclick="resetFormDef()" class="w-100p p-8 bg-warn-soft c-warn bd-none r-9 fs-12 fw-600 cur-pointer mb-6">↺ استعادة بنود البرنامج الأصلية</button>';
+  if(!d.builtin&&!isNew)h+='<button onclick="deleteFormDef()" class="w-100p p-8 bg-bad-soft c-bad bd-none r-9 fs-12 fw-600 cur-pointer mb-6">حذف النموذج</button>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveFormDef()">حفظ</button></div>';
   showM(h);
 }
@@ -330,7 +330,7 @@ function evalCustomForm(emp,key,year,month){
 }
 function renderFormsPage(body){
   var emp=curUser,keys=customFormsFor(emp),n=new Date(),y=n.getFullYear(),m=n.getMonth();
-  if(!keys.length){body.innerHTML='<div class="empty-st"><div style="font-size:36px;">📝</div><div>لا توجد نماذج مطلوبة منك</div></div>';return;}
+  if(!keys.length){body.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('edit')+'</div><div>لا توجد نماذج مطلوبة منك</div></div>';return;}
   var h='';
   keys.forEach(function(k){
     var d=formDef(k),ev=evalCustomForm(emp,k,y,m);
@@ -341,7 +341,7 @@ function renderFormsPage(body){
       var ok=r.done>=r.required;
       h+='<div style="background:#fff;border-radius:11px;border:1.5px solid '+(ok?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">'+
         '<div style="flex:1;font-size:13px;font-weight:700;'+(hc!==null&&hc<=30?'color:#B91C1C;':'')+'">'+r.name+'<div style="font-size:10px;font-weight:600;color:'+(ok?'#16A34A':'#8E8E93')+';">'+r.done+'/'+r.required+(ok?' ✓':'')+'</div></div>'+
-        '<button data-key="'+k+'" data-tid="'+r.id+'" data-tname="'+r.name+'" onclick="openCustomForm(this)" style="padding:7px 13px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">تعبئة</button></div>';
+        '<button data-key="'+k+'" data-tid="'+r.id+'" data-tname="'+r.name+'" onclick="openCustomForm(this)" class="p-7-13 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">تعبئة</button></div>';
     });
   });
   body.innerHTML=h;
@@ -349,19 +349,19 @@ function renderFormsPage(body){
 function openCustomForm(el){
   var key=el.getAttribute('data-key'),d=formDef(key);if(!d)return;
   window._cfKey=key;window._cfTid=el.getAttribute('data-tid')||'';window._cfTname=el.getAttribute('data-tname')||'';
-  var h='<div class="shtitle">'+(d.icon||'📝')+' '+d.name+'</div><div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:10px;">'+window._cfTname+' · '+bizDate()+'</div>';
+  var h='<div class="shtitle">'+(d.icon||'📝')+' '+d.name+'</div><div class="fs-11 c-text-3 ta-center mb-10">'+window._cfTname+' · '+bizDate()+'</div>';
   var i=0;
   formSections(key).forEach(function(s){
-    h+='<div style="background:#F9F9FB;border-radius:10px;padding:10px;margin-bottom:9px;">'+(s.sec?'<div style="font-size:12px;font-weight:700;color:#003B72;margin-bottom:6px;">'+esc(s.sec)+'</div>':'');
+    h+='<div class="bg-surface r-10 p-10 mb-9">'+(s.sec?'<div class="fs-12 fw-700 c-brand mb-6">'+esc(s.sec)+'</div>':'');
     s.items.forEach(function(it){
-      h+='<div style="padding:6px 0;border-bottom:1px solid #F2F2F7;"><div style="font-size:12px;margin-bottom:5px;">'+esc(it)+'</div><div style="display:flex;gap:5px;">';
+      h+='<div class="p-6-0 bdb-1-solid-border"><div class="fs-12 mb-5">'+esc(it)+'</div><div class="d-flex gap-5">';
       var opts=d.scale==='yesno'?[[1,'✓ نعم','#16A34A'],[0,'✗ لا','#DC2626']]:[[5,'5','#16A34A'],[4,'4','#65A30D'],[3,'3','#D97706'],[2,'2','#F97316'],[1,'1','#DC2626']];
-      opts.forEach(function(o){h+='<label style="flex:1;text-align:center;cursor:pointer;font-size:12px;font-weight:700;color:'+o[2]+';border:1.5px solid #E5E5EA;border-radius:7px;padding:5px 0;"><input type="radio" name="cf_'+i+'" value="'+o[0]+'" style="margin-left:3px;"/>'+o[1]+'</label>';});
+      opts.forEach(function(o){h+='<label style="flex:1;text-align:center;cursor:pointer;font-size:12px;font-weight:700;color:'+o[2]+';border:1.5px solid #E5E5EA;border-radius:7px;padding:5px 0;"><input type="radio" name="cf_'+i+'" value="'+o[0]+'" class="ml-3"/>'+o[1]+'</label>';});
       h+='</div></div>';i++;
     });
     h+='</div>';
   });
-  h+='<label class="flbl">ملاحظات</label><textarea class="finp" id="cf-notes" rows="2" style="resize:none;height:55px;"></textarea>';
+  h+='<label class="flbl">ملاحظات</label><textarea class="rsz-none h-55 finp" id="cf-notes" rows="2"></textarea>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveCustomForm()">حفظ</button></div>';
   showM(h);
 }
@@ -425,7 +425,7 @@ function evalQualityBranch(emp,year,month){
 function renderQEmpPage(body){
   var n=new Date(),ev=evalQualityEmp(curUser,n.getFullYear(),n.getMonth());
   var list=qualitySubs(),per=Math.max(1,parseInt(formDef('q_emp_eval').perMonth)||1),mk=bizDate().slice(0,7);
-  var h='<div style="background:#F3F7FC;border-radius:12px;padding:12px;margin-bottom:12px;font-size:13px;font-weight:700;color:#002A52;">🔍 تقييمات الجودة هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
+  var h='<div class="bg-brand-tint r-12 p-12 mb-12 fs-13 fw-700 c-brand">'+ic('search')+'تقييمات الجودة هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
   if(!list.length)return body.innerHTML=h+'<div class="empty-st">لا يوجد موظفون — فعّل مدير الجودة على الفروع من الإعدادات</div>';
   var bySup={};list.forEach(function(s){(bySup[s.supervisorId]=bySup[s.supervisorId]||[]).push(s);});
   Object.keys(bySup).forEach(function(sid){
@@ -434,10 +434,10 @@ function renderQEmpPage(body){
       var done=(window._empEvals||[]).filter(function(e){return e.subId===s.id&&e.evaluatorRole==='quality'&&e.supervisorId===curUser.id&&(e.date||'').indexOf(mk)===0;}).length;
       var onLeave=isOnLeave(s),hc=certDaysLeft(s.healthCertExpiry),warn=hc!==null&&hc<=30,ok=done>=per;
       h+='<div style="background:#fff;border-radius:11px;border:1.5px solid '+(ok?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(onLeave?'opacity:.6;':'')+(subCertAlert(s)?RED_BOX:'')+'">'+
-        '<div style="flex:1;"><div style="font-size:13px;font-weight:700;'+(warn?'background:#FEE2E2;color:#B91C1C;border-radius:6px;padding:2px 7px;display:inline-block;':'')+'">'+s.name+(onLeave?' <span class="leavebadge">🌴 إجازة</span>':'')+'</div>'+
-        (warn?'<div style="font-size:10px;color:#DC2626;font-weight:600;">🩺 '+(hc<0?'الشهادة الصحية منتهية':'الشهادة الصحية تنتهي خلال '+hc+' يوم')+'</div>':'')+
+        '<div class="flex-1"><div style="font-size:13px;font-weight:700;'+(warn?'background:#FEE2E2;color:#B91C1C;border-radius:6px;padding:2px 7px;display:inline-block;':'')+'">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+'</div>'+
+        (warn?'<div class="fs-10 c-bad fw-600">'+ic('stethoscope')+(hc<0?'الشهادة الصحية منتهية':'الشهادة الصحية تنتهي خلال '+hc+' يوم')+'</div>':'')+
         '<div style="font-size:10px;color:'+(ok?'#16A34A':'#8E8E93')+';font-weight:600;">'+done+'/'+per+(ok?' ✓':'')+'</div></div>'+
-        '<button onclick="openEvalForm(\''+s.id+'\')" style="padding:7px 13px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">تقييم</button></div>';
+        '<button onclick="openEvalForm(\''+s.id+'\')" class="p-7-13 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">تقييم</button></div>';
     });
   });
   body.innerHTML=h;
@@ -445,15 +445,15 @@ function renderQEmpPage(body){
 function renderQBranchPage(body){
   var n=new Date(),ev=evalQualityBranch(curUser,n.getFullYear(),n.getMonth()),mk=bizDate().slice(0,7);
   var per=Math.max(1,parseInt(formDef('q_branch_eval').perMonth)||1);
-  var h='<div style="background:#F3F7FC;border-radius:12px;padding:12px;margin-bottom:12px;font-size:13px;font-weight:700;color:#002A52;">🔍 تقييمات الفروع هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
+  var h='<div class="bg-brand-tint r-12 p-12 mb-12 fs-13 fw-700 c-brand">'+ic('search')+'تقييمات الفروع هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
   var brs=qualityBranches('branch_eval');
   if(!brs.length)return body.innerHTML=h+'<div class="empty-st">لا توجد فروع — فعّل مدير الجودة على الفروع من الإعدادات</div>';
   brs.forEach(function(b){
     var done=(window._branchEvals||[]).filter(function(e){return e.supervisorId===curUser.id&&e.formType==='quality_branch'&&_evalMatchesBranch(e,Object.assign({},b,{_idx:-1}))&&(e.date||'').indexOf(mk)===0;}).length;
     var ok=done>=per;
     h+='<div style="background:#fff;border-radius:11px;border:1.5px solid '+(ok?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">'+
-      '<div style="flex:1;"><div style="font-size:13px;font-weight:700;">🏪 '+b.name+'</div><div style="font-size:10px;color:#8E8E93;">المشرف: '+_empName(b._primaryId)+' · <span style="color:'+(ok?'#16A34A':'#8E8E93')+';font-weight:600;">'+done+'/'+per+(ok?' ✓':'')+'</span></div></div>'+
-      '<button data-bid="'+(b.branchId||'')+'" data-bname="'+b.name+'" onclick="openBranchEvalForm(-1,this.getAttribute(\'data-bid\'),this.getAttribute(\'data-bname\'))" style="padding:7px 13px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">تقييم</button></div>';
+      '<div class="flex-1"><div class="fs-13 fw-700">'+ic('branch')+b.name+'</div><div class="fs-10 c-text-3">المشرف: '+_empName(b._primaryId)+' · <span style="color:'+(ok?'#16A34A':'#8E8E93')+';font-weight:600;">'+done+'/'+per+(ok?' ✓':'')+'</span></div></div>'+
+      '<button data-bid="'+(b.branchId||'')+'" data-bname="'+b.name+'" onclick="openBranchEvalForm(-1,this.getAttribute(\'data-bid\'),this.getAttribute(\'data-bname\'))" class="p-7-13 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">تقييم</button></div>';
   });
   body.innerHTML=h;
 }

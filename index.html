@@ -110,6 +110,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 
 </style>
 <link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="util.css">
 <script>(function(){try{var t=localStorage.getItem('rs_theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -128,7 +129,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home');renderBadges();">&#8592;</button>
     <span class="btitle">الطلبات</span>
-    <button onclick="openSettings('requests')" style="padding:6px 11px;background:#E8EFF8;color:#003B72;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">⚙️ المستويات</button>
+    <button onclick="openSettings('requests')" class="p-6-11 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">⚙️ المستويات</button>
   </div>
   <div class="body" id="requests-body"><div class="load-st">جاري التحميل...</div></div>
 </div>
@@ -172,8 +173,8 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <div id="pg-home" class="pg">
   <div class="topbar">
     <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tb-name tbtitle">نظام رشف</div><div class="tb-sub">التشغيل اليومي</div></div></div>
-    <div style="display:flex;align-items:center;gap:9px;">
-      <span id="ops-bell" onclick="opsBellOpen()" title="مهام فاتت اليوم" style="display:none;cursor:pointer;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;color:#DC2626;background:#FEF2F2;border:1px solid #FCA5A5;"></span>
+    <div class="d-flex ai-center gap-9">
+      <span id="ops-bell" onclick="opsBellOpen()" title="مهام فاتت اليوم" class="cur-pointer fs-12 fw-700 p-4-10 r-99 c-bad bg-bad-soft bd-1-solid-bad" style="display:none"></span>
       <span class="rtag">مدير عام</span>
       <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
       <span class="xbtn" onclick="doLogout()">خروج</span>
@@ -192,7 +193,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <div id="pg-sup" class="pg">
   <div class="topbar">
     <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div class="tbtitle tb-name" id="sup-title">لوحتي</div></div>
-    <div style="display:flex;align-items:center;gap:9px;">
+    <div class="d-flex ai-center gap-9">
       <span class="rtagg">مشرف</span>
       <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
       <span class="xbtn" onclick="doLogout()">خروج</span>
@@ -215,9 +216,9 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle">الموظفون</span>
-    <div style="display:flex;gap:6px;">
-      <button onclick="go('pg-subs')" style="background:#F2F2F7;color:#636366;border:none;border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;">👤 الفرعيون</button>
-      <button onclick="openAddEmp()" style="background:#003B72;color:#fff;border:none;border-radius:7px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;">+ إضافة</button>
+    <div class="d-flex gap-6">
+      <button onclick="go('pg-subs')" class="bg-surface-2 c-text-2 bd-none r-7 p-5-10 fs-11 cur-pointer">👤 الفرعيون</button>
+      <button onclick="openAddEmp()" class="bg-navy c-fff bd-none r-7 p-5-11 fs-12 fw-600 cur-pointer">+ إضافة</button>
     </div>
   </div>
   <div class="body" id="emp-list"><div class="load-st">جاري التحميل...</div></div>
@@ -228,7 +229,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="openSettings()">&#8592;</button>
     <span class="btitle" id="det-name"></span>
-    <button onclick="openEditEmp()" style="background:#F2F2F7;color:#636366;border:none;border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;">تعديل</button>
+    <button onclick="openEditEmp()" class="bg-surface-2 c-text-2 bd-none r-7 p-5-10 fs-11 cur-pointer">تعديل</button>
   </div>
   <div class="body" id="emp-det"></div>
 </div>
@@ -238,7 +239,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-emps')">&#8592;</button>
     <span class="btitle">الموظفون الفرعيون</span>
-    <button onclick="openAddSub()" style="background:#003B72;color:#fff;border:none;border-radius:7px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;">+ إضافة</button>
+    <button onclick="openAddSub()" class="bg-navy c-fff bd-none r-7 p-5-11 fs-12 fw-600 cur-pointer">+ إضافة</button>
   </div>
   <div class="body" id="sub-list"><div class="load-st">جاري التحميل...</div></div>
 </div>
@@ -248,7 +249,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle">التقييم الشهري</span>
-    <select id="rev-month" onchange="renderReview()" style="border:1px solid #E5E5EA;border-radius:7px;padding:4px 9px;font-size:11px;background:#F2F2F7;outline:none;"></select>
+    <select id="rev-month" onchange="renderReview()" class="bd-1-solid-border r-7 p-4-9 fs-11 bg-surface-2 ol-none"></select>
   </div>
   <div class="body" id="rev-body"></div>
 </div>
@@ -289,7 +290,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <div id="pg-att-me" class="pg">
   <div class="topbar">
     <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="att-me-title">الحضور</div><div class="tb-sub" data-en="Attendance">الحضور</div></div></div>
-    <div style="display:flex;align-items:center;gap:9px;">
+    <div class="d-flex ai-center gap-9">
       <button type="button" class="xbtn lang-btn" onclick="rsToggleLang()">English</button>
       <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
       <span class="xbtn" onclick="doLogout()" data-en="Log out">خروج</span>
@@ -300,7 +301,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <div id="pg-branch" class="pg">
   <div class="topbar">
     <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="br-title">الفرع</div><div class="tb-sub" data-en="Today's tasks">مهام اليوم</div></div></div>
-    <div style="display:flex;align-items:center;gap:9px;">
+    <div class="d-flex ai-center gap-9">
       <button type="button" class="xbtn lang-btn" onclick="rsToggleLang()">English</button>
       <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
       <span class="xbtn" onclick="doLogout()" data-en="Log out">خروج</span>
@@ -312,8 +313,8 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle">المهام اليومية</span>
-    <div style="display:flex;gap:6px;">
-      <select id="tasks-emp-sel" onchange="renderTasksAdmin(document.getElementById('tasks-body'))" style="border:1px solid #E5E5EA;border-radius:7px;padding:5px 10px;font-size:12px;background:#F2F2F7;outline:none;max-width:120px;"></select>
+    <div class="d-flex gap-6">
+      <select id="tasks-emp-sel" onchange="renderTasksAdmin(document.getElementById('tasks-body'))" class="bd-1-solid-border r-7 p-5-10 fs-12 bg-surface-2 ol-none maxw-120"></select>
     </div>
   </div>
   <div class="body" id="tasks-body"><div class="load-st">جاري التحميل...</div></div>
@@ -324,9 +325,9 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle">الزيارات الأسبوعية</span>
-    <select id="visits-emp-sel" onchange="renderVisits()" style="border:1px solid #E5E5EA;border-radius:7px;padding:5px 10px;font-size:12px;background:#F2F2F7;outline:none;max-width:130px;"></select>
+    <select id="visits-emp-sel" onchange="renderVisits()" class="bd-1-solid-border r-7 p-5-10 fs-12 bg-surface-2 ol-none maxw-130"></select>
   </div>
-  <div class="body"><div id="visits-req-banner"></div><div id="visits-wk-sel-wrap" style="padding:10px 14px 0;"></div><div id="visits-body"><div class="load-st">جاري التحميل...</div></div></div>
+  <div class="body"><div id="visits-req-banner"></div><div id="visits-wk-sel-wrap" class="p-10-14-0"></div><div id="visits-body"><div class="load-st">جاري التحميل...</div></div></div>
 </div>
 
 <!-- DAILY REPORT -->
@@ -431,7 +432,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle">الإعدادات</span>
-    <span style="width:30px;"></span>
+    <span class="w-30"></span>
   </div>
   <div class="body"><div id="set-body"><div class="load-st">جاري التحميل...</div></div></div>
 </div>
@@ -439,7 +440,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle">ملاحظات المشرف</span>
-    <span style="width:30px;"></span>
+    <span class="w-30"></span>
   </div>
   <div class="body" id="supnotes-body"></div>
 </div>
@@ -447,7 +448,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle">إجازات الموظفين</span>
-    <span style="width:30px;"></span>
+    <span class="w-30"></span>
   </div>
   <div class="body" id="leaves-body"></div>
 </div>
@@ -456,10 +457,10 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
     <span class="btitle" id="coming-title"></span>
   </div>
-  <div class="body" id="coming-body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;">
-    <div style="font-size:56px;margin-bottom:14px;" id="coming-icon"></div>
-    <div style="font-size:17px;font-weight:700;color:#1C1C1E;margin-bottom:7px;">قيد التطوير</div>
-    <div style="font-size:13px;color:#8E8E93;">سيتم إضافة هذا القسم قريباً</div>
+  <div class="d-flex fd-column ai-center jc-center minh-60vh ta-center body" id="coming-body">
+    <div class="fs-56 mb-14" id="coming-icon"></div>
+    <div class="fs-17 fw-700 c-text mb-7">قيد التطوير</div>
+    <div class="fs-13 c-text-3">سيتم إضافة هذا القسم قريباً</div>
   </div>
 </div>
 

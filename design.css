@@ -551,3 +551,6 @@ html[data-theme="dark"] .ui-btn-ok{color:#06240F;}
 .ui-file>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ui-file>svg{color:var(--text-3);flex:none;}
 @media (prefers-reduced-motion:reduce){.ui-file{animation:none;}}
+.ic{display:inline-flex;vertical-align:-.18em;margin-inline-end:.3em;}
+.ic:last-child{margin-inline-end:0;}
+.ic .ri{width:1.1em;height:1.1em;}

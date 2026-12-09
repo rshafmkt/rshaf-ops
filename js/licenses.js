@@ -19,7 +19,7 @@ async function initLicensesAdmin(){
       h+=buildLicenseCard(b,licMap[b.branchId||b.name]||{},emp.name);
     });
   });
-  body.innerHTML=h||'<div class="empty-st"><div style="font-size:36px;">📋</div><div>لا توجد فروع</div></div>';
+  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('list')+'</div><div>لا توجد فروع</div></div>';
 }
 
 async function initSupLicenses(body){
@@ -31,7 +31,7 @@ async function initSupLicenses(body){
   (curUser.branches||[]).filter(function(b){return licOwnBranch(b,curUser);}).forEach(function(b){
     h+=buildLicenseCard(b,licMap[b.branchId||b.name]||{},curUser.name);
   });
-  body.innerHTML=h||'<div class="empty-st"><div style="font-size:36px;">📋</div><div>لا توجد فروع</div></div>';
+  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('list')+'</div><div>لا توجد فروع</div></div>';
 }
 
 function buildLicenseCard(b,lic,supName){
@@ -39,9 +39,9 @@ function buildLicenseCard(b,lic,supName){
   var today=new Date();today.setHours(0,0,0,0);
   var alertCard=LICENSE_FIELDS.some(function(f){var d=certDaysLeft(lic[f.key]);return d!==null&&d<=30;});
   var h='<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:14px;margin-bottom:12px;'+(alertCard?RED_BOX:'')+'">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">';
-  h+='<div style="font-size:14px;font-weight:700;">🏪 '+b.name+'</div>';
-  h+='<div style="font-size:11px;color:#8E8E93;">'+supName+'</div></div>';
+  h+='<div class="d-flex ai-center jc-space-between mb-10">';
+  h+='<div class="fs-14 fw-700">'+ic('branch')+b.name+'</div>';
+  h+='<div class="fs-11 c-text-3">'+supName+'</div></div>';
   LICENSE_FIELDS.forEach(function(f){
     var val=lic[f.key]||'';
     var statusColor='#8E8E93',statusText='غير محدد',bgColor='#F9F9FB';
@@ -53,12 +53,12 @@ function buildLicenseCard(b,lic,supName){
       else{statusColor='#16A34A';statusText='✓ ينتهي '+exp.toLocaleDateString('ar-SA',{day:'numeric',month:'long',year:'numeric'});bgColor='#F0FDF4';}
     }
     h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:'+bgColor+';border-radius:9px;margin-bottom:6px;">';
-    h+='<div><div style="font-size:12px;font-weight:600;">'+f.label+'</div>';
+    h+='<div><div class="fs-12 fw-600">'+f.label+'</div>';
     h+='<div style="font-size:11px;color:'+statusColor+';font-weight:600;margin-top:2px;">'+statusText+'</div></div>';
     var _dl=certDaysLeft(val);
-    h+='<div style="display:flex;align-items:center;">'+'';
+    h+='<div class="d-flex ai-center">'+'';
     h+='<button onclick="openLicEditById(this)" data-bid="'+bid+'" data-bn="'+b.name+'" data-fk="'+f.key+'" data-fl="'+f.label+'" data-val="'+val+'" ';
-    h+='style="padding:5px 12px;background:#003B72;color:#fff;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">تعديل</button></div>';
+    h+=' class="p-5-12 bg-navy c-fff bd-none r-7 fs-11 fw-600 cur-pointer">تعديل</button></div>';
     h+='</div>';
   });
   h+='</div>';
@@ -75,11 +75,11 @@ function openLicEditById(el){
   );
 }
 function openLicenseEdit(branchId,branchName,field,label,currentVal){
-  var html='<div class="shtitle">📋 '+label+'</div>';
-  html+='<div style="font-size:12px;color:#636366;text-align:center;margin-bottom:10px;">'+branchName+'</div>';
+  var html='<div class="shtitle">'+ic('list')+label+'</div>';
+  html+='<div class="fs-12 c-text-2 ta-center mb-10">'+branchName+'</div>';
   html+='<label class="flbl">تاريخ الانتهاء</label>';
   html+='<input class="finp" type="date" id="lic-date" value="'+currentVal+'" />';
-  html+='<div id="lic-preview" style="text-align:center;padding:10px;border-radius:9px;margin-top:8px;font-size:13px;font-weight:700;"></div>';
+  html+='<div id="lic-preview" class="ta-center p-10 r-9 mt-8 fs-13 fw-700"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveLicense()">حفظ</button></div>';
   window._licBranchId=branchId;window._licField=field;
@@ -130,7 +130,7 @@ function editParsedRow(idx){
   var parsed=window._parsedActual||[];
   var r=parsed[idx];
   if(!r)return;
-  var html='<div class="shtitle">✏️ تعديل — '+r.branchName+'</div>';
+  var html='<div class="shtitle">'+ic('edit')+'تعديل — '+r.branchName+'</div>';
   html+='<label class="flbl">صافي المبيعات مع الضريبة</label>';
   html+='<input class="finp" type="number" id="ep-sales" value="'+r.actualSales.toFixed(2)+'" step="0.01"/>';
   html+='<label class="flbl">متوسط الطلب</label>';

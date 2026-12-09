@@ -228,7 +228,7 @@ async function runMonthlyArchive(month,year,logEl){
         reports.splice(4,0,{name:'تقرير المعمل',fn:function(e,m,y){
           var mk=y+'-'+String(m).padStart(2,'0');
           var ev=(window._branchEvals||[]).filter(function(x){return x.supervisorId===e.id&&(x.date||'').startsWith(mk)&&x.formType==='lab_facility';});
-          if(!ev.length)return '<p style="color:#8E8E93">لا توجد تقارير معمل</p>';
+          if(!ev.length)return '<p class="c-text-3">لا توجد تقارير معمل</p>';
           var h='<table><tr><th>التاريخ</th><th>المطابق</th><th>النسبة</th><th>التقدير</th></tr>';
           ev.forEach(function(x){h+='<tr><td>'+x.date+'</td><td>'+x.yes+'/'+x.total+'</td><td class="'+(x.pct>=70?'ok':'fail')+'">'+x.pct+'%</td><td>'+x.grade+'</td></tr>';});
           return h+'</table>';
@@ -301,22 +301,22 @@ function initPDFRecordsAdmin(){
   for(var yi=curYear-1;yi<=curYear+1;yi++) yearOpts+='<option value="'+yi+'"'+(yi===curYear?' selected':'')+'>'+yi+'</option>';
 
   body.innerHTML=
-    '<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:16px;margin-bottom:14px;">'+
-    '<div style="font-size:15px;font-weight:700;margin-bottom:4px;">📂 أرشيف التقارير الشهرية</div>'+
-    '<div style="font-size:12px;color:#8E8E93;margin-bottom:14px;">يُرفع تلقائياً لـ Google Drive — مجلد رشف</div>'+
-    '<div style="display:flex;gap:8px;margin-bottom:12px;">'+
-    '<select id="arc-month" style="flex:1;border:1px solid #E5E5EA;border-radius:8px;padding:8px;font-size:13px;outline:none;">'+monthOpts+'</select>'+
-    '<select id="arc-year" style="width:90px;border:1px solid #E5E5EA;border-radius:8px;padding:8px;font-size:13px;outline:none;">'+yearOpts+'</select>'+
+    '<div class="bg-surface r-13 bd-1-solid-border p-16 mb-14">'+
+    '<div class="fs-15 fw-700 mb-4">'+ic('folder')+'أرشيف التقارير الشهرية</div>'+
+    '<div class="fs-12 c-text-3 mb-14">يُرفع تلقائياً لـ Google Drive — مجلد رشف</div>'+
+    '<div class="d-flex gap-8 mb-12">'+
+    '<select id="arc-month" class="flex-1 bd-1-solid-border r-8 p-8 fs-13 ol-none">'+monthOpts+'</select>'+
+    '<select id="arc-year" class="w-90 bd-1-solid-border r-8 p-8 fs-13 ol-none">'+yearOpts+'</select>'+
     '</div>'+
-    '<button onclick="startArchive()" style="width:100%;padding:13px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">'+
+    '<button onclick="startArchive()" class="w-100p p-13 bg-navy c-fff bd-none r-10 fs-14 fw-700 cur-pointer">'+
     '🚀 إغلاق الشهر ورفع التقارير</button>'+
     '</div>'+
-    '<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:14px;">'+
-    '<div style="font-size:13px;font-weight:700;margin-bottom:10px;">📋 سجل العمليات</div>'+
-    '<div id="arc-log" style="background:#F9F9FB;border-radius:9px;padding:12px;font-size:11px;min-height:120px;max-height:350px;overflow-y:auto;line-height:2;font-family:monospace;">'+
-    '<div style="color:#8E8E93;">اضغط "إغلاق الشهر" لبدء رفع التقارير...</div>'+
+    '<div class="bg-surface r-13 bd-1-solid-border p-14">'+
+    '<div class="fs-13 fw-700 mb-10">'+ic('list')+'سجل العمليات</div>'+
+    '<div id="arc-log" class="bg-surface r-9 p-12 fs-11 minh-120 maxh-350 ofy-auto lh-2 ff-monospace">'+
+    '<div class="c-text-3">اضغط "إغلاق الشهر" لبدء رفع التقارير...</div>'+
     '</div>'+
-    '<div style="margin-top:12px;background:#ECFDF5;border-radius:9px;padding:10px;font-size:11px;color:#065F46;">'+
+    '<div class="mt-12 bg-ok-soft r-9 p-10 fs-11 c-ok">'+
     '📁 <strong>مسار الملفات:</strong> رشف ← السنة ← الشهر ← اسم المشرف ← التقارير'+
     '</div></div>';
 }

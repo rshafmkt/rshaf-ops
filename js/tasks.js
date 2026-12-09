@@ -50,9 +50,9 @@ function renderTasksAdmin(body){
 
   var h='';
   // ── زر إضافة مهمة ──
-  h+='<div style="display:flex;gap:8px;margin-bottom:14px;">';
-  h+='<button onclick="openAddTaskModal()" style="flex:1;padding:12px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;">+ إضافة مهمة</button>';
-  h+='<button onclick="openTasksMonthlySummary()" style="padding:12px 14px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:11px;font-size:13px;font-weight:600;cursor:pointer;">📊 ملخص</button>';
+  h+='<div class="d-flex gap-8 mb-14">';
+  h+='<button onclick="openAddTaskModal()" class="flex-1 p-12 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer">+ إضافة مهمة</button>';
+  h+='<button onclick="openTasksMonthlySummary()" class="p-12-14 bg-surface-2 c-text bd-none r-11 fs-13 fw-600 cur-pointer">'+ic('chart')+'ملخص</button>';
   h+="</div>";
 
   // ── ملخص ──
@@ -64,7 +64,7 @@ function renderTasksAdmin(body){
   var notDone=filtered.filter(function(t){return t.status==='not_done';}).length;
 
   if(total>0){
-    h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">';
+    h+='<div class="d-grid cols-repeat-4-1fr gap-8 mb-14">';
     h+=_taskStatBox(total,'الكل','#636366');
     h+=_taskStatBox(done,'✓ منجز','#16A34A');
     h+=_taskStatBox(late,'⚠ متأخر','#DC2626');
@@ -80,7 +80,7 @@ function renderTasksAdmin(body){
   });
 
   if(!filtered.length){
-    h+='<div class="empty-st"><div style="font-size:40px;">✅</div><div style="font-size:13px;margin-top:10px;">لا توجد مهام بعد</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مهام بعد</div></div>';
     body.innerHTML=h; return;
   }
 
@@ -97,9 +97,9 @@ function renderTasksAdmin(body){
 }
 
 function _taskStatBox(n,label,color){
-  return '<div style="background:#fff;border-radius:10px;border:1px solid #E5E5EA;padding:10px;text-align:center;">'+
+  return '<div class="bg-surface r-10 bd-1-solid-border p-10 ta-center">'+
     '<div style="font-size:20px;font-weight:800;color:'+color+';">'+n+'</div>'+
-    '<div style="font-size:10px;color:#8E8E93;">'+label+'</div></div>';
+    '<div class="fs-10 c-text-3">'+label+'</div></div>';
 }
 
 function _renderTaskCard(t,isAdmin){
@@ -115,36 +115,36 @@ function _renderTaskCard(t,isAdmin){
   var daysLeftLabel=t.status==='done'?'منجزة':t.status==='not_done'?'لم ينفذ':_taskLeftTxt(_td.left)+' · ينتهي '+_taskDueTxt(_td.due);
 
   var h='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(t.status==='late'?'#FEE2E2':t.status==='done'?'#DCFCE7':'#E5E5EA')+';padding:12px;margin-bottom:9px;">';
-  h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">';
-  h+='<div style="flex:1;">';
-  h+='<div style="font-size:13px;font-weight:700;color:#1C1C1E;margin-bottom:3px;">'+t.title+'</div>';
-  if(t.description)h+='<div style="font-size:11px;color:#636366;margin-bottom:4px;">'+t.description+'</div>';
-  h+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">';
+  h+='<div class="d-flex ai-flex-start jc-space-between gap-8">';
+  h+='<div class="flex-1">';
+  h+='<div class="fs-13 fw-700 c-text mb-3">'+t.title+'</div>';
+  if(t.description)h+='<div class="fs-11 c-text-2 mb-4">'+t.description+'</div>';
+  h+='<div class="d-flex gap-5 wrap-wrap mt-4">';
   h+='<span style="font-size:10px;background:#FEF3C7;color:'+importanceColor+';padding:2px 7px;border-radius:5px;font-weight:700;">'+importanceLabel+'</span>';
-  h+='<span style="font-size:10px;background:#F2F2F7;color:#636366;padding:2px 7px;border-radius:5px;">'+t.deadlineDays+' يوم</span>';
+  h+='<span class="fs-10 bg-surface-2 c-text-2 p-2-7 r-5">'+t.deadlineDays+' يوم</span>';
   h+='<span style="font-size:10px;background:'+(daysLeft<0&&t.status==='pending'?'#FEE2E2':'#F2F2F7')+';color:'+(daysLeft<0&&t.status==='pending'?'#DC2626':'#636366')+';padding:2px 7px;border-radius:5px;">'+daysLeftLabel+'</span>';
   h+='</div>';
-  if(t.hasFile)h+='<button onclick="openTaskFile(\''+t.id+'\')" style="margin-top:7px;padding:6px 11px;background:#EFF6FF;color:#2563EB;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">📎 فتح المستند'+(t.fileName?' — '+esc(t.fileName):'')+'</button>';
+  if(t.hasFile)h+='<button onclick="openTaskFile(\''+t.id+'\')" class="mt-7 p-6-11 bg-brand-tint c-2563eb bd-none r-7 fs-11 fw-700 cur-pointer">'+ic('paperclip')+'فتح المستند'+(t.fileName?' — '+esc(t.fileName):'')+'</button>';
   h+=_taskAttHtml(t);
-  if(t.completedNote)h+='<div style="font-size:11px;color:#003B72;margin-top:5px;">📝 '+t.completedNote+'</div>';
+  if(t.completedNote)h+='<div class="fs-11 c-brand mt-5">'+ic('edit')+t.completedNote+'</div>';
   h+='</div>';
-  h+='<div style="text-align:center;flex-shrink:0;">';
+  h+='<div class="ta-center shrink-0">';
   h+='<div style="font-size:11px;font-weight:700;color:'+sc+';background:'+(t.status==='done'?'#DCFCE7':t.status==='late'?'#FEE2E2':t.status==='not_done'?'#F3F4F6':'#FEF3C7')+';padding:4px 9px;border-radius:6px;white-space:nowrap;">'+sl+'</div>';
   h+='</div></div>';
 
   // ── أزرار التحكم ──
   if(isAdmin){
-    h+='<div style="display:flex;gap:6px;margin-top:9px;border-top:1px solid #F2F2F7;padding-top:9px;">';
+    h+='<div class="d-flex gap-6 mt-9 bdt-1-solid-border pt-9">';
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'done\')" style="flex:1;padding:7px;background:'+(t.status==='done'?'#DCFCE7':'#F2F2F7')+';color:'+(t.status==='done'?'#16A34A':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">✓ تم</button>';
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'not_done\')" style="flex:1;padding:7px;background:'+(t.status==='not_done'?'#F3F4F6':'#F2F2F7')+';color:'+(t.status==='not_done'?'#6B7280':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">✗ لم ينفذ</button>';
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'late\')" style="flex:1;padding:7px;background:'+(t.status==='late'?'#FEE2E2':'#F2F2F7')+';color:'+(t.status==='late'?'#DC2626':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">⚠ تأخير</button>';
-    h+='<button onclick="openTaskAttachModal(\''+t.id+'\')" title="إضافة مرفقات أو روابط" style="padding:7px 10px;background:#EFF6FF;color:#2563EB;border:none;border-radius:7px;font-size:11px;cursor:pointer;">📎</button>';
-    h+='<button onclick="deleteTask(\''+t.id+'\')" style="padding:7px 10px;background:#FEF2F2;color:#DC2626;border:none;border-radius:7px;font-size:11px;cursor:pointer;">🗑</button>';
+    h+='<button onclick="openTaskAttachModal(\''+t.id+'\')" title="إضافة مرفقات أو روابط" class="p-7-10 bg-brand-tint c-2563eb bd-none r-7 fs-11 cur-pointer">'+ic('paperclip')+'</button>';
+    h+='<button onclick="deleteTask(\''+t.id+'\')" class="p-7-10 bg-bad-soft c-bad bd-none r-7 fs-11 cur-pointer">'+ic('trash')+'</button>';
     h+='</div>';
   } else {
     // المشرف — يقدر يؤكد فقط
     if(t.status==='pending'||t.status==='late'){
-      h+='<button onclick="supConfirmTask(\''+t.id+'\')" style="width:100%;margin-top:8px;padding:9px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">✓ تأكيد التنفيذ</button>';
+      h+='<button onclick="supConfirmTask(\''+t.id+'\')" class="w-100p mt-8 p-9 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">✓ تأكيد التنفيذ</button>';
     }
   }
   h+='</div>';
@@ -157,9 +157,9 @@ function _taskAttachFormHtml(){
   return '<label class="flbl">المرفقات (صور أو ملفات — اختياري)</label>'+
     '<label class="ui-drop">'+UI.icon('paperclip',16)+'<span>اختر صور أو ملفات</span>'+
     '<input type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden onchange="_taskPickFiles(this)"/></label>'+
-    '<div id="t-att-list" style="margin-bottom:8px;"></div>'+
+    '<div id="t-att-list" class="mb-8"></div>'+
     '<label class="flbl">روابط (اختياري — كل رابط في سطر)</label>'+
-    '<textarea class="finp" id="t-links" rows="2" style="resize:none;height:52px;direction:ltr;text-align:left;" placeholder="https://..."></textarea>';
+    '<textarea class="rsz-none h-52 dir-ltr ta-left finp" id="t-links" rows="2" placeholder="https://..."></textarea>';
 }
 function _taskAttListRender(){
   var el=document.getElementById('t-att-list');if(!el)return;
@@ -204,13 +204,13 @@ async function _taskUploadAtt(taskId){
 function _taskAttHtml(t){
   var h='',items=[];
   (Array.isArray(t.attachments)?t.attachments:[]).forEach(function(a){
-    items.push('<button onclick="openTaskFileDoc(\''+esc(a.fid)+'\',\''+esc(a.name)+'\')" style="padding:5px 10px;background:#EFF6FF;color:#2563EB;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(/^image\//.test(a.type||'')?'🖼️ ':'📄 ')+esc(a.name||'مرفق')+'</button>');
+    items.push('<button onclick="openTaskFileDoc(\''+esc(a.fid)+'\',\''+esc(a.name)+'\')" class="p-5-10 bg-brand-tint c-2563eb bd-none r-7 fs-11 fw-700 cur-pointer maxw-100p of-hidden to-ellipsis ws-nowrap">'+(/^image\//.test(a.type||'')?'🖼️ ':'📄 ')+esc(a.name||'مرفق')+'</button>');
   });
   (Array.isArray(t.links)?t.links:[]).forEach(function(u){
     var host='';try{host=new URL(u).hostname.replace(/^www\./,'');}catch(e){host=u;}
-    items.push('<a href="'+esc(u)+'" target="_blank" rel="noopener" style="padding:5px 10px;background:#ECFDF5;color:#047857;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;">🔗 '+esc(host)+'</a>');
+    items.push('<a href="'+esc(u)+'" target="_blank" rel="noopener" class="p-5-10 bg-ok-soft c-ok r-7 fs-11 fw-700 td-none">'+ic('link')+esc(host)+'</a>');
   });
-  if(items.length)h='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;">'+items.join('')+'</div>';
+  if(items.length)h='<div class="d-flex wrap-wrap gap-6 mt-7">'+items.join('')+'</div>';
   return h;
 }
 async function openTaskFileDoc(fid,name){
@@ -249,8 +249,8 @@ function openAddTaskModal(){
   var html='<div class="shtitle">إضافة مهمة</div>';
   html+='<label class="flbl">المشرف</label><select class="finp" id="t-emp"><option value="">— اختر —</option>'+empOpts+'</select>';
   html+='<label class="flbl">عنوان المهمة *</label><input class="finp" id="t-title" placeholder="عنوان المهمة..."/>';
-  html+='<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="t-desc" rows="2" style="resize:none;height:50px;" placeholder="وصف إضافي..."></textarea>';
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px;">';
+  html+='<label class="flbl">التفاصيل (اختياري)</label><textarea class="rsz-none h-50 finp" id="t-desc" rows="2" placeholder="وصف إضافي..."></textarea>';
+  html+='<div class="d-grid cols-1fr-1fr gap-10 mb-4">';
   html+='<div><label class="flbl">المدة (أيام) *</label><input class="finp" id="t-days" type="number" min="1" max="90" value="7"/></div>';
   html+='<div><label class="flbl">قيمة الخصم (اختياري)</label><input class="finp" id="t-imp" type="number" min="0" max="100" placeholder="0 = بدون خصم"/></div>';
   html+='</div>';
@@ -340,7 +340,7 @@ function renderSupTasksPage(body){
 
   // ملخص
   if(tasks.length){
-    h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">';
+    h+='<div class="d-grid cols-repeat-3-1fr gap-8 mb-14">';
     h+=_taskStatBox(done,'✓ منجز','#16A34A');
     h+=_taskStatBox(late,'⚠ متأخر','#DC2626');
     h+=_taskStatBox(pending,'⏳ معلق','#D97706');
@@ -348,18 +348,18 @@ function renderSupTasksPage(body){
   }
 
   if(!tasks.length){
-    h+='<div class="empty-st"><div style="font-size:40px;">✅</div><div style="font-size:13px;margin-top:10px;">لا توجد مهام مسندة إليك</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مهام مسندة إليك</div></div>';
     body.innerHTML=h; return;
   }
 
   // المتأخرة أولاً
-  if(late>0){h+='<div class="sechd" style="color:#DC2626;">⚠ متأخرة ('+late+')</div>';}
+  if(late>0){h+='<div class="c-bad sechd">⚠ متأخرة ('+late+')</div>';}
   tasks.filter(function(t){return t.status==='late';}).forEach(function(t){h+=_renderTaskCard(t,false);});
 
-  if(pending>0){h+='<div class="sechd">⏳ معلقة ('+pending+')</div>';}
+  if(pending>0){h+='<div class="sechd">'+ic('hourglass')+'معلقة ('+pending+')</div>';}
   tasks.filter(function(t){return t.status==='pending';}).forEach(function(t){h+=_renderTaskCard(t,false);});
 
-  if(done>0){h+='<div class="sechd" style="color:#16A34A;">✓ منجزة ('+done+')</div>';}
+  if(done>0){h+='<div class="c-ok sechd">✓ منجزة ('+done+')</div>';}
   tasks.filter(function(t){return t.status==='done';}).forEach(function(t){h+=_renderTaskCard(t,false);});
 
   body.innerHTML=h;
@@ -370,8 +370,8 @@ function supConfirmTask(taskId){
   var ct=(_tasks||[]).find(function(x){return x.id===taskId;});
   if(ct&&ct.reqId&&ct.certSubId)return certTaskConfirm(taskId);
   showM('<div class="shtitle">تأكيد التنفيذ</div>'+
-    '<label class="flbl">ملاحظة التنفيذ <span style="color:#DC2626;">*</span> إجبارية</label>'+
-    '<textarea class="finp" id="task-note" rows="3" style="resize:none;height:80px;" placeholder="اكتب ما تم تنفيذه..."></textarea>'+
+    '<label class="flbl">ملاحظة التنفيذ <span class="c-bad">*</span> إجبارية</label>'+
+    '<textarea class="rsz-none h-80 finp" id="task-note" rows="3" placeholder="اكتب ما تم تنفيذه..."></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="supSaveTaskDone(\''+taskId+'\')">تأكيد ✓</button></div>');
 }
@@ -421,15 +421,15 @@ function openTasksMonthlySummary(){
     monthOpts+='<option value="'+mk+'"'+(i===0?' selected':'')+'>'+lbl+'</option>';
   }
   var empOpts='<option value="">كل المشرفين</option>'+emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
-  showM('<div class="shtitle">📊 ملخص المهام الشهري</div>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">'+
-    '<select class="finp" id="ms-month" style="margin-bottom:0;">'+monthOpts+'</select>'+
-    '<select class="finp" id="ms-emp" style="margin-bottom:0;">'+empOpts+'</select>'+
+  showM('<div class="shtitle">'+ic('chart')+'ملخص المهام الشهري</div>'+
+    '<div class="d-grid cols-1fr-1fr gap-8 mb-12">'+
+    '<select class="mb-0 finp" id="ms-month">'+monthOpts+'</select>'+
+    '<select class="mb-0 finp" id="ms-emp">'+empOpts+'</select>'+
     '</div>'+
-    '<button onclick="renderTasksMonthlySummary()" style="width:100%;padding:10px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px;">عرض</button>'+
+    '<button onclick="renderTasksMonthlySummary()" class="w-100p p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer mb-12">عرض</button>'+
     '<div id="ms-body"></div>'+
-    '<div class="fbrow" style="margin-top:8px;"><button class="fcancel" onclick="closeM()">إغلاق</button>'+
-    '<button class="fok" onclick="printTasksSummary()">🖨️ طباعة</button></div>');
+    '<div class="mt-8 fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button>'+
+    '<button class="fok" onclick="printTasksSummary()">'+ic('printer')+'طباعة</button></div>');
   renderTasksMonthlySummary();
 }
 
@@ -445,7 +445,7 @@ function renderTasksMonthlySummary(){
   });
 
   if(!tasks.length){
-    body.innerHTML='<div style="text-align:center;padding:20px;color:#8E8E93;font-size:13px;">لا توجد مهام في هذا الشهر</div>';
+    body.innerHTML='<div class="ta-center p-20 c-text-3 fs-13">لا توجد مهام في هذا الشهر</div>';
     return;
   }
 
@@ -472,17 +472,17 @@ function renderTasksMonthlySummary(){
     grandTotal+=gTasks.length; grandDeduct+=deductions;
     grandDone+=done; grandLate+=late; grandPending+=pending; grandNotDone+=notDone;
 
-    h+='<div style="background:#F9F9FB;border-radius:11px;padding:12px;margin-bottom:10px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-    h+='<div style="font-size:13px;font-weight:700;">'+g.emp.name+'</div>';
+    h+='<div class="bg-surface r-11 p-12 mb-10">';
+    h+='<div class="d-flex ai-center jc-space-between mb-8">';
+    h+='<div class="fs-13 fw-700">'+g.emp.name+'</div>';
     h+='<div style="font-size:12px;font-weight:800;color:'+(deductions>0?'#DC2626':'#16A34A')+';">'+(deductions>0?'خصم −'+deductions+' نقطة':'بدون خصم')+'</div>';
     h+='</div>';
     // Stats row
-    h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;">';
-    h+='<div style="text-align:center;background:#DCFCE7;border-radius:7px;padding:6px;"><div style="font-size:16px;font-weight:800;color:#16A34A;">'+done+'</div><div style="font-size:9px;color:#16A34A;">منجز</div></div>';
-    h+='<div style="text-align:center;background:#FEE2E2;border-radius:7px;padding:6px;"><div style="font-size:16px;font-weight:800;color:#DC2626;">'+late+'</div><div style="font-size:9px;color:#DC2626;">متأخر</div></div>';
-    h+='<div style="text-align:center;background:#F3F4F6;border-radius:7px;padding:6px;"><div style="font-size:16px;font-weight:800;color:#6B7280;">'+notDone+'</div><div style="font-size:9px;color:#6B7280;">لم ينفذ</div></div>';
-    h+='<div style="text-align:center;background:#FEF3C7;border-radius:7px;padding:6px;"><div style="font-size:16px;font-weight:800;color:#D97706;">'+pending+'</div><div style="font-size:9px;color:#D97706;">معلق</div></div>';
+    h+='<div class="d-grid cols-repeat-4-1fr gap-6 mb-8">';
+    h+='<div class="ta-center bg-ok-soft r-7 p-6"><div class="fs-16 fw-800 c-ok">'+done+'</div><div class="fs-9 c-ok">منجز</div></div>';
+    h+='<div class="ta-center bg-bad-soft r-7 p-6"><div class="fs-16 fw-800 c-bad">'+late+'</div><div class="fs-9 c-bad">متأخر</div></div>';
+    h+='<div class="ta-center bg-surface-2 r-7 p-6"><div class="fs-16 fw-800 c-text-3">'+notDone+'</div><div class="fs-9 c-text-3">لم ينفذ</div></div>';
+    h+='<div class="ta-center bg-warn-soft r-7 p-6"><div class="fs-16 fw-800 c-warn">'+pending+'</div><div class="fs-9 c-warn">معلق</div></div>';
     h+='</div>';
     // Task list
     gTasks.forEach(function(t){
@@ -490,25 +490,25 @@ function renderTasksMonthlySummary(){
       var sl={done:'✓ منجز',late:'⚠ متأخر',not_done:'✗ لم ينفذ',pending:'⏳ معلق'}[t.status]||'معلق';
       var imp=parseInt(t.importance)||0;
       var deducted=(t.status==='not_done'||t.status==='late')&&imp>0;
-      h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #E5E5EA;">';
-      h+='<div style="font-size:11px;flex:1;color:#1C1C1E;">'+t.title+'</div>';
-      if(deducted)h+='<span style="font-size:10px;color:#DC2626;font-weight:700;">−'+imp+'</span>';
+      h+='<div class="d-flex ai-center gap-8 p-6-0 bdb-1-solid-border">';
+      h+='<div class="fs-11 flex-1 c-text">'+t.title+'</div>';
+      if(deducted)h+='<span class="fs-10 c-bad fw-700">−'+imp+'</span>';
       h+='<span style="font-size:10px;font-weight:700;color:'+sc+';">'+sl+'</span>';
       h+='</div>';
-      if(t.completedNote)h+='<div style="font-size:10px;color:#003B72;padding-right:4px;margin-bottom:2px;">↳ '+t.completedNote+'</div>';
+      if(t.completedNote)h+='<div class="fs-10 c-brand pr-4 mb-2">↳ '+t.completedNote+'</div>';
     });
     h+='</div>';
   });
 
   // Grand total
   if(!filterEmpId&&Object.keys(groups).length>1){
-    h+='<div style="background:#1C1C1E;border-radius:11px;padding:12px;margin-top:4px;">';
-    h+='<div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:8px;">الإجمالي</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">';
-    h+='<div style="text-align:center;"><div style="font-size:16px;font-weight:800;color:#34C759;">'+grandDone+'</div><div style="font-size:9px;color:#8E8E93;">منجز</div></div>';
-    h+='<div style="text-align:center;"><div style="font-size:16px;font-weight:800;color:#FF453A;">'+grandLate+'</div><div style="font-size:9px;color:#8E8E93;">متأخر</div></div>';
-    h+='<div style="text-align:center;"><div style="font-size:16px;font-weight:800;color:#98989D;">'+grandNotDone+'</div><div style="font-size:9px;color:#8E8E93;">لم ينفذ</div></div>';
-    h+='<div style="text-align:center;"><div style="font-size:16px;font-weight:800;color:'+(grandDeduct>0?'#FF453A':'#30D158')+';">'+(grandDeduct>0?'−'+grandDeduct:'0')+'</div><div style="font-size:9px;color:#8E8E93;">خصم</div></div>';
+    h+='<div class="bg-ink r-11 p-12 mt-4">';
+    h+='<div class="fs-13 fw-700 c-fff mb-8">الإجمالي</div>';
+    h+='<div class="d-grid cols-repeat-4-1fr gap-6">';
+    h+='<div class="ta-center"><div class="fs-16 fw-800 c-ok">'+grandDone+'</div><div class="fs-9 c-text-3">منجز</div></div>';
+    h+='<div class="ta-center"><div class="fs-16 fw-800 c-bad">'+grandLate+'</div><div class="fs-9 c-text-3">متأخر</div></div>';
+    h+='<div class="ta-center"><div class="fs-16 fw-800 c-text-3">'+grandNotDone+'</div><div class="fs-9 c-text-3">لم ينفذ</div></div>';
+    h+='<div class="ta-center"><div style="font-size:16px;font-weight:800;color:'+(grandDeduct>0?'#FF453A':'#30D158')+';">'+(grandDeduct>0?'−'+grandDeduct:'0')+'</div><div class="fs-9 c-text-3">خصم</div></div>';
     h+='</div></div>';
   }
 
@@ -528,10 +528,10 @@ function printTasksSummary(){
     '.sub{font-size:12px;color:#8E8E93;margin-bottom:18px;}'+
     '@media print{button{display:none;}}'+
     '</style></head><body>'+
-    '<h1>📊 ملخص المهام الشهري</h1>'+
+    '<h1>'+ic('chart')+'ملخص المهام الشهري</h1>'+
     '<div class="sub">'+monthKey+' · '+empName+'</div>'+
     html+
-    '<br><button onclick="window.print()" style="width:100%;padding:12px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;">🖨️ طباعة / حفظ PDF</button>'+
+    '<br><button onclick="window.print()" class="w-100p p-12 bg-navy c-fff bd-none r-9 fs-14 fw-700 cur-pointer">'+ic('printer')+'طباعة / حفظ PDF</button>'+
     '</body></html>');
   w.document.close();
 }

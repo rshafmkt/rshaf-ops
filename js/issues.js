@@ -13,7 +13,7 @@ function renderIssuesAdminPage(body){
   var now=new Date();
   var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 
-  var h='<button onclick="openAddIssue()" style="width:100%;padding:12px;background:#DC2626;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px;">⚠️ تسجيل مشكلة</button>';
+  var h='<button onclick="openAddIssue()" class="w-100p p-12 bg-dc2626 c-fff bd-none r-11 fs-14 fw-700 cur-pointer mb-14">'+ic('alert')+'تسجيل مشكلة</button>';
 
   // ── ملخص الشهر ──
   var monthIssues=_issues.filter(function(r){return (r.date||'').startsWith(monthKey);});
@@ -26,20 +26,20 @@ function renderIssuesAdminPage(body){
       if(!byEmp[r.empId])byEmp[r.empId]=[];
       byEmp[r.empId].push(r);
     });
-    h+='<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;">';
-    h+='<div style="background:#FEF2F2;border-radius:10px;padding:10px;text-align:center;">';
-    h+='<div style="font-size:20px;font-weight:800;color:#DC2626;">'+monthIssues.length+'</div>';
-    h+='<div style="font-size:10px;color:#DC2626;">مشكلة هذا الشهر</div></div>';
-    h+='<div style="background:#FEF2F2;border-radius:10px;padding:10px;text-align:center;">';
-    h+='<div style="font-size:20px;font-weight:800;color:#DC2626;">−'+totalDeduct+'</div>';
-    h+='<div style="font-size:10px;color:#DC2626;">إجمالي الخصم</div></div>';
+    h+='<div class="d-grid cols-repeat-2-1fr gap-8 mb-14">';
+    h+='<div class="bg-bad-soft r-10 p-10 ta-center">';
+    h+='<div class="fs-20 fw-800 c-bad">'+monthIssues.length+'</div>';
+    h+='<div class="fs-10 c-bad">مشكلة هذا الشهر</div></div>';
+    h+='<div class="bg-bad-soft r-10 p-10 ta-center">';
+    h+='<div class="fs-20 fw-800 c-bad">−'+totalDeduct+'</div>';
+    h+='<div class="fs-10 c-bad">إجمالي الخصم</div></div>';
     h+='</div>';
 
     h+='<div class="sechd">مشاكل هذا الشهر ('+monthIssues.length+')</div>';
     monthIssues.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})
       .forEach(function(r){h+=_renderIssueCard(r,true);});
   } else {
-    h+='<div class="empty-st"><div style="font-size:40px;">✅</div><div style="font-size:13px;margin-top:10px;">لا توجد مشاكل مسجلة هذا الشهر</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مشاكل مسجلة هذا الشهر</div></div>';
   }
 
   body.innerHTML=h;
@@ -48,26 +48,26 @@ function renderIssuesAdminPage(body){
 function _renderIssueCard(r,isAdmin){
   var emp=emps.find(function(e){return e.id===r.empId;})||{name:'—'};
   var deduct=parseInt(r.deduction)||0;
-  var h='<div style="background:#fff;border-radius:11px;border:1.5px solid #FEE2E2;padding:12px;margin-bottom:8px;">';
-  h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">';
-  h+='<div style="flex:1;">';
+  var h='<div class="bg-surface r-11 bd-1_5-solid-fee2e2 p-12 mb-8">';
+  h+='<div class="d-flex ai-flex-start jc-space-between gap-8">';
+  h+='<div class="flex-1">';
   // المشرف + اسم الموظف
-  h+='<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px;">';
-  if(isAdmin)h+='<span style="font-size:11px;font-weight:700;color:#003B72;">'+emp.name+'</span><span style="color:#C7C7CC;">·</span>';
-  h+='<span style="font-size:11px;font-weight:700;color:#DC2626;background:#FEF2F2;padding:1px 8px;border-radius:10px;">👤 '+r.empName+'</span>';
+  h+='<div class="d-flex ai-center gap-5 wrap-wrap mb-5">';
+  if(isAdmin)h+='<span class="fs-11 fw-700 c-brand">'+emp.name+'</span><span class="c-text-3">·</span>';
+  h+='<span class="fs-11 fw-700 c-bad bg-bad-soft p-1-8 r-10">'+ic('user')+r.empName+'</span>';
   h+='</div>';
   // المشكلة
-  h+='<div style="font-size:13px;font-weight:600;color:#1C1C1E;margin-bottom:3px;">'+r.issue+'</div>';
+  h+='<div class="fs-13 fw-600 c-text mb-3">'+r.issue+'</div>';
   // سبب الخصم
-  if(r.reason)h+='<div style="font-size:11px;color:#636366;margin-bottom:3px;">📌 '+r.reason+'</div>';
-  h+='<div style="font-size:10px;color:#8E8E93;">'+r.date+'</div>';
+  if(r.reason)h+='<div class="fs-11 c-text-2 mb-3">'+ic('pin')+r.reason+'</div>';
+  h+='<div class="fs-10 c-text-3">'+r.date+'</div>';
   h+='</div>';
-  h+='<div style="text-align:center;flex-shrink:0;">';
-  h+='<div style="font-size:18px;font-weight:800;color:#DC2626;">−'+deduct+'</div>';
-  h+='<div style="font-size:9px;color:#8E8E93;">نقطة</div>';
+  h+='<div class="ta-center shrink-0">';
+  h+='<div class="fs-18 fw-800 c-bad">−'+deduct+'</div>';
+  h+='<div class="fs-9 c-text-3">نقطة</div>';
   h+='</div></div>';
   if(isAdmin){
-    h+='<button onclick="deleteIssue(\''+r._docId+'\')" style="font-size:10px;color:#DC2626;background:#FEF2F2;border:none;border-radius:6px;padding:3px 9px;cursor:pointer;margin-top:7px;">حذف</button>';
+    h+='<button onclick="deleteIssue(\''+r._docId+'\')" class="fs-10 c-bad bg-bad-soft bd-none r-6 p-3-9 cur-pointer mt-7">حذف</button>';
   }
   h+='</div>';
   return h;
@@ -78,16 +78,16 @@ function openAddIssue(){
   var today=bizDate();
   var empOpts=emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
 
-  var html='<div class="shtitle">⚠️ تسجيل مشكلة</div>';
+  var html='<div class="shtitle">'+ic('alert')+'تسجيل مشكلة</div>';
   html+='<label class="flbl">المشرف *</label>';
   html+='<select class="finp" id="is-emp" onchange="loadSubsForIssue()"><option value="">— اختر —</option>'+empOpts+'</select>';
   html+='<label class="flbl">اسم الموظف *</label>';
-  html+='<div style="display:flex;gap:8px;">';
-  html+='<select class="finp" id="is-sub" style="flex:1;margin-bottom:0;"><option value="">— اختر من القائمة —</option></select>';
+  html+='<div class="d-flex gap-8">';
+  html+='<select class="flex-1 mb-0 finp" id="is-sub"><option value="">— اختر من القائمة —</option></select>';
   html+='</div>';
-  html+='<input class="finp" id="is-sub-custom" placeholder="أو اكتب الاسم مباشرة..." style="margin-top:6px;"/>';
+  html+='<input class="mt-6 finp" id="is-sub-custom" placeholder="أو اكتب الاسم مباشرة..."/>';
   html+='<label class="flbl">المشكلة *</label>';
-  html+='<textarea class="finp" id="is-issue" rows="2" style="resize:none;height:60px;" placeholder="وصف المشكلة..."></textarea>';
+  html+='<textarea class="rsz-none h-60 finp" id="is-issue" rows="2" placeholder="وصف المشكلة..."></textarea>';
   html+='<label class="flbl">سبب الخصم</label>';
   html+='<input class="finp" id="is-reason" placeholder="سبب الخصم (اختياري)..."/>';
   html+='<label class="flbl">التاريخ *</label>';
@@ -155,15 +155,15 @@ function renderSupIssuesPage(body){
 
   var h='';
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(totalDeduct>0?'#FEE2E2':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;">';
-  h+='<div><div style="font-size:14px;font-weight:700;">هذا الشهر</div>';
-  h+='<div style="font-size:11px;color:#8E8E93;">'+monthRecs.length+' مشكلة مسجلة</div></div>';
-  h+='<div style="text-align:center;"><div style="font-size:24px;font-weight:800;color:'+(totalDeduct>0?'#DC2626':'#16A34A')+';">'+(totalDeduct>0?'−'+totalDeduct:'✓')+'</div>';
-  h+='<div style="font-size:10px;color:#8E8E93;">'+(totalDeduct>0?'نقطة خصم':'بدون خصم')+'</div></div>';
+  h+='<div class="d-flex ai-center jc-space-between">';
+  h+='<div><div class="fs-14 fw-700">هذا الشهر</div>';
+  h+='<div class="fs-11 c-text-3">'+monthRecs.length+' مشكلة مسجلة</div></div>';
+  h+='<div class="ta-center"><div style="font-size:24px;font-weight:800;color:'+(totalDeduct>0?'#DC2626':'#16A34A')+';">'+(totalDeduct>0?'−'+totalDeduct:'✓')+'</div>';
+  h+='<div class="fs-10 c-text-3">'+(totalDeduct>0?'نقطة خصم':'بدون خصم')+'</div></div>';
   h+='</div></div>';
 
   if(!records.length){
-    h+='<div class="empty-st"><div style="font-size:40px;">✅</div><div style="font-size:13px;margin-top:10px;">لا توجد مشاكل مسجلة</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مشاكل مسجلة</div></div>';
     body.innerHTML=h; return;
   }
   h+='<div class="sechd">السجل الكامل</div>';

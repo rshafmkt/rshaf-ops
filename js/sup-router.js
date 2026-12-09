@@ -29,7 +29,7 @@ function onSupModClick(id,name,ico){
   else if(id==='pdf_records'){initPDFRecords(body);}
   else if(id==='licenses'){initSupLicenses(body);}
   else if(id==='requests'){initSupRequests(body);}
-  else{body.innerHTML='<div class="empty-st"><div style="font-size:44px;">'+ico+'</div><div style="font-size:13px;margin-top:10px;">'+name+'<br>قيد التطوير</div></div>';}
+  else{body.innerHTML='<div class="empty-st"><div class="fs-44">'+ico+'</div><div class="fs-13 mt-10">'+name+'<br>قيد التطوير</div></div>';}
 }
 
 function initSupDailyMod(body){
@@ -46,9 +46,9 @@ function renderSupDailyMod(body){
   var empId=curUser.id;
   var savedReports=Object.values(dailyReports).filter(function(d){return d.empId===empId&&d.isReport&&d.savedAt;}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
   var today=bizDate();
-  var h='<button onclick="openNewSupReportMod()" style="width:100%;padding:13px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:16px;">+ تقرير يوم جديد</button>';
+  var h='<button onclick="openNewSupReportMod()" class="w-100p p-13 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer mb-16">+ تقرير يوم جديد</button>';
   if(!savedReports.length){
-    h+='<div class="empty-st"><div style="font-size:40px;">📋</div><div style="font-size:13px;margin-top:10px;">لا توجد تقارير محفوظة</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('list')+'</div><div class="fs-13 mt-10">لا توجد تقارير محفوظة</div></div>';
   } else {
     h+='<div class="sechd">تقاريري ('+savedReports.length+')</div>';
     savedReports.forEach(function(r){
@@ -56,11 +56,11 @@ function renderSupDailyMod(body){
       var isToday=r.date===today;
       var isLate=!isReportOnTime(r.date,reportUploadTime(r));
       h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(isToday?'#003B72':isLate?'#DC2626':'#E5E5EA')+';padding:13px;margin-bottom:10px;">'+
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'+
-        '<div style="font-size:13px;font-weight:700;">'+dateLabel+'</div>'+rptStatusBadge(r)+'</div>'+
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'+
-        '<button class="sup-rpt-btn" data-date="'+r.date+'" data-eid="'+r.empId+'" data-action="view" onclick="supRptAction(this)" style="padding:9px;background:#F3F7FC;color:#003B72;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">عرض/تعديل</button>'+
-        '<button class="sup-rpt-btn" data-date="'+r.date+'" data-eid="'+r.empId+'" data-action="pdf" onclick="supRptAction(this)" style="padding:9px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🖨️ PDF</button>'+
+        '<div class="d-flex ai-center jc-space-between mb-8">'+
+        '<div class="fs-13 fw-700">'+dateLabel+'</div>'+rptStatusBadge(r)+'</div>'+
+        '<div class="d-grid cols-1fr-1fr gap-8">'+
+        '<button class="p-9 bg-brand-tint c-brand bd-none r-8 fs-12 fw-600 cur-pointer sup-rpt-btn" data-date="'+r.date+'" data-eid="'+r.empId+'" data-action="view" onclick="supRptAction(this)">عرض/تعديل</button>'+
+        '<button class="p-9 bg-surface-2 c-text bd-none r-8 fs-12 fw-600 cur-pointer sup-rpt-btn" data-date="'+r.date+'" data-eid="'+r.empId+'" data-action="pdf" onclick="supRptAction(this)">'+ic('printer')+'PDF</button>'+
         '</div></div>';
     });
   }
@@ -71,9 +71,9 @@ function openNewSupReportMod(){
   var body=document.getElementById('sup-mod-body');if(!body)return;
   var today=bizDate();
   body.innerHTML=
-    '<button onclick="renderSupDailyMod(document.getElementById(\'sup-mod-body\'))" style="background:none;border:none;color:#003B72;font-size:13px;cursor:pointer;margin-bottom:10px;">← رجوع</button>'+
+    '<button onclick="renderSupDailyMod(document.getElementById(\'sup-mod-body\'))" class="bg-none bd-none c-brand fs-13 cur-pointer mb-10">← رجوع</button>'+
     '<label class="flbl">اليوم</label><input class="finp" type="date" id="sdr-date" value="'+today+'"/>'+
-    '<button onclick="loadSupDailyContent()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:14px;">عرض زيارات اليوم</button>'+
+    '<button onclick="loadSupDailyContent()" class="w-100p p-11 bg-navy c-fff bd-none r-10 fs-14 fw-600 cur-pointer mb-14">عرض زيارات اليوم</button>'+
     '<div id="sdr-content"></div>';
 }
 
@@ -90,7 +90,7 @@ function goSupDailyList(){renderSupDailyMod(document.getElementById('sup-mod-bod
 function openExistingSupReportMod(date){
   var body=document.getElementById('sup-mod-body');if(!body)return;
   body.innerHTML=
-    '<button onclick="renderSupDailyMod(document.getElementById(\'sup-mod-body\'))" style="background:none;border:none;color:#003B72;font-size:13px;cursor:pointer;margin-bottom:10px;">← رجوع</button>'+
+    '<button onclick="renderSupDailyMod(document.getElementById(\'sup-mod-body\'))" class="bg-none bd-none c-brand fs-13 cur-pointer mb-10">← رجوع</button>'+
     '<label class="flbl">اليوم</label><input class="finp" type="date" id="sdr-date" value="'+date+'"/>'+
     '<div id="sdr-content"><div class="load-st">جاري التحميل...</div></div>';
   setTimeout(function(){loadSupDailyContent();},100);
@@ -98,13 +98,13 @@ function openExistingSupReportMod(date){
 
 function renderSupLeavesList(body){
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id;});
-  if(!mySubs.length){body.innerHTML='<div class="empty-st"><div style="font-size:40px;">👤</div><div style="font-size:13px;margin-top:10px;">لا يوجد موظفون فرعيون</div></div>';return;}
+  if(!mySubs.length){body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('user')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';return;}
   var h=mySubs.map(function(s){
     var onLeave=isOnLeave(s);
-    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span style="font-size:16px;">👤</span>'+
-      '<div class="sbname">'+s.name+(onLeave?'<br><span class="leavebadge">🌴 '+leaveTxt(s)+'</span>':'<br><span style="font-size:10px;color:#8E8E93;">'+(s.role||'')+'</span>')+'</div>'+
+    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span class="fs-16">'+ic('user')+'</span>'+
+      '<div class="sbname">'+s.name+(onLeave?'<br><span class="leavebadge">'+ic('leaves')+leaveTxt(s)+'</span>':'<br><span class="fs-10 c-text-3">'+(s.role||'')+'</span>')+'</div>'+
       '<div class="sbbtns">'+(onLeave
-        ?'<button class="sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)" style="color:#065F46;background:#ECFDF5;">إلغاء</button>'
+        ?'<button class="c-ok bg-ok-soft sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)">إلغاء</button>'
         :''
       )+'</div></div>';
   }).join('');
@@ -146,24 +146,24 @@ function renderSupEmployees(body){
   if(!curUser)return;
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id;});
   var h='<div class="greet"><div class="gname">موظفوني الفرعيون</div><div class="gsub">'+mySubs.length+' موظف</div></div>';
-  if(!mySubs.length){h+='<div class="empty-st"><div style="font-size:40px;">👤</div><div style="font-size:13px;margin-top:10px;">لا يوجد موظفون فرعيون</div></div>';body.innerHTML=h;return;}
+  if(!mySubs.length){h+='<div class="empty-st"><div class="fs-40">'+ic('user')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';body.innerHTML=h;return;}
   h+=mySubs.map(function(s){
     var onLeave=isOnLeave(s);
     return '<div class="card"'+(subCertAlert(s)?' style="'+RED_BOX+'"':'')+'>'+
-      '<div class="crow"><div class="av a1" style="font-size:18px;">👤</div>'+
-      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">🌴</span>':'')+'</div>'+
+      '<div class="crow"><div class="fs-18 av a1">'+ic('user')+'</div>'+
+      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'</span>':'')+'</div>'+
       '<div class="cs">'+(s.role||'موظف فرعي')+(s.phone?' · '+s.phone:'')+'</div>'+
-      (s.healthCertExpiry?'<div style="font-size:10px;color:#8E8E93;">شهادة: '+s.healthCertExpiry+' '+expBadge(s.healthCertExpiry)+'</div>':'')+
-      (s.healthEduExpiry?'<div style="font-size:10px;color:#8E8E93;">تثقيف: '+s.healthEduExpiry+' '+expBadge(s.healthEduExpiry)+'</div>':'')+
+      (s.healthCertExpiry?'<div class="fs-10 c-text-3">شهادة: '+s.healthCertExpiry+' '+expBadge(s.healthCertExpiry)+'</div>':'')+
+      (s.healthEduExpiry?'<div class="fs-10 c-text-3">تثقيف: '+s.healthEduExpiry+' '+expBadge(s.healthEduExpiry)+'</div>':'')+
       '</div>'+
       '<div class="sbbtns">'+
-      '<button class="sbbtn" data-sid="'+s.id+'" onclick="supEditSub(this)" style="color:#003B72;background:#E8EFF8;">تعديل</button>'+
+      '<button class="c-brand bg-brand-soft sbbtn" data-sid="'+s.id+'" onclick="supEditSub(this)">تعديل</button>'+
       (onLeave
-        ?'<button class="sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)" style="color:#065F46;background:#ECFDF5;">إلغاء إجازة</button>'
-        :(_isOpsMgr(curUser)?'<button class="sbbtn" data-sid="'+s.id+'" data-sname="'+s.name+'" onclick="doLeaveAction(this,true)" style="color:#92400E;background:#FEF3C7;">🌴</button>':'')
+        ?'<button class="c-ok bg-ok-soft sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)">إلغاء إجازة</button>'
+        :(_isOpsMgr(curUser)?'<button class="c-warn bg-warn-soft sbbtn" data-sid="'+s.id+'" data-sname="'+s.name+'" onclick="doLeaveAction(this,true)">'+ic('leaves')+'</button>':'')
       )+
       '</div></div>'+
-      (onLeave?'<div style="font-size:11px;color:#92400E;margin-top:6px;padding:5px 8px;background:#FEF3C7;border-radius:6px;">'+leaveTxt(s)+'</div>':'')+
+      (onLeave?'<div class="fs-11 c-warn mt-6 p-5-8 bg-warn-soft r-6">'+leaveTxt(s)+'</div>':'')+
       '</div>';
   }).join('');
   body.innerHTML=h;

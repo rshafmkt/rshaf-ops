@@ -6,7 +6,7 @@ function eBranchMatch(e,brId,idx){if(_validId(brId)&&_validId(e.branchId))return
 
 var FB=window.RS_FB||'https://firestore.googleapis.com/v1/projects/'+RS_CONFIG.projectId+'/databases/(default)/documents';
 var KEY=window.RS_KEY||RS_CONFIG.apiKey;
-if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div style="background:#FEF2F2;color:#B91C1C;padding:12px;text-align:center;font-weight:700;">النسخة ما انربطت بقاعدة البيانات — عبّ ملف config.js</div>');});
+if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div class="bg-bad-soft c-bad p-12 ta-center fw-700">النسخة ما انربطت بقاعدة البيانات — عبّ ملف config.js</div>');});
 var MODS=[
   {id:'employees',   n:'الموظفون',           i:'👥', pts:false},
   {id:'visits',      n:'الزيارات الأسبوعية', i:'🗺️', pts:true},

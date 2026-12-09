@@ -17,14 +17,14 @@ function renderSalesAdminPage(body){
   var h='';
 
   // ── أزرار الإجراءات ──
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">';
-  h+='<button onclick="openSetTargets()" style="padding:11px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">🎯 تحديد أهداف الربع</button>';
-  h+='<button onclick="openUploadActual()" style="padding:11px;background:#16A34A;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">📊 رفع نتائج الشهر</button>';
+  h+='<div class="d-grid cols-1fr-1fr gap-8 mb-14">';
+  h+='<button onclick="openSetTargets()" class="p-11 bg-navy c-fff bd-none r-10 fs-13 fw-700 cur-pointer">'+ic('sales_target')+'تحديد أهداف الربع</button>';
+  h+='<button onclick="openUploadActual()" class="p-11 bg-16a34a c-fff bd-none r-10 fs-13 fw-700 cur-pointer">'+ic('chart')+'رفع نتائج الشهر</button>';
   h+='</div>';
 
   // ── فلتر الشهر ──
-  h+='<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center;">';
-  h+='<label style="font-size:12px;font-weight:600;color:#636366;flex-shrink:0;">الشهر:</label>';
+  h+='<div class="d-flex gap-8 mb-14 ai-center">';
+  h+='<label class="fs-12 fw-600 c-text-2 shrink-0">الشهر:</label>';
   var monthOpts='';
   for(var mi=1;mi<=12;mi++){
     monthOpts+='<option value="'+mi+'"'+(mi===curMonth?' selected':'')+'>'+_monthName(mi)+'</option>';
@@ -33,8 +33,8 @@ function renderSalesAdminPage(body){
   for(var yi=curYear-1;yi<=curYear+1;yi++){
     yearOpts+='<option value="'+yi+'"'+(yi===curYear?' selected':'')+'>'+yi+'</option>';
   }
-  h+='<select id="sl-month" onchange="renderSalesResults()" style="flex:1;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+monthOpts+'</select>';
-  h+='<select id="sl-year" onchange="renderSalesResults()" style="width:80px;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+yearOpts+'</select>';
+  h+='<select id="sl-month" onchange="renderSalesResults()" class="flex-1 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+monthOpts+'</select>';
+  h+='<select id="sl-year" onchange="renderSalesResults()" class="w-80 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+yearOpts+'</select>';
   h+='</div>';
 
   h+='<div id="sales-results"></div>';
@@ -56,7 +56,7 @@ function renderSalesResults(){
   });
 
   if(!allBranches.length){
-    body.innerHTML='<div class="empty-st"><div style="font-size:36px;">🎯</div><div style="font-size:13px;margin-top:10px;">لا توجد فروع</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('sales_target')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
     return;
   }
 
@@ -101,27 +101,27 @@ function renderSalesResults(){
     h+='<div style="background:'+bgC+';border-radius:12px;border:1.5px solid '+borderC+';padding:12px;margin-bottom:9px;">';
 
     // رأس البطاقة
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-    h+='<div><div style="font-size:13px;font-weight:700;">'+b.name+'</div>';
-    h+='<div style="font-size:10px;color:#8E8E93;">'+emp.name+(b.region?' · '+b.region:'')+'</div></div>';
+    h+='<div class="d-flex ai-center jc-space-between mb-8">';
+    h+='<div><div class="fs-13 fw-700">'+b.name+'</div>';
+    h+='<div class="fs-10 c-text-3">'+emp.name+(b.region?' · '+b.region:'')+'</div></div>';
     if(!hasTarget){
-      h+='<span style="font-size:11px;color:#8E8E93;">لا يوجد هدف</span>';
+      h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
     } else if(!hasActual){
-      h+='<span style="font-size:11px;color:#D97706;font-weight:600;">⏳ لم ترفع النتائج</span>';
+      h+='<span class="fs-11 c-warn fw-600">'+ic('hourglass')+'لم ترفع النتائج</span>';
     } else {
-      h+='<div style="font-size:18px;">'+(overall?'✅':'❌')+'</div>';
+      h+='<div class="fs-18">'+(overall?'✅':'❌')+'</div>';
     }
     h+='</div>';
 
     // صفوف المقارنة
     if(hasTarget){
-      h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">';
+      h+='<div class="d-grid cols-1fr-1fr gap-6">';
       // المبيعات
       if(targetSales>0){
         var sc=achSales===true?'#16A34A':achSales===false?'#DC2626':'#D97706';
-        h+='<div style="background:#fff;border-radius:8px;padding:8px;">';
-        h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:2px;">💰 المبيعات</div>';
-        h+='<div style="font-size:11px;font-weight:600;color:#636366;">هدف: '+_fmtNum(targetSales)+' ﷼</div>';
+        h+='<div class="bg-surface r-8 p-8">';
+        h+='<div class="fs-10 c-text-3 mb-2">'+ic('coins')+'المبيعات</div>';
+        h+='<div class="fs-11 fw-600 c-text-2">هدف: '+_fmtNum(targetSales)+' ﷼</div>';
         h+='<div style="font-size:13px;font-weight:800;color:'+sc+';">'+(actualSales!==null?_fmtNum(actualSales)+' ﷼':'—')+'</div>';
         if(actualSales!==null&&targetSales>0){
           var pct=Math.round(actualSales/targetSales*100);
@@ -132,9 +132,9 @@ function renderSalesResults(){
       // متوسط الفاتورة
       if(targetAvg>0){
         var ac=achAvg===true?'#16A34A':achAvg===false?'#DC2626':'#D97706';
-        h+='<div style="background:#fff;border-radius:8px;padding:8px;">';
-        h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:2px;">🧾 متوسط الفاتورة</div>';
-        h+='<div style="font-size:11px;font-weight:600;color:#636366;">هدف: '+_fmtNum(targetAvg)+' ﷼</div>';
+        h+='<div class="bg-surface r-8 p-8">';
+        h+='<div class="fs-10 c-text-3 mb-2">'+ic('income')+'متوسط الفاتورة</div>';
+        h+='<div class="fs-11 fw-600 c-text-2">هدف: '+_fmtNum(targetAvg)+' ﷼</div>';
         h+='<div style="font-size:13px;font-weight:800;color:'+ac+';">'+(actualAvg!==null?_fmtNum(actualAvg)+' ﷼':'—')+'</div>';
         h+='</div>';
       }
@@ -147,9 +147,9 @@ function renderSalesResults(){
   if(total>0){
     var pct=Math.round(achieved/total*100);
     var sc=pct>=80?'#16A34A':pct>=50?'#D97706':'#DC2626';
-    h='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;">'+
-      '<div><div style="font-size:13px;font-weight:700;">'+_monthName(month)+' '+year+'</div>'+
-      '<div style="font-size:11px;color:#8E8E93;">'+achieved+' من '+total+' فرع حقق الهدف</div></div>'+
+    h='<div class="bg-surface r-12 bd-1-solid-border p-12 mb-12 d-flex ai-center jc-space-between">'+
+      '<div><div class="fs-13 fw-700">'+_monthName(month)+' '+year+'</div>'+
+      '<div class="fs-11 c-text-3">'+achieved+' من '+total+' فرع حقق الهدف</div></div>'+
       '<div style="font-size:24px;font-weight:900;color:'+sc+';">'+pct+'%</div>'+
       '</div>'+h;
   }
@@ -168,10 +168,10 @@ function openSetTargets(){
   var yOpts='';
   for(var y=curYear-1;y<=curYear+1;y++) yOpts+='<option value="'+y+'"'+(y===curYear?' selected':'')+'>'+y+'</option>';
 
-  var html='<div class="shtitle">🎯 تحديد أهداف الربع</div>';
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">';
-  html+='<div><label class="flbl">الربع</label><select class="finp" id="tq-q" onchange="renderTargetForm()" style="margin-bottom:0;">'+qOpts+'</select></div>';
-  html+='<div><label class="flbl">السنة</label><select class="finp" id="tq-y" onchange="renderTargetForm()" style="margin-bottom:0;">'+yOpts+'</select></div>';
+  var html='<div class="shtitle">'+ic('sales_target')+'تحديد أهداف الربع</div>';
+  html+='<div class="d-grid cols-1fr-1fr gap-8 mb-10">';
+  html+='<div><label class="flbl">الربع</label><select class="mb-0 finp" id="tq-q" onchange="renderTargetForm()">'+qOpts+'</select></div>';
+  html+='<div><label class="flbl">السنة</label><select class="mb-0 finp" id="tq-y" onchange="renderTargetForm()">'+yOpts+'</select></div>';
   html+='</div>';
   html+='<div id="tq-form"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
@@ -199,21 +199,21 @@ function renderTargetForm(){
     var tDoc=_salesTargets.find(function(t){
       return t.year===year&&t.quarter===q&&(bid?t.branchId===bid:t.branchName===b.name);
     });
-    h+='<div style="background:#F9F9FB;border-radius:10px;padding:10px;margin-bottom:8px;">';
-    h+='<div style="font-size:12px;font-weight:700;color:#003B72;margin-bottom:8px;">'+b.name+' <span style="color:#8E8E93;font-weight:400;">'+item.emp.name+'</span></div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">';
+    h+='<div class="bg-surface r-10 p-10 mb-8">';
+    h+='<div class="fs-12 fw-700 c-brand mb-8">'+b.name+' <span class="c-text-3 fw-400">'+item.emp.name+'</span></div>';
+    h+='<div class="d-grid cols-repeat-3-1fr gap-6">';
     months.forEach(function(m){
       var saved=tDoc&&tDoc.months&&tDoc.months[m]?tDoc.months[m]:{};
       h+='<div>';
-      h+='<div style="font-size:10px;color:#636366;margin-bottom:4px;text-align:center;">'+_monthName(m)+'</div>';
-      h+='<input id="ts-'+bi+'-'+m+'-s" type="number" placeholder="مبيعات" value="'+(saved.sales||'')+'" style="width:100%;border:1px solid #E5E5EA;border-radius:7px;padding:5px;font-size:11px;text-align:center;margin-bottom:4px;outline:none;"/>';
-      h+='<input id="ts-'+bi+'-'+m+'-a" type="number" placeholder="متوسط" value="'+(saved.avgBill||'')+'" style="width:100%;border:1px solid #E5E5EA;border-radius:7px;padding:5px;font-size:11px;text-align:center;outline:none;"/>';
+      h+='<div class="fs-10 c-text-2 mb-4 ta-center">'+_monthName(m)+'</div>';
+      h+='<input id="ts-'+bi+'-'+m+'-s" type="number" placeholder="مبيعات" value="'+(saved.sales||'')+'" class="w-100p bd-1-solid-border r-7 p-5 fs-11 ta-center mb-4 ol-none"/>';
+      h+='<input id="ts-'+bi+'-'+m+'-a" type="number" placeholder="متوسط" value="'+(saved.avgBill||'')+'" class="w-100p bd-1-solid-border r-7 p-5 fs-11 ta-center ol-none"/>';
       h+='</div>';
     });
     h+='</div></div>';
   });
 
-  if(!allBranches.length) h='<div style="text-align:center;color:#8E8E93;padding:16px;font-size:13px;">لا توجد فروع</div>';
+  if(!allBranches.length) h='<div class="ta-center c-text-3 p-16 fs-13">لا توجد فروع</div>';
   form.innerHTML=h;
   window._tqBranches=allBranches;
   window._tqMonths=months;
@@ -303,23 +303,23 @@ async function importSalesFromSystem(){
   await loadAppCfg(true);
   var imp=await _loadImport('sales',year,month);
   if(!imp||!imp.rows||!imp.rows.length){
-    preview.innerHTML='<div style="color:#D97706;font-size:12px;padding:8px;">⚠️ ما فيه بيانات '+_monthName(month)+' '+year+' في سيستم التقارير. بيانات الشهر تنكتب يوم 1 من الشهر اللي بعده.</div>';
+    preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'ما فيه بيانات '+_monthName(month)+' '+year+' في سيستم التقارير. بيانات الشهر تنكتب يوم 1 من الشهر اللي بعده.</div>';
     return;
   }
   var names=imp.rows.map(function(r){return r.name;});
   var map=_branchMap();
   window._impSales={rows:imp.rows,names:names,month:month,year:year,updatedAt:imp.updatedAt||''};
-  var h='<div style="font-size:11px;color:#636366;margin-bottom:6px;">المصدر: '+(imp.source||'سيستم التقارير')+(imp.updatedAt?' · آخر تحديث '+String(imp.updatedAt).slice(0,16).replace('T',' '):'')+'</div>';
-  h+='<div style="font-size:11px;color:#636366;margin-bottom:8px;">تأكد إن كل فرع مربوط باسمه الصحيح، وبعدها اضغط «اعتماد».</div>';
+  var h='<div class="fs-11 c-text-2 mb-6">المصدر: '+(imp.source||'سيستم التقارير')+(imp.updatedAt?' · آخر تحديث '+String(imp.updatedAt).slice(0,16).replace('T',' '):'')+'</div>';
+  h+='<div class="fs-11 c-text-2 mb-8">تأكد إن كل فرع مربوط باسمه الصحيح، وبعدها اضغط «اعتماد».</div>';
   _allSiteBranches().forEach(function(item,idx){
     var saved=(map[item.bid||item.branch.name]||{}).sales;
     var pick=saved&&names.indexOf(saved)>-1?saved:_matchExt(item.branch.name,names);
-    h+='<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #F2F2F7;">';
-    h+='<span style="font-size:12px;font-weight:600;flex:1;">'+item.branch.name+'</span>';
-    h+='<select class="finp imp-sel" data-idx="'+idx+'" style="margin:0;flex:1;font-size:12px;padding:6px;"><option value="">— بدون —</option>'+
+    h+='<div class="d-flex ai-center gap-8 p-5-0 bdb-1-solid-border">';
+    h+='<span class="fs-12 fw-600 flex-1">'+item.branch.name+'</span>';
+    h+='<select class="m-0 flex-1 fs-12 p-6 finp imp-sel" data-idx="'+idx+'"><option value="">— بدون —</option>'+
       names.map(function(n){return '<option'+(n===pick?' selected':'')+'>'+n+'</option>';}).join('')+'</select></div>';
   });
-  h+='<button onclick="applySalesImport()" style="width:100%;margin-top:10px;padding:10px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">اعتماد</button>';
+  h+='<button onclick="applySalesImport()" class="w-100p mt-10 p-10 bg-navy c-fff bd-none r-10 fs-13 fw-700 cur-pointer">اعتماد</button>';
   preview.innerHTML=h;
 }
 async function applySalesImport(){
@@ -352,19 +352,19 @@ function openUploadActual(){
   var yearOpts='';
   for(var y=curYear-1;y<=curYear+1;y++) yearOpts+='<option value="'+y+'"'+(y===curYear?' selected':'')+'>'+y+'</option>';
 
-  var html='<div class="shtitle">📊 رفع نتائج الشهر</div>';
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">';
-  html+='<div><label class="flbl">الشهر</label><select class="finp" id="ua-month" style="margin-bottom:0;">'+monthOpts+'</select></div>';
-  html+='<div><label class="flbl">السنة</label><select class="finp" id="ua-year" style="margin-bottom:0;">'+yearOpts+'</select></div>';
+  var html='<div class="shtitle">'+ic('chart')+'رفع نتائج الشهر</div>';
+  html+='<div class="d-grid cols-1fr-1fr gap-8 mb-10">';
+  html+='<div><label class="flbl">الشهر</label><select class="mb-0 finp" id="ua-month">'+monthOpts+'</select></div>';
+  html+='<div><label class="flbl">السنة</label><select class="mb-0 finp" id="ua-year">'+yearOpts+'</select></div>';
   html+='</div>';
-  html+='<button onclick="importSalesFromSystem()" style="width:100%;padding:11px;background:#E8EFF8;color:#003B72;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:10px;">📥 استيراد من سيستم التقارير (فودكس + رتم)</button>';
+  html+='<button onclick="importSalesFromSystem()" class="w-100p p-11 bg-brand-soft c-brand bd-none r-10 fs-13 fw-700 cur-pointer mb-10">'+ic('download')+'استيراد من سيستم التقارير (فودكس + رتم)</button>';
   html+='<label class="flbl">أو ملف Excel</label>';
-  html+='<div style="background:#F9F9FB;border:2px dashed #C7C7CC;border-radius:10px;padding:20px;text-align:center;margin-bottom:10px;cursor:pointer;" onclick="document.getElementById(\'ua-file\').click()">';
-  html+='<div style="font-size:28px;margin-bottom:6px;">📂</div>';
-  html+='<div style="font-size:12px;color:#636366;" id="ua-file-label">اضغط لاختيار ملف Excel</div>';
+  html+='<div class="bg-surface bd-2-dashed-border-2 r-10 p-20 ta-center mb-10 cur-pointer" onclick="document.getElementById(\'ua-file\').click()">';
+  html+='<div class="fs-28 mb-6">'+ic('folder')+'</div>';
+  html+='<div class="fs-12 c-text-2" id="ua-file-label">اضغط لاختيار ملف Excel</div>';
   html+='</div>';
   html+='<input type="file" id="ua-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelFile(this)"/>';
-  html+='<div id="ua-preview" style="max-height:200px;overflow-y:auto;margin-bottom:8px;"></div>';
+  html+='<div id="ua-preview" class="maxh-200 ofy-auto mb-8"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveActualData()" disabled>حفظ النتائج</button></div>';
   window._parsedActual=null;
@@ -405,7 +405,7 @@ function handleExcelFile(input){
       if(rows[5])console.log('Row 6:', JSON.stringify(rows[5]));
       parseExcelRows(rows);
     }catch(err){
-      document.getElementById('ua-preview').innerHTML='<div style="color:#DC2626;font-size:12px;">خطأ في قراءة الملف: '+err.message+'</div>';
+      document.getElementById('ua-preview').innerHTML='<div class="c-bad fs-12">خطأ في قراءة الملف: '+err.message+'</div>';
     }
   };
   reader.readAsArrayBuffer(file);
@@ -442,7 +442,7 @@ function parseAsText(text){
 function parseExcelRows(rows){
   var preview=document.getElementById('ua-preview');
   if(!rows||rows.length<2){
-    if(preview)preview.innerHTML='<div style="color:#DC2626;font-size:12px;">لم يُقرأ أي بيانات</div>';
+    if(preview)preview.innerHTML='<div class="c-bad fs-12">لم يُقرأ أي بيانات</div>';
     return;
   }
 
@@ -465,7 +465,7 @@ function parseExcelRows(rows){
   }
 
   if(headerRowIdx===-1||colBranch===-1||colSales===-1){
-    if(preview)preview.innerHTML='<div style="color:#DC2626;font-size:12px;">⚠️ لم يتم العثور على أعمدة: الفرع / صافي المبيعات</div>';
+    if(preview)preview.innerHTML='<div class="c-bad fs-12">'+ic('alert')+'لم يتم العثور على أعمدة: الفرع / صافي المبيعات</div>';
     return;
   }
   console.log('header row:'+headerRowIdx+' branch:'+colBranch+' sales:'+colSales+' avg:'+colAvg);
@@ -503,7 +503,7 @@ function parseExcelRows(rows){
   var fok=document.getElementById('fok');if(fok)fok.disabled=parsed.length===0;
 
   if(!parsed.length){
-    if(preview)preview.innerHTML='<div style="color:#D97706;font-size:12px;padding:8px;">⚠️ لم يتم التعرف على أي فرع</div>';
+    if(preview)preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'لم يتم التعرف على أي فرع</div>';
     return;
   }
   renderParsedPreview();
@@ -513,14 +513,14 @@ function renderParsedPreview(){
   var preview=document.getElementById('ua-preview');
   var parsed=window._parsedActual||[];
   if(!preview||!parsed.length)return;
-  var h='<div style="font-size:11px;font-weight:700;color:#003B72;margin-bottom:6px;">✓ '+parsed.length+' فرع — اضغط ✏️ لتعديل أي قراءة</div>';
+  var h='<div class="fs-11 fw-700 c-brand mb-6">✓ '+parsed.length+' فرع — اضغط ✏️ لتعديل أي قراءة</div>';
   parsed.forEach(function(r,idx){
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #F2F2F7;">';
-    h+='<span style="font-size:12px;font-weight:600;flex:1;">'+r.branchName+'</span>';
-    h+='<div style="text-align:left;margin-left:8px;">';
-    h+='<div style="font-size:11px;color:#16A34A;">'+Number(r.actualSales).toLocaleString('ar-SA')+' ﷼</div>';
-    h+='<div style="font-size:10px;color:#636366;">متوسط: '+r.actualAvg.toFixed(2)+'</div></div>';
-    h+='<button onclick="editParsedRow('+idx+')" style="margin-right:6px;padding:4px 8px;background:#F2F2F7;border:none;border-radius:6px;font-size:12px;cursor:pointer;">✏️</button>';
+    h+='<div class="d-flex ai-center jc-space-between p-6-0 bdb-1-solid-border">';
+    h+='<span class="fs-12 fw-600 flex-1">'+r.branchName+'</span>';
+    h+='<div class="ta-left ml-8">';
+    h+='<div class="fs-11 c-ok">'+Number(r.actualSales).toLocaleString('ar-SA')+' ﷼</div>';
+    h+='<div class="fs-10 c-text-2">متوسط: '+r.actualAvg.toFixed(2)+'</div></div>';
+    h+='<button onclick="editParsedRow('+idx+')" class="mr-6 p-4-8 bg-surface-2 bd-none r-6 fs-12 cur-pointer">'+ic('edit')+'</button>';
     h+='</div>';
   });
   preview.innerHTML=h;
@@ -573,7 +573,7 @@ function renderSupSalesPage(body){
 
   var branches=(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);});
   if(!branches.length){
-    body.innerHTML='<div class="empty-st"><div style="font-size:40px;">🎯</div><div style="font-size:13px;margin-top:10px;">لا توجد فروع</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('sales_target')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
     return;
   }
 
@@ -587,20 +587,20 @@ function renderSupSalesPage(body){
 
   var h='';
   // ── تابز ──
-  h+='<div style="display:flex;border:1px solid #E5E5EA;border-radius:10px;overflow:hidden;margin-bottom:14px;">';
-  h+='<button id="stab-month" onclick="switchSalesTabMonth()" style="flex:1;padding:9px;background:#003B72;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;">📅 نتائج الشهر</button>';
-  h+='<button id="stab-quarter" onclick="switchSalesTabQuarter()" style="flex:1;padding:9px;background:#F2F2F7;color:#636366;border:none;font-size:12px;font-weight:600;cursor:pointer;">🗓 أهداف الربع</button>';
+  h+='<div class="d-flex bd-1-solid-border r-10 of-hidden mb-14">';
+  h+='<button id="stab-month" onclick="switchSalesTabMonth()" class="flex-1 p-9 bg-navy c-fff bd-none fs-12 fw-700 cur-pointer">'+ic('calendar')+'نتائج الشهر</button>';
+  h+='<button id="stab-quarter" onclick="switchSalesTabQuarter()" class="flex-1 p-9 bg-surface-2 c-text-2 bd-none fs-12 fw-600 cur-pointer">'+ic('calendar')+'أهداف الربع</button>';
   h+='</div>';
 
   // ── فلاتر ──
-  h+='<div id="ss-month-filters" style="display:flex;gap:8px;margin-bottom:14px;align-items:center;">';
-  h+='<select id="ss-month" onchange="renderSupSalesResults()" style="flex:1;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+monthOpts+'</select>';
-  h+='<select id="ss-year" onchange="renderSupSalesResults()" style="width:80px;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+yearOpts+'</select>';
+  h+='<div id="ss-month-filters" class="d-flex gap-8 mb-14 ai-center">';
+  h+='<select id="ss-month" onchange="renderSupSalesResults()" class="flex-1 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+monthOpts+'</select>';
+  h+='<select id="ss-year" onchange="renderSupSalesResults()" class="w-80 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+yearOpts+'</select>';
   h+='</div>';
 
   h+='<div id="ss-quarter-filters" style="display:none;flex;gap:8px;margin-bottom:14px;align-items:center;">';
-  h+='<select id="ss-q" onchange="renderSupQuarterTargets()" style="flex:1;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+qOpts+'</select>';
-  h+='<select id="ss-qyear" onchange="renderSupQuarterTargets()" style="width:80px;border:1px solid #E5E5EA;border-radius:8px;padding:7px;font-size:12px;background:#F2F2F7;outline:none;">'+yearOpts+'</select>';
+  h+='<select id="ss-q" onchange="renderSupQuarterTargets()" class="flex-1 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+qOpts+'</select>';
+  h+='<select id="ss-qyear" onchange="renderSupQuarterTargets()" class="w-80 bd-1-solid-border r-8 p-7 fs-12 bg-surface-2 ol-none">'+yearOpts+'</select>';
   h+='</div>';
 
   h+='<div id="sup-sales-results"></div>';
@@ -609,8 +609,8 @@ function renderSupSalesPage(body){
   renderSupSalesResults();
 }
 
-function switchSalesTabMonth(){switchSalesTabMonth();}
-function switchSalesTabQuarter(){switchSalesTabQuarter();}
+function switchSalesTabMonth(){switchSalesTab('month');}
+function switchSalesTabQuarter(){switchSalesTab('quarter');}
 function switchSalesTab(tab){
   window._salesTab=tab;
   var mBtn=document.getElementById('stab-month');
@@ -647,13 +647,13 @@ function renderSupQuarterTargets(){
       return t.year===year&&t.quarter===q&&(bid?t.branchId===bid:t.branchName===b.name);
     });
 
-    h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:10px;">';
-    h+='<div style="font-size:13px;font-weight:700;margin-bottom:10px;color:#003B72;">'+b.name+(b.region?' <span style="color:#8E8E93;font-weight:400;font-size:11px;">'+b.region+'</span>':'')+'</div>';
+    h+='<div class="bg-surface r-12 bd-1-solid-border p-12 mb-10">';
+    h+='<div class="fs-13 fw-700 mb-10 c-brand">'+b.name+(b.region?' <span class="c-text-3 fw-400 fs-11">'+b.region+'</span>':'')+'</div>';
 
     if(!tDoc){
-      h+='<div style="font-size:12px;color:#8E8E93;text-align:center;padding:8px;">لم تُحدد أهداف هذا الربع بعد</div>';
+      h+='<div class="fs-12 c-text-3 ta-center p-8">لم تُحدد أهداف هذا الربع بعد</div>';
     } else {
-      h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">';
+      h+='<div class="d-grid cols-repeat-3-1fr gap-6">';
       months.forEach(function(m){
         var ms=tDoc.months&&tDoc.months[m]?tDoc.months[m]:{};
         var hasSales=ms.sales>0, hasAvg=ms.avgBill>0;
@@ -676,27 +676,27 @@ function renderSupQuarterTargets(){
         var statusIcon=achieved===true?'✅':achieved===false?'❌':isCurrent?'🔄':'';
 
         h+='<div style="background:'+bgC+';border-radius:9px;border:1.5px solid '+borderC+';padding:9px;">';
-        h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">';
-        h+='<div style="font-size:11px;font-weight:700;color:#1C1C1E;">'+_monthName(m)+'</div>';
-        if(statusIcon)h+='<div style="font-size:14px;">'+statusIcon+'</div>';
+        h+='<div class="d-flex ai-center jc-space-between mb-5">';
+        h+='<div class="fs-11 fw-700 c-text">'+_monthName(m)+'</div>';
+        if(statusIcon)h+='<div class="fs-14">'+statusIcon+'</div>';
         h+='</div>';
         if(hasSales){
-          h+='<div style="font-size:9px;color:#8E8E93;">💰 مبيعات</div>';
-          h+='<div style="font-size:12px;font-weight:700;color:#1C1C1E;">'+_fmtNum(ms.sales)+'</div>';
+          h+='<div class="fs-9 c-text-3">'+ic('coins')+'مبيعات</div>';
+          h+='<div class="fs-12 fw-700 c-text">'+_fmtNum(ms.sales)+'</div>';
           if(aDoc&&aDoc.actualSales){
             var pct2=Math.round((parseFloat(aDoc.actualSales)||0)/(parseFloat(ms.sales)||1)*100);
             h+='<div style="font-size:10px;color:'+(achieved===true?'#16A34A':'#DC2626')+';">'+_fmtNum(aDoc.actualSales)+' ('+pct2+'%)</div>';
           }
         }
         if(hasAvg){
-          h+='<div style="font-size:9px;color:#8E8E93;margin-top:3px;">🧾 متوسط</div>';
-          h+='<div style="font-size:12px;font-weight:700;color:#1C1C1E;">'+_fmtNum(ms.avgBill)+'</div>';
+          h+='<div class="fs-9 c-text-3 mt-3">'+ic('income')+'متوسط</div>';
+          h+='<div class="fs-12 fw-700 c-text">'+_fmtNum(ms.avgBill)+'</div>';
           if(aDoc&&aDoc.actualAvg){
             h+='<div style="font-size:10px;color:'+(achAvg2(aDoc,ms)?'#16A34A':'#DC2626')+';">'+_fmtNum(aDoc.actualAvg)+'</div>';
           }
         }
         if(!hasSales&&!hasAvg){
-          h+='<div style="font-size:11px;color:#C7C7CC;text-align:center;padding:4px;">لا هدف</div>';
+          h+='<div class="fs-11 c-text-3 ta-center p-4">لا هدف</div>';
         }
         h+='</div>';
       });
@@ -755,40 +755,40 @@ function renderSupSalesResults(){
 
     h+='<div style="background:'+bgC+';border-radius:13px;border:2px solid '+borderC+';padding:13px;margin-bottom:10px;">';
     h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:'+(hasTarget?'10px':'0')+'">';
-    h+='<div><div style="font-size:14px;font-weight:700;">'+b.name+'</div>';
-    if(b.region)h+='<div style="font-size:10px;color:#8E8E93;">'+b.region+'</div>';
+    h+='<div><div class="fs-14 fw-700">'+b.name+'</div>';
+    if(b.region)h+='<div class="fs-10 c-text-3">'+b.region+'</div>';
     h+='</div>';
     if(!hasTarget){
-      h+='<span style="font-size:11px;color:#8E8E93;">لا يوجد هدف</span>';
+      h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
     } else if(!hasActual){
-      h+='<span style="font-size:12px;color:#D97706;font-weight:600;">⏳ لم ترفع النتائج</span>';
+      h+='<span class="fs-12 c-warn fw-600">'+ic('hourglass')+'لم ترفع النتائج</span>';
     } else {
-      h+='<div style="text-align:center;"><div style="font-size:28px;">'+(overall?'✅':'❌')+'</div>';
+      h+='<div class="ta-center"><div class="fs-28">'+(overall?'✅':'❌')+'</div>';
       h+='<div style="font-size:10px;font-weight:700;color:'+(overall?'#16A34A':'#DC2626')+'">'+(overall?'حققت الهدف':'لم تحقق')+'</div></div>';
     }
     h+='</div>';
 
     if(hasTarget){
-      h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">';
+      h+='<div class="d-grid cols-1fr-1fr gap-8">';
       if(targetSales>0){
         var pct=actualSales!==null&&targetSales>0?Math.round(actualSales/targetSales*100):null;
         var sc=achSales===true?'#16A34A':achSales===false?'#DC2626':'#D97706';
-        h+='<div style="background:#fff;border-radius:9px;padding:10px;">';
-        h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:3px;">💰 المبيعات</div>';
-        h+='<div style="font-size:11px;color:#636366;">الهدف: '+_fmtNum(targetSales)+' ﷼</div>';
+        h+='<div class="bg-surface r-9 p-10">';
+        h+='<div class="fs-10 c-text-3 mb-3">'+ic('coins')+'المبيعات</div>';
+        h+='<div class="fs-11 c-text-2">الهدف: '+_fmtNum(targetSales)+' ﷼</div>';
         h+='<div style="font-size:15px;font-weight:800;color:'+sc+';">'+(actualSales!==null?_fmtNum(actualSales)+' ﷼':'—')+'</div>';
         if(pct!==null)h+='<div style="font-size:11px;font-weight:600;color:'+sc+';">'+pct+'%</div>';
         if(pct!==null){
-          h+='<div style="height:4px;background:#E5E5EA;border-radius:2px;margin-top:5px;overflow:hidden;">';
+          h+='<div class="h-4 bg-border r-2 mt-5 of-hidden">';
           h+='<div style="height:100%;width:'+Math.min(100,pct)+'%;background:'+sc+';border-radius:2px;"></div></div>';
         }
         h+='</div>';
       }
       if(targetAvg>0){
         var ac=achAvg===true?'#16A34A':achAvg===false?'#DC2626':'#D97706';
-        h+='<div style="background:#fff;border-radius:9px;padding:10px;">';
-        h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:3px;">🧾 متوسط الفاتورة</div>';
-        h+='<div style="font-size:11px;color:#636366;">الهدف: '+_fmtNum(targetAvg)+' ﷼</div>';
+        h+='<div class="bg-surface r-9 p-10">';
+        h+='<div class="fs-10 c-text-3 mb-3">'+ic('income')+'متوسط الفاتورة</div>';
+        h+='<div class="fs-11 c-text-2">الهدف: '+_fmtNum(targetAvg)+' ﷼</div>';
         h+='<div style="font-size:15px;font-weight:800;color:'+ac+';">'+(actualAvg!==null?_fmtNum(actualAvg)+' ﷼':'—')+'</div>';
         h+='</div>';
       }
@@ -802,9 +802,9 @@ function renderSupSalesResults(){
     var tot=branches.length;
     var sp=Math.round(achieved/tot*100);
     var spc=sp>=80?'#16A34A':sp>=50?'#D97706':'#DC2626';
-    h='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:11px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;">'+
-      '<div><div style="font-size:13px;font-weight:700;">'+_monthName(month)+' '+year+'</div>'+
-      '<div style="font-size:11px;color:#8E8E93;">'+achieved+'/'+tot+' فرع حقق الهدف</div></div>'+
+    h='<div class="bg-surface r-12 bd-1-solid-border p-11 mb-12 d-flex ai-center jc-space-between">'+
+      '<div><div class="fs-13 fw-700">'+_monthName(month)+' '+year+'</div>'+
+      '<div class="fs-11 c-text-3">'+achieved+'/'+tot+' فرع حقق الهدف</div></div>'+
       '<div style="font-size:22px;font-weight:900;color:'+spc+';">'+sp+'%</div>'+
       '</div>'+h;
   }

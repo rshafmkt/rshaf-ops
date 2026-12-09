@@ -14,15 +14,15 @@ function openSetEmpPoints(empId){
   var pts=emp.points||{};
   window._setPointsEmpId=empId;
   var SECTIONS=pointSections(emp);
-  var html='<div class="shtitle">⚙️ نقاط أقسام — '+emp.name+'</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;margin-bottom:12px;text-align:center;">✓ مفعّل = يظهر للمشرف ويؤثر على التقييم</div>';
+  var html='<div class="shtitle">'+ic('settings')+'نقاط أقسام — '+emp.name+'</div>';
+  html+='<div class="fs-11 c-text-3 mb-12 ta-center">✓ مفعّل = يظهر للمشرف ويؤثر على التقييم</div>';
   SECTIONS.forEach(function(s){
     var curPts=pts[s.id]||0;
     var active=curPts>0;
-    html+='<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F2F2F7;">';
-    html+='<span style="font-size:16px;">'+s.icon+'</span>';
-    html+='<input type="checkbox" id="ck-'+s.id+'" '+(active?'checked':'')+' onchange="togglePtField(this,\''+s.id+'\')" style="width:18px;height:18px;cursor:pointer;accent-color:#003B72;"/>';
-    html+='<label for="ck-'+s.id+'" style="flex:1;font-size:13px;font-weight:600;cursor:pointer;">'+s.label+'</label>';
+    html+='<div class="d-flex ai-center gap-10 p-9-0 bdb-1-solid-border">';
+    html+='<span class="fs-16">'+s.icon+'</span>';
+    html+='<input type="checkbox" id="ck-'+s.id+'" '+(active?'checked':'')+' onchange="togglePtField(this,\''+s.id+'\')" class="w-18 h-18 cur-pointer accent-brand"/>';
+    html+='<label for="ck-'+s.id+'" class="flex-1 fs-13 fw-600 cur-pointer">'+s.label+'</label>';
     html+='<input id="pt-'+s.id+'" type="number" min="1" max="500" value="'+(curPts||10)+'" '+(active?'':'disabled')+' style="width:65px;border:1px solid '+(active?'#003B72':'#E5E5EA')+';border-radius:8px;padding:6px;font-size:13px;text-align:center;outline:none;opacity:'+(active?'1':'0.35')+';"/>';
     html+='</div>';
   });

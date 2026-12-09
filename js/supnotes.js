@@ -58,7 +58,7 @@ async function _avShowPhotos(id){
     box.innerHTML=_avPhotoCache[id].map(function(src){return '<img src="'+src+'" alt="صورة من الزيارة" onclick="_avViewImg(this.src)"/>';}).join('')||'<span class="ui-hint">لا توجد صور</span>';
   }catch(e){box.innerHTML=UI.note('تعذّر تحميل الصور','bad','alert');}
 }
-function _avViewImg(src){showM('<img src="'+src+'" style="width:100%;border-radius:10px;"/><button class="fcancel" style="width:100%;margin-top:10px;" onclick="closeM()">إغلاق</button>');}
+function _avViewImg(src){showM('<img src="'+src+'" class="w-100p r-10"/><button class="w-100p mt-10 fcancel" onclick="closeM()">إغلاق</button>');}
 
 // ── عرض المشرف: زيارات فروعه فقط (قراءة فقط) ──
 async function initSupVisitNotes(body){

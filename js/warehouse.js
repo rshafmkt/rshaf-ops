@@ -24,38 +24,38 @@ function renderWarehouseAdminPage(body){
 
   // Settings card
   var supOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(sup&&e.id===sup.id?' selected':'')+'>'+e.name+'</option>';}).join('');
-  h+='<div style="background:#E8EFF8;border-radius:12px;padding:13px;margin-bottom:14px;">';
-  h+='<div style="font-size:13px;font-weight:700;color:#003B72;margin-bottom:10px;">⚙️ إعدادات المستودع</div>';
-  h+='<label class="flbl" style="color:#003B72;">المشرف المسؤول</label>';
-  h+='<div style="display:flex;gap:8px;margin-bottom:10px;">'+
-    '<select class="finp" id="wh-sup-sel" style="margin-bottom:0;flex:1;"><option value="">— اختر —</option>'+supOpts+'</select>'+
-    '<button onclick="saveWarehouseSup()" style="padding:8px 14px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">حفظ</button>'+
+  h+='<div class="bg-brand-soft r-12 p-13 mb-14">';
+  h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المستودع</div>';
+  h+='<label class="c-brand flbl">المشرف المسؤول</label>';
+  h+='<div class="d-flex gap-8 mb-10">'+
+    '<select class="mb-0 flex-1 finp" id="wh-sup-sel"><option value="">— اختر —</option>'+supOpts+'</select>'+
+    '<button onclick="saveWarehouseSup()" class="p-8-14 bg-navy c-fff bd-none r-8 fs-12 fw-600 cur-pointer">حفظ</button>'+
     '</div>';
-  h+='<label class="flbl" style="color:#003B72;">عدد التقييمات المطلوبة شهرياً</label>';
-  h+='<div style="display:flex;align-items:center;justify-content:center;gap:12px;padding:8px;">'+
-    '<button onclick="adjWarehouseSetting(-1)" style="width:32px;height:32px;background:#003B72;color:#fff;border:none;border-radius:50%;font-size:18px;cursor:pointer;">−</button>'+
-    '<span id="wh-eval-cnt" style="font-size:26px;font-weight:800;color:#003B72;min-width:32px;text-align:center;">'+req+'</span>'+
-    '<button onclick="adjWarehouseSetting(1)" style="width:32px;height:32px;background:#003B72;color:#fff;border:none;border-radius:50%;font-size:18px;cursor:pointer;">+</button>'+
+  h+='<label class="c-brand flbl">عدد التقييمات المطلوبة شهرياً</label>';
+  h+='<div class="d-flex ai-center jc-center gap-12 p-8">'+
+    '<button onclick="adjWarehouseSetting(-1)" class="w-32 h-32 bg-navy c-fff bd-none r-50p fs-18 cur-pointer">−</button>'+
+    '<span id="wh-eval-cnt" class="fs-26 fw-800 c-brand minw-32 ta-center">'+req+'</span>'+
+    '<button onclick="adjWarehouseSetting(1)" class="w-32 h-32 bg-navy c-fff bd-none r-50p fs-18 cur-pointer">+</button>'+
     '</div>';
-  h+='<button onclick="saveWarehouseSettings()" style="width:100%;padding:9px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">💾 حفظ الإعدادات</button>';
+  h+='<button onclick="saveWarehouseSettings()" class="w-100p p-9 bg-navy c-fff bd-none r-8 fs-13 fw-600 cur-pointer">'+ic('save')+'حفظ الإعدادات</button>';
   h+='</div>';
 
   // Evals this month
   h+='<div class="sechd">تقييمات المستودع هذا الشهر</div>';
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=req?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'+
-    '<div><div style="font-size:14px;font-weight:700;">📦 المستودع</div>'+
-    '<div style="font-size:11px;color:#8E8E93;">مشرف: '+(sup?sup.name:'لم يُحدد')+'</div></div>'+
-    '<div style="text-align:center;"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div>'+
+  h+='<div class="d-flex ai-center jc-space-between mb-8">'+
+    '<div><div class="fs-14 fw-700">'+ic('warehouse')+'المستودع</div>'+
+    '<div class="fs-11 c-text-3">مشرف: '+(sup?sup.name:'لم يُحدد')+'</div></div>'+
+    '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div>'+
     '<div style="font-size:10px;color:'+lc+';">'+(done>=req?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div></div>';
   if(evals.length){
     var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
-    h+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">'+
-      '<div style="flex:1;height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;">'+
+    h+='<div class="d-flex ai-center gap-8 mb-4">'+
+      '<div class="flex-1 h-5 bg-border r-3 of-hidden">'+
       '<div style="height:100%;width:'+last.pct+'%;background:'+pc+';border-radius:3px;"></div></div>'+
       '<span style="font-size:11px;font-weight:700;color:'+pc+';">'+last.pct+'% ('+last.grade+')</span></div>';
-    h+='<div style="font-size:10px;color:#8E8E93;">آخر تقييم: '+last.date+' · '+last.supervisorName+'</div>';
+    h+='<div class="fs-10 c-text-3">آخر تقييم: '+last.date+' · '+last.supervisorName+'</div>';
   }
   h+='</div>';
   body.innerHTML=h;
@@ -99,8 +99,8 @@ async function initSupWarehousePage(body){
   if(!window._warehouseSettings)await loadWarehouseSettings();
   var wSup=getWarehouseSup();
   if(!wSup||!curUser||wSup.id!==curUser.id){
-    body.innerHTML='<div class="empty-st"><div style="font-size:40px;">📦</div>'+
-      '<div style="font-size:13px;margin-top:10px;">لستَ المشرف المسؤول عن المستودع</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('warehouse')+'</div>'+
+      '<div class="fs-13 mt-10">لستَ المشرف المسؤول عن المستودع</div></div>';
     return;
   }
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
@@ -118,16 +118,16 @@ function renderSupWarehousePage(body){
   var done=evals.length;
   var lc=done>=req?'#16A34A':done>0?'#D97706':'#C7C7CC';
   var h='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=req?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-    '<div><div style="font-size:15px;font-weight:700;">📦 المستودع</div>'+
-    '<div style="font-size:11px;color:#8E8E93;">مطلوب '+req+' تقييم هذا الشهر</div></div>'+
+  h+='<div class="d-flex ai-center jc-space-between mb-10">'+
+    '<div><div class="fs-15 fw-700">'+ic('warehouse')+'المستودع</div>'+
+    '<div class="fs-11 c-text-3">مطلوب '+req+' تقييم هذا الشهر</div></div>'+
     '<div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div></div>';
   if(evals.length){
     var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
-    h+='<div style="font-size:11px;color:#8E8E93;margin-bottom:6px;">آخر تقييم: '+last.date+' — '+last.pct+'% ('+last.grade+')</div>';
+    h+='<div class="fs-11 c-text-3 mb-6">آخر تقييم: '+last.date+' — '+last.pct+'% ('+last.grade+')</div>';
   }
-  h+='<button onclick="openWarehouseEval()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">📋 تقييم المستودع</button>';
+  h+='<button onclick="openWarehouseEval()" class="w-100p p-11 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('list')+'تقييم المستودع</button>';
   h+='</div>';
   body.innerHTML=h;
 }
@@ -138,33 +138,33 @@ function openWarehouseEval(){
   var total=form.reduce(function(s,sec){return s+sec.items.length;},0);
   var today=bizDate();
   var html='<div class="shtitle">تقييم المستودع</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:10px;">'+today+' · '+total+' بند</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+total+' بند</div>';
   var itemIdx=0;
   form.forEach(function(sec){
-    html+='<div style="background:#F9F9FB;border-radius:10px;padding:11px;margin-bottom:10px;">';
-    html+='<div style="font-size:12px;font-weight:700;color:#003B72;margin-bottom:8px;">'+sec.sec+'</div>';
+    html+='<div class="bg-surface r-10 p-11 mb-10">';
+    html+='<div class="fs-12 fw-700 c-brand mb-8">'+sec.sec+'</div>';
     sec.items.forEach(function(item){
       var id='whi_'+itemIdx;
-      html+='<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #F2F2F7;">';
-      html+='<div style="font-size:12px;color:#1C1C1E;flex:1;padding-left:8px;">'+item+'</div>';
-      html+='<div style="display:flex;gap:8px;flex-shrink:0;">';
-      html+='<label style="cursor:pointer;display:flex;align-items:center;gap:3px;">'+
+      html+='<div class="d-flex ai-center jc-space-between p-7-0 bdb-1-solid-border">';
+      html+='<div class="fs-12 c-text flex-1 pl-8">'+item+'</div>';
+      html+='<div class="d-flex gap-8 shrink-0">';
+      html+='<label class="cur-pointer d-flex ai-center gap-3">'+
         '<input type="radio" name="'+id+'" value="1" onchange="updateWarehouseTotal()"/>'+
-        '<span style="font-size:12px;color:#16A34A;font-weight:700;">✓</span></label>';
-      html+='<label style="cursor:pointer;display:flex;align-items:center;gap:3px;">'+
+        '<span class="fs-12 c-ok fw-700">✓</span></label>';
+      html+='<label class="cur-pointer d-flex ai-center gap-3">'+
         '<input type="radio" name="'+id+'" value="0" onchange="updateWarehouseTotal()"/>'+
-        '<span style="font-size:12px;color:#DC2626;font-weight:700;">✗</span></label>';
+        '<span class="fs-12 c-bad fw-700">✗</span></label>';
       html+='</div></div>';
       itemIdx++;
     });
     html+='</div>';
   });
-  html+='<div style="position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #E5E5EA;margin-top:10px;">';
-  html+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-  html+='<span style="font-size:13px;font-weight:600;">البنود المطابقة</span>';
-  html+='<span id="wh-total" style="font-size:20px;font-weight:800;color:#003B72;">0/'+total+'</span></div>';
+  html+='<div class="pos-sticky bot-0 bg-surface p-10-0 bdt-1-solid-border mt-10">';
+  html+='<div class="d-flex ai-center jc-space-between mb-8">';
+  html+='<span class="fs-13 fw-600">البنود المطابقة</span>';
+  html+='<span id="wh-total" class="fs-20 fw-800 c-brand">0/'+total+'</span></div>';
   html+='<label class="flbl">ملاحظات</label>';
-  html+='<textarea class="finp" id="wh-notes" rows="2" style="resize:none;height:50px;" placeholder="أي ملاحظات..."></textarea>';
+  html+='<textarea class="rsz-none h-50 finp" id="wh-notes" rows="2" placeholder="أي ملاحظات..."></textarea>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveWarehouseEval()">حفظ التقييم</button></div></div>';
   window._whItemCount=itemIdx; window._whTotal=total;
