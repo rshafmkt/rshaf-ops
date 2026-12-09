@@ -177,7 +177,7 @@ async function incDecide(id,st){
 }
 // ── التقرير ──
 async function incRenderReport(){
-  var el=document.getElementById('inc-tab');el.innerHTML=incFilters('incRenderReport')+'<button onclick="incCsv()" style="width:100%;padding:10px;background:#E8EFF8;color:#003B72;border:none;border-radius:10px;font-weight:700;cursor:pointer;margin-bottom:10px;">تنزيل Excel (CSV)</button><div id="inc-rep"><div class="load-st">جاري التحميل...</div></div>';
+  var el=document.getElementById('inc-tab');el.innerHTML=incFilters('incRenderReport')+'<button onclick="incXlsx()" style="width:100%;padding:10px;background:#003B72;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;margin-bottom:6px;">تنزيل Excel (نموذج تقرير الدخل)</button><button onclick="incCsv()" style="width:100%;padding:8px;background:#E8EFF8;color:#003B72;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:10px;">تنزيل كل البيانات (CSV)</button><div id="inc-rep"><div class="load-st">جاري التحميل...</div></div>';
   var list;try{list=await incFetch();}catch(e){return;}
   var ms=incMethods(true),byB={},tot={};
   list.filter(function(s){return !s.isSurprise;}).forEach(function(s){var p=s.review&&s.review.payments||s.payments||{},b=byB[s.branchId]=byB[s.branchId]||{n:s.branchName,p:{},t:0,c:0};b.c++;
@@ -187,6 +187,56 @@ async function incRenderReport(){
   document.getElementById('inc-rep').innerHTML='<div class="card" style="padding:4px 8px;overflow-x:auto;"><table class="inc-tbl"><tr><th style="text-align:right;">الفرع</th>'+used.map(function(m){return '<th>'+esc(m.nameAr)+'</th>';}).join('')+'<th>الإجمالي</th></tr>'+
     keys.map(function(k){var b=byB[k];return '<tr><td>'+esc(b.n)+'<div style="font-size:10px;color:#8E8E93;">'+b.c+' إقفال</div></td>'+used.map(function(m){return '<td style="text-align:center;">'+incFmt(b.p[m.id]||0)+'</td>';}).join('')+'<td style="text-align:center;font-weight:700;">'+incFmt(b.t)+'</td></tr>';}).join('')+
     '<tr style="font-weight:800;"><td>الكل</td>'+used.map(function(m){return '<td style="text-align:center;">'+incFmt(tot[m.id])+'</td>';}).join('')+'<td style="text-align:center;">'+incFmt(incSum(tot))+'</td></tr></table></div><div style="font-size:11px;color:#8E8E93;margin-top:6px;">الجرد المفاجئ ما ينحسب في الدخل. الأرقام بعد تعديل المحاسب لو فيه.</div>';
+}
+// ── Excel بنموذج الإدارة (تقرير_الدخل): ورقة لكل يوم + «تفاصيل الشفتات» ──
+// كل فرع: البند × (الفعلي لكل شفت | البرنامج لكل شفت | الزيادة لكل شفت + إجمالي الزيادة).
+// الفعلي = الكاش والشبكة (مدى) اللي كتبها الموظف (أو تصحيح المحاسب)، وباقي الطرق «-».
+// البرنامج = قراءة فودكس من الصورة؛ لو ما انقرت، المكتوب (مثل النموذج) وفي التفاصيل «-».
+var INC_AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function incShiftOrder(list){
+  var cfg=(typeof opsShifts==='function'?opsShifts():[]).slice(),seen={},out=[];
+  var rank=function(x){var n=(x.name||'')+' '+(x.nameEn||'');return /صباح|morn/i.test(n)?0:/سعود|saudi/i.test(n)?1:/مساء|مسائ|even/i.test(n)?2:3;};
+  cfg.sort(function(a,b){return rank(a)-rank(b);}).forEach(function(x){seen[x.id]=1;out.push({id:x.id,name:x.name});});
+  list.forEach(function(s){var id=s.shiftId||'';if(!seen[id]){seen[id]=1;out.push({id:id,name:s.shiftName||'بدون شفت'});}});
+  return out;
+}
+function incXlsx(){
+  if(typeof XLSX==='undefined'){alert('مكتبة Excel ما حمّلت. تأكد من النت وحدّث الصفحة.');return;}
+  var all=(_inc.list||[]).slice();if(!all.length){alert('ما فيه إقفالات في الفترة');return;}
+  var ms=incMethods(true).filter(function(m){return m.active!==false||all.some(function(s){var p=s.review&&s.review.payments||s.payments||{};return Number(p[m.id]);});});
+  var shifts=incShiftOrder(all),wb=XLSX.utils.book_new();
+  var pay=function(s){return s.review&&s.review.payments||s.payments||{};};
+  var dates={};all.filter(function(s){return !s.isSurprise;}).forEach(function(s){(dates[s.date]=dates[s.date]||[]).push(s);});
+  Object.keys(dates).sort().forEach(function(d){
+    var day=dates[d],p=d.split('-'),rows=[['تقرير الدخل اليومي رشف يوم '+(+p[2])+' '+INC_AR_MONTHS[+p[1]-1]+' '+p[0]],[]],merges=[{s:{r:0,c:0},e:{r:0,c:2+shifts.length*3}}];
+    var brs={};day.forEach(function(s){(brs[s.branchId]=brs[s.branchId]||{n:s.branchName,sh:{}}).sh[s.shiftId||'']=s;});
+    Object.keys(brs).sort(function(a,b){return String(brs[a].n).localeCompare(String(brs[b].n),'ar');}).forEach(function(bid){
+      var b=brs[bid],S=shifts.length,r0=rows.length;
+      rows.push([b.n]);
+      var h1=[''];h1[1]='الفعلي';h1[1+S]='البرنامج';h1[1+2*S]='الزيادات (الفعلي − البرنامج)';rows.push(h1);
+      merges.push({s:{r:r0+1,c:1},e:{r:r0+1,c:S}},{s:{r:r0+1,c:1+S},e:{r:r0+1,c:2*S}},{s:{r:r0+1,c:1+2*S},e:{r:r0+1,c:3*S+1}});
+      rows.push(['البند'].concat(shifts.map(function(x){return x.name;}),shifts.map(function(x){return x.name;}),shifts.map(function(x){return 'زيادة '+x.name;}),['إجمالي الزيادة']));
+      var tA=shifts.map(function(){return 0;}),tP=tA.slice(),tZ=tA.slice();
+      ms.slice().sort(function(a,c){return (c.isCash?2:c.isCard?1:0)-(a.isCash?2:a.isCard?1:0);}).forEach(function(m){
+        var counted=m.isCash||m.isCard,row=[m.nameAr],zs=[],zt=0;
+        shifts.forEach(function(x,i){var s=b.sh[x.id];var a=s?Number(pay(s)[m.id])||0:0;row.push(counted?a:'-');if(counted)tA[i]+=a;});
+        shifts.forEach(function(x,i){var s=b.sh[x.id],v=0;if(s){var f=s.ai&&s.ai.foodics;v=f?Number(f[m.id])||0:Number(pay(s)[m.id])||0;}row.push(incR2(v));tP[i]+=v;
+          if(counted){var z=incR2((s?Number(pay(s)[m.id])||0:0)-v);zs.push(z);zt+=z;tZ[i]+=z;}else zs.push('-');});
+        rows.push(row.concat(zs,[counted?incR2(zt):'-']));
+      });
+      rows.push(['الإجمالي'].concat(tA.map(incR2),tP.map(incR2),tZ.map(incR2),[incR2(tZ.reduce(function(a,c){return a+c;},0))]));
+      rows.push([]);
+    });
+    var ws=XLSX.utils.aoa_to_sheet(rows);ws['!merges']=merges;ws['!cols']=[{wch:16}].concat(Array(shifts.length*3+1).fill({wch:13}));
+    XLSX.utils.book_append_sheet(wb,ws,d);
+  });
+  var head=['التاريخ','البراند','الفرع','الشفت','النوع','الموظف'].concat(ms.map(function(m){return m.nameAr;}),['الإجمالي','إجمالي البرنامج (فودكس)','الحالة','ملاحظات الفرع','ملاحظة المحاسب']);
+  var det=[head].concat(all.sort(function(a,b){return (a.date+a.branchName+(a.shiftName||'')).localeCompare(b.date+b.branchName+(b.shiftName||''),'ar');}).map(function(s){var p=pay(s),ai=s.ai||{};
+    return [s.date,'رشف',s.branchName,s.shiftName||'',s.isSurprise?'جرد مفاجئ':'عادي',s.by||''].concat(ms.map(function(m){return Number(p[m.id])||0;}),[incSum(p),ai.foodicsTotal!=null?incR2(ai.foodicsTotal):'-',(INC_ST[incState(s)]||[''])[0],s.notes||'',s.review&&s.review.note||'']);}));
+  var ws2=XLSX.utils.aoa_to_sheet(det);ws2['!cols']=head.map(function(h,i){return {wch:i<6?14:11};});
+  XLSX.utils.book_append_sheet(wb,ws2,'تفاصيل الشفتات');
+  wb.Workbook={Views:[{RTL:true}]};
+  XLSX.writeFile(wb,'تقرير_الدخل_'+_inc.from+(_inc.to!==_inc.from?'_'+_inc.to:'')+'.xlsx');
 }
 function incCsv(){
   var ms=incMethods(true),q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};
