@@ -435,6 +435,22 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   </div>
   <div class="body"><div id="set-body"><div class="load-st">جاري التحميل...</div></div></div>
 </div>
+<div id="pg-supnotes" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">📝 ملاحظات المشرف</span>
+    <span style="width:30px;"></span>
+  </div>
+  <div class="body" id="supnotes-body"></div>
+</div>
+<div id="pg-leaves" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">🌴 إجازات الموظفين</span>
+    <span style="width:30px;"></span>
+  </div>
+  <div class="body" id="leaves-body"></div>
+</div>
 <div id="pg-coming" class="pg">
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
@@ -500,14 +516,22 @@ function upd(){
 }
 function add(k){if(p.length<10){p+=k;upd();}document.getElementById('lerr').textContent='';document.getElementById('pdisp').classList.remove('err');}
 function del(){p=p.slice(0,-1);upd();document.getElementById('lerr').textContent='';document.getElementById('pdisp').classList.remove('err');}
-// الكيبورد في شاشة الدخول: أرقام، مسح، Enter
+// إدخال كلمة السر من لوحة المفاتيح (أرقام إنجليزية أو عربية، Backspace للمسح، Enter للدخول)
+function _loginOn(){var l=document.getElementById('pg-login');return l&&l.classList.contains('on');}
+function _toDigit(k){var i='٠١٢٣٤٥٦٧٨٩'.indexOf(k);if(i<0)i='۰۱۲۳۴۵۶۷۸۹'.indexOf(k);return i>=0?String(i):(/^[0-9]$/.test(k)?k:'');}
 document.addEventListener('keydown',function(e){
-  var lg=document.getElementById('pg-login');if(!lg||!lg.classList.contains('on'))return;
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
-  var k=e.key;if(/^[٠-٩]$/.test(k))k=String('٠١٢٣٤٥٦٧٨٩'.indexOf(k));
-  if(/^[0-9]$/.test(k)){add(k);e.preventDefault();}
-  else if(k==='Backspace'){del();e.preventDefault();}
-  else if(k==='Enter'&&p.length===10){doLogin();e.preventDefault();}
+  if(!_loginOn()||e.ctrlKey||e.metaKey||e.altKey)return;
+  var d=_toDigit(e.key);
+  if(d){e.preventDefault();add(d);}
+  else if(e.key==='Backspace'){e.preventDefault();del();}
+  else if(e.key==='Escape'||e.key==='Delete'){e.preventDefault();p='';upd();}
+  else if(e.key==='Enter'){e.preventDefault();if(p.length===10)doLogin();}
+});
+document.addEventListener('paste',function(e){
+  if(!_loginOn())return;
+  var t=(e.clipboardData||window.clipboardData).getData('text')||'';
+  var ds=t.split('').map(_toDigit).join('');
+  if(ds){e.preventDefault();p='';for(var i=0;i<ds.length&&i<10;i++)add(ds[i]);}
 });
 document.addEventListener('DOMContentLoaded',function(){if(document.getElementById('pdisp'))upd();});
 
@@ -599,6 +623,14 @@ window.addEventListener('unhandledrejection',function(ev){
   ['fok','save-rpt-btn'].forEach(function(id){var b=document.getElementById(id);if(b){b.disabled=false;if(/جاري/.test(b.textContent))b.textContent='إعادة المحاولة';}});
 });
 
+// حد Firebase المجاني يتجدد منتصف الليل بتوقيت المحيط الهادئ (أمريكا) — نعرضه بالتوقيت المحلي
+function _fbQuotaResetTxt(){
+  try{
+    var pt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',timeZoneName:'short'}).format(new Date());
+    var off=/PDT/.test(pt)?7:8,d=new Date();d.setUTCHours(off,0,0,0);if(d<=new Date())d.setUTCDate(d.getUTCDate()+1);
+    return d.toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'});
+  }catch(e){return '11 صباحاً';}
+}
 async function _fbFetch(url,opts){
   var delays=[1000,2500,5000,10000];
   for(var a=0;;a++){
@@ -607,6 +639,16 @@ async function _fbFetch(url,opts){
     if(r&&r.ok){
       if(a>0)fbToast('');
       var txt=await r.text();return txt?JSON.parse(txt):{};
+    }
+    // 429 «Quota exceeded» = انتهى حد القراءة اليومي المجاني في Firebase — لا فائدة من التكرار
+    if(r&&r.status===429){
+      var qd='';try{qd=await r.clone().text();}catch(_){}
+      if(/Quota exceeded/i.test(qd)&&a>=1){
+        var qm='انتهى حد الاستخدام اليومي المجاني في Firebase — يتجدد تلقائياً الساعة '+_fbQuotaResetTxt();
+        fbToast('⛔ '+qm,'err');
+        var qe=new Error(qm);qe.fb=true;qe.status=429;qe.quota=true;qe.detail=qd;
+        console.error('Firebase quota:',url);throw qe;
+      }
     }
     var retriable=!r||r.status===429||r.status>=500;
     if(retriable&&a<delays.length){
@@ -638,10 +680,49 @@ async function _fbList(col){
   }
   return all.map(_fbDoc);
 }
-async function _fbQueryDated(col){
-  var body={structuredQuery:{from:[{collectionId:col}],where:{fieldFilter:{field:{fieldPath:'date'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:_fbSince()}}}}};
+async function _fbRunDated(col,since){
+  var body={structuredQuery:{from:[{collectionId:col}],where:{fieldFilter:{field:{fieldPath:'date'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:since}}}}};
   var res=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  return (res||[]).filter(function(x){return x&&x.document;}).map(function(x){return _fbDoc(x.document);});
+  return (res||[]).filter(function(x){return x&&x.document;}).map(function(x){return x.document;});
+}
+// ── تقليل القراءات: الأشهر القديمة تُحفظ في الجهاز (IndexedDB) وتُحدَّث مرة واحدة يومياً،
+// وكل تحميل يقرأ من Firebase الشهر الحالي والسابق فقط
+var _idbP=null;
+function _idb(){
+  if(_idbP)return _idbP;
+  _idbP=new Promise(function(res){
+    try{
+      var rq=indexedDB.open('rshaf-cache',1);
+      rq.onupgradeneeded=function(){rq.result.createObjectStore('kv');};
+      rq.onsuccess=function(){res(rq.result);};
+      rq.onerror=function(){res(null);};
+      rq.onblocked=function(){res(null);};
+    }catch(e){res(null);}
+  });
+  return _idbP;
+}
+async function _idbGet(k){var db=await _idb();if(!db)return null;return new Promise(function(res){try{var r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=function(){res(r.result||null);};r.onerror=function(){res(null);};}catch(e){res(null);}});}
+async function _idbSet(k,v){var db=await _idb();if(!db)return;return new Promise(function(res){try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=function(){res();};tx.onerror=function(){res();};}catch(e){res();}});}
+async function _idbDel(k){var db=await _idb();if(!db)return;return new Promise(function(res){try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').delete(k);tx.oncomplete=function(){res();};tx.onerror=function(){res();};}catch(e){res();}});}
+function _fbRecentSince(){var n=new Date();return fmtDate(new Date(n.getFullYear(),n.getMonth()-1,1));}
+function _rawDate(d){return d&&d.fields&&d.fields.date&&d.fields.date.stringValue||'';}
+function _fbCacheKey(col){return 'dated|'+FB+'|'+col;}
+async function _fbQueryDated(col){
+  var since=_fbSince(),recent=_fbRecentSince(),day=fmtDate(new Date()),key=_fbCacheKey(col);
+  var c=null;try{c=await _idbGet(key);}catch(e){}
+  if(c&&c.day===day&&c.since===since&&c.recent===recent&&Array.isArray(c.old)){
+    var fresh=await _fbRunDated(col,recent);
+    return c.old.concat(fresh).map(_fbDoc);
+  }
+  var all=await _fbRunDated(col,since);
+  try{await _idbSet(key,{day:day,since:since,recent:recent,old:all.filter(function(d){var x=_rawDate(d);return x&&x<recent;})});}catch(e){}
+  return all.map(_fbDoc);
+}
+// أي تعديل على شهر قديم: نُسقط نسخة الجهاز ليُعاد جلبها كاملة في التحميل القادم
+function _fbTouchDated(col,date){
+  if(!FB_DATED[col])return;
+  if(date&&date>=_fbRecentSince())return;
+  _idbDel(_fbCacheKey(col));
 }
 // fbGet(col) — يعيد نسخة من القائمة (الكائنات نفسها مشتركة مع الكاش). {fresh:true} لتجاوز الكاش.
 async function fbGet(col,opt){
@@ -657,12 +738,14 @@ async function fbGet(col,opt){
 function fbInvalidate(col){if(col)delete _fbCache[col];else _fbCache={};}
 function _fbCacheDocs(col){var c=_fbCache[col];return c&&c.docs?c.docs:null;}
 async function fbAdd(col,data){
+  _fbTouchDated(col,data&&data.date);
   var r=await _fbFetch(FB+'/'+col+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:toF(data)})});
   var docs=_fbCacheDocs(col);
   if(docs&&r&&r.name)docs.push(_fbDoc({name:r.name,fields:toF(data),createTime:r.createTime}));
   return r;
 }
 async function fbUp(col,id,data){
+  if(FB_DATED[col]){var _o=(_fbCacheDocs(col)||[]).find(function(d){return d.id===id;});_fbTouchDated(col,(_o&&_o.date)||'');if(data&&data.date)_fbTouchDated(col,data.date);}
   // updateMask لتحديث الحقول المرسلة فقط بدون حذف الباقي
   var fs=toF(data);
   var keys=Object.keys(fs);
@@ -678,6 +761,7 @@ async function fbUp(col,id,data){
   return r;
 }
 async function fbDel(col,id){
+  if(FB_DATED[col]){var _o=(_fbCacheDocs(col)||[]).find(function(d){return d.id===id;});_fbTouchDated(col,(_o&&_o.date)||'');}
   await _fbFetch(FB+'/'+col+'/'+id+'?key='+KEY,{method:'DELETE'});
   var c=_fbCache[col];if(c&&c.docs)c.docs=c.docs.filter(function(d){return d.id!==id;});
 }
@@ -931,6 +1015,7 @@ function empForm(e){
   h+='<input class="finp" id="m-pin" type="text" maxlength="10" inputmode="numeric" value="" placeholder="'+(e&&e.authUid?'اتركها فاضية لإبقاء كلمة السر الحالية':'0000000000')+'" autocomplete="off" style="font-family:monospace;letter-spacing:3px;font-size:15px;text-align:center;"/>';
   h+='<button onclick="gpFn()" style="display:block;margin-bottom:11px;padding:5px 12px;background:#F2F2F7;border:none;border-radius:7px;font-size:11px;color:#003B72;cursor:pointer;">🔀 توليد عشوائي</button>';
   h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">🔍 مدير الجودة تظهر له دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. اختر أدناه أي أقسام إضافية تظهر له. نقاطه من التقييم الشهري ← «⚙️ نقاط الأقسام».</div>';
+  h+='<label style="display:flex;align-items:center;gap:8px;padding:9px 11px;background:#FFFBEB;border-radius:9px;margin-bottom:11px;font-size:12px;font-weight:600;color:#92400E;cursor:pointer;"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' style="width:17px;height:17px;"/> 🌴 مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<div id="m-supmods">';
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
   h+='<div class="sechd">النقاط</div><div id="pt-grid">'+buildPT(pts)+'</div>';
@@ -966,6 +1051,14 @@ async function saveEmp(){
   var data={name:name,role:role,phone:phone,healthEduExpiry:hedu,healthCertExpiry:hcert,pin:'',modules:mods,
     points:Object.assign({},prev.points||{},pts), // لا تُحذف نقاط «نقاط الأقسام» (الجودة والنماذج)
     supType:stEl?stEl.value:supType(prev),bonusSet:true};
+  var omEl=document.getElementById('m-opsmgr');
+  if(omEl){
+    data.opsMgr=!!omEl.checked;
+    // أول تعليم: ثبّت القيمة لبقية المشرفين حتى لا يُستنتج مدير تشغيل آخر تلقائياً
+    if(!emps.some(function(x){return typeof x.opsMgr==='boolean';})){
+      for(var oi=0;oi<emps.length;oi++){var ox=emps[oi];if(ox.id===editEmpId)continue;var ov=_isOpsMgr(ox);try{await fbUp('employees',ox.id,{opsMgr:ov});ox.opsMgr=ov;}catch(err){console.warn('opsMgr',err);}}
+    }
+  }
   if(editEmpId){
     if(newUid)data.authUid=newUid;
     await fbUp('employees',editEmpId,data);
@@ -1089,6 +1182,8 @@ async function saveLeave(id){
   if(!s||!e){alert('حدد التاريخين');return;}
   document.getElementById('fok').disabled=true;
   if(e<s){alert('نهاية الإجازة قبل بدايتها');document.getElementById('fok').disabled=false;return;}
+  var cf=_lvConflicts(id,s,e);
+  if(cf.length&&!confirm('⚠️ الفترة تتداخل مع إجازة: '+cf.map(function(x){return x.name+' ('+x.start+' ← '+x.end+')';}).join('، ')+'\nتسجيلها مع ذلك؟')){document.getElementById('fok').disabled=false;return;}
   await _saveSubLeave(id,s,e);
   closeM();renderSubs();if(curEmp)openDet(curEmp);
 }
@@ -1123,8 +1218,9 @@ function renderSupHome(){
       '<div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';
   });
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
-  h+='<div class="mcard" onclick="supModById(\'leaves\')">'+
-    '<div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">الإجازات</div></div>';
+  h+='<div class="mcard" data-sec="leaves" onclick="supModById(\'leaves\')">'+
+    '<div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">'+(_isOpsMgr(emp)?'إجازات الموظفين':'الإجازات')+'</div></div>';
+  h+='<div class="mcard" data-sec="visit_notes" onclick="supModById(\'visit_notes\')"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات الزيارات</div></div>';
   // تقييمي تم حذفه — التقييم الشهري الآن موحد في monthly_review
   h+='</div>';
   body.innerHTML=h;
@@ -1261,8 +1357,11 @@ function buildHome(){
   });
   var rest=MODS.filter(function(m){return !used[m.id];});
   h+='<section class="mgroup"><div class="mgroup-h">الإدارة</div><div class="mgrid">'+rest.map(function(m){return _modCard(m,k++);}).join('')+
+    '<div class="mcard rs-in" style="--i:'+(k++)+'" data-sec="leaves" onclick="initLeavesAdmin()"><div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">إجازات الموظفين</div></div>'+
+    '<div class="mcard rs-in" style="--i:'+(k++)+'" onclick="go(\'pg-supnotes\');initSupNotesPage();"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات المشرف</div></div>'+
     '<div class="mcard mcard-set rs-in" style="--i:'+(k++)+'" onclick="openSettings()"><div class="mico">'+modIco('settings','⚙️')+'</div><div class="mname">الإعدادات</div></div></div></section>';
   var el=document.getElementById('mgrid');el.innerHTML=h;el.style.display='block';
+  setTimeout(function(){if(typeof _lvAdminBadge==='function')_lvAdminBadge();},300);
   var d=document.getElementById('home-date');
   if(d){try{d.textContent=new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Riyadh'});}catch(e){}}
 }
@@ -1274,6 +1373,196 @@ function rsToggleTheme(){var r=document.documentElement,t=r.getAttribute('data-t
   if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(apply);else apply();}
 document.addEventListener('DOMContentLoaded',rsThemeIcon);
 document.addEventListener('DOMContentLoaded',function(){if(window.rsApplyLang)rsApplyLang();});
+// ── إجازات الموظفين: مدير التشغيل يرفع الطلب، والإدارة تعتمد، ولا تتداخل إجازتان معتمدتان لموظفين ──
+var _lvReqs=[],_lvTab='pending';
+// مدير التشغيل: من يُعلَّم «مدير التشغيل» في الإعدادات؛ قبل التعليم: المشرف الذي عنده نسخ «زيارات فقط» من فروع غيره
+function _isOpsMgr(e){
+  if(!e||supType(e)==='quality')return false;
+  if(emps.some(function(x){return typeof x.opsMgr==='boolean';}))return e.opsMgr===true;
+  return (e.branches||[]).some(function(b){return b&&_isOvCopy(b,e);});
+}
+function _opsMgrName(){var o=emps.find(_isOpsMgr);return o?o.name:'مدير التشغيل';}
+function _lvDays(s,e){return Math.round((_ymd(e)-_ymd(s))/864e5)+1;}
+function _lvRange(s,e){return '<span dir="ltr">'+s+'</span> ← <span dir="ltr">'+e+'</span> · '+_lvDays(s,e)+' يوم';}
+function _lvSubName(id){var s=subs.find(function(x){return x.id===id;});return s?s.name:'';}
+// الإجازات المعتمدة/المسجلة لكل الموظفين التي تتداخل مع الفترة (عدا الموظف نفسه)
+function _lvConflicts(subId,s,e){
+  var out=[];
+  subs.forEach(function(x){
+    if(x.id===subId)return;
+    subLeaves(x).forEach(function(l){if(l.start<=e&&l.end>=s)out.push({name:x.name,start:l.start,end:l.end});});
+  });
+  return out;
+}
+function _lvPendingOverlaps(reqId,s,e){
+  return _lvReqs.filter(function(r){return r.status==='pending'&&r.id!==reqId&&r.start<=e&&r.end>=s;});
+}
+// كل الإجازات الحالية والقادمة (محجوزة)
+function _lvBooked(){
+  var today=bizDate(),out=[];
+  subs.forEach(function(x){subLeaves(x).forEach(function(l){if(l.end>=today)out.push({name:x.name,sup:_empName(x.supervisorId),start:l.start,end:l.end,now:l.start<=today});});});
+  return out.sort(function(a,b){return a.start<b.start?-1:1;});
+}
+function _lvBookedHtml(){
+  var b=_lvBooked();
+  if(!b.length)return '<div style="font-size:12px;color:#8E8E93;padding:10px;background:#fff;border-radius:10px;margin-bottom:12px;">لا توجد إجازات حالية أو قادمة — كل الفترات متاحة</div>';
+  return b.map(function(x){
+    return '<div style="background:'+(x.now?'#FFFBEB':'#fff')+';border:1.5px solid '+(x.now?'#F59E0B':'#E5E5EA')+';border-radius:10px;padding:9px 11px;margin-bottom:7px;">'+
+      '<div style="display:flex;justify-content:space-between;gap:8px;"><b style="font-size:13px;">🌴 '+esc(x.name)+'</b>'+(x.now?'<span class="leavebadge">بإجازة الآن</span>':'')+'</div>'+
+      '<div style="font-size:11px;color:#636366;margin-top:3px;">'+_lvRange(x.start,x.end)+' · المشرف: '+esc(x.sup)+'</div></div>';
+  }).join('');
+}
+var LV_ST={pending:['⏳ بانتظار الاعتماد','#D97706','#FEF3C7'],approved:['✓ معتمدة','#16A34A','#DCFCE7'],rejected:['✗ مرفوضة','#DC2626','#FEE2E2']};
+function _lvCard(r,mode){
+  var st=LV_ST[r.status]||LV_ST.pending;
+  var h='<div style="background:#fff;border:1.5px solid #E5E5EA;border-radius:12px;padding:11px;margin-bottom:9px;">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:14px;">👤 '+esc(r.subName||_lvSubName(r.subId))+'</b>'+
+    '<span style="font-size:10px;font-weight:700;color:'+st[1]+';background:'+st[2]+';padding:2px 8px;border-radius:6px;white-space:nowrap;">'+st[0]+'</span></div>'+
+    '<div style="font-size:12px;color:#1C1C1E;margin-top:5px;">📅 '+_lvRange(r.start,r.end)+'</div>'+
+    '<div style="font-size:10px;color:#8E8E93;margin-top:3px;">المشرف: '+esc(r.supName||_empName(r.supId))+' · رفعها '+esc(r.requestedByName||'')+' · '+String(r.createdAt||'').slice(0,10)+'</div>'+
+    (r.note?'<div style="font-size:11px;color:#3A3A3C;margin-top:5px;background:#F2F2F7;border-radius:7px;padding:5px 8px;">'+esc(r.note)+'</div>':'')+
+    (r.status==='rejected'&&r.decisionNote?'<div style="font-size:11px;color:#B91C1C;margin-top:5px;">سبب الرفض: '+esc(r.decisionNote)+'</div>':'');
+  if(r.status==='pending'){
+    var c=_lvConflicts(r.subId,r.start,r.end),po=_lvPendingOverlaps(r.id,r.start,r.end);
+    if(c.length)h+='<div style="font-size:11px;color:#B91C1C;background:#FEE2E2;border-radius:7px;padding:6px 8px;margin-top:6px;">⛔ تتداخل مع إجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، ')+'</div>';
+    if(po.length)h+='<div style="font-size:11px;color:#92400E;background:#FEF3C7;border-radius:7px;padding:6px 8px;margin-top:6px;">⚠️ طلبات أخرى بانتظار الاعتماد في نفس الفترة: '+po.map(function(x){return esc(x.subName);}).join('، ')+' — اعتماد واحد منها يمنع البقية</div>';
+    if(mode==='admin')h+='<div style="display:flex;gap:8px;margin-top:9px;">'+
+      '<button onclick="lvApprove(\''+r.id+'\')" '+(c.length?'disabled style="flex:1;padding:8px;background:#D1D5DB;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px;"':'style="flex:1;padding:8px;background:#16A34A;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;"')+'>✓ اعتماد</button>'+
+      '<button onclick="lvReject(\''+r.id+'\')" style="flex:1;padding:8px;background:#FEE2E2;color:#DC2626;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">✗ رفض</button></div>';
+    else h+='<button onclick="lvCancelReq(\''+r.id+'\')" style="margin-top:8px;padding:6px 12px;background:#F2F2F7;color:#636366;border:none;border-radius:8px;font-size:11px;cursor:pointer;">سحب الطلب</button>';
+  }
+  return h+'</div>';
+}
+async function _lvLoad(){
+  var r=await fbGet('leaveRequests',{fresh:true});
+  _lvReqs=(r||[]).sort(function(a,b){return (b.createdAt||'')>(a.createdAt||'')?1:-1;});
+  return _lvReqs;
+}
+
+// ── شاشة مدير التشغيل ──
+async function renderLvOps(body){
+  body=body||document.getElementById('sup-mod-body');
+  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذر التحميل — '+esc(e.message||'')+'</div>';return;}
+  var mine=_lvReqs.filter(function(r){return r.requestedBy===curUser.id;});
+  var h='<div class="greet"><div class="gname">🌴 إجازات الموظفين</div><div class="gsub">ترفع الطلب لأي موظف في كل الفروع، والإدارة تعتمده</div></div>'+
+    '<button onclick="openLvForm()" style="width:100%;padding:12px;background:#5046E5;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px;">+ طلب إجازة لموظف</button>'+
+    '<div class="sechd">الفترات المحجوزة (لا يُطلب فيها لموظف آخر)</div>'+_lvBookedHtml()+
+    '<div class="sechd">طلباتي</div>'+(mine.length?mine.map(function(r){return _lvCard(r,'ops');}).join(''):'<div style="font-size:12px;color:#8E8E93;">لا توجد طلبات</div>');
+  body.innerHTML=h;
+  setTimeout(function(){markSeen('leaves');},400);
+}
+function openLvForm(subId){
+  var list=subs.filter(function(s){return !s.isLabEmp;}).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar');});
+  var groups={};list.forEach(function(s){var k=_empName(s.supervisorId);(groups[k]=groups[k]||[]).push(s);});
+  var opts='<option value="">— اختر الموظف —</option>'+Object.keys(groups).map(function(g){
+    return '<optgroup label="'+esc(g)+'">'+groups[g].map(function(s){return '<option value="'+s.id+'"'+(s.id===subId?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</optgroup>';
+  }).join('');
+  var t=bizDate();
+  showM('<div class="shtitle">🌴 طلب إجازة</div>'+
+    '<label class="flbl">الموظف</label><select class="finp" id="lv-sub" onchange="_lvCheck()">'+opts+'</select>'+
+    '<div class="fgrid"><div><label class="flbl">من</label><input class="finp" id="lv-s" type="date" value="'+t+'" onchange="_lvCheck()"/></div>'+
+    '<div><label class="flbl">إلى</label><input class="finp" id="lv-e" type="date" value="'+t+'" onchange="_lvCheck()"/></div></div>'+
+    '<label class="flbl">ملاحظة (اختياري)</label><input class="finp" id="lv-note" placeholder="سبب الإجازة / ملاحظة"/>'+
+    '<div id="lv-msg" style="font-size:12px;margin-bottom:10px;"></div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveLvReq()">إرسال للاعتماد</button></div>');
+  _lvCheck();
+}
+function _lvCheck(){
+  var m=document.getElementById('lv-msg');if(!m)return true;
+  var sid=document.getElementById('lv-sub').value,s=document.getElementById('lv-s').value,e=document.getElementById('lv-e').value,ok=document.getElementById('fok');
+  var bad='',warn='';
+  if(s&&e&&e<s)bad='نهاية الإجازة قبل بدايتها';
+  else if(s&&e){
+    var c=_lvConflicts(sid,s,e);
+    if(c.length)bad='⛔ الفترة محجوزة بإجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، ');
+    else{var po=_lvPendingOverlaps('',s,e).filter(function(r){return r.subId!==sid;});if(po.length)warn='⚠️ يوجد طلب آخر بانتظار الاعتماد في نفس الفترة ('+po.map(function(r){return esc(r.subName);}).join('، ')+')، المعتمد أولاً يحجز الفترة';}
+    if(!bad&&sid&&_lvReqs.some(function(r){return r.subId===sid&&r.status==='pending'&&r.start<=e&&r.end>=s;}))bad='يوجد طلب لنفس الموظف بانتظار الاعتماد في هذه الفترة';
+  }
+  m.innerHTML=bad?'<div style="color:#B91C1C;background:#FEE2E2;padding:7px 9px;border-radius:8px;">'+bad+'</div>':
+    warn?'<div style="color:#92400E;background:#FEF3C7;padding:7px 9px;border-radius:8px;">'+warn+'</div>':
+    (s&&e?'<div style="color:#16A34A;">✓ الفترة متاحة · '+_lvDays(s,e)+' يوم</div>':'');
+  if(ok)ok.disabled=!!bad;
+  return !bad;
+}
+async function saveLvReq(){
+  var sid=document.getElementById('lv-sub').value,s=document.getElementById('lv-s').value,e=document.getElementById('lv-e').value;
+  var note=(document.getElementById('lv-note').value||'').trim();
+  if(!sid){alert('اختر الموظف');return;}
+  if(!s||!e){alert('حدد التاريخين');return;}
+  if(!_lvCheck())return;
+  var sub=subs.find(function(x){return x.id===sid;})||{};
+  var ok=document.getElementById('fok');ok.disabled=true;
+  var r={subId:sid,subName:sub.name||'',supId:sub.supervisorId||'',supName:_empName(sub.supervisorId),start:s,end:e,days:_lvDays(s,e),note:note,
+    status:'pending',requestedBy:curUser?curUser.id:'admin',requestedByName:curUser?curUser.name:'الإدارة',createdAt:new Date().toISOString()};
+  try{await fbAdd('leaveRequests',r);}catch(err){alert('تعذر الإرسال: '+(err.message||''));ok.disabled=false;return;}
+  closeM();alert('✓ تم إرسال طلب الإجازة للاعتماد');
+  renderLvOps();
+}
+async function lvCancelReq(id){
+  if(!confirm('سحب طلب الإجازة؟'))return;
+  try{await fbDel('leaveRequests',id);}catch(e){alert('تعذر: '+(e.message||''));return;}
+  renderLvOps();
+}
+
+// ── شاشة الإدارة ──
+async function initLeavesAdmin(){
+  go('pg-leaves');
+  var body=document.getElementById('leaves-body');
+  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذر التحميل — '+esc(e.message||'')+'</div>';return;}
+  renderLeavesAdmin();
+}
+function renderLeavesAdmin(){
+  var body=document.getElementById('leaves-body');if(!body)return;
+  var pend=_lvReqs.filter(function(r){return r.status==='pending';}).sort(function(a,b){return a.start<b.start?-1:1;});
+  var done=_lvReqs.filter(function(r){return r.status!=='pending';});
+  var tabs=[['pending','بانتظار الاعتماد ('+pend.length+')'],['booked','المحجوزة'],['history','السجل']];
+  var h='<div style="font-size:11px;color:#636366;margin-bottom:10px;line-height:1.7;">يرفع '+esc(_opsMgrName())+' (مدير التشغيل) الإجازات، وعند اعتمادك تُسجَّل للموظف، ولا يمكن اعتماد إجازة لموظف آخر تتداخل مع فترة معتمدة.</div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:12px;">'+tabs.map(function(t){var on=_lvTab===t[0];return '<button onclick="_lvTab=\''+t[0]+'\';renderLeavesAdmin()" style="flex:1;padding:8px 4px;border-radius:9px;border:none;font-size:12px;font-weight:700;cursor:pointer;background:'+(on?'#5046E5':'#F2F2F7')+';color:'+(on?'#fff':'#3A3A3C')+';">'+t[1]+'</button>';}).join('')+'</div>';
+  if(_lvTab==='pending')h+=pend.length?pend.map(function(r){return _lvCard(r,'admin');}).join(''):'<div class="empty-st"><div style="font-size:36px;">🌴</div><div style="font-size:13px;margin-top:8px;">لا توجد طلبات بانتظار الاعتماد</div></div>';
+  else if(_lvTab==='booked')h+=_lvBookedHtml();
+  else h+=done.length?done.map(function(r){return _lvCard(r,'admin');}).join(''):'<div style="font-size:12px;color:#8E8E93;">لا يوجد سجل</div>';
+  body.innerHTML=h;
+}
+async function lvApprove(id){
+  var r=_lvReqs.find(function(x){return x.id===id;});if(!r)return;
+  var c=_lvConflicts(r.subId,r.start,r.end);
+  if(c.length){alert('لا يمكن الاعتماد — الفترة محجوزة لـ '+c.map(function(x){return x.name;}).join('، '));return;}
+  if(!subs.some(function(x){return x.id===r.subId;})){alert('الموظف غير موجود');return;}
+  if(!confirm('اعتماد إجازة '+r.subName+' من '+r.start+' إلى '+r.end+'؟'))return;
+  try{
+    await _saveSubLeave(r.subId,r.start,r.end);
+    var upd={status:'approved',decidedAt:new Date().toISOString()};
+    await fbUp('leaveRequests',id,upd);Object.assign(r,upd);
+  }catch(e){alert('تعذر الاعتماد: '+(e.message||''));return;}
+  _lvAdminBadge(true);renderLeavesAdmin();
+}
+async function lvReject(id){
+  var r=_lvReqs.find(function(x){return x.id===id;});if(!r)return;
+  var why=prompt('سبب الرفض (اختياري):','');if(why===null)return;
+  var upd={status:'rejected',decisionNote:(why||'').trim(),decidedAt:new Date().toISOString()};
+  try{await fbUp('leaveRequests',id,upd);Object.assign(r,upd);}catch(e){alert('تعذر: '+(e.message||''));return;}
+  _lvAdminBadge(true);renderLeavesAdmin();
+}
+// تنبيه: للإدارة عدد الطلبات المعلقة، ولمدير التشغيل القرارات الجديدة على طلباته
+async function _lvAdminBadge(local){
+  try{
+    var r=local?_lvReqs:await fbGet('leaveRequests',{fresh:true});
+    _badges.leaves=(r||[]).filter(function(x){return x.status==='pending';}).length;
+    renderBadges();
+  }catch(e){console.warn('leaves badge',e);}
+}
+async function _lvOpsBadge(){
+  if(!curUser||!_isOpsMgr(curUser))return;
+  try{
+    var r=await fbGet('leaveRequests',{fresh:true}),ls=(_lastSeen.leaves&&_lastSeen.leaves.ts)||'';
+    _badges.leaves=(r||[]).filter(function(x){return x.requestedBy===curUser.id&&x.status!=='pending'&&(x.decidedAt||'')>ls;}).length;
+    renderBadges();
+  }catch(e){console.warn('leaves badge',e);}
+}
+
+// ── HOME (SUPER) ──
 function renderVisits(){
   var body=document.getElementById('visits-body');if(!body)return;
   // Show pending requests
@@ -2051,7 +2340,7 @@ function _branchNameById(id){var en=_allBranchEntries().find(function(x){return 
 function ovBranchesSectionHtml(emp,wkSat,wkFri,isAdmin){
   var ov=getOversightBranches(emp,wkSat,wkFri);if(!ov.length)return '';
   var s=_fmt(wkSat),e=_fmt(wkFri);
-  var h='<div class="sechd">'+(supType(emp)==='quality'?'🔍 فروع الجودة — زيارات':'👁️ فروع مدير التشغيل — زيارة فقط')+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
+  var h='<div class="sechd">'+(supType(emp)==='quality'?'🔍 فروع الجودة — اضغط على الفرع للزيارة والتقييم':'👁️ فروع مدير التشغيل — زيارة فقط')+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
   ov.forEach(function(b){
     var bv=(visitsList||[]).filter(function(v){return v.empId===emp.id&&v.branchId===b.branchId&&v.date>=s&&v.date<=e;});
     var mV=bv.filter(function(v){return v.time==='morning';}).length,eV=bv.length-mV;
@@ -2170,7 +2459,7 @@ function renderSupVisitsPage(body, selectedWeek){
     '<div style="height:7px;background:#F2F2F7;border-radius:4px;overflow:hidden;"><div style="height:100%;width:'+pct+'%;background:'+pctColor+';border-radius:4px;"></div></div></div>';
   h+='<div style="margin-top:8px;margin-bottom:12px;">'+((window._exemptRequests||[]).find(function(r){return r.empId===emp.id&&r.weekKey===week&&r.status==="pending";})?'<div style="background:#FFFBEB;border-radius:7px;padding:6px 10px;font-size:11px;color:#92400E;">⏳ طلب قيد المراجعة</div>':((window._exemptRequests||[]).find(function(r){return r.empId===emp.id&&r.weekKey===week&&r.status==="approved";})?'<div style="background:#ECFDF5;border-radius:7px;padding:6px 10px;font-size:11px;color:#065F46;font-weight:600;">✓ موافق على الإعفاء</div>':'<button onclick="openExemptRequestFn()" style="width:100%;padding:7px;background:#F9F9FB;color:#636366;border:1px dashed #C7C7CC;border-radius:7px;font-size:11px;cursor:pointer;">⚡ طلب إعفاء من زيارة</button>'))+'</div>';
   if(!branches.length&&!getOversightBranches(emp,wkSat,wkFri).length){h+='<div class="empty-st"><div style="font-size:36px;">🗺️</div><div style="font-size:13px;margin-top:10px;">لا توجد فروع</div></div>';body.innerHTML=h;return;}
-  h+='<div class="sechd">الفروع — اضغط لتسجيل</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
+  h+=branches.length?'<div class="sechd">الفروع — اضغط لتسجيل</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">':'<div>';
   branches.forEach(function(b,i){
     var brV=weekVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var mV=brV.filter(function(v){return v.time==='morning';}).length;
@@ -2210,6 +2499,8 @@ function openSupVisitModal(idx,ovBid){
   var b=branches[idx];
   if(ovBid){var en=_allBranchEntries().find(function(x){return x.b.branchId===ovBid;});b=en?en.b:null;idx=-1;window._supVisitBranchIdx=-1;}
   if(!b){alert('الفرع غير موجود');return;}
+  // مدير الجودة: كل زيارة = تقييم للفرع (الحفظ يسجّل التقييم والزيارة معاً)
+  if(isQualityUser()){openBranchEvalForm(-1,b.branchId||'',b.name,true);return;}
   var brName=(ovBid?'👁️ ':'')+b.name;
   var today=bizDate();
   window._svBrId=b.branchId||''; var todayV=visitsList.filter(function(v){return v.empId===emp.id&&vMatchBranch(v,b.branchId,idx)&&v.date===today;});
@@ -2265,7 +2556,12 @@ async function saveSupVisitCounts(idx){
 }
 
 async function delSupVisit(id){
-  if(!confirm('حذف؟'))return;
+  var _v=(visitsList||[]).find(function(x){return x.id===id;});
+  if(_v&&_v.evalId){
+    if(!confirm('حذف الزيارة مع تقييم الفرع المرتبط بها؟'))return;
+    try{await fbDel('branchEvals',_v.evalId);}catch(e){console.warn('del eval',e);}
+    window._branchEvals=(window._branchEvals||[]).filter(function(x){return x.id!==_v.evalId;});
+  } else if(!confirm('حذف؟'))return;
   await fbDel('visits2',id);
   visitsList=visitsList.filter(function(x){return x.id!==id;});
   var body=_supVisitsBody();
@@ -2510,10 +2806,11 @@ function onSupModClick(id,name,ico){
   else if(id==='forms'){renderFormsPage(body);}
   else if(id==='visits'){initSupVisits(body);}
   else if(id==='daily'){initSupDailyMod(body);}
-  else if(id==='leaves'){renderSupLeavesList(body);}
+  else if(id==='leaves'){if(_isOpsMgr(curUser))renderLvOps(body);else renderSupLeavesList(body);}
   else if(id==='attendance'){attInit(body);}
   else if(id==='calendar'){calInit(body,false);}
   else if(id==='income'){go('pg-income');incInit();}
+  else if(id==='visit_notes'){initSupVisitNotes(body);setTimeout(function(){markSeen('visit_notes');},500);}
   else if(id==='employees'){renderSupEmployees(body);}
   else if(id==='emp_rating'){initSupEvals(body);}
   else if(id==='branch_rate'){initBranchEvals(body);}
@@ -2606,16 +2903,19 @@ function renderSupLeavesList(body){
       '<div class="sbname">'+s.name+(onLeave?'<br><span class="leavebadge">🌴 '+leaveTxt(s)+'</span>':'<br><span style="font-size:10px;color:#8E8E93;">'+(s.role||'')+'</span>')+'</div>'+
       '<div class="sbbtns">'+(onLeave
         ?'<button class="sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)" style="color:#065F46;background:#ECFDF5;">إلغاء</button>'
-        :'<button class="sbbtn" data-sid="'+s.id+'" data-sname="'+s.name+'" onclick="doLeaveAction(this,true)" style="color:#92400E;background:#FEF3C7;">🌴 إجازة</button>'
+        :''
       )+'</div></div>';
   }).join('');
-  body.innerHTML=h;
+  body.innerHTML='<div style="font-size:11px;color:#92400E;background:#FEF3C7;border-radius:9px;padding:8px 10px;margin-bottom:10px;">🌴 طلبات الإجازة يرفعها '+esc(_opsMgrName())+' (مدير التشغيل) وتعتمدها الإدارة</div>'+h;
 }
 
 function doLeaveAction(el, setLeave){
   var id=el.getAttribute('data-sid');
   var name=el.getAttribute('data-sname')||'الموظف';
-  if(setLeave) setLeaveAndRefresh(id,name);
+  if(setLeave){
+    if(!_isOpsMgr(curUser)){alert('طلبات الإجازة يرفعها مدير التشغيل وتعتمدها الإدارة');return;}
+    _lvLoad().catch(function(){}).then(function(){openLvForm(id);});
+  }
   else cancelLeaveAndRefresh(id);
 }
 
@@ -2658,7 +2958,7 @@ function renderSupEmployees(body){
       '<button class="sbbtn" data-sid="'+s.id+'" onclick="supEditSub(this)" style="color:#003B72;background:#E8EFF8;">تعديل</button>'+
       (onLeave
         ?'<button class="sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)" style="color:#065F46;background:#ECFDF5;">إلغاء إجازة</button>'
-        :'<button class="sbbtn" data-sid="'+s.id+'" data-sname="'+s.name+'" onclick="doLeaveAction(this,true)" style="color:#92400E;background:#FEF3C7;">🌴</button>'
+        :(_isOpsMgr(curUser)?'<button class="sbbtn" data-sid="'+s.id+'" data-sname="'+s.name+'" onclick="doLeaveAction(this,true)" style="color:#92400E;background:#FEF3C7;">🌴</button>':'')
       )+
       '</div></div>'+
       (onLeave?'<div style="font-size:11px;color:#92400E;margin-top:6px;padding:5px 8px;background:#FEF3C7;border-radius:6px;">'+leaveTxt(s)+'</div>':'')+
@@ -4820,7 +5120,8 @@ function _branchEvalBtn(el){
   openBranchEvalForm(branches.indexOf(b),b.branchId||'',b.name);
 }
 
-function openBranchEvalForm(branchIdx,branchId,branchName){
+function openBranchEvalForm(branchIdx,branchId,branchName,fromVisit){
+  window._beFromVisit=!!fromVisit;
   window._beBranchIdx=branchIdx;
   window._beBranchId=branchId||'';
   window._beBranchName=branchName;
@@ -4828,7 +5129,10 @@ function openBranchEvalForm(branchIdx,branchId,branchName){
   var totalItems=0;
   _beCats().forEach(function(cat){totalItems+=cat.items.length;});
   var html='<div class="shtitle">تقييم فرع — '+branchName+'</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:8px;">'+today+'</div>';
+  if(isQualityUser()){
+    html+='<div style="font-size:11px;color:#3730A3;background:#F5F5FF;border-radius:9px;padding:7px 10px;margin-bottom:8px;line-height:1.7;">🔍 كل زيارة للفرع = تقييم. حفظ التقييم يسجّل الزيارة تلقائياً بنفس التاريخ والوردية.</div>';
+    html+='<label class="flbl">تاريخ الزيارة</label><input class="finp" id="be-date" type="date" value="'+today+'" max="'+today+'"/>';
+  } else html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:8px;">'+today+'</div>';
   html+='<div style="margin-bottom:10px;">';
   html+='<label class="flbl">الوردية</label>';
   html+='<div style="display:flex;gap:8px;margin-bottom:12px;">';
@@ -4894,12 +5198,14 @@ async function saveBranchEvalForm(){
   var pct=Math.round(yes/total*100);
   var grade=pct>=90?'ممتاز':pct>=70?'جيد جداً':pct>=50?'جيد':pct>=30?'متوسط':'ضعيف';
   var notes=(document.getElementById('be-notes').value||'').trim();
+  var _bd=document.getElementById('be-date'),evDate=(_bd&&_bd.value)||bizDate();
+  if(evDate>bizDate()){alert('لا يمكن اختيار تاريخ في المستقبل');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   var data={
     supervisorId:curUser?curUser.id:'',supervisorName:curUser?curUser.name:'',
     branchIdx:window._beBranchIdx,branchId:window._beBranchId,branchName:window._beBranchName,
     shift:window._beShift||'morning',
-    date:bizDate(),savedAt:new Date().toISOString(),
+    date:evDate,savedAt:new Date().toISOString(),
     formType:isQualityUser()?'quality_branch':'branch_eval',scores:scores,yes:yes,total:total,pct:pct,grade:grade,notes:notes,
     itemLabels:[].concat.apply([],_beCats().map(function(c){return c.items;}))
   };
@@ -4908,12 +5214,19 @@ async function saveBranchEvalForm(){
   data.id=newId;
   if(!window._branchEvals)window._branchEvals=[];
   window._branchEvals.push(data);
+  // مدير الجودة: التقييم يُسجَّل كزيارة للفرع
+  if(isQualityUser()&&data.branchId){
+    var vd={empId:curUser.id,branchIdx:-1,branchId:data.branchId,time:data.shift,note:'تقييم الفرع: '+yes+'/'+total+' ('+grade+')'+(notes?' — '+notes:''),
+      date:evDate,weekKey:getWeekKeyForDate(evDate),createdAt:new Date().toISOString(),evalId:newId};
+    try{var vr=await fbAdd('visits2',vd);visitsList.push(Object.assign({id:vr&&vr.name?vr.name.split('/').pop():'v'+Date.now()},vd));}
+    catch(e){alert('تم حفظ التقييم لكن تعذّر تسجيل الزيارة: '+(e.message||''));}
+  }
   // ── حفظ PDF ──
   var pdfData=buildBranchEvalPDF(data);
   await savePDFRecord('branchEvalPDFs',pdfData);
   closeM();
   var body=document.getElementById('sup-mod-body');
-  if(body){if(isQualityUser())renderQBranchPage(body);else renderBranchEvalsList(body);}
+  if(body){if(isQualityUser()){if(window._beFromVisit)renderSupVisitsPage(body,window._supPeriodKey);else renderQBranchPage(body);}else renderBranchEvalsList(body);}
   alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')');
 }
 
@@ -5118,14 +5431,28 @@ async function loadTasks(){
 }
 
 // ── تحديث حالات المتأخرة تلقائياً ──
+// موعد المهمة = وقت وضعها + (عدد الأيام × 24 ساعة) بالضبط
+function _taskDue(t){
+  var c=Date.parse(t.createdAt||'');
+  if(isNaN(c))c=Date.parse((t.date||bizDate())+'T00:00:00');
+  var days=parseInt(t.deadlineDays)||7;
+  var due=c+days*864e5;
+  return{created:c,due:due,left:due-Date.now(),days:days};
+}
+function _taskLeftTxt(ms){
+  var late=ms<0,a=Math.ceil(Math.abs(ms)/6e4)*6e4,d=Math.floor(a/864e5),h=Math.floor((a%864e5)/36e5),m=Math.max(1,Math.floor((a%36e5)/6e4));
+  var hs=function(x){return x===1?'ساعة':x===2?'ساعتين':x+' ساعة';};
+  var t=d?(d===1?'يوم':d===2?'يومين':d+' أيام')+(h?' و'+hs(h):''):h?hs(h):m+' دقيقة';
+  return late?'متأخر '+t:'متبقي '+t;
+}
+function _taskDueTxt(due){
+  var d=new Date(due);
+  return d.toLocaleDateString('ar-SA',{weekday:'long',day:'numeric',month:'numeric'})+' '+d.toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'});
+}
 function autoUpdateTaskStatus(tasks){
-  var now=new Date(); now.setHours(0,0,0,0);
   return tasks.map(function(t){
     if(t.status==='done'||t.status==='not_done')return t;
-    var created=new Date(t.createdAt||t.date||'');
-    var deadline=parseInt(t.deadlineDays)||7;
-    var daysElapsed=Math.floor((now-created)/(1000*60*60*24));
-    if(daysElapsed>deadline&&t.status!=='late'){
+    if(_taskDue(t).left<0&&t.status!=='late'){
       return Object.assign({},t,{status:'late'});
     }
     return t;
@@ -5215,12 +5542,9 @@ function _renderTaskCard(t,isAdmin){
   var importanceColor=imp>=10?'#DC2626':imp>=5?'#D97706':'#8E8E93';
   var sc=statusColors[t.status]||'#D97706';
   var sl=statusLabels[t.status]||'معلق';
-  var now=new Date(); now.setHours(0,0,0,0);
-  var created=new Date(t.createdAt||t.date||'');
-  var deadline=parseInt(t.deadlineDays)||7;
-  var daysElapsed=Math.floor((now-created)/(1000*60*60*24));
-  var daysLeft=deadline-daysElapsed;
-  var daysLeftLabel=t.status==='done'?'منجزة':daysLeft>0?'متبقي '+daysLeft+' يوم':daysLeft===0?'آخر يوم':'متأخر '+(Math.abs(daysLeft))+' يوم';
+  var _td=_taskDue(t);
+  var daysLeft=_td.left<0?-1:_td.left<864e5?0:1;
+  var daysLeftLabel=t.status==='done'?'منجزة':t.status==='not_done'?'لم ينفذ':_taskLeftTxt(_td.left)+' · ينتهي '+_taskDueTxt(_td.due);
 
   var h='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(t.status==='late'?'#FEE2E2':t.status==='done'?'#DCFCE7':'#E5E5EA')+';padding:12px;margin-bottom:9px;">';
   h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">';
@@ -5232,6 +5556,8 @@ function _renderTaskCard(t,isAdmin){
   h+='<span style="font-size:10px;background:#F2F2F7;color:#636366;padding:2px 7px;border-radius:5px;">'+t.deadlineDays+' يوم</span>';
   h+='<span style="font-size:10px;background:'+(daysLeft<0&&t.status==='pending'?'#FEE2E2':'#F2F2F7')+';color:'+(daysLeft<0&&t.status==='pending'?'#DC2626':'#636366')+';padding:2px 7px;border-radius:5px;">'+daysLeftLabel+'</span>';
   h+='</div>';
+  if(t.hasFile)h+='<button onclick="openTaskFile(\''+t.id+'\')" style="margin-top:7px;padding:6px 11px;background:#EFF6FF;color:#2563EB;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">📎 فتح المستند'+(t.fileName?' — '+esc(t.fileName):'')+'</button>';
+  h+=_taskAttHtml(t);
   if(t.completedNote)h+='<div style="font-size:11px;color:#003B72;margin-top:5px;">📝 '+t.completedNote+'</div>';
   h+='</div>';
   h+='<div style="text-align:center;flex-shrink:0;">';
@@ -5244,6 +5570,7 @@ function _renderTaskCard(t,isAdmin){
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'done\')" style="flex:1;padding:7px;background:'+(t.status==='done'?'#DCFCE7':'#F2F2F7')+';color:'+(t.status==='done'?'#16A34A':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">✓ تم</button>';
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'not_done\')" style="flex:1;padding:7px;background:'+(t.status==='not_done'?'#F3F4F6':'#F2F2F7')+';color:'+(t.status==='not_done'?'#6B7280':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">✗ لم ينفذ</button>';
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'late\')" style="flex:1;padding:7px;background:'+(t.status==='late'?'#FEE2E2':'#F2F2F7')+';color:'+(t.status==='late'?'#DC2626':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">⚠ تأخير</button>';
+    h+='<button onclick="openTaskAttachModal(\''+t.id+'\')" title="إضافة مرفقات أو روابط" style="padding:7px 10px;background:#EFF6FF;color:#2563EB;border:none;border-radius:7px;font-size:11px;cursor:pointer;">📎</button>';
     h+='<button onclick="deleteTask(\''+t.id+'\')" style="padding:7px 10px;background:#FEF2F2;color:#DC2626;border:none;border-radius:7px;font-size:11px;cursor:pointer;">🗑</button>';
     h+='</div>';
   } else {
@@ -5256,6 +5583,100 @@ function _renderTaskCard(t,isAdmin){
   return h;
 }
 
+// ── مرفقات المهام: ملفات/صور (كل ملف مستند مستقل في taskFiles) + روابط ──
+var _tAtt=[];
+function _taskAttachFormHtml(){
+  return '<label class="flbl">المرفقات (صور أو ملفات — اختياري)</label>'+
+    '<label style="display:block;padding:10px;border:1.5px dashed #A5B4FC;border-radius:10px;text-align:center;font-size:12px;color:#5046E5;font-weight:700;cursor:pointer;margin-bottom:6px;">📎 اختر صور أو ملفات'+
+    '<input type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" style="display:none;" onchange="_taskPickFiles(this)"/></label>'+
+    '<div id="t-att-list" style="margin-bottom:8px;"></div>'+
+    '<label class="flbl">روابط (اختياري — كل رابط في سطر)</label>'+
+    '<textarea class="finp" id="t-links" rows="2" style="resize:none;height:52px;direction:ltr;text-align:left;" placeholder="https://..."></textarea>';
+}
+function _taskAttListRender(){
+  var el=document.getElementById('t-att-list');if(!el)return;
+  el.innerHTML=_tAtt.map(function(f,i){
+    return '<div style="display:flex;align-items:center;gap:8px;background:#F2F2F7;border-radius:8px;padding:6px 9px;margin-bottom:5px;font-size:11px;">'+
+      (/^image\//.test(f.type)?'<img src="'+f.data+'" style="width:34px;height:34px;object-fit:cover;border-radius:6px;"/>':'<span style="font-size:18px;">📄</span>')+
+      '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(f.name)+'</span>'+
+      '<button onclick="_tAtt.splice('+i+',1);_taskAttListRender()" style="border:none;background:#FEE2E2;color:#DC2626;border-radius:6px;padding:3px 8px;cursor:pointer;">✕</button></div>';
+  }).join('');
+}
+function _fileToDataUrl(f){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsDataURL(f);});}
+async function _taskPickFiles(input){
+  var files=[].slice.call(input.files||[]);
+  for(var i=0;i<files.length;i++){
+    var f=files[i];
+    try{
+      var type=f.type||'application/octet-stream',data;
+      if(/^image\//.test(type)&&!/svg/.test(type)){data=await _reqCompress(f);type='image/jpeg';}
+      else{
+        if(f.size>700*1024)throw new Error('«'+f.name+'» أكبر من 700 كيلوبايت — صغّره أو أرسله كصورة/رابط');
+        data=await _fileToDataUrl(f);
+        if(!/^data:[^;]+;base64,/.test(data))data='data:'+type+';base64,'+(data.split(',')[1]||'');
+      }
+      _tAtt.push({name:f.name,type:type,data:data});
+    }catch(e){alert(e.message);}
+  }
+  input.value='';_taskAttListRender();
+}
+function _taskParseLinks(txt){
+  return String(txt||'').split(/[\n\s]+/).map(function(x){return x.trim();}).filter(Boolean).map(function(u){
+    if(!/^https?:\/\//i.test(u))u='https://'+u;return u;
+  }).filter(function(u){try{new URL(u);return true;}catch(e){return false;}});
+}
+async function _taskUploadAtt(taskId){
+  var out=[];
+  for(var i=0;i<_tAtt.length;i++){
+    var f=_tAtt[i];
+    var r=await fbAdd('taskFiles',{taskId:taskId,name:f.name,type:f.type,data:f.data,at:new Date().toISOString()});
+    out.push({fid:r&&r.name?r.name.split('/').pop():'',name:f.name,type:f.type});
+  }
+  _tAtt=[];
+  return out.filter(function(x){return x.fid;});
+}
+function _taskAttHtml(t){
+  var h='',items=[];
+  (Array.isArray(t.attachments)?t.attachments:[]).forEach(function(a){
+    items.push('<button onclick="openTaskFileDoc(\''+esc(a.fid)+'\',\''+esc(a.name)+'\')" style="padding:5px 10px;background:#EFF6FF;color:#2563EB;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(/^image\//.test(a.type||'')?'🖼️ ':'📄 ')+esc(a.name||'مرفق')+'</button>');
+  });
+  (Array.isArray(t.links)?t.links:[]).forEach(function(u){
+    var host='';try{host=new URL(u).hostname.replace(/^www\./,'');}catch(e){host=u;}
+    items.push('<a href="'+esc(u)+'" target="_blank" rel="noopener" style="padding:5px 10px;background:#ECFDF5;color:#047857;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;">🔗 '+esc(host)+'</a>');
+  });
+  if(items.length)h='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;">'+items.join('')+'</div>';
+  return h;
+}
+async function openTaskFileDoc(fid,name){
+  var w=window.open('','_blank');
+  try{
+    var d=_fbDoc(await _fbFetch(FB+'/taskFiles/'+encodeURIComponent(fid)+'?key='+KEY));
+    var m=/^data:([^;]+);base64,(.*)$/.exec(d.data||'');if(!m)throw new Error('المرفق غير موجود');
+    var bin=atob(m[2]),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+    var url=URL.createObjectURL(new Blob([arr],{type:m[1]}));
+    if(/^image\/|pdf|text\//.test(m[1])){if(w)w.location.href=url;else window.location.href=url;}
+    else{if(w)w.close();var a=document.createElement('a');a.href=url;a.download=name||d.name||'file';document.body.appendChild(a);a.click();a.remove();}
+  }catch(e){if(w)w.close();alert('تعذّر فتح المرفق — '+(e.message||''));}
+}
+// إضافة مرفقات/روابط لمهمة موجودة (الأدمن)
+function openTaskAttachModal(taskId){
+  var t=_tasks.find(function(x){return x.id===taskId;});if(!t)return;
+  _tAtt=[];window._tAttTask=taskId;
+  showM('<div class="shtitle">📎 مرفقات — '+esc(t.title)+'</div>'+_taskAttachFormHtml()+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveTaskAttach()">حفظ</button></div>');
+}
+async function saveTaskAttach(){
+  var t=_tasks.find(function(x){return x.id===window._tAttTask;});if(!t)return;
+  var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
+  if(!_tAtt.length&&!links.length){alert('أضف ملفاً أو رابطاً');return;}
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الرفع...';
+  try{
+    var att=await _taskUploadAtt(t.id);
+    var upd={attachments:(Array.isArray(t.attachments)?t.attachments:[]).concat(att),links:(Array.isArray(t.links)?t.links:[]).concat(links)};
+    await fbUp('tasks',t.id,upd);Object.assign(t,upd);
+  }catch(e){alert('تعذّر الحفظ — '+(e.message||''));btn.disabled=false;btn.textContent='حفظ';return;}
+  closeM();var body=document.getElementById('tasks-body');if(body)renderTasksAdmin(body);
+}
 // ── إضافة مهمة (صالح) ──
 function openAddTaskModal(){
   var empOpts=emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
@@ -5267,8 +5688,10 @@ function openAddTaskModal(){
   html+='<div><label class="flbl">المدة (أيام) *</label><input class="finp" id="t-days" type="number" min="1" max="90" value="7"/></div>';
   html+='<div><label class="flbl">قيمة الخصم (اختياري)</label><input class="finp" id="t-imp" type="number" min="0" max="100" placeholder="0 = بدون خصم"/></div>';
   html+='</div>';
+  html+=_taskAttachFormHtml();
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveNewTask()">إضافة</button></div>';
+  _tAtt=[];
   showM(html);
 }
 
@@ -5282,9 +5705,10 @@ async function saveNewTask(){
   var importance=impVal===''?0:Math.max(0,parseInt(impVal)||0);
   if(!empId){alert('اختر المشرف');return;}
   if(!title){alert('العنوان مطلوب');return;}
+  var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   var data={
-    empId:empId,title:title,description:desc,
+    empId:empId,title:title,description:desc,links:links,
     deadlineDays:days,importance:importance,
     status:'pending',
     createdAt:new Date().toISOString(),
@@ -5295,12 +5719,18 @@ async function saveNewTask(){
   var newId=res&&res.name?res.name.split('/').pop():'t'+Date.now();
   data.id=newId;
   _tasks.push(data);
+  if(_tAtt.length&&res&&res.name){
+    if(btn)btn.textContent='جاري رفع المرفقات...';
+    try{var att=await _taskUploadAtt(newId);if(att.length){await fbUp('tasks',newId,{attachments:att});data.attachments=att;}}
+    catch(e){alert('تمت إضافة المهمة لكن تعذّر رفع بعض المرفقات — '+(e.message||'')+'\nتقدر تضيفها من زر 📎 في المهمة');}
+  }
   closeM();
   renderTasksAdmin(document.getElementById('tasks-body'));
 }
 
 async function changeTaskStatus(taskId,newStatus){
   var t=_tasks.find(function(x){return x.id===taskId;});if(!t)return;
+  if(newStatus==='done'&&t.status!=='done'&&t.reqId&&t.certSubId)return certTaskConfirm(taskId); // مهمة شهادة صحية: لازم بيانات الشهادة الجديدة
   await fbUp('tasks',taskId,{status:newStatus,updatedAt:new Date().toISOString()});
   t.status=newStatus;
   var body=document.getElementById('tasks-body');
@@ -5313,7 +5743,9 @@ async function changeTaskStatus(taskId,newStatus){
 
 async function deleteTask(taskId){
   if(!confirm('حذف هذه المهمة؟'))return;
+  var _dt=_tasks.find(function(x){return x.id===taskId;});
   await fbDel('tasks',taskId);
+  ((_dt&&_dt.attachments)||[]).forEach(function(a){if(a&&a.fid)fbDel('taskFiles',a.fid).catch(function(){});});
   _tasks=_tasks.filter(function(t){return t.id!==taskId;});
   renderTasksAdmin(document.getElementById('tasks-body'));
 }
@@ -5369,6 +5801,8 @@ function renderSupTasksPage(body){
 
 // المشرف يؤكد تنفيذ مهمة
 function supConfirmTask(taskId){
+  var ct=(_tasks||[]).find(function(x){return x.id===taskId;});
+  if(ct&&ct.reqId&&ct.certSubId)return certTaskConfirm(taskId);
   showM('<div class="shtitle">تأكيد التنفيذ</div>'+
     '<label class="flbl">ملاحظة التنفيذ <span style="color:#DC2626;">*</span> إجبارية</label>'+
     '<textarea class="finp" id="task-note" rows="3" style="resize:none;height:80px;" placeholder="اكتب ما تم تنفيذه..."></textarea>'+
@@ -6871,6 +7305,208 @@ async function initBonusPage(){
   renderBonusAdminPage(body);
 }
 
+var _AV_MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+// ══════════ ملاحظات المشرف (زيارات المدير) ══════════
+// كل زيارة: فرع + تاريخ + تشيك ليست تقييم الفروع (اختياري) + صور (اختياري) + ملاحظة + خيار «تطبيق الخصم»
+// الخصم = ملاحظة على مشرف الفرع تُخصم 10 ريال من نصيبه في البونص (تُحفظ visitNotes في bonusData بمفتاح sup_<id>)
+var _avList=[],_avPhotos=[],_avPhotoCache={};
+function _avMonth(){var m=window._avM;if(!m){var d=new Date(bizDate()+'T00:00:00');m=window._avM={y:d.getFullYear(),m:d.getMonth()+1};}return m;}
+function _avYM(){var m=_avMonth();return m.y+'-'+String(m.m).padStart(2,'0');}
+async function initSupNotesPage(){
+  var body=document.getElementById('supnotes-body');if(!body)return;
+  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{
+    var res=await Promise.all([fbGet('adminVisits'),loadBonusData(),emps.length?emps:fbGet('employees')]);
+    _avList=res[0]||[];if(!emps.length)emps=res[2];
+  }catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
+  renderSupNotes();
+}
+function _avShift(d){var m=_avMonth();m.m+=d;if(m.m<1){m.m=12;m.y--;}if(m.m>12){m.m=1;m.y++;}if(curRole==='supervisor')renderSupVisitNotes();else renderSupNotes();}
+function renderSupNotes(){
+  var body=document.getElementById('supnotes-body');if(!body)return;
+  var ym=_avYM(),m=_avMonth();
+  var list=_avList.filter(function(v){return (v.date||'').slice(0,7)===ym;});
+  list.sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||(b.createdAt||'').localeCompare(a.createdAt||'');});
+  var h='<button onclick="openAdminVisitForm()" style="width:100%;padding:12px;background:#5046E5;color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:12px;">+ زيارة جديدة</button>';
+  h+='<div style="display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:11px;padding:8px 10px;margin-bottom:12px;">'+
+    '<button onclick="_avShift(-1)" style="border:none;background:#F2F2F7;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;">→</button>'+
+    '<b style="font-size:14px;">'+_AV_MN[m.m-1]+' '+m.y+'</b>'+
+    '<button onclick="_avShift(1)" style="border:none;background:#F2F2F7;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;">←</button></div>';
+  // ملخص الخصومات لكل مشرف
+  var bySup={};list.forEach(function(v){if(v.deduct){bySup[v.supId]=bySup[v.supId]||{name:v.supName,n:0};bySup[v.supId].n++;}});
+  var ks=Object.keys(bySup);
+  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">'+
+    '<div style="background:#fff;border-radius:11px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#5046E5;">'+list.length+'</div><div style="font-size:11px;color:#636366;">زيارة</div></div>'+
+    '<div style="background:#fff;border-radius:11px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#DC2626;">'+list.filter(function(v){return v.deduct;}).length+'</div><div style="font-size:11px;color:#636366;">خصم (−'+BONUS_NOTE_DEDUCT+' ريال)</div></div></div>';
+  if(ks.length){
+    h+='<div style="background:#FEF2F2;border-radius:11px;padding:9px 11px;margin-bottom:12px;font-size:12px;">';
+    ks.forEach(function(k){h+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>'+esc(bySup[k].name||'')+'</span><b style="color:#DC2626;">'+bySup[k].n+' × '+BONUS_NOTE_DEDUCT+' = −'+(bySup[k].n*BONUS_NOTE_DEDUCT)+' ريال</b></div>';});
+    h+='</div>';
+  }
+  if(!list.length)h+='<div class="empty-st"><div style="font-size:36px;">📝</div><div>لا توجد زيارات هذا الشهر</div></div>';
+  list.forEach(function(v){h+=_avCard(v);});
+  body.innerHTML=h;
+}
+function _avCard(v,ro){
+  var h='<div style="background:#fff;border-radius:13px;border:1.5px solid '+(v.deduct?'#FCA5A5':'#E5E5EA')+';padding:12px;margin-bottom:10px;">';
+  h+='<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">';
+  h+='<div><div style="font-size:14px;font-weight:700;">🏪 '+esc(v.branchName||'')+'</div>';
+  h+='<div style="font-size:11px;color:#636366;margin-top:2px;">المشرف: '+esc(v.supName||'—')+' · '+esc(v.date||'')+'</div></div>';
+  if(v.total)h+='<div style="font-size:13px;font-weight:800;padding:4px 9px;border-radius:8px;background:'+(v.score/v.total>=0.9?'#DCFCE7;color:#16A34A':v.score/v.total>=0.7?'#FEF3C7;color:#D97706':'#FEE2E2;color:#DC2626')+';">'+v.score+'/'+v.total+'</div>';
+  h+='</div>';
+  if(v.note)h+='<div style="font-size:12px;color:#3A3A3C;white-space:pre-wrap;margin-top:8px;background:#F9F9FB;border-radius:8px;padding:8px;">'+esc(v.note)+'</div>';
+  var fails=(v.checklist||[]).filter(function(c){return c.ok===false;});
+  if(fails.length)h+='<div style="font-size:11px;color:#DC2626;margin-top:7px;line-height:1.7;">✗ '+fails.map(function(c){return esc(c.item);}).join(' · ')+'</div>';
+  h+='<div id="avph-'+v.id+'" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">'+(v.photoCount?'<button onclick="_avShowPhotos(\''+v.id+'\')" style="padding:6px 11px;background:#EFF6FF;color:#2563EB;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">📷 عرض الصور ('+v.photoCount+')</button>':'')+'</div>';
+  if(ro){
+    h+='<div style="margin-top:10px;padding:8px;border-radius:9px;text-align:center;font-size:12px;font-weight:800;'+(v.deduct?'background:#DC2626;color:#fff;">خصم −'+BONUS_NOTE_DEDUCT+' ريال من البونص':'background:#F0FDF4;color:#16A34A;">بدون خصم')+'</div></div>';
+    return h;
+  }
+  h+='<div style="display:flex;gap:6px;margin-top:10px;border-top:1px solid #F2F2F7;padding-top:9px;">';
+  h+='<button onclick="_avToggleDeduct(\''+v.id+'\')" style="flex:1;padding:9px;border:none;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;'+(v.deduct?'background:#DC2626;color:#fff;">✓ الخصم مطبّق (−'+BONUS_NOTE_DEDUCT+' ريال) — إلغاء':'background:#F2F2F7;color:#636366;">تطبيق الخصم (−'+BONUS_NOTE_DEDUCT+' ريال)')+'</button>';
+  h+='<button onclick="_avDelete(\''+v.id+'\')" style="padding:9px 12px;background:#FEF2F2;color:#DC2626;border:none;border-radius:9px;font-size:12px;cursor:pointer;">🗑</button>';
+  h+='</div></div>';
+  return h;
+}
+async function _avShowPhotos(id){
+  var box=document.getElementById('avph-'+id);if(!box)return;
+  box.innerHTML='<span style="font-size:11px;color:#8E8E93;">جاري التحميل...</span>';
+  try{
+    if(!_avPhotoCache[id]){
+      var body={structuredQuery:{from:[{collectionId:'adminVisitPhotos'}],where:{fieldFilter:{field:{fieldPath:'visitId'},op:'EQUAL',value:{stringValue:id}}}}};
+      var res=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      _avPhotoCache[id]=(res||[]).filter(function(x){return x&&x.document;}).map(function(x){return _fbDoc(x.document).data;});
+    }
+    box.innerHTML=_avPhotoCache[id].map(function(src){return '<img src="'+src+'" onclick="_avViewImg(this.src)" style="width:72px;height:72px;object-fit:cover;border-radius:9px;border:1px solid #E5E5EA;cursor:pointer;"/>';}).join('')||'<span style="font-size:11px;color:#8E8E93;">لا توجد صور</span>';
+  }catch(e){box.innerHTML='<span style="font-size:11px;color:#DC2626;">تعذّر تحميل الصور</span>';}
+}
+function _avViewImg(src){showM('<img src="'+src+'" style="width:100%;border-radius:10px;"/><button class="fcancel" style="width:100%;margin-top:10px;" onclick="closeM()">إغلاق</button>');}
+
+// ── عرض المشرف: زيارات فروعه فقط (قراءة فقط) ──
+async function initSupVisitNotes(body){
+  body=body||document.getElementById('sup-mod-body');if(!body)return;
+  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{_avList=await fbGet('adminVisits',{fresh:true})||[];}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
+  renderSupVisitNotes();
+}
+function renderSupVisitNotes(){
+  var body=document.getElementById('sup-mod-body');if(!body||!curUser)return;
+  var ym=_avYM(),m=_avMonth();
+  var list=_avList.filter(function(v){return v.supId===curUser.id&&(v.date||'').slice(0,7)===ym;});
+  list.sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||(b.createdAt||'').localeCompare(a.createdAt||'');});
+  var ded=list.filter(function(v){return v.deduct;}).length;
+  var h='<div style="display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:11px;padding:8px 10px;margin-bottom:12px;">'+
+    '<button onclick="_avShift(-1)" style="border:none;background:#F2F2F7;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;">→</button>'+
+    '<b style="font-size:14px;">'+_AV_MN[m.m-1]+' '+m.y+'</b>'+
+    '<button onclick="_avShift(1)" style="border:none;background:#F2F2F7;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;">←</button></div>';
+  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">'+
+    '<div style="background:#fff;border-radius:11px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#5046E5;">'+list.length+'</div><div style="font-size:11px;color:#636366;">زيارة</div></div>'+
+    '<div style="background:#fff;border-radius:11px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;color:'+(ded?'#DC2626':'#16A34A')+';">'+(ded?'−'+(ded*BONUS_NOTE_DEDUCT)+' ريال':'0')+'</div><div style="font-size:11px;color:#636366;">خصم من البونص'+(ded?' ('+ded+' ملاحظة)':'')+'</div></div></div>';
+  if(!list.length)h+='<div class="empty-st"><div style="font-size:36px;">📝</div><div>لا توجد زيارات على فروعك هذا الشهر</div></div>';
+  list.forEach(function(v){h+=_avCard(v,true);});
+  body.innerHTML=h;
+}
+
+// ── نموذج الزيارة ──
+function openAdminVisitForm(){
+  _avPhotos=[];window._avPhotos=_avPhotos;window._avCheck=false;
+  var brs=_bonusBranchList();
+  var h='<div class="shtitle">📝 زيارة جديدة — ملاحظات المشرف</div>';
+  h+='<label class="flbl">الفرع *</label><select class="finp" id="av-br"><option value="">— اختر —</option>'+
+    brs.map(function(x,i){return '<option value="'+i+'">'+esc(x.branch.name)+' — '+esc(x.emp.name)+'</option>';}).join('')+'</select>';
+  h+='<label class="flbl">التاريخ</label><input class="finp" id="av-date" type="date" value="'+bizDate()+'"/>';
+  // التشيك ليست (اختياري)
+  h+='<button id="av-ck-btn" onclick="_avToggleChecklist()" style="width:100%;padding:10px;background:#EEF0FF;color:#5046E5;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:10px;">☑️ إضافة تشيك ليست تقييم الفرع</button>';
+  h+='<div id="av-ck" style="display:none;"></div>';
+  h+=_reqPhotoInput('_avPhotos','av-thumbs');
+  h+='<label class="flbl">ملاحظات المشرف</label><textarea class="finp" id="av-note" rows="3" placeholder="الملاحظات على المشرف / الفرع..."></textarea>';
+  h+='<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;background:#FEF2F2;border-radius:10px;margin-bottom:12px;cursor:pointer;">'+
+    '<span style="font-size:13px;font-weight:700;color:#DC2626;">تطبيق الخصم على المشرف (−'+BONUS_NOTE_DEDUCT+' ريال من البونص)</span>'+
+    '<input type="checkbox" id="av-deduct" style="width:22px;height:22px;accent-color:#DC2626;"/></label>';
+  h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveAdminVisit()">حفظ الزيارة</button></div>';
+  showM(h);
+  window._avBranches=brs;
+}
+function _avToggleChecklist(){
+  var box=document.getElementById('av-ck'),btn=document.getElementById('av-ck-btn');if(!box)return;
+  window._avCheck=!window._avCheck;
+  if(!window._avCheck){box.style.display='none';box.innerHTML='';btn.textContent='☑️ إضافة تشيك ليست تقييم الفرع';return;}
+  var cats=formSections('branch_eval').map(function(x){return{cat:x.sec,items:x.items};}),i=0,h='';
+  window._avItems=[];
+  cats.forEach(function(cat){
+    h+='<div style="background:#F9F9FB;border-radius:10px;padding:10px;margin-bottom:10px;"><div style="font-size:12px;font-weight:700;color:#5046E5;margin-bottom:6px;">'+esc(cat.cat||'')+'</div>';
+    cat.items.forEach(function(item){
+      window._avItems.push({cat:cat.cat||'',item:item});
+      h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #F2F2F7;"><div style="font-size:12px;flex:1;">'+esc(item)+'</div>'+
+        '<div style="display:flex;gap:10px;"><label style="display:flex;align-items:center;gap:2px;cursor:pointer;"><input type="radio" name="avi_'+i+'" value="1" onchange="_avScore()"/><span style="color:#16A34A;font-weight:700;">✓</span></label>'+
+        '<label style="display:flex;align-items:center;gap:2px;cursor:pointer;"><input type="radio" name="avi_'+i+'" value="0" onchange="_avScore()"/><span style="color:#DC2626;font-weight:700;">✗</span></label></div></div>';
+      i++;
+    });
+    h+='</div>';
+  });
+  h+='<div id="av-score" style="text-align:center;font-size:16px;font-weight:800;color:#5046E5;margin-bottom:10px;">0/'+i+'</div>';
+  box.innerHTML=h;box.style.display='block';btn.textContent='✕ إزالة التشيك ليست';
+}
+function _avScore(){
+  var n=(window._avItems||[]).length,y=0,a=0;
+  for(var i=0;i<n;i++){var s=document.querySelector('input[name=avi_'+i+']:checked');if(s){a++;if(s.value==='1')y++;}}
+  var el=document.getElementById('av-score');if(el)el.textContent=y+'/'+n+(a<n?' (أُجيب '+a+')':'');
+}
+async function saveAdminVisit(){
+  var bi=document.getElementById('av-br').value;
+  if(bi===''){alert('اختر الفرع');return;}
+  var x=(window._avBranches||[])[parseInt(bi)];if(!x)return;
+  var date=document.getElementById('av-date').value||bizDate();
+  var note=(document.getElementById('av-note').value||'').trim();
+  var deduct=document.getElementById('av-deduct').checked;
+  var checklist=[],score=0,total=0;
+  if(window._avCheck){
+    (window._avItems||[]).forEach(function(it,i){var s=document.querySelector('input[name=avi_'+i+']:checked');if(s){checklist.push({cat:it.cat,item:it.item,ok:s.value==='1'});total++;if(s.value==='1')score++;}});
+  }
+  if(!checklist.length&&!_avPhotos.length){alert('أضف تشيك ليست أو صوراً (واحد منهما على الأقل)');return;}
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الحفظ...';
+  try{
+    var v={date:date,branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
+      checklist:checklist,score:score,total:total,note:note,deduct:deduct,photoCount:_avPhotos.length,createdAt:new Date().toISOString()};
+    var res=await fbAdd('adminVisits',v);
+    v.id=res&&res.name?res.name.split('/').pop():'';
+    for(var i=0;i<_avPhotos.length;i++)await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});
+    if(v.id)_avPhotoCache[v.id]=_avPhotos.slice();
+    if(!_avList.some(function(z){return z.id===v.id;}))_avList.push(v);
+    if(deduct)await _avSyncSupNotes(v.supId,v.supName,date);
+    var d=new Date(date+'T00:00:00');window._avM={y:d.getFullYear(),m:d.getMonth()+1};
+    closeM();renderSupNotes();
+  }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';throw e;}
+}
+async function _avToggleDeduct(id){
+  var v=_avList.find(function(x){return x.id===id;});if(!v)return;
+  var nv=!v.deduct;
+  if(!confirm(nv?'تطبيق خصم '+BONUS_NOTE_DEDUCT+' ريال على '+(v.supName||'المشرف')+'؟':'إلغاء خصم '+BONUS_NOTE_DEDUCT+' ريال عن '+(v.supName||'المشرف')+'؟'))return;
+  await fbUp('adminVisits',id,{deduct:nv});v.deduct=nv;
+  await _avSyncSupNotes(v.supId,v.supName,v.date);
+  renderSupNotes();
+}
+async function _avDelete(id){
+  var v=_avList.find(function(x){return x.id===id;});if(!v)return;
+  if(!confirm('حذف هذه الزيارة'+(v.deduct?' (وإلغاء خصمها)':'')+'؟'))return;
+  try{
+    var body={structuredQuery:{from:[{collectionId:'adminVisitPhotos'}],where:{fieldFilter:{field:{fieldPath:'visitId'},op:'EQUAL',value:{stringValue:id}}}}};
+    var res=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var ph=(res||[]).filter(function(x){return x&&x.document;}).map(function(x){return _fbDoc(x.document).id;});
+    for(var i=0;i<ph.length;i++)await fbDel('adminVisitPhotos',ph[i]);
+  }catch(e){console.warn(e);}
+  await fbDel('adminVisits',id);
+  _avList=_avList.filter(function(x){return x.id!==id;});
+  if(v.deduct)await _avSyncSupNotes(v.supId,v.supName,v.date);
+  renderSupNotes();
+}
+// عدد الزيارات المخصومة للمشرف في شهر الزيارة → visitNotes في بيانات البونص (تُجمع مع الملاحظات اليدوية)
+async function _avSyncSupNotes(supId,supName,date){
+  var ym=(date||bizDate()).slice(0,7),y=parseInt(ym.slice(0,4)),m=parseInt(ym.slice(5,7));
+  var n=_avList.filter(function(v){return v.supId===supId&&v.deduct&&(v.date||'').slice(0,7)===ym;}).length;
+  await _saveBonusData('sup_'+supId,supName,m,y,{visitNotes:n,supId:supId});
+}
+
 // ── حاسبة توزيع البونص: ريال لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع ──
 var BONUS_RATES={employees:4,primary:1,oversight:0.5};
 var BONUS_NOTE_DEDUCT=10; // كل ملاحظة على المشرف خلال الشهر (على جميع فروعه) تخصم 10 ريال من نصيبه
@@ -6945,7 +7581,8 @@ function bonusCalculatorHtml(list,month,year){
   ids.forEach(function(id){var t=tot[id],nt=_supNet(id,t.primary+t.oversight,month,year);
     h+='<div style="background:#F3F7FC;border-radius:9px;padding:9px 11px;margin-bottom:8px;font-size:12px;">'+
       '<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;"><span style="font-size:11px;color:#636366;">ملاحظات '+t.name+' هذا الشهر</span>'+
-      '<input type="number" min="0" value="'+(nt.notes||'')+'" placeholder="0" data-eid="'+id+'" data-ename="'+t.name+'" onchange="saveSupNotes(this,'+month+','+year+')" style="width:52px;padding:4px;border:1px solid #FCA5A5;border-radius:6px;text-align:center;font-size:12px;"/>'+
+      '<input type="number" min="0" value="'+(_supNotesManual(id,month,year)||'')+'" placeholder="0" data-eid="'+id+'" data-ename="'+t.name+'" onchange="saveSupNotes(this,'+month+','+year+')" style="width:52px;padding:4px;border:1px solid #FCA5A5;border-radius:6px;text-align:center;font-size:12px;"/>'+
+      (_supNotesVisits(id,month,year)?'<span style="font-size:11px;color:#636366;">+ '+_supNotesVisits(id,month,year)+' من الزيارات</span>':'')+
       (nt.deduction?'<span style="font-size:11px;color:#DC2626;font-weight:700;">−'+_sar(nt.deduction)+'</span>':'')+'</div>'+
       '<div style="display:flex;justify-content:space-between;align-items:center;"><b>'+t.name+'</b><span style="font-size:10px;color:#636366;">فروعه '+_sar(t.primary)+(t.oversight?' + مدير التشغيل '+_sar(t.oversight):'')+(nt.deduction?' − ملاحظات '+_sar(nt.deduction):'')+'</span><b style="color:#16A34A;">'+_sar(nt.net)+'</b></div></div>';
   });
@@ -6953,7 +7590,10 @@ function bonusCalculatorHtml(list,month,year){
   return h+'</div>';
 }
 // ملاحظات المشرف في الشهر (تُحفظ في bonusData بمفتاح sup_<id>)
-function _supNotes(empId,month,year){var d=_bonusData['sup_'+empId+'_'+year+'_'+month];return d?Math.max(0,parseInt(d.supNotes)||0):0;}
+function _supNotesManual(empId,month,year){var d=_bonusData['sup_'+empId+'_'+year+'_'+month];return d?Math.max(0,parseInt(d.supNotes)||0):0;}
+// الخصومات المطبّقة من «ملاحظات المشرف» (زيارات المدير)
+function _supNotesVisits(empId,month,year){var d=_bonusData['sup_'+empId+'_'+year+'_'+month];return d?Math.max(0,parseInt(d.visitNotes)||0):0;}
+function _supNotes(empId,month,year){return _supNotesManual(empId,month,year)+_supNotesVisits(empId,month,year);}
 function _supNet(empId,gross,month,year){var n=_supNotes(empId,month,year),ded=Math.min(gross,n*BONUS_NOTE_DEDUCT);return{notes:n,deduction:ded,net:gross-ded};}
 async function saveSupNotes(el,month,year){
   var n=Math.max(0,parseInt(el.value)||0);el.disabled=true;
@@ -9027,7 +9667,13 @@ async function loadBadges(){
       return (x.createdAt||x.savedAt||x.date||'')>lastTs;
     }).length:myItems.length;
   });
+  // زيارات المدير الجديدة على فروع المشرف (ملاحظات الزيارات)
+  try{
+    var av=await fbGet('adminVisits'),lv=(_lastSeen.visit_notes&&_lastSeen.visit_notes.ts)||'';
+    _badges.visit_notes=(av||[]).filter(function(v){return v.supId===uid2&&(v.createdAt||'')>lv;}).length;
+  }catch(e){console.warn('visit notes badge',e);}
   renderBadges();
+  _lvOpsBadge();
 }
 
 function _paintReqCard(){
@@ -9037,8 +9683,9 @@ function _paintReqCard(){
   });
 }
 function renderBadges(){
+  try{renderCmtBanner();}catch(e){}
   setTimeout(_paintReqCard,0);
-  ['tasks','whatsapp','issues','licenses','requests'].forEach(function(sec){
+  ['tasks','whatsapp','issues','licenses','requests','visit_notes','leaves'].forEach(function(sec){
     var cnt=_badges[sec]||0;
     if(!cnt&&sec==='requests')cnt=window._reqUnseenCnt||0; // طلبات وصلت ولم يُكتب عليها «تم الاطلاع»
     document.querySelectorAll('.mcard[data-sec="'+sec+'"]').forEach(function(card){
@@ -9632,7 +10279,7 @@ function renderQualityHome(body,emp){
   cards.forEach(function(c){h+='<div class="mcard"'+(c[0]==='requests'||c[0]==='licenses'?' data-sec="'+c[0]+'"':'')+' onclick="supModById(\''+c[0]+'\')"><div class="mico">'+c[1]+'</div><div class="mname">'+c[2]+'</div></div>';});
   body.innerHTML=h+'</div>';
 }
-var EXTRA_MOD_NAMES={q_emp:['تقييم الموظفين — الجودة','🔍'],q_branch:['تقييم الفروع — الجودة','🏪'],forms:['النماذج','📝']};
+var EXTRA_MOD_NAMES={q_emp:['تقييم الموظفين — الجودة','🔍'],q_branch:['تقييم الفروع — الجودة','🏪'],forms:['النماذج','📝'],visit_notes:['ملاحظات الزيارات','📝']};
 // أقسام النقاط حسب نوع المشرف + النماذج المضافة
 function pointSections(emp){
   var base=supType(emp)==='quality'?[
@@ -10064,7 +10711,9 @@ function _reqCurrentWho(r){
   if(r.status==='needs_info'||r.status==='done')return r.requesterId;
   return '';
 }
-function _reqNeedsMe(r,me){me=me||_reqMe();return !!me&&_reqCurrentWho(r)===me;}
+function _reqNeedsMe(r,me){me=me||_reqMe();if(me==='admin'&&r.status==='done')return false; // بانتظاري للمدير: التنفيذ والاعتماد فقط
+  if(r.status==='in_progress'&&r.certSubId&&r.taskId)return false; // رُفع الطلب وينتظر إتمام مهمة المشرف
+  return !!me&&_reqCurrentWho(r)===me;}
 function _reqAgeH(r){var t=Date.parse(r.createdAt||'');return isNaN(t)?0:(Date.now()-t)/36e5;}
 function _reqOverdue(r){
   var st=REQ_ST[r.status];if(!st||!st.open)return false;
@@ -10101,7 +10750,7 @@ async function loadReqBadge(){
   try{
     await _reqLoad();
     var me=_reqMe();
-    _badges.requests=_reqList.filter(function(r){return _reqNeedsMe(r,me);}).length;
+    _badges.requests=_reqList.filter(function(r){return _reqNeedsMe(r,me)||_reqCmtUnreadFor(r,me);}).length; // بانتظاري + تعليقات جديدة
     window._reqUnseenCnt=_reqList.filter(function(r){return _reqUnseen(r,me);}).length;
     renderBadges();
   }catch(e){console.warn('req badge',e);}
@@ -10200,6 +10849,8 @@ function _reqCard(r,me){
   var who=_reqCurrentWho(r);
   if(who&&(REQ_ST[r.status]||{}).open||r.status==='done')h+='<span style="font-size:10px;color:#636366;">عند: <b>'+esc(who===me?'أنت':_reqWhoName(who))+'</b></span>';
   if(od)h+='<span style="font-size:10px;font-weight:700;color:#DC2626;">⏰ متأخر</span>';
+  if(_reqCmtUnreadFor(r,me))h+='<span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:#DC2626;color:#fff;">💬 تعليق جديد</span>';
+  else if((r.comments||[]).length)h+='<span style="font-size:10px;color:#636366;">💬 '+r.comments.length+'</span>';
   if(lv)h+='<span style="font-size:10px;padding:2px 6px;border-radius:5px;border:1px solid '+lv.color+';color:'+lv.color+';">'+esc(lv.name)+'</span>';
   h+='<span style="font-size:10px;color:#8E8E93;margin-inline-start:auto;">'+_reqAgeTxt(r)+'</span>';
   h+='</div></div></div></div>';
@@ -10504,24 +11155,144 @@ async function reqAutoRenewals(){
     }
   }catch(e){console.warn('auto renewals',e);}
 }
-// طلب شهادة صحية/تثقيف صحي تم تنفيذه → مهمة تلقائية لمشرف الموظف: المدة 5 أيام، الخصم 5
-// معرّف المهمة مبني على معرّف الطلب حتى لا تتكرر (لو أُعيد فتح الطلب وتنفيذه مرة أخرى)
-async function _reqCertTask(r){
-  if(!r||!r.certSubId||!r.id)return;
+// ══ الشهادات الصحية: «تم رفع الطلب» ← مهمة للمشرف مرفق فيها مستند أو رسالة رقم الطلب ══
+// المنفّذ يضغط «تم رفع الطلب» ويرفق مستنداً (صورة/PDF) أو يكتب رقم الطلب → يُغلق الطلب
+// وتُنشأ مهمة لمشرف الموظف «تجديد شهادة صحية — الاسم» مدتها 5 أيام وخصمها 5
+var _certUpFile=null;
+function reqCertUploaded(){
+  var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
+  _certUpFile=null;
+  var h='<div class="shtitle">📤 تم رفع الطلب — #'+r.no+'</div>';
+  h+='<div style="font-size:12px;color:#636366;text-align:center;margin-bottom:12px;">'+esc(r.title||'')+'</div>';
+  h+='<div style="font-size:12px;background:#F0FDFA;color:#0F766E;border-radius:9px;padding:9px 11px;margin-bottom:12px;line-height:1.7;">تُنشأ مهمة للمشرف <b>«تجديد شهادة صحية»</b> — المدة 5 أيام، الخصم 5، ويُغلق الطلب عندما يُتمّها ويدخل بيانات الشهادة الجديدة. أرفق المستند أو اكتب رقم الطلب (واحد منهما على الأقل).</div>';
+  h+='<label class="flbl">📎 المستند (صورة أو PDF)</label>';
+  h+='<label style="display:flex;align-items:center;gap:8px;padding:12px;border:1.5px dashed #C7C7CC;border-radius:10px;cursor:pointer;margin-bottom:11px;font-size:13px;color:#636366;"><span style="font-size:20px;">📎</span><span id="cu-fname">اختر ملفاً</span>'+
+    '<input type="file" accept="image/*,application/pdf" style="display:none;" onchange="_certPickFile(this)"/></label>';
+  h+='<label class="flbl">رقم الطلب / رسالة</label><textarea class="finp" id="cu-note" rows="3" placeholder="مثال: رقم الطلب في بلدي 123456"></textarea>';
+  h+='<div class="fbrow"><button class="fcancel" onclick="openRequest(\''+r.id+'\')">رجوع</button><button class="fok" id="fok" onclick="reqCertUploadedSave()">تأكيد</button></div>';
+  showM(h);
+}
+async function _certPickFile(input){
+  var f=input.files&&input.files[0];var lbl=document.getElementById('cu-fname');
+  _certUpFile=null;if(!f)return;
   try{
-    var sb=(subs||[]).find(function(x){return x.id===r.certSubId;});
-    var supId=sb&&sb.supervisorId;if(!supId)return;
-    var name=(sb&&sb.name)||r.certSubName||'';
-    var lbl=r.certField==='healthEduExpiry'?'تثقيف صحي':'شهادة صحية';
-    var now=new Date().toISOString();
-    var data={empId:supId,title:'تجديد '+lbl+' — '+name,description:'مهمة تلقائية من الطلب #'+(r.no||'')+(r.newCertDate?' — تاريخ الانتهاء الجديد '+r.newCertDate:''),
-      deadlineDays:5,importance:5,status:'pending',createdAt:now,date:bizDate(),createdBy:'system',reqId:r.id};
-    var id='reqtask_'+String(r.id).replace(/[^\w-]/g,'_');
-    var res=await fetch(FB+'/tasks?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF(data)})});
-    if(!res.ok)return; // 409 = المهمة موجودة مسبقاً
-    data.id=id;
-    if(typeof _tasks!=='undefined'&&Array.isArray(_tasks)&&!_tasks.some(function(t){return t.id===id;}))_tasks.push(data);
-  }catch(e){console.warn('cert task',e);}
+    var data,type=f.type||'';
+    if(/^image\//.test(type)){data=await _reqCompress(f);type='image/jpeg';}
+    else if(type==='application/pdf'||/\.pdf$/i.test(f.name)){
+      if(f.size>700*1024)throw new Error('حجم ملف PDF أكبر من 700 كيلوبايت — صغّره أو أرسل صورة بدلاً منه');
+      data=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsDataURL(f);});
+      type='application/pdf';
+    } else throw new Error('الملف لازم يكون صورة أو PDF');
+    _certUpFile={name:f.name,type:type,data:data};
+    if(lbl)lbl.textContent='✓ '+f.name;
+  }catch(e){alert(e.message);input.value='';if(lbl)lbl.textContent='اختر ملفاً';}
+}
+async function reqCertUploadedSave(){
+  var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
+  var note=((document.getElementById('cu-note')||{}).value||'').trim();
+  if(!note&&!_certUpFile){alert('أرفق المستند أو اكتب رقم الطلب');return;}
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري...';
+  try{
+    await _reqLoad(true);
+    var fresh=_reqList.find(function(x){return x.id===r.id;});
+    if(!fresh){alert('الطلب محذوف');closeM();renderRequests();return;}
+    if(fresh.status!==r.status){alert('تم تحديث الطلب من شخص آخر — راجع حالته الجديدة');openRequest(r.id);return;}
+    r=fresh;
+    var now=new Date().toISOString(),behalf=_reqIsAdmin()&&_reqCurrentWho(r)!==_reqMe()?' (بالنيابة)':'';
+    var taskId=await _certCreateTask(r,note,_certUpFile);
+    // الطلب يبقى مفتوحاً حتى يُتمّ المشرف المهمة ويدخل بيانات الشهادة الجديدة (بدون مشرف → يُغلق مباشرة)
+    var upd={updatedAt:now,uploadedAt:now,uploadNote:note,uploadFile:_certUpFile?_certUpFile.name:'',taskId:taskId||'',
+      log:_reqLog(r,'تم رفع الطلب'+behalf,(note?note+'\n':'')+(_certUpFile?'📎 '+_certUpFile.name+'\n':'')+(taskId?'أُنشئت مهمة للمشرف: تجديد شهادة صحية (5 أيام، خصم 5) — يُغلق الطلب عند إتمامها':'⚠️ لم تُنشأ مهمة — الموظف بدون مشرف'))};
+    if(!taskId){upd.status='closed';upd.doneAt=now;upd.closedAt=now;}
+    if(!r.seenAt)upd.seenAt=now;if(!r.workAt)upd.workAt=now;
+    await fbUp('requests',r.id,upd);
+    Object.assign(r,upd);
+    closeM();_reqAfterChange();
+    alert(taskId?'✓ أُرسلت مهمة «تجديد شهادة صحية» للمشرف — يُغلق الطلب عند إتمامها':'✓ أُغلق الطلب (الموظف بدون مشرف، فلم تُنشأ مهمة)');
+  }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';throw e;}
+}
+// يعيد معرّف المهمة، أو '' إن لم يكن للموظف مشرف
+async function _certCreateTask(r,note,file){
+  var sb=(subs||[]).find(function(x){return x.id===r.certSubId;});
+  if(!sb&&!subs.length){subs=await fbGet('subEmployees');sb=subs.find(function(x){return x.id===r.certSubId;});}
+  var supId=sb&&sb.supervisorId;if(!supId)return '';
+  var name=(sb&&sb.name)||r.certSubName||'';
+  var lbl=r.certField==='healthEduExpiry'?'تثقيف صحي':'شهادة صحية';
+  var id='reqtask_'+String(r.id).replace(/[^\w-]/g,'_');
+  var data={empId:supId,title:'تجديد '+lbl+' — '+name,
+    description:(note?'📨 '+note:'')+(file?(note?' · ':'')+'📎 مرفق مستند':'')+' · من الطلب #'+(r.no||''),
+    deadlineDays:5,importance:5,status:'pending',createdAt:new Date().toISOString(),date:bizDate(),createdBy:'system',
+    reqId:r.id,reqNote:note||'',hasFile:!!file,fileName:file?file.name:'',certSubId:r.certSubId,certField:r.certField||'healthCertExpiry'};
+  if(file){
+    var fr=await fetch(FB+'/taskFiles?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF({taskId:id,name:file.name,type:file.type,data:file.data,at:new Date().toISOString()})})});
+    if(!fr.ok&&fr.status!==409)throw Object.assign(new Error('تعذّر رفع المستند ('+fr.status+')'),{fb:true});
+    if(fr.status===409)await fbUp('taskFiles',id,{name:file.name,type:file.type,data:file.data,at:new Date().toISOString()});
+  }
+  var res=await fetch(FB+'/tasks?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF(data)})});
+  if(res.status===409){await fbUp('tasks',id,data);} // نفس الطلب رُفع مرة ثانية → حدّث المهمة
+  else if(!res.ok)throw Object.assign(new Error('تعذّر إنشاء المهمة ('+res.status+')'),{fb:true});
+  data.id=id;
+  if(typeof _tasks!=='undefined'&&Array.isArray(_tasks)){_tasks=_tasks.filter(function(t){return t.id!==id;});_tasks.push(data);}
+  return id;
+}
+// إتمام مهمة «تجديد شهادة صحية»: إجباري إدخال تاريخ انتهاء الشهادة الجديدة → تتحدّث بيانات الموظف ويُغلق الطلب
+function certTaskConfirm(taskId){
+  var t=(_tasks||[]).find(function(x){return x.id===taskId;});if(!t)return;
+  var lbl=t.certField==='healthEduExpiry'?'التثقيف الصحي':'الشهادة الصحية';
+  showM('<div class="shtitle">✅ تم التنفيذ — '+esc(t.title||'')+'</div>'+
+    '<div style="font-size:12px;background:#F0FDFA;color:#0F766E;border-radius:9px;padding:9px 11px;margin-bottom:12px;line-height:1.7;">أدخل بيانات '+lbl+' الجديدة — تُحدَّث في بيانات الموظف ويُغلق الطلب تلقائياً.</div>'+
+    '<label class="flbl">تاريخ انتهاء '+lbl+' الجديد <span style="color:#DC2626;">*</span></label><input class="finp" id="ct-date" type="date"/>'+
+    '<label class="flbl">رقم الشهادة (اختياري)</label><input class="finp" id="ct-no" inputmode="numeric" placeholder="رقم الشهادة الجديدة"/>'+
+    '<label class="flbl">ملاحظة (اختياري)</label><textarea class="finp" id="ct-note" rows="2" style="resize:none;"></textarea>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
+    '<button class="fok" id="fok" onclick="certTaskSave(\''+taskId+'\')">تأكيد ✓</button></div>');
+}
+async function certTaskSave(taskId){
+  var t=(_tasks||[]).find(function(x){return x.id===taskId;});if(!t)return;
+  var d=(document.getElementById('ct-date').value||'').trim();
+  var no=(document.getElementById('ct-no').value||'').trim();
+  var note=(document.getElementById('ct-note').value||'').trim();
+  if(!d){alert('أدخل تاريخ انتهاء الشهادة الجديدة');return;}
+  var left=certDaysLeft(d);
+  if(left!==null&&left<=30&&!confirm('التاريخ المدخل ينتهي خلال '+left+' يوم — متأكد؟'))return;
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  try{
+    var field=t.certField||'healthCertExpiry',now=new Date().toISOString();
+    // 1) بيانات الموظف
+    var cu={};cu[field]=d;if(no)cu[field==='healthEduExpiry'?'healthEduNo':'healthCertNo']=no;
+    await fbUp('subEmployees',t.certSubId,cu);
+    var sb=(subs||[]).find(function(x){return x.id===t.certSubId;});if(sb)Object.assign(sb,cu);
+    // 2) المهمة
+    var cnote='الشهادة الجديدة: تنتهي '+d+(no?' · رقم '+no:'')+(note?' — '+note:'');
+    var tu={status:'done',completedNote:cnote,completedAt:now,newCertDate:d};
+    await fbUp('tasks',taskId,tu);Object.assign(t,tu);
+    // 3) إغلاق الطلب
+    try{
+      await _reqLoad(true);
+      var r=_reqList.find(function(x){return x.id===t.reqId;});
+      if(r&&REQ_ST[r.status]&&(REQ_ST[r.status].open||r.status==='done')){
+        var ru={status:'closed',closedAt:now,updatedAt:now,doneAt:r.doneAt||now,newCertDate:d,
+          log:_reqLog(r,'إغلاق — أتمّ المشرف المهمة',cnote)};
+        await fbUp('requests',r.id,ru);Object.assign(r,ru);
+      }
+    }catch(e){console.warn('close cert req',e);}
+    closeM();
+    loadReqBadge();
+    var b1=document.getElementById('tasks-body');if(b1&&document.getElementById('pg-tasks').classList.contains('on'))renderTasksAdmin(b1);
+    var b2=document.getElementById('sup-mod-body');if(b2&&curRole==='supervisor')renderSupTasksPage(b2);
+    alert('✓ تم — حُدّثت الشهادة وأُغلق الطلب');
+  }catch(e){if(btn){btn.disabled=false;btn.textContent='إعادة المحاولة';}throw e;}
+}
+// فتح مرفق المهمة
+async function openTaskFile(taskId){
+  var w=window.open('','_blank'); // يُفتح مباشرة حتى لا يمنعه المتصفح
+  try{
+    var d=_fbDoc(await _fbFetch(FB+'/taskFiles/'+encodeURIComponent(taskId)+'?key='+KEY));
+    var m=/^data:([^;]+);base64,(.*)$/.exec(d.data||'');if(!m)throw new Error('المرفق غير موجود');
+    var bin=atob(m[2]),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+    var url=URL.createObjectURL(new Blob([arr],{type:m[1]}));
+    if(w)w.location.href=url;else window.location.href=url;
+  }catch(e){if(w)w.close();alert('تعذّر فتح المرفق — '+(e.message||''));}
 }
 // طلب تجديد تلقائي مفتوح وتم تحديث تاريخ الانتهاء (من صفحة التراخيص أو بيانات الموظف) لأكثر من 30 يوماً → يُغلق تلقائياً
 async function _reqAutoCloseRenewed(licDocs){
@@ -10537,7 +11308,7 @@ async function _reqAutoCloseRenewed(licDocs){
     var now=new Date().toISOString(),log=Array.isArray(r.log)?r.log.slice():[];
     log.push({at:now,by:'system',byName:'النظام',act:'إغلاق تلقائي — تم التجديد',note:'تاريخ الانتهاء الجديد '+cur});
     var upd={status:'closed',closedAt:now,updatedAt:now,log:log};
-    try{await fbUp('requests',r.id,upd);Object.assign(r,upd);await _reqCertTask(r);}catch(e){console.warn('auto close',e);}
+    try{await fbUp('requests',r.id,upd);Object.assign(r,upd);}catch(e){console.warn('auto close',e);}
   }
 }
 async function _reqCreateAuto(t,it,id){
@@ -10615,6 +11386,89 @@ function _reqOfferWA(r,who,title){
 }
 
 // ══ تفاصيل الطلب ══
+// ══ تعليقات الطلبات + تنبيه واضح للطرف الآخر ══
+// التعليقات تُحفظ في الطلب (comments)، ومن لم يقرأها بعد في cmtUnread — يظهر له رقم أحمر على أيقونة الطلبات
+// وشريط أحمر أعلى صفحته الرئيسية حتى يفتح الطلب
+function _reqCmtUnreadFor(r,me){me=me||_reqMe();return !!me&&Array.isArray(r.cmtUnread)&&r.cmtUnread.indexOf(me)!==-1;}
+// من يُبلَّغ بالتعليق: كل أطراف الطلب (رافعه، المعتمدون، المنفّذ، مشرف الفرع، والمدير) ما عدا كاتب التعليق
+function _reqCmtTargets(r,me){
+  var ids={};
+  var add=function(x){if(x&&x!=='system')ids[x]=1;};
+  add(r.requesterId);(r.chain||[]).forEach(function(c){add(c.who);});add(r.executor&&r.executor.who);
+  var br=_reqBranchInfo(r.branchId);if(br)add(br.owner);
+  if(r.certSubId){var sb=(subs||[]).find(function(x){return x.id===r.certSubId;});if(sb)add(sb.supervisorId);}
+  add('admin');
+  delete ids[me];
+  return Object.keys(ids);
+}
+function _reqCommentsHtml(r,me){
+  var list=Array.isArray(r.comments)?r.comments:[];
+  var h='<div class="sechd">💬 التعليقات'+(list.length?' ('+list.length+')':'')+'</div>';
+  h+='<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">';
+  list.forEach(function(c){
+    var mine=c.by===me;
+    h+='<div style="padding:9px 11px;border-radius:11px;font-size:13px;line-height:1.6;white-space:pre-wrap;'+(mine?'background:#EEF0FF;margin-inline-start:24px;':'background:#FEF3C7;margin-inline-end:24px;border:1px solid #FCD34D;')+'">'+
+      '<div style="font-size:10px;font-weight:700;color:'+(mine?'#5046E5':'#92400E')+';margin-bottom:3px;">'+esc(mine?'أنت':c.byName||'')+' · '+_reqFmtDT(c.at)+'</div>'+esc(c.text||'')+'</div>';
+  });
+  h+='</div>';
+  h+='<div style="display:flex;gap:6px;margin-bottom:12px;"><textarea class="finp" id="rq-cmt" rows="2" style="margin:0;flex:1;resize:none;" placeholder="اكتب تعليقاً..."></textarea>'+
+    '<button id="rq-cmt-btn" onclick="reqAddComment()" style="padding:0 14px;background:#5046E5;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">إرسال</button></div>';
+  return h;
+}
+async function reqAddComment(){
+  var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
+  var ta=document.getElementById('rq-cmt');var text=(ta&&ta.value||'').trim();
+  if(!text){alert('اكتب التعليق');return;}
+  var btn=document.getElementById('rq-cmt-btn');if(btn){btn.disabled=true;btn.textContent='...';}
+  try{
+    await _reqLoad(true);
+    r=_reqList.find(function(x){return x.id===window._reqOpenId;})||r;
+    var me=_reqMe(),now=new Date().toISOString();
+    var comments=(Array.isArray(r.comments)?r.comments.slice():[]).concat([{at:now,by:me,byName:_reqMeName(),text:text}]);
+    var unread=(Array.isArray(r.cmtUnread)?r.cmtUnread.slice():[]);
+    _reqCmtTargets(r,me).forEach(function(x){if(unread.indexOf(x)===-1)unread.push(x);});
+    unread=unread.filter(function(x){return x!==me;});
+    var upd={comments:comments,cmtUnread:unread,lastCommentAt:now,updatedAt:now,log:_reqLog(r,'💬 تعليق',text)};
+    await fbUp('requests',r.id,upd);Object.assign(r,upd);
+    openRequest(r.id);
+    renderRequests();
+  }catch(e){if(btn){btn.disabled=false;btn.textContent='إرسال';}throw e;}
+}
+// عند فتح الطلب: اعتبر التعليقات مقروءة
+async function _reqCmtMarkRead(r){
+  var me=_reqMe();if(!_reqCmtUnreadFor(r,me))return;
+  var unread=r.cmtUnread.filter(function(x){return x!==me;});
+  r.cmtUnread=unread;
+  try{await fbUp('requests',r.id,{cmtUnread:unread});}catch(e){console.warn('cmt read',e);}
+  loadReqBadge();
+}
+// شريط أحمر أعلى الصفحة الرئيسية بالتعليقات غير المقروءة
+function renderCmtBanner(){
+  var me=_reqMe();
+  var list=(window._reqList||[]).filter(function(r){return _reqCmtUnreadFor(r,me);});
+  list.sort(function(a,b){return (b.lastCommentAt||'').localeCompare(a.lastCommentAt||'');});
+  ['sup-body','pg-home'].forEach(function(pid){
+    var host=document.getElementById(pid);if(!host)return;
+    var box=host.querySelector('.cmt-banner');
+    if(!list.length){if(box)box.remove();return;}
+    if(!box){
+      box=document.createElement('div');box.className='cmt-banner';
+      var grid=host.querySelector('.mgrid');if(!grid)return;
+      grid.parentNode.insertBefore(box,grid);
+    }
+    var h='<div style="background:#DC2626;color:#fff;border-radius:14px;padding:12px 13px;margin-bottom:14px;box-shadow:0 3px 10px rgba(220,38,38,.35);">';
+    h+='<div style="font-size:14px;font-weight:800;margin-bottom:8px;">💬 لديك '+(list.length===1?'تعليق جديد':list.length+' تعليقات جديدة')+' على الطلبات</div>';
+    list.slice(0,4).forEach(function(r){
+      var c=(r.comments||[]).slice(-1)[0]||{};
+      h+='<div onclick="_reqOpenFromBanner(\''+r.id+'\')" style="background:#fff;color:#1C1C1E;border-radius:10px;padding:9px 11px;margin-top:6px;cursor:pointer;">'+
+        '<div style="font-size:11px;font-weight:700;color:#DC2626;">'+esc(c.byName||'')+' · طلب #'+r.no+' — '+esc(r.title||'')+'</div>'+
+        '<div style="font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(c.text||'')+'</div></div>';
+    });
+    if(list.length>4)h+='<div style="font-size:11px;margin-top:6px;opacity:.9;">و'+(list.length-4)+' أخرى — افتح الطلبات</div>';
+    box.innerHTML=h+'</div>';
+  });
+}
+async function _reqOpenFromBanner(id){if(!_reqList.length||!_reqCfg)await _reqLoad();openRequest(id);}
 async function openRequest(id){
   var r=_reqList.find(function(x){return x.id===id;});if(!r)return;
   window._reqOpenId=id;
@@ -10649,6 +11503,7 @@ async function openRequest(id){
   h+='<div id="rq-photos" style="margin-bottom:10px;">'+(r.photoCount||r.afterPhotoCount?'<div style="font-size:11px;color:#8E8E93;">جاري تحميل الصور...</div>':'')+'</div>';
   // الإجراءات
   h+=_reqActionsHtml(r,me,admin);
+  h+=_reqCommentsHtml(r,me);
   // السجل
   h+='<div class="sechd">🕓 السجل</div><div style="display:flex;flex-direction:column;gap:5px;margin-bottom:12px;">';
   (r.log||[]).slice().reverse().forEach(function(l){
@@ -10657,6 +11512,7 @@ async function openRequest(id){
   h+='</div>';
   h+='<button class="fcancel" style="width:100%;" onclick="closeM()">إغلاق</button>';
   showM(h);
+  _reqCmtMarkRead(r);
   if(r.photoCount||r.afterPhotoCount){
     try{
       var ph=await _reqLoadPhotos(id);
@@ -10692,7 +11548,9 @@ function _reqActionsHtml(r,me,admin){
   if(r.status==='needs_info'&&(isReq||admin))b.push(_reqBtn('📝 إرسال التوضيح','reqAct(\'reply\')','#003B72'));
   if(r.status==='in_progress'&&(isCur||admin)){
     // مراحل المنفّذ بالترتيب: تم الاطلاع ← جاري التنفيذ ← تم التنفيذ
-    if(!r.seenAt)b.push(_reqBtn('👁️ تم الاطلاع'+onBehalf,'reqStage(\'seen\')','#2563EB'));
+    if(r.certSubId&&r.taskId)b.push('<div style="width:100%;font-size:12px;font-weight:700;color:#0F766E;background:#F0FDFA;border-radius:10px;padding:10px;text-align:center;">📤 تم رفع الطلب — بانتظار المشرف لإتمام مهمة «تجديد شهادة صحية»</div>');
+    else if(r.certSubId)b.push(_reqBtn('📤 تم رفع الطلب'+onBehalf,'reqCertUploaded()','#0D9488'));
+    else if(!r.seenAt)b.push(_reqBtn('👁️ تم الاطلاع'+onBehalf,'reqStage(\'seen\')','#2563EB'));
     else if(!r.workAt)b.push(_reqBtn('🔨 جاري التنفيذ'+onBehalf,'reqStage(\'work\')','#D97706'));
     else b.push(_reqBtn('✅ تم التنفيذ'+onBehalf,'reqAct(\'done\')','#0D9488'));
     b.push(_reqBtn('❓ طلب توضيح','reqAct(\'info\')','#7C3AED'));
@@ -10831,10 +11689,16 @@ async function reqActSave(act){
     } else if(act==='cancel'){
       upd.status='cancelled';upd.closedAt=now;upd.log=_reqLog(r,'إلغاء',note);msg='تم إلغاء الطلب';
     }
+    // طلب التوضيح والرد عليه يظهران كتعليق مع تنبيه للطرف الآخر (الشريط الأحمر + رقم أيقونة الطلبات)
+    if((act==='info'||act==='reply')&&note){
+      upd.comments=(Array.isArray(r.comments)?r.comments.slice():[]).concat([{at:now,by:me,byName:_reqMeName(),text:(act==='info'?'❓ طلب توضيح: ':'📝 توضيح: ')+note}]);
+      var cu=(Array.isArray(r.cmtUnread)?r.cmtUnread.slice():[]);
+      _reqCmtTargets(r,me).forEach(function(x){if(cu.indexOf(x)===-1)cu.push(x);});
+      upd.cmtUnread=cu.filter(function(x){return x!==me;});upd.lastCommentAt=now;
+    }
     await fbUp('requests',r.id,upd);
     if(_reqActPhotos.length)await _reqSavePhotos(r.id,_reqActPhotos,act==='done'?'after':'info');
     Object.assign(r,upd);
-    if(act==='done')await _reqCertTask(r);
     _reqAfterChange();
     if(next&&next!==me&&next!=='admin')_reqOfferWA(r,next,msg);
     else{closeM();fbToast(msg,'ok');setTimeout(function(){fbToast('');},2500);}

@@ -325,6 +325,12 @@ function attRenderLeaves(){
 }
 async function attDecide(id,status){
   var x=(_att.leaves||[]).find(function(l){return l.id===id;});if(!x)return;
+  // ما تتداخل إجازتين معتمدتين (نفس قاعدة «إجازات الموظفين»)
+  if(status==='approved'&&typeof _lvConflicts==='function'){
+    if(!subs||!subs.length){try{subs=await fbGet('subEmployees');}catch(e){}}
+    var cf=_lvConflicts(x.subId,x.from,x.to);
+    if(cf.length){alert('ما تقدر توافق: الفترة تتداخل مع إجازة معتمدة لـ\n'+cf.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')';}).join('\n')+'\n\nارفضها أو اطلب من الموظف يغيّر التاريخ.');return;}
+  }
   if(!confirm((status==='approved'?'موافقة على ':'رفض ')+'إجازة '+x.name+' ('+x.days+' يوم)؟'))return;
   try{
     var by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
