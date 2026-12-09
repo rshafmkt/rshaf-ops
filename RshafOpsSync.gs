@@ -15,6 +15,10 @@
  *  4. تنبيهات الواتساب للمدير: شغّل setupWaBridge مرة، ثم Deploy ← New deployment ← Web app
  *     (Execute as: Me، Who has access: Anyone). رابط الـ Web app والمفتاح يتحطّون في إعدادات جهاز المكتب فقط.
  *     جهاز المكتب يسحب الرسائل كل 10 دقائق ويرسلها لرقم المدير، ولو ما أكّد خلال 40 دقيقة تنرسل بالإيميل (OPS_ALERT_EMAILS).
+ *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
+ *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
+ *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
+ *     ولو فيه فرق أو صورة ما تطابق، يرسل تنبيه واتساب للمدير (أو إيميل لو الواتساب مو مفعّل).
  *  قراءات Firestore محسوبة عشان تبقى في الحد المجاني: الجدولة وأسماء الفروع تنحفظ مؤقتاً ساعة، وتنفيذات اليوم بس تنقرأ.
  *
  * النسخة الاحتياطية: ملف zip فيه JSON لكل مجموعة، في مجلد «نسخ احتياطية — نظام رشف» على درايف،
@@ -32,7 +36,8 @@ var OPS = {
   COLLECTIONS: ['opsLists','opsSchedules','opsRuns','opsPhotos','appConfig','badgeSeen','bonusData','bonusSettings','branchEvals','branchLicenses','branchTransferLog',
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
-    'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings']
+    'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -173,6 +178,8 @@ function opsSignIn_() {
 }
 
 function fsVal_(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
   if (Array.isArray(v)) return { arrayValue: { values: v.map(fsVal_) } };
   if (v !== null && typeof v === 'object') { var f = {}; Object.keys(v).forEach(function (k) { f[k] = fsVal_(v[k]); }); return { mapValue: { fields: f } }; }
   if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
@@ -337,5 +344,230 @@ function queryEq_(token, col, field, value) {
   if (r.getResponseCode() !== 200) throw new Error('فشل قراءة ' + col + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
   return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
     return { id: x.document.name.split('/').pop(), fields: x.document.fields || {} };
+  });
+}
+
+
+// ══════════════════════════════════════════════════════════
+// الذكاء الاصطناعي — Gemini المجاني (المفتاح في Script Properties بس)
+// قراءة صور الدخل مبنية على برومبتات «نظام الدخل» عند المدير (rshafcafe/daily-income).
+// ══════════════════════════════════════════════════════════
+var AI = { MATCH_MIN: 70, MAX_REFS: 4, MAX_SHIFTS: 6, MAX_RUNS: 10, BUDGET_MS: 4.5 * 60000 };
+var INC_DEF_METHODS_ = [
+  { id: 'mada', nameAr: 'مدى', nameEn: 'mada', isCard: true }, { id: 'cash', nameAr: 'كاش', nameEn: 'Cash', isCash: true },
+  { id: 'jahez', nameAr: 'جاهز', nameEn: 'Jahez' }, { id: 'hunger', nameAr: 'هنقرستيشن', nameEn: 'Hunger Station' },
+  { id: 'ninja', nameAr: 'نينجا', nameEn: 'Ninja' }, { id: 'keeta', nameAr: 'كيتا', nameEn: 'Keeta' }, { id: 'online', nameAr: 'أونلاين', nameEn: 'Order Online' }];
+
+function installAiTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'aiRun') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('aiRun').timeBased().everyMinutes(10).create();
+}
+function aiRun() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  try {
+    var t0 = Date.now(), token = opsSignIn_();
+    try { aiIncome_(token, t0); } catch (e) { Logger.log('الدخل: ' + e.message); }
+    try { aiRefMatch_(token, t0); } catch (e) { Logger.log('صور المهام: ' + e.message); }
+  } finally { lock.releaseLock(); }
+}
+// تجربة: يتأكد إن المفتاح شغّال ويطبع الموديل
+function testGemini() { var r = geminiJson_([{ text: 'Return ONLY this JSON: {"ok": true}' }]); Logger.log('Gemini شغّال: ' + JSON.stringify(r) + ' — الموديل: ' + geminiModels_()[0]); }
+
+function geminiKey_() {
+  var k = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!k) throw new Error('أضف GEMINI_API_KEY في Script Properties');
+  return String(k).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '');
+}
+// أحدث موديل Flash مجاني متاح للمفتاح (نفس ترتيب نظام الدخل: الأحدث، Flash قبل Lite، الثابت قبل التجريبي)
+function geminiModels_() {
+  var c = CacheService.getScriptCache(), hit = c.get('gemModels'); if (hit) return JSON.parse(hit);
+  var list = [];
+  try {
+    var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': geminiKey_() }, muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) {
+      list = (JSON.parse(r.getContentText()).models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; })
+        .map(function (m) { return String(m.name).replace(/^models\//, ''); })
+        .map(function (n) { var m = n.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?(.*)$/); if (!m || /tts|image|audio|live|embed|thinking|exp|computer|robot|native/.test(m[3])) return null;
+          return { n: n, v: parseFloat(m[1]), lite: m[2] ? 1 : 0, pre: (m[3] !== '' && m[3] !== '-latest') ? 1 : 0 }; })
+        .filter(Boolean).sort(function (a, b) { return (a.pre - b.pre) || (b.v - a.v) || (a.lite - b.lite) || a.n.localeCompare(b.n); })
+        .map(function (x) { return x.n; });
+    }
+  } catch (e) {}
+  if (!list.length) list = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+  c.put('gemModels', JSON.stringify(list), 21600);
+  return list;
+}
+function geminiJson_(parts) {
+  var key = geminiKey_(), models = geminiModels_(), last = null;
+  var body = JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
+  for (var i = 0; i < models.length && i < 3; i++) {
+    for (var a = 0; a < 3; a++) {
+      var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+        method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: body, muteHttpExceptions: true });
+      var code = r.getResponseCode(), txt = r.getContentText();
+      if (code === 200) {
+        var cand = (JSON.parse(txt).candidates || [])[0], out = cand && cand.content ? (cand.content.parts || []).map(function (p) { return p.text || ''; }).join('').trim() : '';
+        if (!out) { last = new Error('رد فاضي من Gemini'); break; }
+        try { return JSON.parse(out); } catch (e) { var m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); last = new Error('رد Gemini مو JSON'); break; }
+      }
+      last = new Error('Gemini ' + code + ': ' + txt.slice(0, 160));
+      if (code === 429 || code >= 500) { Utilities.sleep([3000, 8000, 15000][a]); continue; }
+      break;   // 404 = الموديل انسحب → اللي بعده، وغيره ما يفيد التكرار
+    }
+  }
+  throw last || new Error('Gemini ما رد');
+}
+function imgPart_(dataUrl) {
+  var m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(String(dataUrl || ''));
+  if (!m) throw new Error('صورة غير صالحة');
+  return { inline_data: { mime_type: m[1], data: m[2] } };
+}
+function getDoc_(token, col, id) {
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col + '/' + encodeURIComponent(id),
+    { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (r.getResponseCode() === 404) return null;
+  if (r.getResponseCode() !== 200) throw new Error('فشل قراءة ' + col + '/' + id + ': ' + r.getResponseCode());
+  var d = JSON.parse(r.getContentText()), o = { id: id };
+  Object.keys(d.fields || {}).forEach(function (k) { o[k] = fsPlain_(d.fields[k]); });
+  return o;
+}
+function patchDoc_(token, col, id, data) {
+  var mask = Object.keys(data).map(function (k) { return 'updateMask.fieldPaths=' + encodeURIComponent(k); }).join('&');
+  var fields = {}; Object.keys(data).forEach(function (k) { fields[k] = fsVal_(data[k]); });
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col + '/' + encodeURIComponent(id) + '?' + mask + '&currentDocument.exists=true', {
+    method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
+  if (r.getResponseCode() !== 200) throw new Error('فشل الكتابة ' + col + '/' + id + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+}
+function aiNotify_(subject, text, date) {
+  var p = PropertiesService.getScriptProperties(), to = p.getProperty('OPS_ALERT_EMAILS');
+  if (p.getProperty('WA_BRIDGE_KEY')) waEnqueue_(text, date); else if (to) emailAlert_(to, subject, text);
+}
+function r2_(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
+// ── 1) الدخل: قراءة صور إقفال الشفت ──
+function foodicsPrompt_(methods) {
+  var list = methods.map(function (m) { return '- "' + m.id + '": ' + [m.nameEn, m.nameAr].filter(Boolean).map(function (n) { return '"' + n + '"'; }).join(' / '); }).join('\n');
+  return 'You are transcribing ONE section of a Foodics "Till Close Report" (Saudi POS receipt, thermal paper, English and/or Arabic).\n\n' +
+    'TASK: copy the rows of the "Payments" section exactly as printed. Do NOT calculate, merge, or guess.\n\n' +
+    'HOW TO FIND THE SECTION\n- It is headed "Payments" (Arabic: "المدفوعات").\n- Each row is: payment method name ... amount.\n' +
+    '- The section ENDS at the row "Total Payments" (Arabic: "إجمالي المدفوعات"). Rows after it ("Total Returns", "Net Payments") are not payment methods.\n\n' +
+    'SECTIONS YOU MUST NEVER READ FROM\n- "Drawer Operations" (below "Net Payments"): Total Pay In, Total Pay Out, Total Cash Drops, "Total Payment Operations", "Total Return Operations", Opening Amount, Closing Amount, Estimated Cash In Register, Cash Shortage/Excess.\n' +
+    '  WARNING: "Total Payment Operations" is NOT "Total Payments" and is NOT the Cash payment. Ignore it completely.\n- Sales, taxes, discounts, orders count, or any other section.\n\n' +
+    'KNOWN PAYMENT METHODS (id: names that may be printed)\n' + list + '\n\n' +
+    'OUTPUT — return ONLY this JSON object:\n{\n  "lines": [ { "label": "<method name exactly as printed>", "amount": <number>, "field": "<matching id from the list above, or null>" } ],\n  "total_payments": <number printed on the "Total Payments" row, or null if not visible>,\n  "readable": <true if the Payments section is fully legible, otherwise false>\n}\n\n' +
+    'RULES\n- One entry in "lines" per printed row of the Payments section, in printed order. Include rows whose method is not in the list (field = null).\n' +
+    '- Do not include "Total Payments", "Total Returns", "Net Payments" or any Drawer Operations row in "lines".\n' +
+    '- Amounts: ignore the currency sign (﷼ / SAR), remove thousands separators: "1,484.00" -> 1484.00. Convert Arabic-Indic digits (٠-٩) to 0-9.\n' +
+    '- Read digit by digit. Easily confused pairs: 1/7, 0/8, 3/8, 5/6.\n- SELF-CHECK: the amounts in "lines" must add up to "total_payments". If they do not, re-read every row before answering.\n' +
+    '- If a method from the list is not printed, simply omit it. If there is no Payments section in the image, return {"lines": [], "total_payments": null, "readable": false}.';
+}
+var CASH_PROMPT_ = 'You are analyzing an image of Saudi Riyal cash. Identify EVERY item one-by-one.\n\n' +
+  'BANKNOTES (read the printed number on each note): 500 SAR blue/dark teal; 200 SAR brown/olive; 100 SAR pink/red; 50 SAR yellow-green; 20 SAR gray/purple-gray G20 note (do not confuse 20 with 10); 10 SAR brown; 5 SAR purple with flowers; 1 SAR green small note.\n' +
+  'COINS: read the number stamped on the coin. "١ ريال"/"1 RIYAL" = 1 SAR, "٢ ريالان"/"2 RIYALS" = 2 SAR, "نصف ريال"/"50 HALALAS" = 0.5 SAR. If unclear, default to 1 SAR. Never mark a coin 2 SAR unless you clearly read 2.\n\n' +
+  'List every note and coin (even upside-down or partly covered), read its number, count duplicates, and verify the sum.\n\n' +
+  'Return ONLY this JSON: {"items_seen": [], "count_500": 0, "count_200": 0, "count_100": 0, "count_50": 0, "count_20": 0, "count_10": 0, "count_5": 0, "count_1_bill": 0, "coins_1sar": 0, "coins_2sar": 0, "coins_halala": 0, "cash": 0, "confidence": "high"}\n' +
+  'coins_halala = total value of halala coins in SAR. cash = sum of everything. confidence: high | medium | low';
+var NETWORK_PROMPT_ = 'This is a card-terminal (mada / POS network) receipt, usually an end-of-day reconciliation/settlement slip.\n' +
+  'Find the GRAND TOTAL approved amount for the whole slip (labels such as "TOTAL", "TOTALS", "GRAND TOTAL", "الإجمالي", "المجموع").\n' +
+  'If the slip lists several card schemes (mada, VISA, MASTERCARD, ...) with one grand total, return the grand total, not a scheme subtotal.\nIf it is a single purchase receipt, return its amount.\n' +
+  'Return ONLY this JSON: {"mada": <number>}\nRemove thousands separators, convert Arabic-Indic digits to 0-9, use 0 if no amount is visible.';
+var NOT_A_METHOD_ = /total|net|returns|إجمالي|صافي|مرتجع/i;
+function mapFoodics_(raw, methods) {
+  var vals = {}, warn = [], sum = 0; methods.forEach(function (m) { vals[m.id] = 0; });
+  (raw && raw.lines || []).forEach(function (l) {
+    var amt = r2_(typeof l.amount === 'string' ? l.amount.replace(/[,\s﷼]/g, '') : l.amount), label = String(l.label || '').trim();
+    if (!label || NOT_A_METHOD_.test(label)) return;
+    sum = r2_(sum + amt);
+    var low = label.toLowerCase(), t = methods.filter(function (m) { return [m.nameEn, m.nameAr, m.id].filter(Boolean).some(function (n) { return low === String(n).toLowerCase(); }); })[0]
+      || methods.filter(function (m) { return m.id === l.field; })[0]
+      || methods.filter(function (m) { return [m.nameEn, m.nameAr].filter(Boolean).some(function (n) { return low.indexOf(String(n).toLowerCase()) >= 0; }); })[0];
+    if (t) vals[t.id] = r2_(vals[t.id] + amt); else if (amt) warn.push('فودكس: بند غير معروف ' + label + ' = ' + amt);
+  });
+  var total = raw && raw.total_payments != null ? r2_(raw.total_payments) : null;
+  if (total && Math.abs(sum - total) >= 1) warn.push('فودكس: مجموع البنود ' + sum + ' ما يساوي Total Payments ' + total + ' — راجع الورقة');
+  if (raw && raw.readable === false) warn.push('فودكس: الورقة مو واضحة كلها');
+  return { vals: vals, total: total, warn: warn };
+}
+function cashTotal_(d) {
+  var i = function (v) { return Math.max(0, parseInt(v, 10) || 0); };
+  var coins = i(d.coins_1sar) + i(d.coins_2sar) * 2 + r2_(d.coins_halala);
+  var c = i(d.count_500) * 500 + i(d.count_200) * 200 + i(d.count_100) * 100 + i(d.count_50) * 50 + i(d.count_20) * 20 + i(d.count_10) * 10 + i(d.count_5) * 5 + i(d.count_1_bill) + coins;
+  return { total: r2_(c > 0 ? c : d.cash), confidence: d.confidence || 'low' };
+}
+function aiIncome_(token, t0) {
+  var cfg = getDoc_(token, 'incomeCfg', 'main'), methods = (cfg && cfg.methods && cfg.methods.length ? cfg.methods : INC_DEF_METHODS_).filter(function (m) { return m.active !== false; });
+  var todo = plainDocs_(queryEq_(token, 'incomeShifts', 'status', 'new')).filter(function (s) { return !s.ai; }).slice(0, AI.MAX_SHIFTS);
+  todo.forEach(function (sh) {
+    if (Date.now() - t0 > AI.BUDGET_MS) return;
+    var photos = plainDocs_(queryEq_(token, 'incomePhotos', 'shiftDoc', sh.id));
+    var ai = { foodics: null, foodicsTotal: null, cashImage: 0, networkImage: 0, warnings: [], errors: [], readAt: new Date().toISOString(), model: geminiModels_()[0] };
+    photos.forEach(function (p) {
+      try {
+        if (p.cat === 'foodics') {
+          var f = mapFoodics_(geminiJson_([{ text: foodicsPrompt_(methods) }, imgPart_(p.data)]), methods);
+          ai.foodics = ai.foodics || {}; Object.keys(f.vals).forEach(function (k) { ai.foodics[k] = r2_((ai.foodics[k] || 0) + f.vals[k]); });
+          if (f.total != null) ai.foodicsTotal = r2_((ai.foodicsTotal || 0) + f.total);
+          ai.warnings = ai.warnings.concat(f.warn);
+        } else if (p.cat === 'cash') {
+          var c = cashTotal_(geminiJson_([{ text: CASH_PROMPT_ }, imgPart_(p.data)]));
+          ai.cashImage = r2_(ai.cashImage + c.total); if (c.confidence === 'low') ai.warnings.push('الكاش: الصورة مو واضحة، عدّه يدوي');
+        } else if (p.cat === 'network') {
+          ai.networkImage = r2_(ai.networkImage + r2_(geminiJson_([{ text: NETWORK_PROMPT_ }, imgPart_(p.data)]).mada));
+        }
+      } catch (e) { ai.errors.push((p.cat || '') + ': ' + e.message); }
+    });
+    patchDoc_(token, 'incomeShifts', sh.id, { ai: ai });
+    var alerts = incomeAlerts_(sh, ai, methods);
+    if (alerts.length) aiNotify_('🧾 فرق في إقفال الشفت — ' + sh.branchName,
+      '🧾 فرق في إقفال الشفت\n' + sh.branchName + (sh.shiftName ? ' · شفت ' + sh.shiftName : '') + ' · ' + sh.date + (sh.isSurprise ? ' (جرد مفاجئ)' : '') + '\n\n' +
+      alerts.map(function (a) { return '• ' + a; }).join('\n') + '\n\nالصور والتفاصيل في نظام رشف ← الدخل اليومي.', sh.date);
+  });
+}
+// نفس مقارنة الموقع (income.js ← incCompare)
+function incomeAlerts_(sh, ai, methods) {
+  var p = sh.payments || {}, out = [], tol = 1, sumIds = function (o, ids) { return r2_(ids.reduce(function (s, id) { return s + (Number(o && o[id]) || 0); }, 0)); };
+  if (ai.foodics) methods.forEach(function (m) { var w = Number(p[m.id]) || 0, f = Number(ai.foodics[m.id]) || 0; if (Math.abs(w - f) >= tol) out.push(m.nameAr + ': المكتوب ' + w + ' وفودكس ' + f); });
+  var cashIds = methods.filter(function (m) { return m.isCash; }).map(function (m) { return m.id; }), cardIds = methods.filter(function (m) { return m.isCard; }).map(function (m) { return m.id; });
+  if (ai.cashImage > 0 && Math.abs(sumIds(p, cashIds) - ai.cashImage) >= tol) out.push('الكاش: المكتوب ' + sumIds(p, cashIds) + ' والمعدود في الصورة ' + ai.cashImage);
+  if (ai.networkImage > 0 && Math.abs(sumIds(p, cardIds) - ai.networkImage) >= tol) out.push('الشبكة: المكتوب ' + sumIds(p, cardIds) + ' وورقة الشبكة ' + ai.networkImage);
+  if (ai.errors.length && !ai.foodics) out.push('ما قدرنا نقرا ورقة فودكس — راجعها يدوي');
+  return out;
+}
+
+// ── 2) صور المهام × الصور المرجعية ──
+var MATCH_PROMPT_ = 'You are a quality inspector for a coffee shop chain. The FIRST {N} images are REFERENCE photos showing how this task must look when done correctly: "{STEP}" (task list: "{LIST}").{NOTE}\n' +
+  'The LAST image is the photo the employee just took.\n\nJudge whether the LAST photo shows the SAME place/equipment AND the same finished standard as the references (cleanliness, arrangement, completeness). ' +
+  'Ignore lighting, angle, time stamp text and small framing differences. A photo of a different object, a dark/blurred photo, a photo of a screen or paper, or an obviously unfinished task must score low.\n\n' +
+  'Return ONLY this JSON: {"score": <0-100>, "same_subject": <true|false>, "reason": "<one short sentence in Arabic (Saudi dialect) explaining the main difference or confirming it matches>"}';
+function aiRefMatch_(token, t0) {
+  var date = riyadhNow_().date, cfg = getDoc_(token, 'appConfig', 'main') || {}, min = Number(cfg.matchMin) || AI.MATCH_MIN;
+  var runs = plainDocs_(queryEq_(token, 'opsRuns', 'date', date)).filter(function (r) { return r.status === 'done' && !r.aiAt; }).slice(0, AI.MAX_RUNS);
+  if (!runs.length) return;
+  var lists = {}, refs = {};
+  runs.forEach(function (run) {
+    if (Date.now() - t0 > AI.BUDGET_MS) return;
+    var list = lists[run.listId] = lists[run.listId] || getDoc_(token, 'opsLists', run.listId) || { steps: [] };
+    var matches = {}, bad = [];
+    (list.steps || []).forEach(function (st) {
+      var a = (run.answers || {})[st.id] || {};
+      if (!(st.refCount > 0) || !/^media:/.test(String(a.v || '')) || !(st.type === 'photo' || st.type === 'camera')) return;
+      try {
+        if (!refs[run.listId]) refs[run.listId] = plainDocs_(queryEq_(token, 'opsRefs', 'listId', run.listId));
+        var rs = refs[run.listId].filter(function (x) { return x.stepId === st.id; });
+        if (!rs.length) return;
+        rs = rs.sort(function () { return Math.random() - 0.5; }).slice(0, AI.MAX_REFS);
+        var photo = getDoc_(token, 'opsPhotos', String(a.v).replace('media:', ''));
+        if (!photo || !photo.data) return;
+        var prompt = MATCH_PROMPT_.replace('{N}', rs.length).replace('{STEP}', st.name || '').replace('{LIST}', list.name || run.listName || '').replace('{NOTE}', st.refNote ? '\nWhat matters most (from the manager): ' + st.refNote : '');
+        var parts = [{ text: prompt }].concat(rs.map(function (x) { return imgPart_(x.data); })).concat([imgPart_(photo.data)]);
+        var res = geminiJson_(parts), score = Math.max(0, Math.min(100, Math.round(Number(res.score) || 0)));
+        if (res.same_subject === false) score = Math.min(score, 30);
+        matches[st.id] = { score: score, ok: score >= min, reason: String(res.reason || '').slice(0, 200), at: new Date().toISOString() };
+        if (score < min) bad.push('• ' + (st.name || '') + ': ' + score + '% — ' + matches[st.id].reason);
+      } catch (e) { matches[st.id] = { score: null, ok: null, reason: 'تعذّرت المقارنة: ' + e.message.slice(0, 120) }; }
+    });
+    patchDoc_(token, 'opsRuns', run.id, { matches: matches, aiAt: new Date().toISOString() });
+    if (bad.length) aiNotify_('📷 صورة ما تطابق المرجع — ' + run.branchName,
+      '📷 صورة ما تطابق الصور المرجعية\n' + run.branchName + ' · ' + (run.listName || list.name || '') + ' · ' + run.date + '\n\n' + bad.join('\n') + '\n\nالصورة في نظام رشف ← مهام الفروع اليومية.', run.date);
   });
 }

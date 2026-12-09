@@ -261,6 +261,33 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   </div>
   <div class="body" id="ops-body"><div class="load-st">جاري التحميل...</div></div>
 </div>
+<div id="pg-att" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الحضور والإجازات</span>
+    <div></div>
+  </div>
+  <div class="body" id="att-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-income" class="pg">
+  <div class="bbar">
+    <button class="bbtn" id="inc-back" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الدخل اليومي</span>
+    <span class="xbtn" id="inc-out" onclick="doLogout()" style="display:none;">خروج</span>
+  </div>
+  <div class="body" id="income-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-att-me" class="pg">
+  <div class="topbar">
+    <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="att-me-title">الحضور</div><div class="tb-sub" data-en="Attendance">الحضور</div></div></div>
+    <div style="display:flex;align-items:center;gap:9px;">
+      <button type="button" class="xbtn lang-btn" onclick="rsToggleLang()">English</button>
+      <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
+      <span class="xbtn" onclick="doLogout()" data-en="Log out">خروج</span>
+    </div>
+  </div>
+  <div class="body" id="att-me-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
 <div id="pg-branch" class="pg">
   <div class="topbar">
     <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="br-title">الفرع</div><div class="tb-sub" data-en="Today's tasks">مهام اليوم</div></div></div>
@@ -415,6 +442,8 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <script src="auth.js"></script>
 <script src="icons.js"></script>
 <script src="ops.js"></script>
+<script src="att.js"></script>
+<script src="income.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 <script>
 // ── Branch ID Helpers ──
@@ -445,6 +474,8 @@ var MODS=[
   {id:'licenses',      n:'تراخيص الفروع',       i:'📋', pts:false,always:true},
   {id:'requests',      n:'الطلبات',              i:'🛠️', pts:false,always:true},
   {id:'ops_tasks',     n:'مهام الفروع اليومية', i:'🗓️', pts:false,adminOnly:true},
+  {id:'attendance',    n:'الحضور والإجازات',   i:'🖐️', pts:false,always:true},
+  {id:'income',        n:'الدخل اليومي',        i:'🧾', pts:false,adminOnly:true},
 ];
 
 var PLATFORMS=['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'];
@@ -495,6 +526,15 @@ async function doLogin(){
       curRole='branch';curUser=null;curBranch={id:r.branchId,name:r.branchName||'',shiftId:r.shiftId||'',shiftName:r.shiftName||'',shiftNameEn:r.shiftNameEn||''};
       go('pg-branch');opsBranchInit();return;
     }
+    if(r&&r.role==='staff'&&r.subId){
+      curRole='staff';curUser=null;curStaff=r;
+      go('pg-att-me');attMeInit();return;
+    }
+    if(r&&r.role==='accountant'){
+      curRole='accountant';curUser=null;curAcc=r;
+      document.getElementById('inc-back').style.display='none';document.getElementById('inc-out').style.display='';
+      go('pg-income');incInit();return;
+    }
     if(r&&r.role==='supervisor'&&r.empId){
       try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
       var emp=emps.find(function(e){return e.id===r.empId;});
@@ -510,7 +550,7 @@ async function doLogin(){
   }finally{_loggingIn=false;upd();}
 }
 
-function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;closeM();go('pg-login');}
+function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
 function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.rsApplyLang)rsApplyLang();}
@@ -784,6 +824,8 @@ function modClick(id,n,ico){
   else if(id==='licenses'){go('pg-licenses');initLicensesAdmin();}
   else if(id==='requests'){openRequestsAdmin();}
   else if(id==='ops_tasks'){go('pg-ops');initOpsAdmin();}
+  else if(id==='attendance'){go('pg-att');attInit();}
+  else if(id==='income'){go('pg-income');incInit();}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 
@@ -1188,8 +1230,8 @@ async function _cancelSubLeave(id){
 
 // ── HOME (SUPER) ──
 var MOD_GROUPS=[
-  ['التشغيل اليومي',['ops_tasks','daily','visits','tasks','requests','licenses']],
-  ['الفريق',['employees','emp_rating','issues','whatsapp','housing']],
+  ['التشغيل اليومي',['ops_tasks','income','daily','visits','tasks','requests','licenses']],
+  ['الفريق',['employees','attendance','emp_rating','issues','whatsapp','housing']],
   ['الفروع والجودة',['branch_rate','lab','warehouse']],
   ['المبيعات والمكافآت',['sales_target','bonus','monthly_review','pdf_records']]
 ];
@@ -2455,6 +2497,7 @@ function onSupModClick(id,name,ico){
   else if(id==='visits'){initSupVisits(body);}
   else if(id==='daily'){initSupDailyMod(body);}
   else if(id==='leaves'){renderSupLeavesList(body);}
+  else if(id==='attendance'){attInit(body);}
   else if(id==='employees'){renderSupEmployees(body);}
   else if(id==='emp_rating'){initSupEvals(body);}
   else if(id==='branch_rate'){initBranchEvals(body);}

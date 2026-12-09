@@ -2,9 +2,11 @@ rules_version = '2';
 // قواعد أمان قاعدة «نظام رشف»
 // - ما فيه قراءة ولا كتابة بدون تسجيل دخول.
 // - الدخول وحده ما يكفي: لازم يكون للحساب صلاحية في roles/{uid}.
-// - roles يعدّلها المدير العام فقط، وكل واحد يقرأ صلاحيته.
-// - حساب الربط (integration) يقرأ البيانات (للنسخة الاحتياطية) ويكتب في imports فقط.
-// - حساب الفرع (branch) يقرأ القوائم والجدولة، ويقرأ ويسجّل تنفيذ مهام فرعه فقط.
+// - roles يعدّلها المدير العام، ومدير القسم يضيف ويعدّل حسابات «حضور» لموظفينه بس.
+// - حساب الربط (integration) يقرأ البيانات (للنسخة الاحتياطية)، ويكتب في imports، وقراءة الذكاء الاصطناعي (ai / matches) بس.
+// - حساب الفرع (branch) يقرأ القوائم والجدولة، ويسجّل مهام فرعه، ويرسل إقفال الدخل لفرعه بس.
+// - حساب الموظف (staff) يسجّل حضوره وانصرافه ويطلب إجازة لنفسه بس.
+// - حساب المحاسب (accountant) يشوف الدخل ويعتمده بس.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -13,28 +15,84 @@ service cloud.firestore {
     function role() { return get(roleDoc()).data.role; }
     function isSuper() { return hasRole() && role() == 'super'; }
     function isStaff() { return hasRole() && role() in ['super', 'supervisor']; }
-
-    match /roles/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isSuper());
-      allow write: if isSuper();
-    }
-
+    function isSupervisor() { return hasRole() && role() == 'supervisor'; }
+    function myEmp() { return get(roleDoc()).data.empId; }
     function isBranch() { return hasRole() && role() == 'branch'; }
     function myBranch() { return get(roleDoc()).data.branchId; }
+    function isEmp() { return hasRole() && role() == 'staff'; }
+    function mySub() { return get(roleDoc()).data.subId; }
+    function isAcc() { return hasRole() && role() == 'accountant'; }
+    function isInteg() { return hasRole() && role() == 'integration'; }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function dateOk(d) { return d is string && d.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
 
-    match /opsLists/{docId} {
-      allow read: if isBranch();
+    match /roles/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isSuper()
+        || (isSupervisor() && resource.data.role == 'staff' && resource.data.supervisorId == myEmp()));
+      allow write: if isSuper();
+      // مدير القسم: حسابات الحضور لموظفينه بس
+      allow create: if isSupervisor() && request.resource.data.role == 'staff' && request.resource.data.supervisorId == myEmp();
+      allow update: if isSupervisor() && resource.data.role == 'staff' && resource.data.supervisorId == myEmp()
+        && request.resource.data.role == 'staff' && request.resource.data.supervisorId == myEmp();
+      allow delete: if isSupervisor() && resource.data.role == 'staff' && resource.data.supervisorId == myEmp();
     }
-    match /opsSchedules/{docId} {
-      allow read: if isBranch();
-    }
+
+    // ── مهام الفروع ──
+    match /opsLists/{docId} { allow read: if isBranch(); }
+    match /opsSchedules/{docId} { allow read: if isBranch(); }
+    match /opsRefs/{docId} { allow read: if isBranch(); }
     match /opsRuns/{docId} {
       allow read: if isBranch() && resource.data.branchId == myBranch();
       allow create, update: if isBranch() && request.resource.data.branchId == myBranch()
         && docId.matches('.*_' + myBranch() + '_[0-9]{4}-[0-9]{2}-[0-9]{2}');
+      allow update: if isInteg() && onlyKeys(['matches', 'aiAt']);
     }
     match /opsPhotos/{docId} {
       allow create: if isBranch() && request.resource.data.branchId == myBranch();
+    }
+
+    // ── الدخل اليومي ──
+    match /incomeCfg/{docId} {
+      allow read: if isBranch() || isAcc();
+    }
+    match /incomeShifts/{docId} {
+      allow get: if isBranch() && (resource == null || resource.data.branchId == myBranch());
+      allow create: if isBranch() && request.resource.data.branchId == myBranch() && docId.matches(myBranch() + '_.*')
+        && request.resource.data.status == 'new' && request.resource.data.ai == null && request.resource.data.review == null
+        && dateOk(request.resource.data.date);
+      allow update: if isBranch() && resource.data.branchId == myBranch() && resource.data.status != 'approved'
+        && request.resource.data.branchId == myBranch() && request.resource.data.status == 'new'
+        && request.resource.data.ai == null && request.resource.data.review == null;
+      allow read: if isAcc();
+      allow update: if isAcc() && onlyKeys(['status', 'review']) && request.resource.data.status in ['approved', 'needs_fix', 'read'];
+      allow update: if isInteg() && onlyKeys(['ai']);
+    }
+    match /incomePhotos/{docId} {
+      allow create: if isBranch() && request.resource.data.branchId == myBranch();
+      allow read: if isAcc();
+    }
+
+    // ── الحضور ──
+    match /attGeo/{docId} {
+      allow read: if isEmp() || isBranch();
+    }
+    match /attDevices/{uid} {
+      allow get: if isEmp() && request.auth.uid == uid;
+      allow create: if isEmp() && request.auth.uid == uid;
+    }
+    match /attLogs/{docId} {
+      allow get: if isEmp() && (resource == null || resource.data.subId == mySub());
+      allow create: if isEmp() && request.resource.data.subId == mySub() && docId == mySub() + '_' + request.resource.data.date
+        && dateOk(request.resource.data.date) && !('out' in request.resource.data);
+      // الانصراف مرة وحدة، وما يتعدّل الحضور
+      allow update: if isEmp() && resource.data.subId == mySub() && !('out' in resource.data) && onlyKeys(['out']);
+    }
+    match /attPhotos/{docId} {
+      allow create: if isEmp() && request.resource.data.subId == mySub();
+    }
+    match /attLeaves/{docId} {
+      allow read: if isEmp() && resource.data.subId == mySub();
+      allow create: if isEmp() && request.resource.data.subId == mySub() && request.resource.data.status == 'pending';
     }
 
     match /imports/{docId} {
@@ -42,9 +100,12 @@ service cloud.firestore {
       allow write: if hasRole() && role() in ['super', 'integration'];
     }
 
+    // الباقي: المدير ومدراء الأقسام. الدخل للمدير العام والمحاسب بس.
     match /{collection}/{docId=**} {
-      allow read: if collection != 'roles' && collection != 'imports' && hasRole() && role() in ['super', 'supervisor', 'integration'];
-      allow write: if collection != 'roles' && collection != 'imports' && isStaff();
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg']) && hasRole() && role() in ['super', 'supervisor', 'integration'];
+      allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
+      allow write: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg']) && isStaff();
+      allow write: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && isSuper();
     }
   }
 }

@@ -29,7 +29,7 @@ var curBranch=null;
 function rsLang(){try{return localStorage.getItem('rs_lang')==='en'?'en':'ar';}catch(e){return 'ar';}}
 function rsEn(){
   if(rsLang()!=='en')return false;
-  if(typeof curRole!=='undefined'&&curRole==='branch')return true;
+  if(typeof curRole!=='undefined'&&(curRole==='branch'||curRole==='staff'))return true;
   var lg=document.getElementById('pg-login');return !!(lg&&lg.classList.contains('on'));
 }
 function L(ar,en){return rsEn()&&en?en:ar;}
@@ -47,6 +47,8 @@ function rsToggleLang(){
   rsApplyLang();
   var pb=document.getElementById('pg-branch');
   if(curBranch&&pb&&pb.classList.contains('on'))opsBranchInit();
+  var pa=document.getElementById('pg-att-me');
+  if(window.curStaff&&pa&&pa.classList.contains('on'))attMeInit();
 }
 // أسماء القوائم والخطوات بالإنجليزي لو موجودة
 function opsListById(id){return _ops.lists.find(function(l){return l.id===id;})||null;}
@@ -191,7 +193,7 @@ async function opsShowRun(id){
     if(v==null||v===''){h+='<div style="font-size:12px;color:#8E8E93;">—</div>';}
     else if(OPS_MEDIA[st.type]){
       var data=ph[String(v).replace('media:','')]||'';
-      if(/^data:image\//.test(data))h+='<img src="'+data+'" style="max-width:100%;border-radius:9px;"/>'+(a.live?'<div style="font-size:11px;color:#16A34A;margin-top:3px;">📷 تصوير مباشر من الكاميرا</div>':'');
+      if(/^data:image\//.test(data))h+='<img src="'+data+'" style="max-width:100%;border-radius:9px;"/>'+(a.live?'<div style="font-size:11px;color:#16A34A;margin-top:3px;">📷 تصوير مباشر من الكاميرا</div>':'')+opsMatchHtml((r.matches||{})[st.id]||a.match);
       else if(/^data:audio\//.test(data))h+='<audio controls src="'+data+'" style="width:100%;"></audio>';
       else if(data)h+='<a href="'+data+'" download="file" style="font-size:12px;">📎 تنزيل الملف</a>';
       else h+='<div style="font-size:12px;color:#8E8E93;">الملف انحذف بعد '+OPS_KEEP_DAYS+' يوم</div>';
@@ -254,11 +256,9 @@ function opsRenderLists(){
   var el=document.getElementById('ops-tab');
   var act=_ops.lists.filter(function(l){return l.active!==false;});
   var h='<button onclick="opsEditList(\'\')" style="width:100%;padding:12px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:6px;">'+(window.rsIcon?rsIcon('plus',18):'')+'قائمة جديدة</button>';
-  var have={};act.forEach(function(l){have[l.name]=1;});
-  var left=OPS_SEED.filter(function(x){return !have[x[0]];}).length;
-  if(left)h+='<button onclick="opsImportSeed()" style="width:100%;padding:10px;background:#E8EFF8;color:#003B72;border:none;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:6px;">'+(window.rsIcon?rsIcon('download',17):'')+'استيراد قوائم ريموتلي ('+left+')</button>';
-  var noEn=act.filter(function(l){return OPS_SEED_EN[l.name]&&!l.nameEn;}).length;
-  if(noEn)h+='<button onclick="opsSeedEnglish()" style="width:100%;padding:10px;background:#E8EFF8;color:#003B72;border:none;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:6px;">'+(window.rsIcon?rsIcon('list',17):'')+'إضافة الأسماء الإنجليزية لقوائم ريموتلي ('+noEn+')</button>';
+  var haveEn={};act.forEach(function(l){if(l.nameEn)haveEn[l.nameEn]=1;});
+  var left=OPS_SEED_RM.filter(function(x){return !haveEn[x.en];}).length,oldN=act.filter(function(l){return l.desc==='من ريموتلي';}).length;
+  if(left||oldN)h+='<button onclick="opsImportRemotely()" style="width:100%;padding:10px;background:#E8EFF8;color:#003B72;border:none;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:6px;">'+(window.rsIcon?rsIcon('download',17):'')+(left?'استيراد قوائم ريموتلي الحالية ('+left+' قائمة مع الجدولة)':'إيقاف قوائم الاستيراد القديم ('+oldN+')')+'</button>';
   if(!act.length)h+='<div class="empty-st">ما فيه قوائم</div>';
   var _i;
   act.forEach(function(l){
@@ -277,6 +277,8 @@ function opsStepRow(st,i){
     '<div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;"><select class="finp os-type" style="margin:0;" onchange="var x=this.closest(\'.ops-step\').querySelector(\'.os-extra\');x.style.display=(this.value===\'select\'||this.value===\'number\')?\'block\':\'none\';x.placeholder=this.value===\'select\'?\'الخيارات، بينها فاصلة\':\'المدى والوحدة مثل 0-10 درجة\';">'+types+'</select>'+
     '<label style="font-size:12px;white-space:nowrap;"><input type="checkbox" class="os-req"'+(st.required!==false?' checked':'')+'/> إجبارية</label></div>'+
     '<input class="finp os-extra" value="'+esc(extra)+'" placeholder="'+(st.type==='number'?'المدى والوحدة مثل 0-10 درجة':'الخيارات، بينها فاصلة')+'" style="margin:6px 0 0;display:'+(st.type==='select'||st.type==='number'?'block':'none')+';"/>'+
+    (OPS_CAM[st.type]?(window._opsEditId&&st.id?'<button type="button" class="ref-btn" data-sid="'+esc(st.id)+'" onclick="opsRefs(this.getAttribute(\'data-sid\'))">'+(window.rsIcon?rsIcon('camera',15):'')+'الصور المرجعية ('+(st.refCount||0)+' من '+OPS_REF_MAX+')</button>':'<div style="font-size:11px;color:#8E8E93;margin-top:6px;">احفظ القائمة أول عشان تضيف صور مرجعية لهذي الخطوة</div>'):'')+
+    '<input type="hidden" class="os-refc" value="'+(st.refCount||0)+'"/><input type="hidden" class="os-refn" value="'+esc(st.refNote||'')+'"/>'+
     '<input type="hidden" class="os-id" value="'+esc(st.id||('s'+Date.now().toString(36)+i))+'"/></div>';
 }
 function opsEditList(id){
@@ -297,6 +299,8 @@ async function opsSaveList(){
   document.querySelectorAll('#ol-steps .ops-step').forEach(function(row){
     var st={id:row.querySelector('.os-id').value,name:row.querySelector('.os-name').value.trim(),type:row.querySelector('.os-type').value,required:row.querySelector('.os-req').checked};
     var en=row.querySelector('.os-name-en');if(en&&en.value.trim())st.nameEn=en.value.trim();
+    var rc=parseInt((row.querySelector('.os-refc')||{}).value,10)||0;if(rc)st.refCount=rc;
+    var rn=((row.querySelector('.os-refn')||{}).value||'').trim();if(rn)st.refNote=rn;
     var ex=row.querySelector('.os-extra').value.trim();
     if(!st.name)bad='كل خطوة تحتاج اسم';
     if(st.type==='select'){st.options=ex.split(/[،,]/).map(function(x){return x.trim();}).filter(Boolean);if(st.options.length<2)bad='خطوة الاختيار تحتاج خيارين على الأقل';}
@@ -487,6 +491,7 @@ async function opsBranchInit(){
         '<div style="flex:none;text-align:center;direction:ltr;font-size:12px;color:#636366;line-height:1.3;">'+i.s.start+'<br>'+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
         '<div style="flex:1;"><b style="font-size:14px;">'+nm+'</b>'+(i.run&&i.run.by?'<div style="font-size:11px;color:#8E8E93;">'+esc(i.run.by)+'</div>':'')+'</div>'+(can?'<span style="flex:none;background:#003B72;color:#fff;font-size:13px;font-weight:700;padding:9px 14px;border-radius:10px;">'+L('ابدأ ←','Start →')+'</span>':opsChip(i.status))+'</div>';
     });
+    if(window.incCloseForm)h+='<button class="inc-close-btn" onclick="incCloseForm()">'+(window.rsIcon?rsIcon('income',20):'🧾')+'<span>'+L('إقفال الشفت (الدخل)','Close shift (income)')+'</span></button>';
     h+='<button onclick="opsBranchInit()" style="width:100%;padding:10px;background:#F2F2F7;border:none;border-radius:10px;font-size:12px;cursor:pointer;margin-top:6px;">↻ '+L('تحديث','Refresh')+'</button>';
     body.innerHTML=h;
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، اضغط تحديث','Could not load. Tap refresh')+'</div><button onclick="opsBranchInit()" style="width:100%;padding:10px;">↻ '+L('تحديث','Refresh')+'</button>';}
@@ -499,7 +504,8 @@ function opsField(st){
     case 'ok':case 'check':h+='<label style="font-size:14px;"><input type="checkbox" id="'+id+'" style="width:22px;height:22px;vertical-align:middle;"/> '+L('تم','Done')+'</label>';break;
     case 'yes_no':h+='<div style="display:flex;gap:8px;"><label style="flex:1;background:#F2F2F7;padding:10px;border-radius:9px;text-align:center;"><input type="radio" name="'+id+'" value="true"/> '+L('نعم','Yes')+'</label><label style="flex:1;background:#F2F2F7;padding:10px;border-radius:9px;text-align:center;"><input type="radio" name="'+id+'" value="false"/> '+L('لا','No')+'</label></div>';break;
     // الصور: كاميرا مباشرة داخل البرنامج فقط، ما فيه اختيار من الاستديو
-    case 'photo':case 'camera':h+='<input type="hidden" id="'+id+'"/><button type="button" class="cam-btn" id="'+id+'-btn" onclick="opsCam(\''+st.id+'\')">'+(window.rsIcon?rsIcon('camera',19):'📷')+'<span>'+L('صوّر الحين','Take photo')+'</span></button><div class="cam-prev" id="'+id+'-prev"></div><div class="cam-note">'+L('تصوير مباشر من الكاميرا فقط، بدون رفع من الاستديو','Live camera only. Gallery uploads are not allowed')+'</div>';break;
+    case 'photo':case 'camera':if(st.refCount>0)h+='<button type="button" class="ref-show" onclick="opsShowRefs(\''+st.id+'\',this)">'+L('👀 شوف شكل المطلوب ('+st.refCount+' صورة)','👀 See how it should look ('+st.refCount+')')+'</button><div class="ref-strip" id="'+id+'-refs"></div>';
+      h+='<input type="hidden" id="'+id+'"/><button type="button" class="cam-btn" id="'+id+'-btn" onclick="opsCam(\''+st.id+'\')">'+(window.rsIcon?rsIcon('camera',19):'📷')+'<span>'+L('صوّر الحين','Take photo')+'</span></button><div class="cam-prev" id="'+id+'-prev"></div><div class="cam-note">'+L('تصوير مباشر من الكاميرا فقط، بدون رفع من الاستديو','Live camera only. Gallery uploads are not allowed')+'</div>';break;
     case 'file':h+='<input type="file" id="'+id+'" accept="application/pdf" class="finp" style="margin:0;"/><div class="cam-note">'+L('ملف PDF فقط','PDF only')+'</div>';break;
     case 'voice':h+='<div style="display:flex;gap:8px;align-items:center;"><button type="button" id="'+id+'-btn" onclick="opsRec(\''+st.id+'\')" style="padding:10px 14px;background:#FEF2F2;color:#DC2626;border:none;border-radius:9px;font-weight:700;cursor:pointer;">🎙️ '+L('تسجيل','Record')+'</button><span id="'+id+'-st" style="font-size:12px;color:#636366;"></span></div>'+
       '<input type="file" id="'+id+'" accept="audio/*" class="finp" style="margin:8px 0 0;"/>';break;
@@ -542,48 +548,117 @@ function opsRunProgress(){
   });
   var b=document.getElementById('run-bar');if(b)b.style.width=(steps.length?Math.round(done*100/steps.length):0)+'%';
 }
-// ── الكاميرا داخل البرنامج: تصوير مباشر فقط، والصورة عليها ختم الفرع والشفت والوقت ──
+// ── الكاميرا داخل البرنامج: تصوير مباشر فقط (getUserMedia)، والصورة عليها ختم ──
+// rsCamera({facing:'environment'|'user', stamp:'نص الختم', max:1280}) ← Promise بالصورة (data URL) أو null لو انقفلت
 function opsStamp(){var n=opsNow();return n.date+' '+opsHHMM(n.min);}
+function rsCamera(o){
+  o=o||{};
+  return new Promise(function(resolve){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert(L('الكاميرا غير متاحة في هذا المتصفح. افتح البرنامج من كروم أو سفاري على الجوال.','Camera is not available in this browser. Open the app in Chrome or Safari on the phone.'));resolve(null);return;}
+    var ov=document.createElement('div');ov.className='cam-ov';ov.setAttribute('role','dialog');ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;flex-direction:column;';
+    ov.innerHTML='<video playsinline autoplay muted style="flex:1;min-height:0;width:100%;object-fit:cover;'+((o.facing==='user')?'transform:scaleX(-1);':'')+'"></video><div class="cam-msg"></div><div class="cam-flash"></div>'+
+      (o.hint?'<div class="cam-hint">'+esc(o.hint)+'</div>':'')+
+      '<div class="cam-bar" style="flex:none;display:flex;justify-content:space-around;align-items:center;padding:18px 0;"><button type="button" class="cam-x" aria-label="'+L('إغلاق','Close')+'">✕</button><button type="button" class="cam-shot" aria-label="'+L('صوّر','Capture')+'"></button><button type="button" class="cam-flip" aria-label="'+L('الكاميرا الثانية','Switch camera')+'">⟲</button></div>';
+    document.body.appendChild(ov);
+    var video=ov.querySelector('video'),msg=ov.querySelector('.cam-msg'),facing=o.facing||'environment',stream=null,done=false;
+    function stop(){if(stream)stream.getTracks().forEach(function(t){t.stop();});stream=null;}
+    async function start(){
+      stop();msg.textContent='';
+      try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:960}},audio:false});
+        video.srcObject=stream;video.style.transform=facing==='user'?'scaleX(-1)':'';try{await video.play();}catch(e){}}
+      catch(e){msg.textContent=L('ما قدرنا نفتح الكاميرا. اسمح للبرنامج يستخدم الكاميرا من إعدادات المتصفح وحاول مرة ثانية.','Could not open the camera. Allow camera access for this app in the browser settings and try again.');}
+    }
+    function finish(v){if(done)return;done=true;stop();ov.remove();resolve(v);}
+    ov.querySelector('.cam-x').onclick=function(){finish(null);};
+    ov.querySelector('.cam-flip').onclick=function(){facing=facing==='environment'?'user':'environment';start();};
+    ov.querySelector('.cam-shot').onclick=function(){
+      if(!stream||!video.videoWidth)return;
+      var w=video.videoWidth,hh=video.videoHeight,mx=o.max||1280,sc=Math.min(1,mx/Math.max(w,hh));
+      var cv=document.createElement('canvas');cv.width=Math.round(w*sc);cv.height=Math.round(hh*sc);
+      var g=cv.getContext('2d');g.drawImage(video,0,0,cv.width,cv.height);
+      var stamp=(o.stamp||'')+(o.stamp?' · ':'')+opsStamp();
+      var fs=Math.max(14,Math.round(cv.width/38)),bh=Math.round(fs*1.9);
+      g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,cv.height-bh,cv.width,bh);
+      g.fillStyle='#fff';g.font='600 '+fs+'px "IBM Plex Sans Arabic",system-ui,sans-serif';g.textBaseline='middle';
+      try{g.direction='rtl';}catch(e){}g.textAlign='right';g.fillText(stamp,cv.width-Math.round(fs*.7),cv.height-bh/2);
+      var q=.72,data=cv.toDataURL('image/jpeg',q);
+      while(data.length>(o.maxLen||850000)&&q>.3){q-=.1;data=cv.toDataURL('image/jpeg',q);}
+      var fl=ov.querySelector('.cam-flash');fl.classList.add('on');try{if(navigator.vibrate)navigator.vibrate(20);}catch(e){}
+      setTimeout(function(){finish(data);},160);
+    };
+    start();
+  });
+}
 async function opsCam(sid){
   var c=window._opsCur;if(!c)return;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert(L('الكاميرا غير متاحة في هذا المتصفح. افتح البرنامج من كروم أو سفاري على الجوال.','Camera is not available in this browser. Open the app in Chrome or Safari on the phone.'));return;}
-  var ov=document.createElement('div');ov.className='cam-ov';ov.setAttribute('role','dialog');ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;flex-direction:column;';
-  ov.innerHTML='<video playsinline autoplay muted style="flex:1;min-height:0;width:100%;object-fit:cover;"></video><div class="cam-msg"></div><div class="cam-flash"></div>'+
-    '<div class="cam-bar" style="flex:none;display:flex;justify-content:space-around;align-items:center;padding:18px 0;"><button type="button" class="cam-x" aria-label="'+L('إغلاق','Close')+'">✕</button><button type="button" class="cam-shot" aria-label="'+L('صوّر','Capture')+'"></button><button type="button" class="cam-flip" aria-label="'+L('الكاميرا الثانية','Switch camera')+'">⟲</button></div>';
-  document.body.appendChild(ov);
-  var video=ov.querySelector('video'),msg=ov.querySelector('.cam-msg'),facing='environment',stream=null;
-  function stop(){if(stream)stream.getTracks().forEach(function(t){t.stop();});stream=null;}
-  async function start(){
-    stop();msg.textContent='';
-    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:960}},audio:false});
-      video.srcObject=stream;try{await video.play();}catch(e){}}
-    catch(e){msg.textContent=L('ما قدرنا نفتح الكاميرا. اسمح للبرنامج يستخدم الكاميرا من إعدادات المتصفح وحاول مرة ثانية.','Could not open the camera. Allow camera access for this app in the browser settings and try again.');}
+  var data=await rsCamera({stamp:curBranch.name+(curBranch.shiftName?' · '+curBranch.shiftName:'')});
+  if(!data||window._opsCur!==c)return;
+  c.media[sid]=data;(c.live=c.live||{})[sid]=new Date().toISOString();
+  var pv=document.getElementById('of-'+sid+'-prev');if(pv)pv.innerHTML='<img src="'+data+'" alt=""/>';
+  var b=document.getElementById('of-'+sid+'-btn');if(b){b.classList.add('again');b.querySelector('span').textContent=L('إعادة التصوير','Retake');}
+  opsRunProgress();
+}
+// ── مستودع الصور المرجعية: لكل خطوة تصوير لين 20 صورة تبيّن الشكل المطلوب ──
+// opsRefs/{id} = {listId, stepId, data, at}. المقارنة بالذكاء الاصطناعي تصير في Apps Script وتكتب answers[step].match
+var OPS_REF_MAX=20;
+function opsMatchHtml(m){
+  if(!m||m.score==null)return '';
+  var ok=m.ok!==false&&m.score>=((typeof _appCfg!=='undefined'&&_appCfg&&_appCfg.matchMin)||70);
+  return '<div style="font-size:12px;margin-top:4px;font-weight:700;color:'+(ok?'#16A34A':'#DC2626')+';">'+(ok?'✓':'⚠️')+' تطابق مع الصور المرجعية '+Math.round(m.score)+'%'+(m.reason?'<span style="font-weight:400;color:#636366;"> · '+esc(m.reason)+'</span>':'')+'</div>';
+}
+async function opsRefs(sid){
+  var lid=window._opsEditId,l=_ops.lists.find(function(x){return x.id===lid;});if(!l)return;
+  var st=(l.steps||[]).find(function(x){return x.id===sid;});if(!st){alert('احفظ القائمة أول');return;}
+  window._opsRefCtx={lid:lid,sid:sid};
+  showM('<div class="shtitle">الصور المرجعية — '+esc(st.name)+'</div><div class="load-st">جاري التحميل...</div>');
+  var refs=[];try{refs=await opsQuery('opsRefs',[['listId','EQUAL',lid],['stepId','EQUAL',sid]]);}catch(e){}
+  window._opsRefList=refs;
+  var h='<div class="shtitle">الصور المرجعية — '+esc(st.name)+'</div>'+
+    '<div style="font-size:12px;color:#636366;line-height:1.7;margin-bottom:10px;">ارفع صور توضّح الشكل الصحيح بعد التنفيذ (لين '+OPS_REF_MAX+' صورة). الموظف يشوفها قبل ما يصوّر، والذكاء الاصطناعي يقارن صورته فيها، ولو ما تطابقت يوصل تنبيه للمسؤول.</div>'+
+    '<label class="flbl">وش المطلوب يبان في الصورة؟ (يساعد المقارنة)</label><textarea class="finp" id="rf-note" rows="2" placeholder="مثال: الأرضية نظيفة وناشفة، بدون بقع أو أكياس">'+esc(st.refNote||'')+'</textarea>'+
+    '<div class="ref-grid">'+refs.map(function(r){return '<div class="ref-cell"><img src="'+r.data+'" alt=""/><button type="button" data-id="'+esc(r.id)+'" onclick="opsDelRef(this.getAttribute(\'data-id\'))" aria-label="حذف">✕</button></div>';}).join('')+'</div>'+
+    (refs.length<OPS_REF_MAX?'<label class="ref-add">+ إضافة صور ('+refs.length+' من '+OPS_REF_MAX+')<input type="file" accept="image/*" multiple style="display:none;" onchange="opsAddRefs(this)"/></label>':'<div style="font-size:12px;color:#8E8E93;margin:8px 0;">وصلت الحد ('+OPS_REF_MAX+' صورة)</div>')+
+    '<div class="fbrow"><button class="fcancel" onclick="opsEditList(window._opsRefCtx.lid)">رجوع للقائمة</button><button class="fok" id="fok" onclick="opsSaveRefNote()">حفظ</button></div>';
+  showM(h);
+}
+async function opsRefCount(n,note){
+  var c=window._opsRefCtx,l=_ops.lists.find(function(x){return x.id===c.lid;});
+  var steps=(l.steps||[]).map(function(st){var o=Object.assign({},st);if(o.id===c.sid){if(n!=null)o.refCount=n;if(note!=null)o.refNote=note;}return o;});
+  await fbUp('opsLists',c.lid,{steps:steps});l.steps=steps;
+}
+async function opsAddRefs(inp){
+  var files=[].slice.call(inp.files||[]),have=(window._opsRefList||[]).length,room=OPS_REF_MAX-have;
+  if(!files.length)return;if(files.length>room){alert('تقدر تضيف '+room+' صورة بس');files=files.slice(0,room);}
+  var c=window._opsRefCtx;
+  for(var i=0;i<files.length;i++){
+    try{var d=await _reqCompress(files[i]);await fbAdd('opsRefs',{listId:c.lid,stepId:c.sid,data:d,at:new Date().toISOString()});}
+    catch(e){alert('تعذّر رفع صورة: '+(e&&e.message||''));}
   }
-  function close(){stop();ov.remove();}
-  ov.querySelector('.cam-x').onclick=close;
-  ov.querySelector('.cam-flip').onclick=function(){facing=facing==='environment'?'user':'environment';start();};
-  ov.querySelector('.cam-shot').onclick=function(){
-    if(!stream||!video.videoWidth)return;
-    var w=video.videoWidth,hh=video.videoHeight,sc=Math.min(1,1280/Math.max(w,hh));
-    var cv=document.createElement('canvas');cv.width=Math.round(w*sc);cv.height=Math.round(hh*sc);
-    var g=cv.getContext('2d');g.drawImage(video,0,0,cv.width,cv.height);
-    var stamp=curBranch.name+(curBranch.shiftName?' · '+curBranch.shiftName:'')+' · '+opsStamp();
-    var fs=Math.max(14,Math.round(cv.width/38)),bh=Math.round(fs*1.9);
-    g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,cv.height-bh,cv.width,bh);
-    g.fillStyle='#fff';g.font='600 '+fs+'px "IBM Plex Sans Arabic",system-ui,sans-serif';g.textBaseline='middle';
-    try{g.direction='rtl';}catch(e){}g.textAlign='right';g.fillText(stamp,cv.width-Math.round(fs*.7),cv.height-bh/2);
-    var q=.72,data=cv.toDataURL('image/jpeg',q);
-    while(data.length>850000&&q>.3){q-=.1;data=cv.toDataURL('image/jpeg',q);}
-    c.media[sid]=data;(c.live=c.live||{})[sid]=new Date().toISOString();
-    var fl=ov.querySelector('.cam-flash');fl.classList.add('on');try{if(navigator.vibrate)navigator.vibrate(20);}catch(e){}
-    setTimeout(function(){
-      close();
-      var pv=document.getElementById('of-'+sid+'-prev');if(pv)pv.innerHTML='<img src="'+data+'" alt=""/>';
-      var b=document.getElementById('of-'+sid+'-btn');if(b){b.classList.add('again');b.querySelector('span').textContent=L('إعادة التصوير','Retake');}
-      opsRunProgress();
-    },160);
-  };
-  start();
+  var note=document.getElementById('rf-note');
+  var refs=await opsQuery('opsRefs',[['listId','EQUAL',c.lid],['stepId','EQUAL',c.sid]]);
+  await opsRefCount(refs.length,note?note.value.trim():null);opsRefs(c.sid);
+}
+async function opsDelRef(id){
+  if(!confirm('حذف الصورة المرجعية؟'))return;
+  var c=window._opsRefCtx;await fbDel('opsRefs',id);
+  var refs=await opsQuery('opsRefs',[['listId','EQUAL',c.lid],['stepId','EQUAL',c.sid]]);
+  await opsRefCount(refs.length,null);opsRefs(c.sid);
+}
+async function opsSaveRefNote(){
+  var c=window._opsRefCtx,n=document.getElementById('rf-note');
+  document.getElementById('fok').disabled=true;
+  await opsRefCount(null,n?n.value.trim():'');opsEditList(c.lid);
+}
+// الموظف يشوف الصور المرجعية داخل خطوة التنفيذ
+async function opsShowRefs(sid,btn){
+  var c=window._opsCur;if(!c)return;var box=document.getElementById('of-'+sid+'-refs');if(!box)return;
+  if(box.getAttribute('data-on')){box.innerHTML='';box.removeAttribute('data-on');return;}
+  box.setAttribute('data-on','1');box.innerHTML='<div class="load-st" style="padding:8px;">'+L('جاري التحميل...','Loading...')+'</div>';
+  try{
+    var refs=await opsQuery('opsRefs',[['listId','EQUAL',c.list.id],['stepId','EQUAL',sid]]);
+    var st=(c.list.steps||[]).find(function(x){return x.id===sid;})||{};
+    box.innerHTML=(st.refNote&&!rsEn()?'<div style="font-size:12px;color:#636366;margin:6px 0;">'+esc(st.refNote)+'</div>':'')+refs.slice(0,8).map(function(r){return '<img src="'+r.data+'" alt=""/>';}).join('');
+  }catch(e){box.innerHTML='<div style="font-size:12px;color:#8E8E93;">'+L('تعذّر التحميل','Could not load')+'</div>';}
 }
 // احتفال صغير بعد الإنهاء
 function opsCelebrate(name){
@@ -689,6 +764,34 @@ async function opsSeedEnglish(){
     var l=todo[i],en=OPS_SEED_EN[l.name];
     var steps=(l.steps||[]).map(function(st,k){var o=Object.assign({},st);if(!o.nameEn&&en[1][k])o.nameEn=en[1][k];return o;});
     await fbUp('opsLists',l.id,{nameEn:en[0],steps:steps});
+  }
+  await opsLoadDefs(true);renderOpsAdmin();
+}
+// قوائم ريموتلي الحالية (قراءة 9/12: 18 قائمة أنشأها المدير 8/12، كل الفروع، AM = الشفت الصباحي و PM = المسائي)
+var OPS_SEED_RM=[{"n":"غسل وتنظيف حاوية النفايات الخارجية","en":"Wash and clean the outdoor waste container","steps":[{"n":"غسل وتنظيف حاوية النفايات الخارجية — صورة بعد التنظيف","en":"Wash and clean the outdoor waste container - photo after cleaning","t":"camera"}],"sc":[["09:00",60,[0,3],"am"]]},{"n":"غسيل الأواني","en":"Dishwashing","steps":[{"n":"غسل أدوات الاستخدام اليومي بالصابون","en":"Wash daily-use utensils with soap","t":"camera"}],"sc":[["12:00",60,[0,1,2,3,4,5,6],"am"],["00:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"متطلبات تنظيف المعدات","en":"Equipment Cleaning Requirements","steps":[{"n":"الثلاجة نظيفة من الداخل","en":"Fridge is clean inside","t":"camera"},{"n":"الثلاجة نظيفة من الخارج","en":"Fridge is clean outside","t":"camera"},{"n":"الفريزر نظيف من الداخل","en":"Freezer is clean inside","t":"camera"},{"n":"الفريزر نظيف من الخارج","en":"Freezer is clean outside","t":"camera"},{"n":"المايكرويف نظيف من الداخل","en":"Microwave is clean inside","t":"camera"}],"sc":[["12:00",60,[0,1,2,3,4,5,6],"am"],["00:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"مراجعة تواريخ صلاحية الحلويات","en":"Sweets Expiry Dates Review","steps":[{"n":"مراجعة تواريخ صلاحية الحلويات","en":"Review the sweets expiry dates","t":"select","o":["التواريخ سليمة / Dates are fine","يوجد منتج منتهي / An expired product was found"]}],"sc":[["11:00",30,[0,1,2,3,4,5,6],"am"],["23:00",30,[0,1,2,3,4,5,6],"pm"]]},{"n":"تنظيف الأماكن المخفية","en":"Blind Spots Cleaning","steps":[{"n":"تنظيف خلف وتحت الثلاجات — صورة 1","en":"Clean behind and under the fridges - photo 1","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت الثلاجات — صورة 2","en":"Clean behind and under the fridges - photo 2","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 1","en":"Clean behind and under the machines - photo 1","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 2","en":"Clean behind and under the machines - photo 2","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 3","en":"Clean behind and under the machines - photo 3","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 4","en":"Clean behind and under the machines - photo 4","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"}],"sc":[["04:00",120,[0,1,2,3,4,5,6],"am"]]},{"n":"متطلبات تنظيف المكان","en":"Place Cleaning Requirements","steps":[{"n":"تنظيف الطاولات — صورة 1","en":"Clean the tables - photo 1","t":"camera"},{"n":"تنظيف الطاولات — صورة 2","en":"Clean the tables - photo 2","t":"camera"},{"n":"تنظيف الطاولات — صورة 3","en":"Clean the tables - photo 3","t":"camera"},{"n":"تنظيف الأرضيات — صورة 1","en":"Clean the floors - photo 1","t":"camera"},{"n":"تنظيف الأرضيات — صورة 2","en":"Clean the floors - photo 2","t":"camera"}],"sc":[["02:00",60,[0,1,2,3,4,5,6],"am"],["07:00",60,[0,1,2,3,4,5,6],"am"],["11:00",60,[0,1,2,3,4,5,6],"am"],["14:00",60,[0,1,2,3,4,5,6],"pm"],["19:00",60,[0,1,2,3,4,5,6],"pm"],["23:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"كل الإضاءات شغّالة (داخل وخارج)","en":"All Lights Working (Indoor & Outdoor)","steps":[{"n":"الإضاءة الداخلية شغّالة","en":"Indoor lights are working","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 1","en":"Outdoor lights are working - photo 1","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 2","en":"Outdoor lights are working - photo 2","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 3","en":"Outdoor lights are working - photo 3","t":"camera"}],"sc":[["02:00",30,[0,1,2,3,4,5,6],"am"]]},{"n":"اللوحة سليمة وشغّالة","en":"Sign Is Intact and Working","steps":[{"n":"التأكد إن اللوحة سليمة وشغّالة","en":"Make sure the sign is intact and working","t":"camera"}],"sc":[["02:00",30,[0,1,2,3,4,5,6],"am"]]},{"n":"فحص أجهزة تطبيقات التوصيل","en":"Delivery Apps Devices Check","steps":[{"n":"جاهز: المنتجات مفتوحة وغير المتوفر مقفل","en":"Jahez: products open, unavailable items closed","t":"check"},{"n":"هنقرستيشن: المنتجات مفتوحة وغير المتوفر مقفل","en":"HungerStation: products open, unavailable items closed","t":"check"},{"n":"أوردر: المنتجات مفتوحة وغير المتوفر مقفل","en":"Order: products open, unavailable items closed","t":"check"},{"n":"نينجا: المنتجات مفتوحة وغير المتوفر مقفل","en":"Ninja: products open, unavailable items closed","t":"check"},{"n":"ذا شفز: المنتجات مفتوحة وغير المتوفر مقفل","en":"The Chefz: products open, unavailable items closed","t":"check"},{"n":"كيتا: المنتجات مفتوحة وغير المتوفر مقفل","en":"Keeta: products open, unavailable items closed","t":"check"}],"sc":[["02:00",20,[0,1,2,3,4,5,6],"am"],["07:00",20,[0,1,2,3,4,5,6],"am"],["14:00",20,[0,1,2,3,4,5,6],"pm"],["19:00",20,[0,1,2,3,4,5,6],"pm"]]},{"n":"تنظيف الطواحين اليومي","en":"Daily Grinders Cleaning","steps":[{"n":"تنظيف طاحونة الإسبريسو بأقراص التنظيف","en":"Clean the espresso grinder with cleaning tablets","t":"camera"},{"n":"تنظيف طاحونة الفلتر بأقراص التنظيف","en":"Clean the filter grinder with cleaning tablets","t":"camera"}],"sc":[["01:00",180,[0,1,2,3,4,6],"am"]]},{"n":"تنظيف الطواحين الأسبوعي","en":"Weekly Grinders Cleaning","steps":[{"n":"فك وتنظيف طاحونة الإسبريسو","en":"Disassemble and clean the espresso grinder","t":"camera"},{"n":"فك وتنظيف طاحونة الفلتر","en":"Disassemble and clean the filter grinder","t":"camera"}],"sc":[["01:00",180,[5],"am"]]},{"n":"غسيل حافظات قهوة اليوم","en":"Coffee of the Day Dispensers Washing","steps":[{"n":"غسل حافظات قهوة اليوم بالمنظف الكيميائي","en":"Wash the coffee-of-the-day dispensers with chemical cleaner","t":"camera"}],"sc":[["01:00",180,[2,4,6],"am"]]},{"n":"تنظيف السيرفرات وأباريق البخار بالكيميائي","en":"Servers & Steam Pitchers Chemical Cleaning","steps":[{"n":"غسل سيرفرات القهوة بالمنظف الكيميائي","en":"Wash the coffee servers with chemical cleaner","t":"camera"},{"n":"غسل أباريق البخار بالمنظف الكيميائي","en":"Wash the steam pitchers with chemical cleaner","t":"camera"}],"sc":[["01:00",180,[0,3,6],"am"]]},{"n":"استخلاص قهوة اليوم","en":"Coffee of the Day Extraction","steps":[{"n":"معايرة تدفق الماء لماكينة قهوة اليوم — صورة","en":"Calibrate water flow of the coffee-of-the-day machine - photo","t":"camera"},{"n":"قراءة معايرة تدفق الماء (اكتب الرقم)","en":"Water flow calibration reading (enter the number)","t":"number"}],"sc":[["01:00",180,[0,1,2,3,4,5,6],"am"]]},{"n":"تنظيف ماكينة الإسبريسو","en":"Espresso Machine Cleaning","steps":[{"n":"تنظيف عصا البخار 1 بالمنظف","en":"Clean steam wand 1 with cleaner","t":"camera"},{"n":"تنظيف عصا البخار 2 بالمنظف","en":"Clean steam wand 2 with cleaner","t":"camera"},{"n":"باك فلش للماكينة — المجموعة 1 (صورة أثناء التنظيف)","en":"Backflush the machine - group 1 (photo during cleaning)","t":"camera"},{"n":"باك فلش للماكينة — المجموعة 2 (صورة أثناء التنظيف)","en":"Backflush the machine - group 2 (photo during cleaning)","t":"camera"},{"n":"نقع السلات في المنظف الكيميائي","en":"Soak the baskets in chemical cleaner","t":"camera"},{"n":"فك وتنظيف الشاور سكرين بعد الباك فلش","en":"Remove and clean the shower screens after backflush","t":"camera"},{"n":"قياس ملوحة الماء — صورة القراءة","en":"Measure water salinity - photo of the reading","t":"camera"},{"n":"قراءة ملوحة الماء (اكتب الرقم)","en":"Water salinity reading (enter the number)","t":"number"}],"sc":[["01:00",180,[0,1,2,3,4,5,6],"am"]]},{"n":"عمليات تنظيف السبت","en":"Saturday Cleaning Operations","steps":[{"n":"تنظيف فلتر المكيف","en":"Clean the AC filter","t":"camera"},{"n":"غسل ماكينة الثلج من الداخل مع الفلتر","en":"Wash the ice maker inside, including its filter","t":"camera"},{"n":"غسل ماكينة الثلج من الخارج","en":"Wash the ice maker outside","t":"camera"}],"sc":[["01:00",720,[6],"am"]]},{"n":"تنظيف الزجاج واللوحة والمنطقة المحيطة","en":"Clean Glass, Sign & Surrounding Area","steps":[{"n":"تنظيف الزجاج","en":"Clean the glass","t":"camera"},{"n":"تنظيف اللوحة","en":"Clean the sign","t":"camera"},{"n":"تنظيف المنطقة المحيطة","en":"Clean the surrounding area","t":"camera"}],"sc":[["01:00",720,[0,1,2,3,4,5,6],"am"]]},{"n":"فحص صندوق الكاش","en":"Cash Box Check","steps":[{"n":"فحص صندوق الكاش","en":"Check the cash box","t":"select","o":["مكتمل / Complete","ناقص / Short"]}],"sc":[["01:00",20,[0,1,2,3,4,5,6],"am"],["13:00",20,[0,1,2,3,4,5,6],"pm"]]}];
+function opsRmAll(d){return d.length===7;}
+async function opsImportRemotely(){
+  var have={};_ops.lists.forEach(function(l){if(l.active!==false&&l.nameEn)have[l.nameEn]=l;});
+  var brs=opsAllBranches().map(function(b){return b.id;});
+  if(!brs.length){alert('أضف الفروع للمشرفين أول');return;}
+  var todo=OPS_SEED_RM.filter(function(x){return !have[x.en];}),nS=todo.reduce(function(s,x){return s+x.sc.length;},0);
+  var old=_ops.lists.filter(function(l){return l.active!==false&&l.desc==='من ريموتلي';});
+  if(!todo.length&&!old.length){alert('قوائم ريموتلي موجودة');return;}
+  if(todo.length&&!confirm('استيراد '+todo.length+' قائمة و'+nS+' جدولة من ريموتلي على '+brs.length+' فرع (الصباحي AM والمسائي PM)؟'))return;
+  var stopOld=old.length&&confirm('إيقاف القوائم القديمة ('+old.length+' قائمة، استيراد 7/12)؟ ما تنحذف، تقدر ترجعها.');
+  var now=new Date().toISOString(),from=opsNow().date;
+  for(var i=0;i<todo.length;i++){
+    var x=todo[i];
+    var r=await fbAdd('opsLists',{name:x.n,nameEn:x.en,desc:'من ريموتلي (9/12)',active:true,createdAt:now,updatedAt:now,
+      steps:x.steps.map(function(s,k){var o={id:'s'+(k+1),name:s.n,nameEn:s.en,type:s.t,required:true};if(s.o)o.options=s.o;if(s.d)o.desc=s.d;return o;})});
+    var lid=r&&r.name?r.name.split('/').pop():'';
+    for(var j=0;j<x.sc.length;j++){var c=x.sc[j];
+      await fbAdd('opsSchedules',{listId:lid,listName:x.n,start:c[0],windowMin:c[1],days:c[2],branchIds:brs,shiftId:c[3],from:from,active:true,createdAt:now});}
+  }
+  if(stopOld)for(var k=0;k<old.length;k++){
+    await fbUp('opsLists',old[k].id,{active:false});
+    var ss=_ops.scheds.filter(function(s){return s.listId===old[k].id&&s.active!==false;});
+    for(var m=0;m<ss.length;m++)await fbUp('opsSchedules',ss[m].id,{active:false,until:from});
   }
   await opsLoadDefs(true);renderOpsAdmin();
 }
