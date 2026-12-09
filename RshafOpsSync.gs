@@ -37,7 +37,7 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -260,6 +260,7 @@ function checkMissedOps() {
   if (missed.length) {
     var lines = missed.map(function (m) { return '• ' + m.branch + ': ' + m.list + ' (' + m.start + ' إلى ' + m.end + ')'; });
     var text = '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')\n\n' + lines.join('\n') + '\n\nالتفاصيل في موقع نظام رشف ← مهام الفروع اليومية.';
+    opsAlert_('missed', '⚠️ مهام فاتت — ' + missed.length + ' مهمة', text, t.date);
     if (waOn) waEnqueue_(text, t.date);
     else emailAlert_(to, '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')', text);
     props.setProperty(key, JSON.stringify(sent.concat(missed.map(function (m) { return m.id; }))));
@@ -284,6 +285,16 @@ function dailyOpsSummary() {
   if (waOn) waEnqueue_(text, t.date); else emailAlert_(to, '📋 ملخص مهام الفروع (' + t.date + ')', text);
 }
 
+// تنبيه أحمر في الصفحة الرئيسية للمدير (opsAlerts) — يبقى لين يفتحه. لو فشل ما يوقف الواتساب ولا الإيميل
+function opsAlert_(kind, title, text, date) {
+  try {
+    var fields = { kind: kind, title: title, text: text, date: date || '', at: new Date().toISOString(), seen: false }, f = {};
+    Object.keys(fields).forEach(function (k) { f[k] = fsVal_(fields[k]); });
+    var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/opsAlerts', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + opsSignIn_() }, payload: JSON.stringify({ fields: f }) });
+    if (r.getResponseCode() !== 200) Logger.log('opsAlert_ ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+  } catch (e) { Logger.log('opsAlert_ ' + e); }
+}
 function emailAlert_(to, subject, body) { MailApp.sendEmail({ to: to, subject: subject, body: body }); }
 
 // ── طابور رسائل الواتساب: السكربت يجهّزها، وجهاز المكتب يسحبها ويرسلها ثم يأكّد ──
@@ -439,6 +450,7 @@ function patchDoc_(token, col, id, data) {
   if (r.getResponseCode() !== 200) throw new Error('فشل الكتابة ' + col + '/' + id + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
 }
 function aiNotify_(subject, text, date) {
+  opsAlert_(subject.indexOf('الدخل') >= 0 || subject.indexOf('إقفال') >= 0 ? 'income' : 'photo', subject, text, date);
   var p = PropertiesService.getScriptProperties(), to = p.getProperty('OPS_ALERT_EMAILS');
   if (p.getProperty('WA_BRIDGE_KEY')) waEnqueue_(text, date); else if (to) emailAlert_(to, subject, text);
 }

@@ -181,6 +181,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   </div>
   <div class="body">
     <div class="greet"><div class="gname">مرحباً، صالح 👋</div><div class="gsub" id="home-date">اختر القسم المطلوب</div></div>
+    <div class="alert-red" id="ops-alerts" style="display:none;" role="alert"></div>
     <div class="today-card" id="ops-today-card" style="display:none;" onclick="opsBellOpen()" role="button" tabindex="0"></div>
     <div class="attn" id="ops-attn" style="display:none;"></div>
     <div id="mgrid-wrap"><div class="mgrid" id="mgrid"></div></div>
@@ -261,6 +262,14 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
   </div>
   <div class="body" id="ops-body"><div class="load-st">جاري التحميل...</div></div>
 </div>
+<div id="pg-cal" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تقويم الشهر</span>
+    <div></div>
+  </div>
+  <div class="body" id="cal-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
 <div id="pg-att" class="pg">
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
@@ -271,7 +280,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 </div>
 <div id="pg-income" class="pg">
   <div class="bbar">
-    <button class="bbtn" id="inc-back" onclick="go('pg-home')">&#8592;</button>
+    <button class="bbtn" id="inc-back" onclick="if(curRole==='super'){go('pg-home');}else{go('pg-sup');renderSupHome();}">&#8592;</button>
     <span class="btitle">الدخل اليومي</span>
     <span class="xbtn" id="inc-out" onclick="doLogout()" style="display:none;">خروج</span>
   </div>
@@ -444,6 +453,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <script src="ops.js"></script>
 <script src="att.js"></script>
 <script src="income.js"></script>
+<script src="cal.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 <script>
 // ── Branch ID Helpers ──
@@ -475,7 +485,8 @@ var MODS=[
   {id:'requests',      n:'الطلبات',              i:'🛠️', pts:false,always:true},
   {id:'ops_tasks',     n:'مهام الفروع اليومية', i:'🗓️', pts:false,adminOnly:true},
   {id:'attendance',    n:'الحضور والإجازات',   i:'🖐️', pts:false,always:true},
-  {id:'income',        n:'الدخل اليومي',        i:'🧾', pts:false,adminOnly:true},
+  {id:'income',        n:'الدخل اليومي (المحاسبة)', i:'🧾', pts:false},
+  {id:'calendar',      n:'تقويم الشهر',          i:'📅', pts:false,always:true},
 ];
 
 var PLATFORMS=['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'];
@@ -550,7 +561,7 @@ async function doLogin(){
   }finally{_loggingIn=false;upd();}
 }
 
-function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
+function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
 function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.rsApplyLang)rsApplyLang();}
@@ -825,6 +836,7 @@ function modClick(id,n,ico){
   else if(id==='requests'){openRequestsAdmin();}
   else if(id==='ops_tasks'){go('pg-ops');initOpsAdmin();}
   else if(id==='attendance'){go('pg-att');attInit();}
+  else if(id==='calendar'){go('pg-cal');calInit(document.getElementById('cal-body'),true);}
   else if(id==='income'){go('pg-income');incInit();}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
@@ -957,7 +969,8 @@ async function saveEmp(){
   if(editEmpId){
     if(newUid)data.authUid=newUid;
     await fbUp('employees',editEmpId,data);
-    if(newUid)await _linkRole(newUid,editEmpId,oldUid);
+    if(newUid)await _linkRole(newUid,editEmpId,oldUid,mods);
+    else if(oldUid){try{await fbUp('roles',oldUid,{inc:mods.indexOf('income')!==-1?'yes':''});}catch(e){}}
     var i=emps.findIndex(function(x){return x.id===editEmpId;});
     if(i!==-1)emps[i]=Object.assign(emps[i],data);
     closeM();renderEmps();openDet(editEmpId);
@@ -965,14 +978,15 @@ async function saveEmp(){
     if(newUid)data.authUid=newUid;
     var res=await fbAdd('employees',Object.assign({},data,{createdAt:new Date().toISOString()}));
     var nid=res.name?res.name.split('/').pop():'';
-    if(newUid&&nid)await _linkRole(newUid,nid,'');
+    if(newUid&&nid)await _linkRole(newUid,nid,'',mods);
     emps.push(Object.assign({id:nid},data));
     closeM();renderEmps();
   }
 }
 // يربط حساب الدخول بالمشرف، ويلغي صلاحية كلمة السر القديمة
-async function _linkRole(uid,empId,oldUid){
-  await fbUp('roles',uid,{role:'supervisor',empId:empId});
+async function _linkRole(uid,empId,oldUid,mods){
+  // inc = صلاحية الدخل اليومي (قواعد الأمان تقراها)
+  await fbUp('roles',uid,{role:'supervisor',empId:empId,inc:(mods||[]).indexOf('income')!==-1?'yes':''});
   if(oldUid&&oldUid!==uid){try{await fbDel('roles',oldUid);}catch(e){}}
 }
 
@@ -1230,7 +1244,7 @@ async function _cancelSubLeave(id){
 
 // ── HOME (SUPER) ──
 var MOD_GROUPS=[
-  ['التشغيل اليومي',['ops_tasks','income','daily','visits','tasks','requests','licenses']],
+  ['التشغيل اليومي',['ops_tasks','income','calendar','daily','visits','tasks','requests','licenses']],
   ['الفريق',['employees','attendance','emp_rating','issues','whatsapp','housing']],
   ['الفروع والجودة',['branch_rate','lab','warehouse']],
   ['المبيعات والمكافآت',['sales_target','bonus','monthly_review','pdf_records']]
@@ -2498,6 +2512,8 @@ function onSupModClick(id,name,ico){
   else if(id==='daily'){initSupDailyMod(body);}
   else if(id==='leaves'){renderSupLeavesList(body);}
   else if(id==='attendance'){attInit(body);}
+  else if(id==='calendar'){calInit(body,false);}
+  else if(id==='income'){go('pg-income');incInit();}
   else if(id==='employees'){renderSupEmployees(body);}
   else if(id==='emp_rating'){initSupEvals(body);}
   else if(id==='branch_rate'){initBranchEvals(body);}

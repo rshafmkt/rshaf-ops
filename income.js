@@ -170,7 +170,7 @@ async function incOpen(id){
 async function incDecide(id,st){
   var s=(_inc.list||[]).find(function(x){return x.id===id;});if(!s)return;
   var pay={};document.querySelectorAll('.inc-edit').forEach(function(i){if(i.value!==''&&Number(i.value))pay[i.getAttribute('data-id')]=incR2(i.value);});
-  var who=curRole==='super'?'المدير':(curAcc&&curAcc.name)||'المحاسب';
+  var who=curRole==='super'?'المدير':(curAcc&&curAcc.name)||(curUser&&curUser.name)||'المحاسب';
   var rv={payments:pay,note:(document.getElementById('inc-rnote')||{}).value||'',by:who,at:attNowIso()};
   try{await fbUp('incomeShifts',id,{status:st,review:rv});s.status=st;s.review=rv;closeM();incRenderList();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}

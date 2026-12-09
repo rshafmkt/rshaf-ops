@@ -260,6 +260,8 @@ function opsRenderLists(){
   var left=OPS_SEED_RM.filter(function(x){return !haveEn[x.en];}).length,oldN=act.filter(function(l){return l.desc==='من ريموتلي';}).length;
   if(left||oldN)h+='<button onclick="opsImportRemotely()" style="width:100%;padding:10px;background:#E8EFF8;color:#003B72;border:none;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:6px;">'+(window.rsIcon?rsIcon('download',17):'')+(left?'استيراد قوائم ريموتلي الحالية ('+left+' قائمة مع الجدولة)':'إيقاف قوائم الاستيراد القديم ('+oldN+')')+'</button>';
   if(!act.length)h+='<div class="empty-st">ما فيه قوائم</div>';
+  var refLeft=opsRefSeedLeft(act);
+  if(refLeft)h+='<button onclick="opsImportRefs()" style="width:100%;padding:10px;background:#E8EFF8;color:#003B72;border:none;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:6px;">'+(window.rsIcon?rsIcon('camera',17):'')+'استيراد الصور المرجعية من الإدارة ('+refLeft+' خطوة)</button>';
   var _i;
   act.forEach(function(l){
     h+='<div class="card rs-in list-row" style="--i:'+(_i=(typeof _i==='number'?_i+1:0))+';margin-bottom:8px;"><span class="list-ico">'+(window.rsIcon?rsIcon('list',20):'')+'</span><div style="flex:1;min-width:0;"><b style="font-size:14px;">'+l.name+'</b>'+(l.nameEn?'<div dir="ltr" style="font-size:11.5px;color:#636366;text-align:right;">'+esc(l.nameEn)+'</div>':'')+'<div style="font-size:12px;color:#8E8E93;margin-top:2px;">'+(l.steps||[]).length+' خطوة'+(l.desc?' · '+l.desc:'')+'</div></div>'+
@@ -492,6 +494,7 @@ async function opsBranchInit(){
         '<div style="flex:1;"><b style="font-size:14px;">'+nm+'</b>'+(i.run&&i.run.by?'<div style="font-size:11px;color:#8E8E93;">'+esc(i.run.by)+'</div>':'')+'</div>'+(can?'<span style="flex:none;background:#003B72;color:#fff;font-size:13px;font-weight:700;padding:9px 14px;border-radius:10px;">'+L('ابدأ ←','Start →')+'</span>':opsChip(i.status))+'</div>';
     });
     if(window.incCloseForm)h+='<button class="inc-close-btn" onclick="incCloseForm()">'+(window.rsIcon?rsIcon('income',20):'🧾')+'<span>'+L('إقفال الشفت (الدخل)','Close shift (income)')+'</span></button>';
+    if(window.calOpenBranch)h+='<button class="inc-close-btn cal-open-btn" onclick="calOpenBranch()">'+(window.rsIcon?rsIcon('calendar',20):'📅')+'<span>'+L('تقويم الشهر (الفعاليات والعروض)','Monthly calendar (events & offers)')+'</span></button>';
     h+='<button onclick="opsBranchInit()" style="width:100%;padding:10px;background:#F2F2F7;border:none;border-radius:10px;font-size:12px;cursor:pointer;margin-top:6px;">↻ '+L('تحديث','Refresh')+'</button>';
     body.innerHTML=h;
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، اضغط تحديث','Could not load. Tap refresh')+'</div><button onclick="opsBranchInit()" style="width:100%;padding:10px;">↻ '+L('تحديث','Refresh')+'</button>';}
@@ -810,12 +813,70 @@ async function opsImportSeed(){
   await opsLoadDefs(true);renderOpsAdmin();
 }
 
+
+// ── الصور المرجعية من الإدارة (درايف «المهام» 9/12): img/refs + خريطة القائمة ← رقم الخطوة ← الصور ──
+var OPS_REF_SEED={"Espresso Machine Cleaning":{"0":["r6738029f.jpg"],"1":["r6738029f.jpg"],"2":["r94491ed1.jpg"],"3":["r94491ed1.jpg"],"4":["r3bdf36e0.jpg"],"5":["r3bdf36e0.jpg"],"6":["r087ca999.jpg"]},"Coffee of the Day Extraction":{"0":["rbce62c78.jpg"]},"Servers & Steam Pitchers Chemical Cleaning":{"0":["r89eed159.jpg"],"1":["r89eed159.jpg"]},"Coffee of the Day Dispensers Washing":{"0":["r145bcc5e.jpg"]},"Weekly Grinders Cleaning":{"0":["r3600d099.jpg","r6cd8c7b8.jpg"],"1":["rdf3e5de1.jpg","r6b1e3bc9.jpg"]},"Daily Grinders Cleaning":{"0":["rbb0bfdd0.jpg"],"1":["r73875481.jpg"]},"Place Cleaning Requirements":{"0":["r937b1586.jpg","r431de277.jpg","r6225d559.jpg"],"1":["r937b1586.jpg","r431de277.jpg","r6225d559.jpg"],"2":["r937b1586.jpg","r431de277.jpg","r6225d559.jpg"],"3":["r5a0e1d23.jpg","r498ac651.jpg"],"4":["r5a0e1d23.jpg","r498ac651.jpg"]},"Equipment Cleaning Requirements":{"0":["r4715c370.jpg","r71647058.jpg","ra021752e.jpg","r4013afd3.jpg"],"1":["re0bc4dc6.jpg"],"2":["r668f1955.jpg"],"3":["r7428de2d.jpg"],"4":["r67b037ac.jpg"]},"Dishwashing":{"0":["r397252e7.jpg"]},"Clean Glass, Sign & Surrounding Area":{"0":["r2cce35d0.jpg","rb0976faa.jpg","r1d8d247c.jpg","r22757e40.jpg"],"1":["rf678a8f5.jpg","r7b3f3e41.jpg"],"2":["r1d8d247c.jpg","r22757e40.jpg","rd84ca107.jpg","r968d9f73.jpg"]},"Sign Is Intact and Working":{"0":["r92855720.jpg"]},"All Lights Working (Indoor & Outdoor)":{"0":["r871fa5c3.jpg"],"1":["r3507eebc.jpg","r96787bdd.jpg","r753716ca.jpg"],"2":["r3507eebc.jpg","r96787bdd.jpg","r753716ca.jpg"],"3":["r3507eebc.jpg","r96787bdd.jpg","r753716ca.jpg"]},"Blind Spots Cleaning":{"0":["r071136af.jpg"],"1":["r071136af.jpg"],"2":["r26e02cf7.jpg","r988ec343.jpg","r1b57eed9.jpg"],"3":["r26e02cf7.jpg","r988ec343.jpg","r1b57eed9.jpg"],"4":["r26e02cf7.jpg","r988ec343.jpg","r1b57eed9.jpg"],"5":["r26e02cf7.jpg","r988ec343.jpg","r1b57eed9.jpg"]},"Wash and clean the outdoor waste container":{"0":["r5538d8b4.jpg"]},"Saturday Cleaning Operations":{"0":["r37fac8f4.jpg"],"1":["rd808508a.jpg","rf5a7cba8.jpg"],"2":["r6ab83be3.jpg"]}};
+function opsRefSeedLeft(act){
+  var n=0;(act||[]).forEach(function(l){var m=OPS_REF_SEED[l.nameEn];if(!m)return;
+    Object.keys(m).forEach(function(i){var st=(l.steps||[])[+i];if(st&&!(st.refCount>0))n++;});});
+  return n;
+}
+function opsBlobUrl(url){return fetch(url).then(function(r){if(!r.ok)throw new Error(url);return r.blob();}).then(_reqCompress);}
+async function opsImportRefs(){
+  var act=_ops.lists.filter(function(l){return l.active!==false&&OPS_REF_SEED[l.nameEn];});
+  var todo=[];act.forEach(function(l){var m=OPS_REF_SEED[l.nameEn];Object.keys(m).forEach(function(i){var st=(l.steps||[])[+i];if(st&&!(st.refCount>0))todo.push({l:l,st:st,fs:m[i]});});});
+  if(!todo.length){alert('الصور المرجعية موجودة');return;}
+  var nImg=todo.reduce(function(a,x){return a+x.fs.length;},0);
+  if(!confirm('إضافة '+nImg+' صورة مرجعية على '+todo.length+' خطوة؟ الخطوات اللي فيها صور من قبل ما تتغيّر.'))return;
+  showM('<div class="shtitle">استيراد الصور المرجعية</div><div class="load-st" id="rf-prog">0 من '+todo.length+'</div>');
+  var bad=0,byList={};
+  for(var k=0;k<todo.length;k++){var x=todo[k],ok=0;
+    for(var j=0;j<x.fs.length&&j<OPS_REF_MAX;j++){
+      try{var d=await opsBlobUrl('img/refs/'+x.fs[j]);await fbAdd('opsRefs',{listId:x.l.id,stepId:x.st.id,data:d,src:x.fs[j],at:new Date().toISOString()});ok++;}catch(e){bad++;}
+    }
+    (byList[x.l.id]=byList[x.l.id]||{})[x.st.id]=ok;
+    var pg=document.getElementById('rf-prog');if(pg)pg.textContent=(k+1)+' من '+todo.length;
+  }
+  for(var lid in byList){var l=_ops.lists.find(function(y){return y.id===lid;}),cnt=byList[lid];
+    var steps=(l.steps||[]).map(function(st){var o=Object.assign({},st);if(cnt[o.id])o.refCount=(o.refCount||0)+cnt[o.id];return o;});
+    try{await fbUp('opsLists',lid,{steps:steps});l.steps=steps;}catch(e){bad++;}
+  }
+  closeM();if(bad)alert('خلص، بس '+bad+' صورة ما انرفعت. اضغط الزر مرة ثانية.');
+  await opsLoadDefs(true);renderOpsAdmin();
+}
+
+// ══ التنبيهات الحمراء (opsAlerts) ══
+// السكربت يكتب تنبيه لكل: مهام فاتت، فرق في الدخل، صورة ما تطابق المرجع. يظهر للمدير بالأحمر على الرئيسية
+// وما يختفي إلا بعد ما يفتحه (seen=true مع الوقت ومين شافه).
+var _opsAlerts=[];
+async function opsAlertsRefresh(){
+  var el=document.getElementById('ops-alerts');if(!el)return;
+  if(curRole!=='super'){el.style.display='none';return;}
+  try{_opsAlerts=(await opsQuery('opsAlerts',[['seen','EQUAL',false]])).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});}catch(e){console.warn('alerts',e);return;}
+  if(!_opsAlerts.length){el.style.display='none';el.innerHTML='';return;}
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'🔔')+_opsAlerts.length+' تنبيه جديد — اضغط عشان تطّلع</div>'+
+    _opsAlerts.slice(0,5).map(function(a){return '<div class="ar-i" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(a.title||'تنبيه')+'</b><small>'+esc(opsAlertTime(a.at))+'</small></div></div>';}).join('')+
+    (_opsAlerts.length>5?'<div class="ar-i" onclick="opsAlertAll()"><span class="ar-dot" style="background:transparent;"></span><b>عرض الكل ('+_opsAlerts.length+')</b></div>':'');
+  el.style.display='block';
+}
+function opsAlertTime(iso){try{var d=new Date(iso);return d.toLocaleString('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return iso||'';}}
+async function opsAlertOpen(id){
+  var a=_opsAlerts.find(function(x){return x.id===id;});if(!a)return;
+  showM('<div class="shtitle">'+esc(a.title||'تنبيه')+'</div><div style="font-size:12px;color:#8E8E93;margin-bottom:8px;">'+esc(opsAlertTime(a.at))+'</div><div style="white-space:pre-wrap;font-size:14px;line-height:1.8;">'+esc(a.text||'')+'</div>'+
+    '<div class="fbrow"><button class="fok" onclick="closeM()">تم الاطلاع</button></div>');
+  try{await fbUp('opsAlerts',id,{seen:true,seenAt:new Date().toISOString(),seenBy:'المدير'});}catch(e){}
+  opsAlertsRefresh();
+}
+function opsAlertAll(){
+  showM('<div class="shtitle">التنبيهات الجديدة</div>'+_opsAlerts.map(function(a){return '<div class="ops-row" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span style="flex:1;"><b style="font-size:13px;">'+esc(a.title||'تنبيه')+'</b><div style="font-size:11px;color:#8E8E93;">'+esc(opsAlertTime(a.at))+'</div></span></div>';}).join('')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
+}
 // ══ جرس المهام الفائتة للمدير ══
 // يحسب مهام اليوم اللي فاتت لكل الفروع ويعرض عددها في أعلى الصفحة الرئيسية، ويتحدّث كل 10 دقائق
 var _opsBellT=null;
 async function opsBellRefresh(){
   clearTimeout(_opsBellT);
   var el=document.getElementById('ops-bell');if(!el||curRole!=='super')return;
+  opsAlertsRefresh();
   try{
     var now=opsNow();
     await opsLoadDefs(false);

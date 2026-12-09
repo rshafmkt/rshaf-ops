@@ -6,7 +6,7 @@ rules_version = '2';
 // - حساب الربط (integration) يقرأ البيانات (للنسخة الاحتياطية)، ويكتب في imports، وقراءة الذكاء الاصطناعي (ai / matches) بس.
 // - حساب الفرع (branch) يقرأ القوائم والجدولة، ويسجّل مهام فرعه، ويرسل إقفال الدخل لفرعه بس.
 // - حساب الموظف (staff) يسجّل حضوره وانصرافه ويطلب إجازة لنفسه بس.
-// - حساب المحاسب (accountant) يشوف الدخل ويعتمده بس.
+// - حساب المحاسب (accountant) يشوف الدخل ويعتمده بس. والمشرف اللي عنده صلاحية «الدخل اليومي» نفس المحاسب في الدخل.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -21,7 +21,8 @@ service cloud.firestore {
     function myBranch() { return get(roleDoc()).data.branchId; }
     function isEmp() { return hasRole() && role() == 'staff'; }
     function mySub() { return get(roleDoc()).data.subId; }
-    function isAcc() { return hasRole() && role() == 'accountant'; }
+    // المحاسب، أو مشرف أعطاه المدير صلاحية «الدخل اليومي» (roles.inc = 'yes')
+    function isAcc() { return hasRole() && (role() == 'accountant' || (role() == 'supervisor' && get(roleDoc()).data.get('inc', '') == 'yes')); }
     function isInteg() { return hasRole() && role() == 'integration'; }
     function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function dateOk(d) { return d is string && d.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
@@ -51,6 +52,12 @@ service cloud.firestore {
       allow create: if isBranch() && request.resource.data.branchId == myBranch();
     }
 
+    // ── التنبيهات الحمراء: السكربت يضيفها، والمدير يعلّمها «تم الاطلاع» (الكتابة العامة للمدير تحت) ──
+    match /opsAlerts/{docId} {
+      allow create: if isInteg() && request.resource.data.keys().hasOnly(['kind', 'title', 'text', 'date', 'at', 'seen'])
+        && request.resource.data.seen == false;
+    }
+
     // ── الدخل اليومي ──
     match /incomeCfg/{docId} {
       allow read: if isBranch() || isAcc();
@@ -73,6 +80,8 @@ service cloud.firestore {
     }
 
     // ── الحضور ──
+    // تقويم الشهر: الفروع تقراه (المدير يكتبه من الكتابة العامة تحت)
+    match /opsCalendar/{docId} { allow read: if isBranch(); }
     match /attGeo/{docId} {
       allow read: if isEmp() || isBranch();
     }
