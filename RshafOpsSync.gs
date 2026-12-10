@@ -295,18 +295,32 @@ function opsAlert_(kind, title, text, date) {
     if (r.getResponseCode() !== 200) Logger.log('opsAlert_ ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
   } catch (e) { Logger.log('opsAlert_ ' + e); }
 }
-function emailAlert_(to, subject, body) { MailApp.sendEmail({ to: to, subject: subject, body: body }); }
+function emailAlert_(to, subject, body) { if (waPaused_()) return; MailApp.sendEmail({ to: to, subject: subject, body: body }); }
 
 // ── طابور رسائل الواتساب: السكربت يجهّزها، وجهاز المكتب يسحبها ويرسلها ثم يأكّد ──
 var WA_FALLBACK_MIN = 40;   // لو جهاز المكتب ما أكّد الإرسال خلال 40 دقيقة، تنرسل بالإيميل
 function waQueue_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty('WA_QUEUE') || '[]'); }
 function waSave_(q) { PropertiesService.getScriptProperties().setProperty('WA_QUEUE', JSON.stringify(q.slice(-50))); }
+// إيقاف مؤقت لتنبيهات الواتساب والإيميل (الشريط الأحمر داخل الموقع يكمل عادي):
+//   pauseWaAlerts()  = يوقف ويفضّي الطابور، فما توصل رسائل قديمة لما نرجّعها
+//   resumeWaAlerts() = يرجّع التنبيهات من اللحظة هذي
+function waPaused_() { return PropertiesService.getScriptProperties().getProperty('WA_PAUSED') === '1'; }
+function pauseWaAlerts() {
+  var p = PropertiesService.getScriptProperties(); p.setProperty('WA_PAUSED', '1'); p.setProperty('WA_QUEUE', '[]');
+  Logger.log('تنبيهات الواتساب والإيميل موقوفة، والطابور فاضي. للرجوع: resumeWaAlerts');
+}
+function resumeWaAlerts() {
+  var p = PropertiesService.getScriptProperties(); p.deleteProperty('WA_PAUSED'); p.setProperty('WA_QUEUE', '[]');
+  Logger.log('تنبيهات الواتساب رجعت تشتغل من الحين.');
+}
 function waEnqueue_(text, date) {
+  if (waPaused_()) return;
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { var q = waQueue_(); q.push({ id: Utilities.getUuid(), at: Date.now(), date: date, text: text }); waSave_(q); }
   finally { lock.releaseLock(); }
 }
 function waFallbackEmail_(to) {
+  if (waPaused_()) return;
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var q = waQueue_(), keep = [], late = [];
