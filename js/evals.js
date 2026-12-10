@@ -10,24 +10,24 @@ function openEvalForm(subId){
   var today=bizDate();
   
   var h='<div class="shtitle">تقييم: '+sub.name+'</div>';
-  h+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:12px;">'+
+  h+='<div class="fs-11 c-text-3 ta-center mb-12">'+
     'نموذج فرع · '+today+' · أقصى نقطة: '+maxPts+'</div>';
   
   var itemIdx=0;
   form.forEach(function(sec){
-    h+='<div style="background:#F9F9FB;border-radius:10px;padding:11px;margin-bottom:10px;">';
-    h+='<div style="font-size:12px;font-weight:700;color:#003B72;margin-bottom:8px;">'+sec.sec+'</div>';
+    h+='<div class="bg-surface r-10 p-11 mb-10">';
+    h+='<div class="fs-12 fw-700 c-brand mb-8">'+sec.sec+'</div>';
     sec.items.forEach(function(item){
       var id='ev_'+itemIdx;
-      h+='<div style="margin-bottom:8px;">';
-      h+='<div style="font-size:12px;color:#1C1C1E;margin-bottom:5px;">'+item+'</div>';
-      h+='<div style="display:flex;gap:6px;">';
+      h+='<div class="mb-8">';
+      h+='<div class="fs-12 c-text mb-5">'+item+'</div>';
+      h+='<div class="d-flex gap-6">';
       [5,4,3,2,1].forEach(function(v){
         var labels={5:'ممتاز',4:'جيد جداً',3:'جيد',2:'متوسط',1:'ضعيف'};
         var colors={5:'#16A34A',4:'#65A30D',3:'#D97706',2:'#F97316',1:'#DC2626'};
-        h+='<label style="flex:1;text-align:center;cursor:pointer;">'+
+        h+='<label class="flex-1 ta-center cur-pointer">'+
           '<input type="radio" name="'+id+'" value="'+v+'" style="display:none;" onchange="updateEvalTotal()"/>'+
-          '<div class="eval-opt" data-val="'+v+'" style="padding:4px 2px;border-radius:7px;border:2px solid #E5E5EA;font-size:11px;font-weight:600;color:#8E8E93;background:#fff;transition:all .2s;">'+v+'<br><span style="font-size:9px;">'+labels[v]+'</span></div>'+
+          '<div class="p-4-2 r-7 bd-2-solid-border fs-11 fw-600 c-text-3 bg-surface tr-all-_2s eval-opt" data-val="'+v+'">'+v+'<br><span class="fs-9">'+labels[v]+'</span></div>'+
           '</label>';
       });
       h+='</div></div>';
@@ -36,13 +36,13 @@ function openEvalForm(subId){
     h+='</div>';
   });
   
-  h+='<div style="position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #E5E5EA;margin-top:10px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-  h+='<span style="font-size:13px;font-weight:600;">المجموع</span>';
-  h+='<span id="eval-total" style="font-size:20px;font-weight:800;color:#003B72;">0/'+maxPts+'</span>';
+  h+='<div class="pos-sticky bot-0 bg-surface p-10-0 bdt-1-solid-border mt-10">';
+  h+='<div class="d-flex ai-center jc-space-between mb-8">';
+  h+='<span class="fs-13 fw-600">المجموع</span>';
+  h+='<span id="eval-total" class="fs-20 fw-800 c-brand">0/'+maxPts+'</span>';
   h+='</div>';
   h+='<label class="flbl">ملاحظات</label>';
-  h+='<textarea class="finp" id="eval-notes" rows="2" style="resize:none;height:55px;" placeholder="أي ملاحظات إضافية..."></textarea>';
+  h+='<textarea class="rsz-none h-55 finp" id="eval-notes" rows="2" placeholder="أي ملاحظات إضافية..."></textarea>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   h+='<button class="fok" id="fok" onclick="saveEvalForm(window._evalSubId)">حفظ التقييم</button></div>';
   h+='</div>';
@@ -156,7 +156,7 @@ async function initSupEvals(body){
   subs=res[1];
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id&&!s.isLabEmp;});
   if(!mySubs.length){
-    body.innerHTML='<div class="empty-st"><div style="font-size:40px;">👥</div><div style="font-size:13px;margin-top:10px;">لا يوجد موظفون فرعيون</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('employees')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';
     return;
   }
   renderSupEvalsList(body);
@@ -168,13 +168,13 @@ function renderSupEvalsList(body){
   var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   var evals=window._empEvals||[];
   var now2=new Date();
-  var h='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">';
-  h+='<div class="sechd" style="margin-bottom:0;">تقييمات موظفيّ</div>';
-  h+='<button onclick="openEvalSummary()" style="padding:6px 12px;background:#1C1C1E;color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;">📊 الملخص الشهري</button>';
+  var h='<div class="d-flex ai-center jc-space-between mb-10">';
+  h+='<div class="mb-0 sechd">تقييمات موظفيّ</div>';
+  h+='<button onclick="openEvalSummary()" class="p-6-12 bg-ink c-fff bd-none r-8 fs-11 fw-600 cur-pointer">'+ic('chart')+'الملخص الشهري</button>';
   h+='</div>';
   var activeSubs=mySubs.filter(function(s){return (s.evalCount||0)>0;});
   if(!activeSubs.length){
-    h+='<div class="empty-st"><div style="font-size:36px;">⭐</div><div style="font-size:13px;margin-top:10px;">لا يوجد موظفون بهدف تقييم محدد</div></div>';
+    h+='<div class="empty-st"><div class="fs-36">'+ic('star')+'</div><div class="fs-13 mt-10">لا يوجد موظفون بهدف تقييم محدد</div></div>';
     body.innerHTML=h; return;
   }
   activeSubs.forEach(function(sub){
@@ -186,25 +186,25 @@ function renderSupEvalsList(body){
     var color=onLeave?'#8E8E93':done>=required?'#16A34A':done>0?'#D97706':'#DC2626';
     var lastEval=subEvals[0];
     h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(onLeave?'#E5E5EA':done>=required?'#34C759':done>0?'#F59E0B':'#E5E5EA')+';padding:13px;margin-bottom:10px;'+(onLeave?'opacity:0.6;':'')+(subCertAlert(sub)?RED_BOX:'')+'">'; 
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">';
+    h+='<div class="d-flex ai-center jc-space-between mb-6">';
     var hc=certDaysLeft(sub.healthCertExpiry);
     var hcWarn=hc!==null&&hc<=30;
-    h+='<div style="flex:1;"><div style="font-size:14px;font-weight:700;'+(hcWarn?'background:#FEE2E2;color:#B91C1C;border-radius:6px;padding:2px 7px;display:inline-block;':'')+'">'+sub.name+(onLeave?' <span class="leavebadge">🌴 إجازة</span>':'')+'</div>'+
-      (hcWarn?'<div style="font-size:11px;color:#DC2626;font-weight:600;margin-top:3px;">🩺 '+(hc<0?'الشهادة الصحية منتهية منذ '+(-hc)+' يوم':hc===0?'الشهادة الصحية تنتهي اليوم':'الشهادة الصحية تنتهي خلال '+hc+' يوم')+'</div>':'');
-    h+='<div style="font-size:11px;color:#8E8E93;">'+(sub.role||'موظف فرعي')+'</div></div>';
+    h+='<div class="flex-1"><div style="font-size:14px;font-weight:700;'+(hcWarn?'background:#FEE2E2;color:#B91C1C;border-radius:6px;padding:2px 7px;display:inline-block;':'')+'">'+sub.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+'</div>'+
+      (hcWarn?'<div class="fs-11 c-bad fw-600 mt-3">'+ic('stethoscope')+(hc<0?'الشهادة الصحية منتهية منذ '+(-hc)+' يوم':hc===0?'الشهادة الصحية تنتهي اليوم':'الشهادة الصحية تنتهي خلال '+hc+' يوم')+'</div>':'');
+    h+='<div class="fs-11 c-text-3">'+(sub.role||'موظف فرعي')+'</div></div>';
     if(onLeave){
-      h+='<div style="text-align:center;font-size:11px;color:#8E8E93;">مستثنى من<br>التقييم</div>';
+      h+='<div class="ta-center fs-11 c-text-3">مستثنى من<br>التقييم</div>';
     } else {
-      h+='<div style="text-align:center;"><div style="font-size:20px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
+      h+='<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
       h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':remaining+' متبقي')+'</div></div>';
     }
     h+='</div>';
     if(!onLeave){
-      h+='<div style="height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;margin-bottom:8px;">';
+      h+='<div class="h-5 bg-border r-3 of-hidden mb-8">';
       h+='<div style="height:100%;width:'+Math.min(100,required>0?Math.round(done/required*100):0)+'%;background:'+color+';border-radius:3px;"></div></div>';
       if(lastEval){var lc=lastEval.pct>=80?'#16A34A':lastEval.pct>=64?'#D97706':'#DC2626';
-        h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:7px;">آخر تقييم: '+lastEval.date+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';}
-      h+='<button data-sid="'+sub.id+'" onclick="_openEvalSub(this)" style="width:100%;padding:10px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">'+(done>=required?'+ تقييم إضافي':'📝 بدء التقييم')+'</button>';
+        h+='<div class="fs-10 c-text-3 mb-7">آخر تقييم: '+lastEval.date+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';}
+      h+='<button data-sid="'+sub.id+'" onclick="_openEvalSub(this)" class="w-100p p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+(done>=required?'+ تقييم إضافي':'📝 بدء التقييم')+'</button>';
     }
     h+='</div>';
   });
@@ -246,13 +246,13 @@ function renderBranchEvalsList(body){
   });
   
   if(!activeBranches.length){
-    h+='<div class="empty-st"><div style="font-size:36px;">🏪</div><div style="font-size:13px;margin-top:10px;">لا توجد فروع بهدف تقييم محدد</div></div>';
+    h+='<div class="empty-st"><div class="fs-36">'+ic('branch')+'</div><div class="fs-13 mt-10">لا توجد فروع بهدف تقييم محدد</div></div>';
     body.innerHTML=h; return;
   }
   
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-    '<div class="sechd" style="margin-bottom:0;">فروعي ('+activeBranches.length+')</div>'+
-    '<button onclick="openBranchEvalSummary()" style="padding:6px 12px;background:#1C1C1E;color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;">📊 ملخص</button>'+
+  h+='<div class="d-flex ai-center jc-space-between mb-10">'+
+    '<div class="mb-0 sechd">فروعي ('+activeBranches.length+')</div>'+
+    '<button onclick="openBranchEvalSummary()" class="p-6-12 bg-ink c-fff bd-none r-8 fs-11 fw-600 cur-pointer">'+ic('chart')+'ملخص</button>'+
     '</div>';
   activeBranches.forEach(function(obj){
     var b=obj.b,i=obj.i;
@@ -266,16 +266,16 @@ function renderBranchEvalsList(body){
     var remaining=Math.max(0,required-done);
     var color=done>=required?'#16A34A':done>0?'#D97706':'#DC2626';
     h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=required?'#34C759':done>0?'#F59E0B':'#E5E5EA')+';padding:13px;margin-bottom:10px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">';
-    h+='<div style="flex:1;"><div style="font-size:14px;font-weight:700;">'+b.name+'</div>';
-    h+='<div style="font-size:11px;color:#8E8E93;">'+(b.region||'')+' · ☀️ '+doneM+'/'+reqM+' 🌙 '+doneE+'/'+reqE+'</div></div>';
-    h+='<div style="text-align:center;"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
+    h+='<div class="d-flex ai-center jc-space-between mb-6">';
+    h+='<div class="flex-1"><div class="fs-14 fw-700">'+b.name+'</div>';
+    h+='<div class="fs-11 c-text-3">'+(b.region||'')+' · ☀️ '+doneM+'/'+reqM+' 🌙 '+doneE+'/'+reqE+'</div></div>';
+    h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
     h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':remaining+' متبقي')+'</div></div></div>';
-    h+='<div style="height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;margin-bottom:8px;">';
+    h+='<div class="h-5 bg-border r-3 of-hidden mb-8">';
     h+='<div style="height:100%;width:'+Math.min(100,required>0?Math.round(done/required*100):0)+'%;background:'+color+';border-radius:3px;"></div></div>';
     if(lastEval){var c=lastEval.pct>=90?'#16A34A':lastEval.pct>=70?'#D97706':'#DC2626';
-      h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:6px;">آخر تقييم: '+lastEval.date+' · '+(lastEval.shift==='morning'?'☀️':'🌙')+' — <span style="color:'+c+';font-weight:600;">'+lastEval.pct+'% ('+lastEval.grade+')</span></div>';}
-    h+='<button data-bidx="'+i+'" data-bid="'+(b.branchId||'')+'" onclick="_branchEvalBtn(this)" style="width:100%;padding:10px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">+ تقييم جديد</button>';
+      h+='<div class="fs-10 c-text-3 mb-6">آخر تقييم: '+lastEval.date+' · '+(lastEval.shift==='morning'?'☀️':'🌙')+' — <span style="color:'+c+';font-weight:600;">'+lastEval.pct+'% ('+lastEval.grade+')</span></div>';}
+    h+='<button data-bidx="'+i+'" data-bid="'+(b.branchId||'')+'" onclick="_branchEvalBtn(this)" class="w-100p p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">+ تقييم جديد</button>';
     h+='</div>';
   });
   body.innerHTML=h;
@@ -321,30 +321,30 @@ function renderLabAdminPage(body){
   });
   var h='';
   // Buttons
-  h+='<button onclick="openLabEmpMgmt()" style="width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:14px;">👥 إدارة موظفي المعمل</button>';
+  h+='<button onclick="openLabEmpMgmt()" class="w-100p p-10 bg-surface-2 c-text bd-none r-10 fs-13 fw-600 cur-pointer mb-14">'+ic('employees')+'إدارة موظفي المعمل</button>';
   // Settings card
   var supOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(labSup&&e.id===labSup.id?' selected':'')+'>'+e.name+'</option>';}).join('');
-  h+='<div style="background:#E8EFF8;border-radius:12px;padding:13px;margin-bottom:14px;">';
-  h+='<div style="font-size:13px;font-weight:700;color:#003B72;margin-bottom:10px;">⚙️ إعدادات المعمل</div>';
-  h+='<label class="flbl" style="color:#003B72;">مشرف المعمل</label>';
-  h+='<div style="display:flex;gap:8px;margin-bottom:10px;"><select class="finp" id="lab-sup-sel" style="margin-bottom:0;flex:1;"><option value="">— اختر —</option>'+supOpts+'</select>'+
-    '<button onclick="saveLabSup()" style="padding:8px 14px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">حفظ</button></div>';
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'+
-    '<div style="background:#fff;border-radius:9px;padding:10px;text-align:center;">'+
-    '<div style="font-size:11px;color:#003B72;font-weight:600;margin-bottom:6px;">🏭 تقييمات المعمل/شهر</div>'+
-    '<div style="display:flex;align-items:center;justify-content:center;gap:8px;">'+
-    '<button onclick="adjLabSetting(&apos;evalCount&apos;,-1)" style="width:28px;height:28px;background:#003B72;color:#fff;border:none;border-radius:50%;font-size:16px;cursor:pointer;">−</button>'+
-    '<span id="lab-eval-cnt" style="font-size:22px;font-weight:800;color:#003B72;min-width:28px;">'+settings.evalCount+'</span>'+
-    '<button onclick="adjLabSetting(&apos;evalCount&apos;,1)" style="width:28px;height:28px;background:#003B72;color:#fff;border:none;border-radius:50%;font-size:16px;cursor:pointer;">+</button>'+
+  h+='<div class="bg-brand-soft r-12 p-13 mb-14">';
+  h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المعمل</div>';
+  h+='<label class="c-brand flbl">مشرف المعمل</label>';
+  h+='<div class="d-flex gap-8 mb-10"><select class="mb-0 flex-1 finp" id="lab-sup-sel"><option value="">— اختر —</option>'+supOpts+'</select>'+
+    '<button onclick="saveLabSup()" class="p-8-14 bg-navy c-fff bd-none r-8 fs-12 fw-600 cur-pointer">حفظ</button></div>';
+  h+='<div class="d-grid cols-1fr-1fr gap-10">'+
+    '<div class="bg-surface r-9 p-10 ta-center">'+
+    '<div class="fs-11 c-brand fw-600 mb-6">🏭 تقييمات المعمل/شهر</div>'+
+    '<div class="d-flex ai-center jc-center gap-8">'+
+    '<button onclick="adjLabSetting(&apos;evalCount&apos;,-1)" class="w-28 h-28 bg-navy c-fff bd-none r-50p fs-16 cur-pointer">−</button>'+
+    '<span id="lab-eval-cnt" class="fs-22 fw-800 c-brand minw-28">'+settings.evalCount+'</span>'+
+    '<button onclick="adjLabSetting(&apos;evalCount&apos;,1)" class="w-28 h-28 bg-navy c-fff bd-none r-50p fs-16 cur-pointer">+</button>'+
     '</div></div>'+
-    '<div style="background:#fff;border-radius:9px;padding:10px;text-align:center;">'+
-    '<div style="font-size:11px;color:#003B72;font-weight:600;margin-bottom:6px;">👤 تقييمات الموظف/شهر</div>'+
-    '<div style="display:flex;align-items:center;justify-content:center;gap:8px;">'+
-    '<button onclick="adjLabSetting(&apos;empEvalCount&apos;,-1)" style="width:28px;height:28px;background:#003B72;color:#fff;border:none;border-radius:50%;font-size:16px;cursor:pointer;">−</button>'+
-    '<span id="lab-empemp-cnt" style="font-size:22px;font-weight:800;color:#003B72;min-width:28px;">'+settings.empEvalCount+'</span>'+
-    '<button onclick="adjLabSetting(&apos;empEvalCount&apos;,1)" style="width:28px;height:28px;background:#003B72;color:#fff;border:none;border-radius:50%;font-size:16px;cursor:pointer;">+</button>'+
+    '<div class="bg-surface r-9 p-10 ta-center">'+
+    '<div class="fs-11 c-brand fw-600 mb-6">'+ic('user')+'تقييمات الموظف/شهر</div>'+
+    '<div class="d-flex ai-center jc-center gap-8">'+
+    '<button onclick="adjLabSetting(&apos;empEvalCount&apos;,-1)" class="w-28 h-28 bg-navy c-fff bd-none r-50p fs-16 cur-pointer">−</button>'+
+    '<span id="lab-empemp-cnt" class="fs-22 fw-800 c-brand minw-28">'+settings.empEvalCount+'</span>'+
+    '<button onclick="adjLabSetting(&apos;empEvalCount&apos;,1)" class="w-28 h-28 bg-navy c-fff bd-none r-50p fs-16 cur-pointer">+</button>'+
     '</div></div></div>';
-  h+='<button onclick="saveLabSettings()" style="width:100%;margin-top:10px;padding:9px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">💾 حفظ الإعدادات</button>';
+  h+='<button onclick="saveLabSettings()" class="w-100p mt-10 p-9 bg-navy c-fff bd-none r-8 fs-13 fw-600 cur-pointer">'+ic('save')+'حفظ الإعدادات</button>';
   h+='</div>';
   // Lab evals this month
   var labEvalDone=labEvals.length;
@@ -352,26 +352,26 @@ function renderLabAdminPage(body){
   var lc=labEvalDone>=labEvalReq?'#16A34A':labEvalDone>0?'#D97706':'#C7C7CC';
   h+='<div class="sechd">تقييمات المعمل هذا الشهر</div>';
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(labEvalDone>=labEvalReq?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'+
-    '<div><div style="font-size:14px;font-weight:700;">معمل حلا</div>'+
-    '<div style="font-size:11px;color:#8E8E93;">مشرف: '+(labSup?labSup.name:'لم يُحدد')+'</div></div>'+
-    '<div style="text-align:center;"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+labEvalDone+'/'+labEvalReq+'</div>'+
+  h+='<div class="d-flex ai-center jc-space-between mb-8">'+
+    '<div><div class="fs-14 fw-700">معمل حلا</div>'+
+    '<div class="fs-11 c-text-3">مشرف: '+(labSup?labSup.name:'لم يُحدد')+'</div></div>'+
+    '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+labEvalDone+'/'+labEvalReq+'</div>'+
     '<div style="font-size:10px;color:'+lc+';">'+(labEvalDone>=labEvalReq?'✓ مكتمل':labEvalDone>0?'جاري':'لم يبدأ')+'</div></div></div>';
   if(labEvals.length){
     var last=labEvals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
-    h+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">'+
-      '<div style="flex:1;height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;">'+
+    h+='<div class="d-flex ai-center gap-8 mb-4">'+
+      '<div class="flex-1 h-5 bg-border r-3 of-hidden">'+
       '<div style="height:100%;width:'+last.pct+'%;background:'+pc+';border-radius:3px;"></div></div>'+
       '<span style="font-size:11px;font-weight:700;color:'+pc+';">'+last.pct+'% ('+last.grade+')</span></div>';
-    h+='<div style="font-size:10px;color:#8E8E93;">آخر تقييم: '+last.date+'</div>';
+    h+='<div class="fs-10 c-text-3">آخر تقييم: '+last.date+'</div>';
   }
   h+='</div>';
   // Lab employees
   var empEvalReq=settings.empEvalCount||1;
   h+='<div class="sechd">موظفو المعمل ('+labEmps.length+')</div>';
   if(!labEmps.length){
-    h+='<div style="font-size:12px;color:#8E8E93;padding:10px;background:#F9F9FB;border-radius:9px;">لا يوجد موظفون — اضغط إدارة موظفي المعمل</div>';
+    h+='<div class="fs-12 c-text-3 p-10 bg-surface r-9">لا يوجد موظفون — اضغط إدارة موظفي المعمل</div>';
   } else {
     labEmps.forEach(function(sub){
       var subEvals=(window._empEvals||[]).filter(function(e){return e.subId===sub.id&&e.evaluatorRole!=='quality'&&(e.date||'').startsWith(monthKey);});
@@ -379,10 +379,10 @@ function renderLabAdminPage(body){
       var ec=done>=empEvalReq?'#16A34A':done>0?'#D97706':'#C7C7CC';
       var last=subEvals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
       h+='<div style="background:#fff;border-radius:11px;border:1px solid '+(done>=empEvalReq?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;">';
-      h+='<div style="display:flex;align-items:center;justify-content:space-between;">';
-      h+='<div style="font-size:13px;font-weight:600;">'+sub.name+'</div>';
+      h+='<div class="d-flex ai-center jc-space-between">';
+      h+='<div class="fs-13 fw-600">'+sub.name+'</div>';
       h+='<span style="font-size:16px;font-weight:800;color:'+ec+';">'+done+'/'+empEvalReq+'</span></div>';
-      if(last)h+='<div style="font-size:10px;color:#8E8E93;margin-top:4px;">آخر تقييم: '+last.date+' — '+last.total+'/'+last.maxPts+'</div>';
+      if(last)h+='<div class="fs-10 c-text-3 mt-4">آخر تقييم: '+last.date+' — '+last.total+'/'+last.maxPts+'</div>';
       h+='</div>';
     });
   }
@@ -426,9 +426,9 @@ function openLabEmpMgmt(){
   var labEmps=subs.filter(function(s){return s.isLabEmp===true;});
   var others=subs.filter(function(s){return !s.isLabEmp;});
   var labList=labEmps.map(function(s){
-    return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #F2F2F7;">'+
-      '<div style="font-size:13px;font-weight:600;">'+s.name+'</div>'+
-      '<button data-sid="'+s.id+'" onclick="removeLabEmp(this)" style="padding:4px 10px;background:#FEF2F2;color:#DC2626;border:none;border-radius:6px;font-size:11px;cursor:pointer;">إزالة</button>'+
+    return '<div class="d-flex ai-center jc-space-between p-8-0 bdb-1-solid-border">'+
+      '<div class="fs-13 fw-600">'+s.name+'</div>'+
+      '<button data-sid="'+s.id+'" onclick="removeLabEmp(this)" class="p-4-10 bg-bad-soft c-bad bd-none r-6 fs-11 cur-pointer">إزالة</button>'+
       '</div>';
   }).join('');
   var otherOpts='<option value="">— اختر موظفاً —</option>'+
@@ -437,8 +437,8 @@ function openLabEmpMgmt(){
       return '<option value="'+s.id+'">'+s.name+(sup?' ('+sup.name+')':'')+'</option>';
     }).join('');
   showM('<div class="shtitle">موظفو المعمل</div>'+
-    '<div style="max-height:220px;overflow-y:auto;background:#F9F9FB;border-radius:10px;padding:0 11px;margin-bottom:12px;">'+
-    (labList||'<div style="padding:12px;font-size:12px;color:#8E8E93;">لا يوجد موظفون بعد</div>')+
+    '<div class="maxh-220 ofy-auto bg-surface r-10 p-0-11 mb-12">'+
+    (labList||'<div class="p-12 fs-12 c-text-3">لا يوجد موظفون بعد</div>')+
     '</div>'+
     '<div class="sechd">إضافة موظف للمعمل</div>'+
     '<select class="finp" id="lab-add-sub">'+otherOpts+'</select>'+
@@ -475,8 +475,8 @@ async function initSupLabPage(body){
   if(!window._labSettings)await loadLabSettings();
   var labSup=getLabSup();
   if(!labSup||!curUser||labSup.id!==curUser.id){
-    body.innerHTML='<div class="empty-st"><div style="font-size:40px;">🧪</div>'+
-      '<div style="font-size:13px;margin-top:10px;">لستَ مشرف المعمل الحالي</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('lab')+'</div>'+
+      '<div class="fs-13 mt-10">لستَ مشرف المعمل الحالي</div></div>';
     return;
   }
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
@@ -499,31 +499,31 @@ function renderSupLabPage(body){
   var h='';
   // تقييم المعمل
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(labEvals.length>=evalReq?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-    '<div><div style="font-size:15px;font-weight:700;">🏭 معمل حلا</div>'+
-    '<div style="font-size:11px;color:#8E8E93;">مطلوب '+evalReq+' تقييم هذا الشهر</div></div>'+
+  h+='<div class="d-flex ai-center jc-space-between mb-10">'+
+    '<div><div class="fs-15 fw-700">🏭 معمل حلا</div>'+
+    '<div class="fs-11 c-text-3">مطلوب '+evalReq+' تقييم هذا الشهر</div></div>'+
     '<div style="font-size:20px;font-weight:800;color:'+lc+';">'+labEvals.length+'/'+evalReq+'</div></div>';
   if(labEvals.length){
     var last=labEvals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
-    h+='<div style="font-size:11px;color:#8E8E93;margin-bottom:6px;">آخر تقييم: '+last.date+' — '+last.pct+'% ('+last.grade+')</div>';
+    h+='<div class="fs-11 c-text-3 mb-6">آخر تقييم: '+last.date+' — '+last.pct+'% ('+last.grade+')</div>';
   }
-  h+='<button onclick="openLabEval()" style="width:100%;padding:11px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">📋 تقييم المعمل</button>';
+  h+='<button onclick="openLabEval()" class="w-100p p-11 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('list')+'تقييم المعمل</button>';
   h+='</div>';
   // موظفو المعمل
   h+='<div class="sechd">موظفو المعمل</div>';
   if(!labEmps.length){
-    h+='<div style="font-size:12px;color:#8E8E93;padding:10px;">لا يوجد موظفون</div>';
+    h+='<div class="fs-12 c-text-3 p-10">لا يوجد موظفون</div>';
   } else {
     labEmps.forEach(function(sub){
       var subEvals=(window._empEvals||[]).filter(function(e){return e.subId===sub.id&&e.evaluatorRole!=='quality'&&(e.date||'').startsWith(monthKey);});
       var done=subEvals.length;
       var ec=done>=empEvalReq?'#16A34A':done>0?'#D97706':'#C7C7CC';
       h+='<div style="background:#fff;border-radius:11px;border:1px solid '+(done>=empEvalReq?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;">';
-      h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'+
-        '<div style="font-size:13px;font-weight:700;">'+sub.name+'</div>'+
+      h+='<div class="d-flex ai-center jc-space-between mb-8">'+
+        '<div class="fs-13 fw-700">'+sub.name+'</div>'+
         '<span style="font-size:16px;font-weight:800;color:'+ec+';">'+done+'/'+empEvalReq+'</span></div>';
-      h+='<button data-sid="'+sub.id+'" onclick="_openEvalSub(this)" style="width:100%;padding:9px;background:#003B72;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">📝 تقييم الموظف</button>';
+      h+='<button data-sid="'+sub.id+'" onclick="_openEvalSub(this)" class="w-100p p-9 bg-navy c-fff bd-none r-8 fs-12 fw-600 cur-pointer">'+ic('edit')+'تقييم الموظف</button>';
       h+='</div>';
     });
   }
@@ -573,33 +573,33 @@ function openLabEval(){
   var total=form.reduce(function(s,sec){return s+sec.items.length;},0);
   var today=bizDate();
   var html='<div class="shtitle">تقييم معمل حلا</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:10px;">'+today+' · '+total+' بند</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+total+' بند</div>';
   var itemIdx=0;
   form.forEach(function(sec){
-    html+='<div style="background:#F9F9FB;border-radius:10px;padding:11px;margin-bottom:10px;">';
-    html+='<div style="font-size:12px;font-weight:700;color:#003B72;margin-bottom:8px;">'+sec.sec+'</div>';
+    html+='<div class="bg-surface r-10 p-11 mb-10">';
+    html+='<div class="fs-12 fw-700 c-brand mb-8">'+sec.sec+'</div>';
     sec.items.forEach(function(item){
       var id='lbi_'+itemIdx;
-      html+='<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #F2F2F7;">';
-      html+='<div style="font-size:12px;color:#1C1C1E;flex:1;padding-left:8px;">'+item+'</div>';
-      html+='<div style="display:flex;gap:8px;flex-shrink:0;">';
-      html+='<label style="cursor:pointer;display:flex;align-items:center;gap:3px;">'+
+      html+='<div class="d-flex ai-center jc-space-between p-7-0 bdb-1-solid-border">';
+      html+='<div class="fs-12 c-text flex-1 pl-8">'+item+'</div>';
+      html+='<div class="d-flex gap-8 shrink-0">';
+      html+='<label class="cur-pointer d-flex ai-center gap-3">'+
         '<input type="radio" name="'+id+'" value="1" onchange="updateLabEvalTotal()"/>'+
-        '<span style="font-size:12px;color:#16A34A;font-weight:700;">✓</span></label>';
-      html+='<label style="cursor:pointer;display:flex;align-items:center;gap:3px;">'+
+        '<span class="fs-12 c-ok fw-700">✓</span></label>';
+      html+='<label class="cur-pointer d-flex ai-center gap-3">'+
         '<input type="radio" name="'+id+'" value="0" onchange="updateLabEvalTotal()"/>'+
-        '<span style="font-size:12px;color:#DC2626;font-weight:700;">✗</span></label>';
+        '<span class="fs-12 c-bad fw-700">✗</span></label>';
       html+='</div></div>';
       itemIdx++;
     });
     html+='</div>';
   });
-  html+='<div style="position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #E5E5EA;margin-top:10px;">';
-  html+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-  html+='<span style="font-size:13px;font-weight:600;">البنود المطابقة</span>';
-  html+='<span id="lab-eval-total" style="font-size:20px;font-weight:800;color:#003B72;">0/'+total+'</span></div>';
+  html+='<div class="pos-sticky bot-0 bg-surface p-10-0 bdt-1-solid-border mt-10">';
+  html+='<div class="d-flex ai-center jc-space-between mb-8">';
+  html+='<span class="fs-13 fw-600">البنود المطابقة</span>';
+  html+='<span id="lab-eval-total" class="fs-20 fw-800 c-brand">0/'+total+'</span></div>';
   html+='<label class="flbl">ملاحظات</label>';
-  html+='<textarea class="finp" id="lab-eval-notes" rows="2" style="resize:none;height:50px;" placeholder="أي ملاحظات..."></textarea>';
+  html+='<textarea class="rsz-none h-50 finp" id="lab-eval-notes" rows="2" placeholder="أي ملاحظات..."></textarea>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveLabEval()">حفظ التقييم</button></div></div>';
   window._labEvalItemCount=itemIdx; window._labEvalTotal=total;
@@ -688,13 +688,13 @@ function renderAdminEmpRating(body){
   var now=new Date();
   var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   var evals=window._empEvals||[];
-  var h='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">'+
-    '<button onclick="adminAddSub()" style="padding:9px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;">+ موظف</button>'+
-    '<button onclick="adminTransferSub()" style="padding:9px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;">↔ نقل</button>'+
-    '<button onclick="openEvalSummary()" style="padding:9px;background:#1C1C1E;color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;">📊 ملخص</button>'+
+  var h='<div class="d-grid cols-1fr-1fr-1fr gap-8 mb-10">'+
+    '<button onclick="adminAddSub()" class="p-9 bg-navy c-fff bd-none r-9 fs-12 fw-600 cur-pointer">+ موظف</button>'+
+    '<button onclick="adminTransferSub()" class="p-9 bg-surface-2 c-text bd-none r-9 fs-12 fw-600 cur-pointer">↔ نقل</button>'+
+    '<button onclick="openEvalSummary()" class="p-9 bg-ink c-fff bd-none r-9 fs-12 fw-600 cur-pointer">'+ic('chart')+'ملخص</button>'+
     '</div>';
   if(!subs.length){
-    body.innerHTML=h+'<div class="empty-st"><div style="font-size:36px;">👥</div><div style="font-size:13px;margin-top:10px;">لا يوجد موظفون فرعيون</div></div>';
+    body.innerHTML=h+'<div class="empty-st"><div class="fs-36">'+ic('employees')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';
     return;
   }
   var bySuper={};
@@ -713,17 +713,17 @@ function renderAdminEmpRating(body){
       var color=required===0?'#8E8E93':done>=required?'#16A34A':done>0?'#D97706':'#C7C7CC';
       var lastEval=evals.filter(function(e){return e.subId===sub.id&&e.evaluatorRole!=='quality'&&(e.date||'').startsWith(monthKey);}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
       h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=required&&required>0?'#34C759':done>0?'#F59E0B':'#E5E5EA')+';padding:13px;margin-bottom:10px;">';
-      h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">';
-      h+='<div style="flex:1;"><div style="font-size:14px;font-weight:700;">'+sub.name+'</div>';
-      h+='<div style="font-size:11px;color:#8E8E93;">'+(sub.evalForm==='lab'?'🧪 نموذج معمل':'🏪 نموذج فرع')+(required>0?' · '+required+' تقييم/شهر':' · لم يُحدد')+'</div></div>';
-      h+='<div style="display:flex;align-items:center;gap:8px;">';
-      h+='<div style="text-align:center;"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+(required>0?'/'+required:'')+'</div>';
+      h+='<div class="d-flex ai-center jc-space-between mb-6">';
+      h+='<div class="flex-1"><div class="fs-14 fw-700">'+sub.name+'</div>';
+      h+='<div class="fs-11 c-text-3">'+(sub.evalForm==='lab'?'🧪 نموذج معمل':'🏪 نموذج فرع')+(required>0?' · '+required+' تقييم/شهر':' · لم يُحدد')+'</div></div>';
+      h+='<div class="d-flex ai-center gap-8">';
+      h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+(required>0?'/'+required:'')+'</div>';
       h+='<div style="font-size:10px;color:'+color+';">'+(required===0?'—':done>=required?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div>';
-      h+='<button data-sid="'+sub.id+'" onclick="adminOpenEvalSettings(this)" style="padding:6px 10px;background:#F2F2F7;border:none;border-radius:8px;font-size:12px;cursor:pointer;">⚙️</button>';
+      h+='<button data-sid="'+sub.id+'" onclick="adminOpenEvalSettings(this)" class="p-6-10 bg-surface-2 bd-none r-8 fs-12 cur-pointer">'+ic('settings')+'</button>';
       h+='</div></div>';
       if(lastEval){
         var lc=lastEval.pct>=80?'#16A34A':lastEval.pct>=64?'#D97706':'#DC2626';
-        h+='<div style="font-size:10px;color:#8E8E93;">آخر تقييم: '+lastEval.date+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';
+        h+='<div class="fs-10 c-text-3">آخر تقييم: '+lastEval.date+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';
       }
       h+='</div>';
     });
@@ -735,10 +735,10 @@ function renderAdminBranchEvals(body){
   var now=new Date();
   var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   var evals=window._branchEvals||[];
-  var h='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">'+
-    '<button onclick="adminAddBranch()" style="padding:8px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:11px;font-weight:600;cursor:pointer;">+ فرع</button>'+
-    '<button onclick="adminTransferBranch()" style="padding:8px;background:#E8EFF8;color:#003B72;border:none;border-radius:9px;font-size:11px;font-weight:600;cursor:pointer;">↔ نقل</button>'+
-    '<button onclick="openBranchEvalSummary()" style="padding:8px;background:#1C1C1E;color:#fff;border:none;border-radius:9px;font-size:11px;font-weight:600;cursor:pointer;">📊 ملخص</button>'+
+  var h='<div class="d-grid cols-repeat-3-1fr gap-6 mb-10">'+
+    '<button onclick="adminAddBranch()" class="p-8 bg-navy c-fff bd-none r-9 fs-11 fw-600 cur-pointer">+ فرع</button>'+
+    '<button onclick="adminTransferBranch()" class="p-8 bg-brand-soft c-brand bd-none r-9 fs-11 fw-600 cur-pointer">↔ نقل</button>'+
+    '<button onclick="openBranchEvalSummary()" class="p-8 bg-ink c-fff bd-none r-9 fs-11 fw-600 cur-pointer">'+ic('chart')+'ملخص</button>'+
     '</div>';
   emps.forEach(function(emp){
     var branches=(emp.branches||[]).filter(function(b){return b&&b.name&&!b.name.includes('معمل')&&!b.isLabBranch;});
@@ -751,27 +751,27 @@ function renderAdminBranchEvals(body){
       var reqM=b.reqMorning||0, reqE=b.reqEvening||0, req=reqM+reqE;
       var c=req>0?(done>=req?'#16A34A':done>0?'#D97706':'#C7C7CC'):'#8E8E93';
       h+='<div style="background:#fff;border-radius:10px;border:1px solid '+(done>0&&req>0&&done>=req?'#34C759':done>0?'#F59E0B':'#E5E5EA')+';padding:11px;margin-bottom:8px;">';
-      h+='<div style="display:flex;align-items:center;justify-content:space-between;">';
-      h+='<div style="flex:1;"><div style="font-size:13px;font-weight:600;">'+b.name+'</div>';
-      h+='<div style="font-size:10px;color:#8E8E93;">'+(b.region||'')+
+      h+='<div class="d-flex ai-center jc-space-between">';
+      h+='<div class="flex-1"><div class="fs-13 fw-600">'+b.name+'</div>';
+      h+='<div class="fs-10 c-text-3">'+(b.region||'')+
         (req>0?' · ☀️ '+(b.reqMorning||0)+' 🌙 '+(b.reqEvening||0)+'/شهر':' · لم يُحدد الهدف')+
       '</div></div>';
-      h+='<div style="display:flex;align-items:center;gap:8px;">';
+      h+='<div class="d-flex ai-center gap-8">';
       h+='<div style="font-size:15px;font-weight:800;color:'+c+';">'+done+(req>0?'/'+req:'')+'</div>';
-      h+='<button data-eid="'+emp.id+'" data-bidx="'+i+'" onclick="openBranchEvalTarget(this)" style="padding:5px 9px;background:#F2F2F7;border:none;border-radius:7px;font-size:12px;cursor:pointer;">⚙️</button>';
+      h+='<button data-eid="'+emp.id+'" data-bidx="'+i+'" onclick="openBranchEvalTarget(this)" class="p-5-9 bg-surface-2 bd-none r-7 fs-12 cur-pointer">'+ic('settings')+'</button>';
       h+='</div></div>';
       if(last){
         var lc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
-        h+='<div style="display:flex;align-items:center;gap:8px;margin-top:6px;">'+
-          '<div style="flex:1;height:4px;background:#E5E5EA;border-radius:3px;overflow:hidden;">'+
+        h+='<div class="d-flex ai-center gap-8 mt-6">'+
+          '<div class="flex-1 h-4 bg-border r-3 of-hidden">'+
           '<div style="height:100%;width:'+last.pct+'%;background:'+lc+';border-radius:3px;"></div></div>'+
           '<span style="font-size:11px;color:'+lc+';font-weight:700;">'+last.pct+'% ('+last.grade+')</span>'+
-          '<span style="font-size:10px;color:#8E8E93;">'+(last.shift==='morning'?'☀️':'🌙')+'</span></div>';
+          '<span class="fs-10 c-text-3">'+(last.shift==='morning'?'☀️':'🌙')+'</span></div>';
       }
       h+='</div>';
     });
   });
-  body.innerHTML=h||'<div class="empty-st"><div style="font-size:36px;">🏪</div><div style="font-size:13px;margin-top:10px;">لا توجد فروع</div></div>';
+  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('branch')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
 }
 
 // ══════════════════════════════════════════
@@ -972,37 +972,37 @@ function openBranchEvalForm(branchIdx,branchId,branchName,fromVisit){
   if(isQualityUser()){
     html+=UI.note('كل زيارة للفرع = تقييم. حفظ التقييم يسجّل الزيارة تلقائياً بنفس التاريخ والوردية.','info','info');
     html+='<label class="flbl">تاريخ الزيارة</label><input class="finp" id="be-date" type="date" value="'+today+'" max="'+today+'"/>';
-  } else html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:8px;">'+today+'</div>';
-  html+='<div style="margin-bottom:10px;">';
+  } else html+='<div class="fs-11 c-text-3 ta-center mb-8">'+today+'</div>';
+  html+='<div class="mb-10">';
   html+='<label class="flbl">الوردية</label>';
-  html+='<div style="display:flex;gap:8px;margin-bottom:12px;">';
-  html+='<button id="sh-m" onclick="setShift(\'morning\')" style="flex:1;padding:9px;background:#F59E0B;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">☀️ صباحي</button>';
-  html+='<button id="sh-e" onclick="setShift(\'evening\')" style="flex:1;padding:9px;background:#F2F2F7;color:#636366;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">🌙 مسائي</button>';
+  html+='<div class="d-flex gap-8 mb-12">';
+  html+='<button id="sh-m" onclick="setShift(\'morning\')" class="flex-1 p-9 bg-f59e0b c-fff bd-none r-9 fs-13 fw-700 cur-pointer">'+ic('sun')+'صباحي</button>';
+  html+='<button id="sh-e" onclick="setShift(\'evening\')" class="flex-1 p-9 bg-surface-2 c-text-2 bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('moon')+'مسائي</button>';
   html+='</div>';
   window._beShift='morning';
   var itemIdx=0;
   _beCats().forEach(function(cat,ci){
-    html+='<div style="background:#F9F9FB;border-radius:10px;padding:10px;margin-bottom:10px;">';
-    html+='<div style="font-size:12px;font-weight:700;color:#003B72;margin-bottom:8px;">'+cat.cat+'</div>';
+    html+='<div class="bg-surface r-10 p-10 mb-10">';
+    html+='<div class="fs-12 fw-700 c-brand mb-8">'+cat.cat+'</div>';
     cat.items.forEach(function(item){
       var id='bei_'+itemIdx;
-      html+='<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #F2F2F7;">';
-      html+='<div style="font-size:12px;flex:1;padding-left:8px;">'+item+'</div>';
-      html+='<div style="display:flex;gap:8px;flex-shrink:0;">';
-      html+='<label style="cursor:pointer;display:flex;align-items:center;gap:2px;"><input type="radio" name="'+id+'" value="1" onchange="updateBETotal()"/><span style="color:#16A34A;font-weight:700;font-size:13px;">✓</span></label>';
-      html+='<label style="cursor:pointer;display:flex;align-items:center;gap:2px;"><input type="radio" name="'+id+'" value="0" onchange="updateBETotal()"/><span style="color:#DC2626;font-weight:700;font-size:13px;">✗</span></label>';
+      html+='<div class="d-flex ai-center jc-space-between p-7-0 bdb-1-solid-border">';
+      html+='<div class="fs-12 flex-1 pl-8">'+item+'</div>';
+      html+='<div class="d-flex gap-8 shrink-0">';
+      html+='<label class="cur-pointer d-flex ai-center gap-2"><input type="radio" name="'+id+'" value="1" onchange="updateBETotal()"/><span class="c-ok fw-700 fs-13">✓</span></label>';
+      html+='<label class="cur-pointer d-flex ai-center gap-2"><input type="radio" name="'+id+'" value="0" onchange="updateBETotal()"/><span class="c-bad fw-700 fs-13">✗</span></label>';
       html+='</div></div>';
       itemIdx++;
     });
     html+='</div>';
   });
   html+='</div>';
-  html+='<div style="position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #E5E5EA;">';
-  html+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-  html+='<span style="font-size:13px;font-weight:600;">المجموع</span>';
-  html+='<span id="be-total" style="font-size:20px;font-weight:800;color:#003B72;">0/'+totalItems+'</span></div>';
+  html+='<div class="pos-sticky bot-0 bg-surface p-10-0 bdt-1-solid-border">';
+  html+='<div class="d-flex ai-center jc-space-between mb-8">';
+  html+='<span class="fs-13 fw-600">المجموع</span>';
+  html+='<span id="be-total" class="fs-20 fw-800 c-brand">0/'+totalItems+'</span></div>';
   html+='<label class="flbl">ملاحظات</label>';
-  html+='<textarea class="finp" id="be-notes" rows="2" style="resize:none;height:52px;" placeholder="أي ملاحظات..."></textarea>';
+  html+='<textarea class="rsz-none h-52 finp" id="be-notes" rows="2" placeholder="أي ملاحظات..."></textarea>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveBranchEvalForm()">حفظ التقييم</button></div></div>';
   window._beTotalItems=totalItems;

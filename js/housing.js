@@ -28,13 +28,13 @@ function renderHousingAdminPage(body){
   });
   var pct=totalActive>0?Math.round(totalDone/totalActive*100):0;
   var lc=totalActive>0&&totalDone>=totalActive?'#16A34A':totalDone>0?'#D97706':'#C7C7CC';
-  h+='<div style="background:#fff;border-radius:12px;border:1.5px solid #E5E5EA;padding:13px;margin-bottom:14px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-  h+='<div><div style="font-size:14px;font-weight:700;">\ud83c\udfe0 \u062a\u0642\u0627\u0631\u064a\u0631 \u0627\u0644\u0633\u0643\u0646 \u2014 \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631</div>';
-  h+='<div style="font-size:11px;color:#8E8E93;">'+totalActive+' \u0633\u0643\u0646 \u0645\u0641\u0639\u0651\u0644</div></div>';
-  h+='<div style="text-align:center;"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+totalDone+'/'+totalActive+'</div>';
+  h+='<div class="bg-surface r-12 bd-1_5-solid-border p-13 mb-14">';
+  h+='<div class="d-flex ai-center jc-space-between mb-8">';
+  h+='<div><div class="fs-14 fw-700">\ud83c\udfe0 \u062a\u0642\u0627\u0631\u064a\u0631 \u0627\u0644\u0633\u0643\u0646 \u2014 \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631</div>';
+  h+='<div class="fs-11 c-text-3">'+totalActive+' \u0633\u0643\u0646 \u0645\u0641\u0639\u0651\u0644</div></div>';
+  h+='<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+totalDone+'/'+totalActive+'</div>';
   h+='<div style="font-size:10px;color:'+lc+';">'+(totalActive>0&&totalDone>=totalActive?'\u2713 \u0645\u0643\u062a\u0645\u0644':totalDone>0?'\u062c\u0627\u0631\u064a':'\u0644\u0645 \u064a\u0628\u062f\u0623')+'</div></div></div>';
-  h+='<div style="height:6px;background:#E5E5EA;border-radius:3px;overflow:hidden;"><div style="height:100%;width:'+pct+'%;background:'+lc+';border-radius:3px;"></div></div>';
+  h+='<div class="h-6 bg-border r-3 of-hidden"><div style="height:100%;width:'+pct+'%;background:'+lc+';border-radius:3px;"></div></div>';
   h+='</div>';
   // تفاصيل حسب المشرف
   emps.forEach(function(emp){
@@ -51,26 +51,26 @@ function renderHousingAdminPage(body){
       var c=!isActive?'#8E8E93':completed?'#16A34A':done>0?'#D97706':'#C7C7CC';
       var borderC=completed?'#34C759':done>0&&isActive?'#F59E0B':'#E5E5EA';
       h+='<div style="background:#fff;border-radius:10px;border:1px solid '+borderC+';padding:11px;margin-bottom:8px;">';
-      h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">';
-      h+='<div style="flex:1;"><div style="font-size:13px;font-weight:600;">'+b.name+'</div>';
-      h+='<div style="font-size:10px;color:#8E8E93;">'+(b.region||'')+'</div></div>';
-      h+='<div style="display:flex;align-items:center;gap:5px;">';
-      h+='<button onclick="adjHousingReq(\''+emp.id+'\','+i+',-1)" style="width:24px;height:24px;background:#F2F2F7;border:none;border-radius:50%;font-size:14px;cursor:pointer;line-height:1;">\u2212</button>';
-      h+='<span style="font-size:13px;font-weight:700;color:#003B72;min-width:18px;text-align:center;" id="hr-'+emp.id+'-'+i+'">'+req+'</span>';
-      h+='<button onclick="adjHousingReq(\''+emp.id+'\','+i+',1)" style="width:24px;height:24px;background:#003B72;color:#fff;border:none;border-radius:50%;font-size:14px;cursor:pointer;line-height:1;">+</button>';
-      h+='<span style="font-size:10px;color:#8E8E93;">/\u0634\u0647\u0631</span>';
+      h+='<div class="d-flex ai-center jc-space-between gap-8">';
+      h+='<div class="flex-1"><div class="fs-13 fw-600">'+b.name+'</div>';
+      h+='<div class="fs-10 c-text-3">'+(b.region||'')+'</div></div>';
+      h+='<div class="d-flex ai-center gap-5">';
+      h+='<button onclick="adjHousingReq(\''+emp.id+'\','+i+',-1)" class="w-24 h-24 bg-surface-2 bd-none r-50p fs-14 cur-pointer lh-1">\u2212</button>';
+      h+='<span class="fs-13 fw-700 c-brand minw-18 ta-center" id="hr-'+emp.id+'-'+i+'">'+req+'</span>';
+      h+='<button onclick="adjHousingReq(\''+emp.id+'\','+i+',1)" class="w-24 h-24 bg-navy c-fff bd-none r-50p fs-14 cur-pointer lh-1">+</button>';
+      h+='<span class="fs-10 c-text-3">/\u0634\u0647\u0631</span>';
       h+='</div>';
-      h+='<div style="text-align:center;min-width:48px;"><div style="font-size:14px;font-weight:800;color:'+c+';">'+done+(isActive?'/'+req:'')+'</div>';
+      h+='<div class="ta-center minw-48"><div style="font-size:14px;font-weight:800;color:'+c+';">'+done+(isActive?'/'+req:'')+'</div>';
       h+='<div style="font-size:9px;color:'+c+';">'+(isActive?(completed?'\u2713 \u0645\u0643\u062a\u0645\u0644':done>0?'\u062c\u0627\u0631\u064a':'\u0644\u0645 \u064a\u0628\u062f\u0623'):'\u063a\u064a\u0631 \u0645\u0637\u0644\u0648\u0628')+'</div></div>';
       h+='</div>';
       if(last){
         var lc2=last.pct>=80?'#16A34A':last.pct>=50?'#D97706':'#DC2626';
-        h+='<div style="font-size:10px;color:#8E8E93;margin-top:6px;">'+last.date+' \u2014 <span style="color:'+lc2+';font-weight:600;">'+last.yes+'/'+formItems('housing').length+' \u0645\u0637\u0627\u0628\u0642 ('+last.pct+'% \u00b7 '+last.grade+')</span></div>';
+        h+='<div class="fs-10 c-text-3 mt-6">'+last.date+' \u2014 <span style="color:'+lc2+';font-weight:600;">'+last.yes+'/'+formItems('housing').length+' \u0645\u0637\u0627\u0628\u0642 ('+last.pct+'% \u00b7 '+last.grade+')</span></div>';
       }
       h+='</div>';
     });
   });
-  body.innerHTML=h||'<div class="empty-st"><div style="font-size:36px;">\ud83c\udfe0</div><div style="font-size:13px;margin-top:10px;">\u0644\u0627 \u062a\u0648\u062c\u062f \u0641\u0631\u0648\u0639</div></div>';
+  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">\ud83c\udfe0</div><div class="fs-13 mt-10">\u0644\u0627 \u062a\u0648\u062c\u062f \u0641\u0631\u0648\u0639</div></div>';
 }
 
 async function adjHousingReq(empId,branchIdx,delta){
@@ -110,7 +110,7 @@ function renderSupHousingPage(body){
   var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   var h='';
   if(!activeBranches.length){
-    body.innerHTML='<div class="empty-st"><div style="font-size:40px;">\ud83c\udfe0</div><div style="font-size:13px;margin-top:10px;">\u0644\u0627 \u062a\u0648\u062c\u062f \u0633\u0643\u0646\u0627\u062a \u0645\u0637\u0644\u0648\u0628\u0629 \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">\ud83c\udfe0</div><div class="fs-13 mt-10">\u0644\u0627 \u062a\u0648\u062c\u062f \u0633\u0643\u0646\u0627\u062a \u0645\u0637\u0644\u0648\u0628\u0629 \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631</div></div>';
     return;
   }
   h+='<div class="sechd">\u0633\u0643\u0646\u0627\u062a\u064a ('+activeBranches.length+')</div>';
@@ -124,16 +124,16 @@ function renderSupHousingPage(body){
     var last=brEvals[0];
     var c=completed?'#16A34A':done>0?'#D97706':'#DC2626';
     h+='<div style="background:#fff;border-radius:13px;border:1.5px solid '+(completed?'#34C759':done>0?'#F59E0B':'#E5E5EA')+';padding:13px;margin-bottom:11px;">';
-    h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-    h+='<div style="flex:1;"><div style="font-size:14px;font-weight:700;">'+b.name+'</div>';
-    h+='<div style="font-size:11px;color:#8E8E93;">'+(b.region||'')+(req>1?' \u00b7 \u0645\u0637\u0644\u0648\u0628 '+req+'/\u0634\u0647\u0631':'')+'</div></div>';
-    h+='<div style="text-align:center;"><div style="font-size:18px;font-weight:800;color:'+c+';">'+done+'/'+req+'</div>';
+    h+='<div class="d-flex ai-center jc-space-between mb-8">';
+    h+='<div class="flex-1"><div class="fs-14 fw-700">'+b.name+'</div>';
+    h+='<div class="fs-11 c-text-3">'+(b.region||'')+(req>1?' \u00b7 \u0645\u0637\u0644\u0648\u0628 '+req+'/\u0634\u0647\u0631':'')+'</div></div>';
+    h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+c+';">'+done+'/'+req+'</div>';
     h+='<div style="font-size:10px;font-weight:600;color:'+c+';">'+(completed?'\u2713 \u0645\u0643\u062a\u0645\u0644':remaining+' \u0645\u062a\u0628\u0642\u064a')+'</div></div></div>';
-    h+='<div style="height:5px;background:#E5E5EA;border-radius:3px;overflow:hidden;margin-bottom:8px;">';
+    h+='<div class="h-5 bg-border r-3 of-hidden mb-8">';
     h+='<div style="height:100%;width:'+Math.min(100,Math.round(done/req*100))+'%;background:'+c+';border-radius:3px;"></div></div>';
     if(last){
       var lc=last.pct>=80?'#16A34A':last.pct>=50?'#D97706':'#DC2626';
-      h+='<div style="font-size:10px;color:#8E8E93;margin-bottom:7px;">\u0622\u062e\u0631 \u062a\u0642\u0631\u064a\u0631: '+last.date+' \u2014 <span style="color:'+lc+';font-weight:600;">'+last.yes+'/'+formItems('housing').length+' \u0645\u0637\u0627\u0628\u0642 ('+last.grade+')</span></div>';
+      h+='<div class="fs-10 c-text-3 mb-7">\u0622\u062e\u0631 \u062a\u0642\u0631\u064a\u0631: '+last.date+' \u2014 <span style="color:'+lc+';font-weight:600;">'+last.yes+'/'+formItems('housing').length+' \u0645\u0637\u0627\u0628\u0642 ('+last.grade+')</span></div>';
     }
     h+='<button data-bidx="'+i+'" data-bname="'+b.name+'" data-bid="'+(b.branchId||'')+'" onclick="_housingBtn(this)" style="width:100%;padding:10px;background:'+(completed?'#F2F2F7':'#003B72')+';color:'+(completed?'#1C1C1E':'#fff')+';border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">'+(completed?'+ \u062a\u0642\u0631\u064a\u0631 \u0625\u0636\u0627\u0641\u064a':'\ud83d\udccb \u0631\u0641\u0639 \u0627\u0644\u062a\u0642\u0631\u064a\u0631')+'</button>';
     h+='</div>';
@@ -153,24 +153,24 @@ function openHousingForm(branchIdx,branchName,branchId){
   var today=bizDate();
   var total=formItems('housing').length;
   var html='<div class="shtitle">\u062a\u0642\u0631\u064a\u0631 \u0633\u0643\u0646 \u2014 '+branchName+'</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:12px;">'+today+' \u00b7 '+total+' \u0628\u0646\u0648\u062f</div>';
-  html+='<div style="background:#F9F9FB;border-radius:10px;padding:11px;margin-bottom:10px;">';
+  html+='<div class="fs-11 c-text-3 ta-center mb-12">'+today+' \u00b7 '+total+' \u0628\u0646\u0648\u062f</div>';
+  html+='<div class="bg-surface r-10 p-11 mb-10">';
   formItems('housing').forEach(function(item,i){
     var id='hsi_'+i;
-    html+='<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F2F2F7;">';
-    html+='<div style="font-size:12px;color:#1C1C1E;flex:1;padding-left:10px;">'+item+'</div>';
-    html+='<div style="display:flex;gap:10px;flex-shrink:0;">';
-    html+='<label style="cursor:pointer;display:flex;align-items:center;gap:3px;"><input type="radio" name="'+id+'" value="1" onchange="updateHousingTotal()"/><span style="font-size:13px;color:#16A34A;font-weight:700;">\u2713</span></label>';
-    html+='<label style="cursor:pointer;display:flex;align-items:center;gap:3px;"><input type="radio" name="'+id+'" value="0" onchange="updateHousingTotal()"/><span style="font-size:13px;color:#DC2626;font-weight:700;">\u2717</span></label>';
+    html+='<div class="d-flex ai-center jc-space-between p-9-0 bdb-1-solid-border">';
+    html+='<div class="fs-12 c-text flex-1 pl-10">'+item+'</div>';
+    html+='<div class="d-flex gap-10 shrink-0">';
+    html+='<label class="cur-pointer d-flex ai-center gap-3"><input type="radio" name="'+id+'" value="1" onchange="updateHousingTotal()"/><span class="fs-13 c-ok fw-700">\u2713</span></label>';
+    html+='<label class="cur-pointer d-flex ai-center gap-3"><input type="radio" name="'+id+'" value="0" onchange="updateHousingTotal()"/><span class="fs-13 c-bad fw-700">\u2717</span></label>';
     html+='</div></div>';
   });
   html+='</div>';
-  html+='<div style="position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #E5E5EA;margin-top:8px;">';
-  html+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">';
-  html+='<span style="font-size:13px;font-weight:600;">\u0627\u0644\u0628\u0646\u0648\u062f \u0627\u0644\u0645\u0637\u0627\u0628\u0642\u0629</span>';
-  html+='<span id="hs-total" style="font-size:20px;font-weight:800;color:#003B72;">0/'+total+'</span></div>';
+  html+='<div class="pos-sticky bot-0 bg-surface p-10-0 bdt-1-solid-border mt-8">';
+  html+='<div class="d-flex ai-center jc-space-between mb-8">';
+  html+='<span class="fs-13 fw-600">\u0627\u0644\u0628\u0646\u0648\u062f \u0627\u0644\u0645\u0637\u0627\u0628\u0642\u0629</span>';
+  html+='<span id="hs-total" class="fs-20 fw-800 c-brand">0/'+total+'</span></div>';
   html+='<label class="flbl">\u0627\u0644\u0645\u0644\u0627\u062d\u0638\u0627\u062a \u0648\u0627\u0644\u0645\u0639\u0627\u0644\u062c\u0627\u062a</label>';
-  html+='<textarea class="finp" id="hs-notes" rows="3" style="resize:none;height:65px;" placeholder="\u0627\u0630\u0643\u0631 \u0623\u064a \u0645\u0644\u0627\u062d\u0638\u0627\u062a \u0623\u0648 \u0628\u0646\u0648\u062f \u062a\u062d\u062a\u0627\u062c \u0645\u0639\u0627\u0644\u062c\u0629..."></textarea>';
+  html+='<textarea class="rsz-none h-65 finp" id="hs-notes" rows="3" placeholder="\u0627\u0630\u0643\u0631 \u0623\u064a \u0645\u0644\u0627\u062d\u0638\u0627\u062a \u0623\u0648 \u0628\u0646\u0648\u062f \u062a\u062d\u062a\u0627\u062c \u0645\u0639\u0627\u0644\u062c\u0629..."></textarea>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">\u0625\u0644\u063a\u0627\u0621</button>';
   html+='<button class="fok" id="fok" onclick="saveHousingEval('+branchIdx+',\''+branchName+'\')">\u062d\u0641\u0638 \u0627\u0644\u062a\u0642\u0631\u064a\u0631</button></div></div>';
   window._hsTotal=total;

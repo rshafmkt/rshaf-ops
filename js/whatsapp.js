@@ -13,16 +13,16 @@ function renderWhatsappAdminPage(body){
   var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   var groups=window._waGroupsList||[];
 
-  var h='<div style="display:flex;gap:8px;margin-bottom:14px;">';
-  h+='<button onclick="openAddWARecord()" style="flex:1;padding:12px;background:#25D366;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;">+ تسجيل ملاحظة</button>';
-  h+='<button onclick="openManageGroups()" style="padding:12px 14px;background:#F2F2F7;color:#1C1C1E;border:none;border-radius:11px;font-size:13px;font-weight:600;cursor:pointer;">📱 القروبات</button>';
+  var h='<div class="d-flex gap-8 mb-14">';
+  h+='<button onclick="openAddWARecord()" class="flex-1 p-12 bg-25d366 c-fff bd-none r-11 fs-14 fw-700 cur-pointer">+ تسجيل ملاحظة</button>';
+  h+='<button onclick="openManageGroups()" class="p-12-14 bg-surface-2 c-text bd-none r-11 fs-13 fw-600 cur-pointer">'+ic('phone')+'القروبات</button>';
   h+='</div>';
 
   // ── القروبات المسجلة ──
   if(groups.length){
-    h+='<div style="background:#ECFDF5;border-radius:10px;padding:10px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px;">';
+    h+='<div class="bg-ok-soft r-10 p-10 mb-14 d-flex wrap-wrap gap-6">';
     groups.forEach(function(g){
-      h+='<span style="font-size:11px;background:#fff;color:#065F46;padding:3px 10px;border-radius:12px;border:1px solid #A7F3D0;">📱 '+g.name+'</span>';
+      h+='<span class="fs-11 bg-surface c-ok p-3-10 r-12 bd-1-solid-ok">'+ic('phone')+g.name+'</span>';
     });
     h+='</div>';
   }
@@ -35,7 +35,7 @@ function renderWhatsappAdminPage(body){
     h+='<div class="sechd">ملاحظات هذا الشهر ('+monthRecords.length+')</div>';
     monthRecords.forEach(function(r){h+=_renderWARecord(r,true);});
   } else {
-    h+='<div class="empty-st"><div style="font-size:40px;">💬</div><div style="font-size:13px;margin-top:10px;">لا توجد ملاحظات هذا الشهر</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('message')+'</div><div class="fs-13 mt-10">لا توجد ملاحظات هذا الشهر</div></div>';
   }
   body.innerHTML=h;
 }
@@ -43,23 +43,23 @@ function renderWhatsappAdminPage(body){
 function _renderWARecord(r,isAdmin){
   var emp=emps.find(function(e){return e.id===r.empId;})||{name:'—'};
   var deduct=parseInt(r.deduction)||0;
-  var h='<div style="background:#fff;border-radius:11px;border:1.5px solid #FEE2E2;padding:12px;margin-bottom:8px;">';
-  h+='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">';
-  h+='<div style="flex:1;">';
+  var h='<div class="bg-surface r-11 bd-1_5-solid-fee2e2 p-12 mb-8">';
+  h+='<div class="d-flex ai-flex-start jc-space-between gap-8">';
+  h+='<div class="flex-1">';
   // المشرف + القروب في نفس السطر
-  h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">';
-  if(isAdmin)h+='<span style="font-size:11px;font-weight:700;color:#003B72;">'+emp.name+'</span><span style="color:#C7C7CC;">·</span>';
-  if(r.groupName)h+='<span style="font-size:11px;color:#065F46;background:#ECFDF5;padding:1px 7px;border-radius:10px;">📱 '+r.groupName+'</span>';
+  h+='<div class="d-flex ai-center gap-6 mb-4">';
+  if(isAdmin)h+='<span class="fs-11 fw-700 c-brand">'+emp.name+'</span><span class="c-text-3">·</span>';
+  if(r.groupName)h+='<span class="fs-11 c-ok bg-ok-soft p-1-7 r-10">'+ic('phone')+r.groupName+'</span>';
   h+='</div>';
-  h+='<div style="font-size:13px;font-weight:600;color:#1C1C1E;margin-bottom:3px;">'+r.note+'</div>';
-  h+='<div style="font-size:10px;color:#8E8E93;">'+r.date+'</div>';
+  h+='<div class="fs-13 fw-600 c-text mb-3">'+r.note+'</div>';
+  h+='<div class="fs-10 c-text-3">'+r.date+'</div>';
   h+='</div>';
-  h+='<div style="text-align:center;flex-shrink:0;">';
-  h+='<div style="font-size:18px;font-weight:800;color:#DC2626;">−'+deduct+'</div>';
-  h+='<div style="font-size:9px;color:#8E8E93;">نقطة</div>';
+  h+='<div class="ta-center shrink-0">';
+  h+='<div class="fs-18 fw-800 c-bad">−'+deduct+'</div>';
+  h+='<div class="fs-9 c-text-3">نقطة</div>';
   h+='</div></div>';
   if(isAdmin){
-    h+='<button onclick="deleteWARecord(\''+r._docId+'\')" style="font-size:10px;color:#DC2626;background:#FEF2F2;border:none;border-radius:6px;padding:3px 9px;cursor:pointer;margin-top:7px;">حذف</button>';
+    h+='<button onclick="deleteWARecord(\''+r._docId+'\')" class="fs-10 c-bad bg-bad-soft bd-none r-6 p-3-9 cur-pointer mt-7">حذف</button>';
   }
   h+='</div>';
   return h;
@@ -73,23 +73,23 @@ function openAddWARecord(){
   var groupOpts=groups.map(function(g){return'<option value="'+g.name+'">'+g.name+'</option>';}).join('');
 
   var html='<div class="shtitle">تسجيل ملاحظة واتس</div>';
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">';
-  html+='<div><label class="flbl">المشرف *</label><select class="finp" id="wa-emp" style="margin-bottom:0;"><option value="">— اختر —</option>'+empOpts+'</select></div>';
-  html+='<div><label class="flbl">القروب</label><select class="finp" id="wa-group" style="margin-bottom:0;"><option value="">— اختر —</option>'+groupOpts+'</select></div>';
+  html+='<div class="d-grid cols-1fr-1fr gap-8">';
+  html+='<div><label class="flbl">المشرف *</label><select class="mb-0 finp" id="wa-emp"><option value="">— اختر —</option>'+empOpts+'</select></div>';
+  html+='<div><label class="flbl">القروب</label><select class="mb-0 finp" id="wa-group"><option value="">— اختر —</option>'+groupOpts+'</select></div>';
   html+='</div>';
-  html+='<label class="flbl" style="margin-top:10px;">أو اسم مخصص (اختياري)</label>';
+  html+='<label class="mt-10 flbl">أو اسم مخصص (اختياري)</label>';
   html+='<input class="finp" id="wa-custom" placeholder="اسم مخصص..."/>';
   html+='<label class="flbl">الملاحظة *</label>';
-  html+='<textarea class="finp" id="wa-note" rows="3" style="resize:none;height:70px;" placeholder="اكتب الملاحظة..."></textarea>';
+  html+='<textarea class="rsz-none h-70 finp" id="wa-note" rows="3" placeholder="اكتب الملاحظة..."></textarea>';
   html+='<label class="flbl">تاريخ الرسالة *</label>';
   html+='<input class="finp" id="wa-date" type="date" value="'+today+'"/>';
   html+='<label class="flbl">قيمة الخصم</label>';
-  html+='<div style="display:flex;gap:8px;margin-bottom:4px;">';
-  html+='<button id="wa-d5" onclick="setWADeduct(5)" style="flex:1;padding:9px;background:#FEE2E2;color:#DC2626;border:2px solid #EF4444;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">−5</button>';
-  html+='<button id="wa-dcust" onclick="setWADeduct(0)" style="flex:1;padding:9px;background:#F2F2F7;color:#636366;border:2px solid #E5E5EA;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">عدد آخر</button>';
+  html+='<div class="d-flex gap-8 mb-4">';
+  html+='<button id="wa-d5" onclick="setWADeduct(5)" class="flex-1 p-9 bg-bad-soft c-bad bd-2-solid-bad r-8 fs-13 fw-700 cur-pointer">−5</button>';
+  html+='<button id="wa-dcust" onclick="setWADeduct(0)" class="flex-1 p-9 bg-surface-2 c-text-2 bd-2-solid-border r-8 fs-12 fw-600 cur-pointer">عدد آخر</button>';
   html+='</div>';
-  html+='<div id="wa-cust-wrap" style="display:none;margin-bottom:4px;">';
-  html+='<input class="finp" id="wa-dcust-val" type="number" min="1" max="100" placeholder="عدد النقاط..." style="margin-bottom:0;"/>';
+  html+='<div id="wa-cust-wrap" class="mb-4" style="display:none">';
+  html+='<input class="mb-0 finp" id="wa-dcust-val" type="number" min="1" max="100" placeholder="عدد النقاط..."/>';
   html+='</div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveWARecord()">حفظ</button></div>';
@@ -143,24 +143,24 @@ async function deleteWARecord(docId){
 // ── إدارة القروبات (مشتركة لكل المشرفين) ──
 function openManageGroups(){
   var groups=window._waGroupsList||[];
-  var html='<div class="shtitle">📱 قروبات الواتس</div>';
+  var html='<div class="shtitle">'+ic('phone')+'قروبات الواتس</div>';
   html+='<div id="mg-list">';
   if(!groups.length){
-    html+='<div style="text-align:center;padding:16px;color:#8E8E93;font-size:13px;">لا توجد قروبات بعد</div>';
+    html+='<div class="ta-center p-16 c-text-3 fs-13">لا توجد قروبات بعد</div>';
   } else {
     groups.forEach(function(g,i){
-      html+='<div style="display:flex;align-items:center;justify-content:space-between;padding:9px;background:#F9F9FB;border-radius:9px;margin-bottom:6px;">';
-      html+='<span style="font-size:13px;font-weight:600;">📱 '+g.name+'</span>';
-      html+='<button onclick="removeGroup('+i+')" style="font-size:10px;color:#DC2626;background:#FEF2F2;border:none;border-radius:5px;padding:3px 9px;cursor:pointer;">حذف</button>';
+      html+='<div class="d-flex ai-center jc-space-between p-9 bg-surface r-9 mb-6">';
+      html+='<span class="fs-13 fw-600">'+ic('phone')+g.name+'</span>';
+      html+='<button onclick="removeGroup('+i+')" class="fs-10 c-bad bg-bad-soft bd-none r-5 p-3-9 cur-pointer">حذف</button>';
       html+='</div>';
     });
   }
   html+='</div>';
-  html+='<div style="display:flex;gap:8px;margin-top:10px;">';
-  html+='<input class="finp" id="mg-new" placeholder="اسم القروب..." style="margin-bottom:0;flex:1;"/>';
-  html+='<button onclick="addGroup()" style="padding:10px 14px;background:#003B72;color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;">+ إضافة</button>';
+  html+='<div class="d-flex gap-8 mt-10">';
+  html+='<input class="mb-0 flex-1 finp" id="mg-new" placeholder="اسم القروب..."/>';
+  html+='<button onclick="addGroup()" class="p-10-14 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">+ إضافة</button>';
   html+='</div>';
-  html+='<div class="fbrow" style="margin-top:12px;"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
+  html+='<div class="mt-12 fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(html);
 }
 
@@ -212,15 +212,15 @@ function renderSupWhatsappPage(body){
   var h='';
   // ملخص الشهر
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(totalDeduct>0?'#FEE2E2':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;">';
-  h+='<div><div style="font-size:14px;font-weight:700;">هذا الشهر</div>';
-  h+='<div style="font-size:11px;color:#8E8E93;">'+monthRecords.length+' ملاحظة</div></div>';
-  h+='<div style="text-align:center;"><div style="font-size:24px;font-weight:800;color:'+(totalDeduct>0?'#DC2626':'#16A34A')+';">'+(totalDeduct>0?'−'+totalDeduct:'✓')+'</div>';
-  h+='<div style="font-size:10px;color:#8E8E93;">'+(totalDeduct>0?'نقطة خصم':'بدون خصم')+'</div></div>';
+  h+='<div class="d-flex ai-center jc-space-between">';
+  h+='<div><div class="fs-14 fw-700">هذا الشهر</div>';
+  h+='<div class="fs-11 c-text-3">'+monthRecords.length+' ملاحظة</div></div>';
+  h+='<div class="ta-center"><div style="font-size:24px;font-weight:800;color:'+(totalDeduct>0?'#DC2626':'#16A34A')+';">'+(totalDeduct>0?'−'+totalDeduct:'✓')+'</div>';
+  h+='<div class="fs-10 c-text-3">'+(totalDeduct>0?'نقطة خصم':'بدون خصم')+'</div></div>';
   h+='</div></div>';
 
   if(!records.length){
-    h+='<div class="empty-st"><div style="font-size:40px;">💬</div><div style="font-size:13px;margin-top:10px;">لا توجد ملاحظات</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('message')+'</div><div class="fs-13 mt-10">لا توجد ملاحظات</div></div>';
     body.innerHTML=h;return;
   }
 

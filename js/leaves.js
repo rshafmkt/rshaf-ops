@@ -85,7 +85,7 @@ function openLvForm(subId){
     '<div class="fgrid"><div><label class="flbl">من</label><input class="finp" id="lv-s" type="date" value="'+t+'" onchange="_lvCheck()"/></div>'+
     '<div><label class="flbl">إلى</label><input class="finp" id="lv-e" type="date" value="'+t+'" onchange="_lvCheck()"/></div></div>'+
     '<label class="flbl">ملاحظة (اختياري)</label><input class="finp" id="lv-note" placeholder="سبب الإجازة / ملاحظة"/>'+
-    '<div id="lv-msg" style="font-size:12px;margin-bottom:10px;"></div>'+
+    '<div id="lv-msg" class="fs-12 mb-10"></div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveLvReq()">إرسال للاعتماد</button></div>');
   _lvCheck();
 }

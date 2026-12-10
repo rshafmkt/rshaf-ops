@@ -37,13 +37,13 @@ function calRender(){
   h+='</div>';
   // المكتوبات تحت الجدول
   var list=(_cal.doc.events||[]).slice().sort(function(a,b){return a.from.localeCompare(b.from);});
-  h+='<div class="sechd" style="margin-top:16px;">'+calL('فعاليات وعروض الشهر','This month\'s events and offers')+'</div>';
+  h+='<div class="mt-16 sechd">'+calL('فعاليات وعروض الشهر','This month\'s events and offers')+'</div>';
   h+=list.length?list.map(function(e){var k=CAL_KINDS[e.kind]||CAL_KINDS.event;
-    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div style="flex:1;min-width:0;"><b>'+esc(e.title)+'</b><div class="cal-sub">'+(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
+    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+esc(e.title)+'</b><div class="cal-sub">'+(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('')
-    :'<div class="empty-st" style="padding:14px;">'+calL('ما فيه فعاليات أو عروض لهذا الشهر','No events or offers this month')+'</div>';
+    :'<div class="p-14 empty-st">'+calL('ما فيه فعاليات أو عروض لهذا الشهر','No events or offers this month')+'</div>';
   if(_cal.edit||_cal.doc.notes)h+='<div class="sechd">'+calL('ملاحظات الشهر','Month notes')+'</div>';
-  if(_cal.edit)h+='<textarea class="finp" id="cal-notes" rows="4" placeholder="مثال: كل العروض تبدأ 12 الظهر، والكود يتكتب على الفاتورة">'+esc(_cal.doc.notes||'')+'</textarea><button class="fok" id="cal-nsave" style="width:100%;margin-bottom:10px;" onclick="calSaveNotes()">حفظ الملاحظات</button>';
+  if(_cal.edit)h+='<textarea class="finp" id="cal-notes" rows="4" placeholder="مثال: كل العروض تبدأ 12 الظهر، والكود يتكتب على الفاتورة">'+esc(_cal.doc.notes||'')+'</textarea><button class="w-100p mb-10 fok" id="cal-nsave" onclick="calSaveNotes()">حفظ الملاحظات</button>';
   else if(_cal.doc.notes)h+='<div class="card cal-notes">'+esc(_cal.doc.notes)+'</div>';
   if(_cal.edit)h+='<button onclick="calEdit(\'\')" class="cal-add">+ فعالية أو عرض</button>';
   _cal.el.innerHTML=h;
@@ -56,7 +56,7 @@ function calDay(ds){
   if(!evs.length&&!_cal.edit)return;
   if(!evs.length){calEdit('',ds);return;}
   var h='<div class="shtitle">'+calFmt(ds)+'</div>'+evs.map(function(e){var k=CAL_KINDS[e.kind]||CAL_KINDS.event;
-    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div style="flex:1;"><b>'+esc(e.title)+'</b><div class="cal-sub">'+(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
+    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1"><b>'+esc(e.title)+'</b><div class="cal-sub">'+(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('');
   h+='<div class="fbrow">'+(_cal.edit?'<button class="fcancel" data-d="'+ds+'" onclick="calEdit(\'\',this.getAttribute(\'data-d\'))">+ إضافة</button>':'')+'<button class="fok" onclick="closeM()">'+calL('إغلاق','Close')+'</button></div>';
   showM(h);
@@ -67,9 +67,9 @@ function calEdit(id,day){
   showM('<div class="shtitle">'+(id?'تعديل':'إضافة')+' فعالية أو عرض</div>'+
     '<label class="flbl">النوع</label><select class="finp" id="ce-k">'+Object.keys(CAL_KINDS).map(function(k){return '<option value="'+k+'"'+(e.kind===k?' selected':'')+'>'+CAL_KINDS[k][0]+'</option>';}).join('')+'</select>'+
     '<label class="flbl">العنوان</label><input class="finp" id="ce-t" value="'+esc(e.title)+'" placeholder="مثال: الجمعة البيضاء"/>'+
-    '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;"><div><label class="flbl">من</label><input type="date" class="finp" id="ce-f" value="'+esc(e.from)+'"/></div><div><label class="flbl">إلى (اختياري)</label><input type="date" class="finp" id="ce-to" value="'+esc(e.to||'')+'"/></div></div>'+
+    '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">من</label><input type="date" class="finp" id="ce-f" value="'+esc(e.from)+'"/></div><div><label class="flbl">إلى (اختياري)</label><input type="date" class="finp" id="ce-to" value="'+esc(e.to||'')+'"/></div></div>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ce-d" rows="3" placeholder="الخصم، الكود، المنتجات، الفروع">'+esc(e.desc||'')+'</textarea>'+
-    '<div class="fbrow">'+(id?'<button class="fcancel" style="color:#DC2626;" data-id="'+esc(id)+'" onclick="calDel(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
+    '<div class="fbrow">'+(id?'<button class="c-bad fcancel" data-id="'+esc(id)+'" onclick="calDel(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
     '<button class="fok" id="fok" data-id="'+esc(id||'')+'" onclick="calSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
 }
 async function calPut(events,notes){

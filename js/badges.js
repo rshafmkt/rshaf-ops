@@ -153,8 +153,8 @@ function setTab(t){window._setTab=t;renderSettings();}
 function renderSettings(){
   var body=document.getElementById('set-body');if(!body)return;
   var tab=window._setTab||'sups';
-  var tabs=[['sups','👔 المشرفون'],['subs','👥 الموظفون'],['branches','🏪 الفروع'],['reports','📝 التقارير'],['requests','🛠️ الطلبات']];
-  var h='<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px;">';
+  var tabs=[['sups',ic('user')+'المشرفون'],['subs',ic('employees')+'الموظفون'],['branches',ic('branch')+'الفروع'],['reports',ic('edit')+'التقارير'],['requests',ic('requests')+'الطلبات']];
+  var h='<div class="d-flex gap-6 ofx-auto mb-14 pb-2">';
   tabs.forEach(function(t){
     h+='<button onclick="setTab(\''+t[0]+'\')" style="flex:1;white-space:nowrap;padding:9px 10px;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;'+
       (tab===t[0]?'background:#003B72;color:#fff;':'background:#F2F2F7;color:#3A3A3C;')+'">'+t[1]+'</button>';

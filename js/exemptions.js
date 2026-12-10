@@ -48,16 +48,16 @@ function xOpenModal(empId,wk){
   var parts=wk.split('-');
   var y=parseInt(parts[0]),m=parseInt(parts[1])-1,d=parseInt(parts[2]);
   var AR=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
-  var html='<div class="shtitle">⚡ إعفاء زيارات — '+emp.name+'</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:12px;">'+getWeekLabelForKey(wk)+'</div>';
+  var html='<div class="shtitle">'+ic('zap')+'إعفاء زيارات — '+emp.name+'</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-12">'+getWeekLabelForKey(wk)+'</div>';
   for(var i=0;i<7;i++){
     var dd=new Date(y,m,d+i);
     var ds=dd.getFullYear()+'-'+pad(dd.getMonth()+1)+'-'+pad(dd.getDate());
     var checked=existing.indexOf(ds)>-1;
     html+='<div style="display:flex;align-items:center;justify-content:space-between;padding:9px;';
     html+='background:'+(checked?'#FEF3C7':'#F9F9FB')+';border-radius:9px;margin-bottom:6px;">';
-    html+='<label style="font-size:13px;font-weight:600;cursor:pointer;" for="xd'+i+'">'+AR[i]+' '+pad(dd.getDate())+'/'+pad(dd.getMonth()+1)+'</label>';
-    html+='<input type="checkbox" id="xd'+i+'" data-ds="'+ds+'" '+(checked?'checked':'')+' style="width:20px;height:20px;cursor:pointer;accent-color:#F59E0B;"/>';
+    html+='<label class="fs-13 fw-600 cur-pointer" for="xd'+i+'">'+AR[i]+' '+pad(dd.getDate())+'/'+pad(dd.getMonth()+1)+'</label>';
+    html+='<input type="checkbox" id="xd'+i+'" data-ds="'+ds+'" '+(checked?'checked':'')+' class="w-20 h-20 cur-pointer accent-warn"/>';
     html+='</div>';
   }
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
@@ -145,8 +145,8 @@ function xOpenRequestModal(empId,weekKey){
   var DAYNAMES=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
   var parts=weekKey.split('-');
   var sat=new Date(parseInt(parts[0]),parseInt(parts[1])-1,parseInt(parts[2]));
-  var html='<div class="shtitle">⚡ طلب إعفاء من زيارة</div>';
-  html+='<div style="font-size:11px;color:#8E8E93;text-align:center;margin-bottom:12px;">'+getWeekLabelForKey(weekKey)+'</div>';
+  var html='<div class="shtitle">'+ic('zap')+'طلب إعفاء من زيارة</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-12">'+getWeekLabelForKey(weekKey)+'</div>';
   html+='<label class="flbl">اليوم</label><select class="finp" id="er-day">';
   for(var i=0;i<7;i++){
     var day=new Date(sat.getFullYear(),sat.getMonth(),sat.getDate()+i);
@@ -155,7 +155,7 @@ function xOpenRequestModal(empId,weekKey){
   }
   html+='</select>';
   html+='<label class="flbl">السبب *</label>';
-  html+='<textarea class="finp" id="er-reason" rows="3" style="resize:none;height:70px;" placeholder="اذكر السبب..."></textarea>';
+  html+='<textarea class="rsz-none h-70 finp" id="er-reason" rows="3" placeholder="اذكر السبب..."></textarea>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="xSubmitRequest(window._erEmpId,window._erWeekKey)">إرسال الطلب</button></div>';
   window._erEmpId=empId;window._erWeekKey=weekKey;
   showM(html);
