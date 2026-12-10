@@ -4,6 +4,7 @@ var _AV_MN=['يناير','فبراير','مارس','أبريل','مايو','يو
 // الخصم = ملاحظة على مشرف الفرع تُخصم 10 ريال من نصيبه في البونص (تُحفظ visitNotes في bonusData بمفتاح sup_<id>)
 var _avList=[],_avPhotos=[],_avPhotoCache={};
 function _avMonth(){var m=window._avM;if(!m){var d=new Date(bizDate()+'T00:00:00');m=window._avM={y:d.getFullYear(),m:d.getMonth()+1};}return m;}
+function _avDed(){var m=_avMonth();return amt('noteDeduct',m.y,m.m);}
 function _avYM(){var m=_avMonth();return m.y+'-'+String(m.m).padStart(2,'0');}
 async function initSupNotesPage(){
   var body=document.getElementById('supnotes-body');if(!body)return;
@@ -25,11 +26,11 @@ function renderSupNotes(){
   var body=document.getElementById('supnotes-body');if(!body)return;
   var list=_avOfMonth(),ded=list.filter(function(v){return v.deduct;});
   var h=UI.btn({label:'زيارة جديدة',icon:'plus',block:true,onclick:'openAdminVisitForm()'})+_avMonthNav()+
-    UI.stats([{value:list.length,label:'زيارة'},{value:ded.length,label:'خصم (−'+BONUS_NOTE_DEDUCT+' ريال)',tone:ded.length?'bad':'ok'}]);
+    UI.stats([{value:list.length,label:'زيارة'},{value:ded.length,label:'خصم (−'+_avDed()+' ريال)',tone:ded.length?'bad':'ok'}]);
   // ملخص الخصومات لكل مشرف
   var bySup={};ded.forEach(function(v){bySup[v.supId]=bySup[v.supId]||{name:v.supName,n:0};bySup[v.supId].n++;});
   var ks=Object.keys(bySup);
-  if(ks.length)h+=UI.note(ks.map(function(k){return esc(bySup[k].name||'')+': '+bySup[k].n+' × '+BONUS_NOTE_DEDUCT+' = −'+(bySup[k].n*BONUS_NOTE_DEDUCT)+' ريال';}).join('\n'),'bad','alert');
+  if(ks.length)h+=UI.note(ks.map(function(k){return esc(bySup[k].name||'')+': '+bySup[k].n+' × '+_avDed()+' = −'+(bySup[k].n*_avDed())+' ريال';}).join('\n'),'bad','alert');
   h+=list.length?list.map(function(v,i){return _avCard(v,false,i);}).join(''):UI.empty('visit_notes','لا توجد زيارات هذا الشهر');
   body.innerHTML=h;
 }
@@ -40,9 +41,9 @@ function _avCard(v,ro,i){
   var fails=(v.checklist||[]).filter(function(c){return c.ok===false;});
   if(fails.length)h+=UI.note(fails.map(function(c){return esc(c.item);}).join(' · '),'bad','x');
   h+='<div id="avph-'+v.id+'" class="ui-thumbs">'+(v.photoCount?UI.btn({label:'عرض الصور ('+v.photoCount+')',icon:'image',variant:'soft',small:true,onclick:"_avShowPhotos('"+v.id+"')"}):'')+'</div>';
-  if(ro)h+=UI.note(v.deduct?'خصم −'+BONUS_NOTE_DEDUCT+' ريال من البونص':'بدون خصم',v.deduct?'bad':'ok',v.deduct?'alert':'check');
+  if(ro)h+=UI.note(v.deduct?'خصم −'+_avDed()+' ريال من البونص':'بدون خصم',v.deduct?'bad':'ok',v.deduct?'alert':'check');
   else h+=UI.row(
-    UI.btn({label:v.deduct?'الخصم مطبّق (−'+BONUS_NOTE_DEDUCT+' ريال) — إلغاء':'تطبيق الخصم (−'+BONUS_NOTE_DEDUCT+' ريال)',variant:v.deduct?'danger':'ghost',small:true,grow:true,onclick:"_avToggleDeduct('"+v.id+"')"})+
+    UI.btn({label:v.deduct?'الخصم مطبّق (−'+_avDed()+' ريال) — إلغاء':'تطبيق الخصم (−'+_avDed()+' ريال)',variant:v.deduct?'danger':'ghost',small:true,grow:true,onclick:"_avToggleDeduct('"+v.id+"')"})+
     UI.btn({icon:'trash',variant:'danger-soft',small:true,title:'حذف الزيارة',onclick:"_avDelete('"+v.id+"')"}));
   return UI.card(h,{i:i||0,tone:v.deduct?'bad':''});
 }
@@ -71,7 +72,7 @@ function renderSupVisitNotes(){
   var body=document.getElementById('sup-mod-body');if(!body||!curUser)return;
   var list=_avOfMonth(function(v){return v.supId===curUser.id;}),ded=list.filter(function(v){return v.deduct;}).length;
   var h=_avMonthNav()+UI.stats([{value:list.length,label:'زيارة'},
-    {value:ded?'−'+(ded*BONUS_NOTE_DEDUCT)+' ريال':'0',label:'خصم من البونص'+(ded?' ('+ded+' ملاحظة)':''),tone:ded?'bad':'ok'}]);
+    {value:ded?'−'+(ded*_avDed())+' ريال':'0',label:'خصم من البونص'+(ded?' ('+ded+' ملاحظة)':''),tone:ded?'bad':'ok'}]);
   h+=list.length?list.map(function(v,i){return _avCard(v,true,i);}).join(''):UI.empty('visit_notes','لا توجد زيارات على فروعك هذا الشهر');
   body.innerHTML=h;
 }
@@ -88,7 +89,7 @@ function openAdminVisitForm(){
     '<div id="av-ck" hidden></div>'+
     _reqPhotoInput('_avPhotos','av-thumbs')+
     '<label class="flbl">ملاحظات المشرف</label><textarea class="finp" id="av-note" rows="3" placeholder="الملاحظات على المشرف / الفرع..."></textarea>'+
-    '<label class="ui-check ui-bad"><span>تطبيق الخصم على المشرف (−'+BONUS_NOTE_DEDUCT+' ريال من البونص)</span><input type="checkbox" id="av-deduct"/></label>'+
+    '<label class="ui-check ui-bad"><span>تطبيق الخصم على المشرف (−'+_avDed()+' ريال من البونص)</span><input type="checkbox" id="av-deduct"/></label>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveAdminVisit()">حفظ الزيارة</button></div>';
   showM(h);
   window._avBranches=brs;
@@ -147,7 +148,7 @@ async function saveAdminVisit(){
 async function _avToggleDeduct(id){
   var v=_avList.find(function(x){return x.id===id;});if(!v)return;
   var nv=!v.deduct;
-  if(!confirm(nv?'تطبيق خصم '+BONUS_NOTE_DEDUCT+' ريال على '+(v.supName||'المشرف')+'؟':'إلغاء خصم '+BONUS_NOTE_DEDUCT+' ريال عن '+(v.supName||'المشرف')+'؟'))return;
+  if(!confirm(nv?'تطبيق خصم '+_avDed()+' ريال على '+(v.supName||'المشرف')+'؟':'إلغاء خصم '+_avDed()+' ريال عن '+(v.supName||'المشرف')+'؟'))return;
   await fbUp('adminVisits',id,{deduct:nv});v.deduct=nv;
   await _avSyncSupNotes(v.supId,v.supName,v.date);
   renderSupNotes();

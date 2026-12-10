@@ -21,7 +21,7 @@ var INC_DEF_METHODS=[
   {id:'keeta',nameAr:'كيتا',nameEn:'Keeta',order:6,active:true},
   {id:'online',nameAr:'أونلاين',nameEn:'Order Online',order:7,active:true}
 ];
-var INC_MAX_PER_CAT=3,INC_TOL=1;
+var INC_MAX_PER_CAT=3;
 var _inc={cfg:null,list:[],tab:'shifts',from:'',to:'',branch:'',status:''};
 function incR2(n){return Math.round((Number(n)||0)*100)/100;}
 function incFmt(n){return n==null?'—':incR2(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});}
@@ -43,14 +43,14 @@ function incCompare(sh){
   ms.forEach(function(m){var w=Number(p[m.id])||0,f=ai&&ai.foodics?Number(ai.foodics[m.id])||0:null;
     if(!w&&!f&&m.active===false)return;
     res.rows.push({m:m,written:w,foodics:f,diff:f==null?null:incR2(w-f)});
-    if(f!=null&&Math.abs(w-f)>=INC_TOL)res.alerts.push(m.nameAr+': المكتوب '+incFmt(w)+' وفودكس '+incFmt(f));});
+    if(f!=null&&Math.abs(w-f)>=amt('incTol'))res.alerts.push(m.nameAr+': المكتوب '+incFmt(w)+' وفودكس '+incFmt(f));});
   res.total={written:incSum(p),foodics:ai&&ai.foodicsTotal!=null?incR2(ai.foodicsTotal):null};
   if(ai){
     res.cash={written:sumIds(p,cashIds),foodics:ai.foodics?sumIds(ai.foodics,cashIds):null,photo:ai.cashImage||0};
     res.card={written:sumIds(p,cardIds),foodics:ai.foodics?sumIds(ai.foodics,cardIds):null,photo:ai.networkImage||0};
-    if(res.cash.photo>0&&Math.abs(res.cash.written-res.cash.photo)>=INC_TOL)res.alerts.push('الكاش: المكتوب '+incFmt(res.cash.written)+' والمعدود في الصورة '+incFmt(res.cash.photo));
-    if(res.card.photo>0&&Math.abs(res.card.written-res.card.photo)>=INC_TOL)res.alerts.push('الشبكة: المكتوب '+incFmt(res.card.written)+' وورقة الشبكة '+incFmt(res.card.photo));
-    if(res.total.foodics!=null&&Math.abs(res.total.written-res.total.foodics)>=INC_TOL)res.alerts.push('الإجمالي: المكتوب '+incFmt(res.total.written)+' وفودكس '+incFmt(res.total.foodics));
+    if(res.cash.photo>0&&Math.abs(res.cash.written-res.cash.photo)>=amt('incTol'))res.alerts.push('الكاش: المكتوب '+incFmt(res.cash.written)+' والمعدود في الصورة '+incFmt(res.cash.photo));
+    if(res.card.photo>0&&Math.abs(res.card.written-res.card.photo)>=amt('incTol'))res.alerts.push('الشبكة: المكتوب '+incFmt(res.card.written)+' وورقة الشبكة '+incFmt(res.card.photo));
+    if(res.total.foodics!=null&&Math.abs(res.total.written-res.total.foodics)>=amt('incTol'))res.alerts.push('الإجمالي: المكتوب '+incFmt(res.total.written)+' وفودكس '+incFmt(res.total.foodics));
   }
   return res;
 }
@@ -153,7 +153,7 @@ async function incOpen(id){
   showM('<div class="shtitle">'+esc(s.branchName)+'</div><div class="load-st">جاري التحميل...</div>');
   var ph=[];try{ph=await opsQuery('incomePhotos',[['shiftDoc','EQUAL',id]]);}catch(e){}
   var cmp=incCompare(s),ai=s.ai,p=s.review&&s.review.payments||s.payments||{};
-  var cell=function(v,d){return '<td style="text-align:center;padding:6px 4px;'+(d!=null&&Math.abs(d)>=INC_TOL?'color:#DC2626;font-weight:700;':'')+'">'+incFmt(v)+'</td>';};
+  var cell=function(v,d){return '<td style="text-align:center;padding:6px 4px;'+(d!=null&&Math.abs(d)>=amt('incTol')?'color:#DC2626;font-weight:700;':'')+'">'+incFmt(v)+'</td>';};
   var h='<div class="shtitle">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+'</div><div class="fs-12 c-text-2 mb-8">'+s.date+' · '+esc(s.by||'')+(s.isSurprise?' · جرد مفاجئ':'')+' · '+incChip(incState(s))+'</div>';
   if(cmp.alerts.length)h+='<div class="inc-alerts">'+cmp.alerts.map(function(a){return '<div>'+ic('alert')+esc(a)+'</div>';}).join('')+'</div>';
   else if(ai)h+='<div class="inc-ok">✓ المكتوب يطابق فودكس والصور</div>';

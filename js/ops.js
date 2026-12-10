@@ -20,7 +20,6 @@ var OPS_DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء
 var OPS_DAYS_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 var OPS_ST_EN={done:'Done',missed:'Missed',open:'Open now',next:'Upcoming'};
 var OPS_CAM={photo:1,camera:1};
-var OPS_KEEP_DAYS=14;
 var OPS_ST={done:['خلصت','#16A34A','#ECFDF5'],missed:['فاتت','#DC2626','#FEF2F2'],open:['متاحة الحين','#003B72','#E8EFF8'],next:['جاية','#636366','#F2F2F7']};
 var _ops={lists:[],scheds:[],runs:{},tab:'today',date:''};
 var curBranch=null;
@@ -196,7 +195,7 @@ async function opsShowRun(id){
       if(/^data:image\//.test(data))h+='<img src="'+data+'" class="maxw-100p r-9"/>'+(a.live?'<div class="fs-11 c-ok mt-3">📷 تصوير مباشر من الكاميرا</div>':'')+opsMatchHtml((r.matches||{})[st.id]||a.match);
       else if(/^data:audio\//.test(data))h+='<audio controls src="'+data+'" class="w-100p"></audio>';
       else if(data)h+='<a href="'+data+'" download="file" class="fs-12">'+ic('paperclip')+'تنزيل الملف</a>';
-      else h+='<div class="fs-12 c-text-3">الملف انحذف بعد '+OPS_KEEP_DAYS+' يوم</div>';
+      else h+='<div class="fs-12 c-text-3">الملف انحذف بعد '+amt('opsKeepDays')+' يوم</div>';
     }
     else if(st.type==='yes_no')h+='<div class="fs-13">'+(v===true||v==='true'?'نعم':'لا')+'</div>';
     else if(st.type==='ok'||st.type==='check')h+='<div class="fs-13 c-ok">✓ تم</div>';
@@ -210,7 +209,7 @@ async function opsShowRun(id){
 // حذف الصور الأقدم من 14 يوم (يشتغل لما المدير يفتح الصفحة)
 async function opsPurgeOld(){
   try{
-    var cut=opsAddDays(opsNow().date,-OPS_KEEP_DAYS);
+    var cut=opsAddDays(opsNow().date,-Math.max(14,amt('opsKeepDays')));
     var old=await opsQuery('opsPhotos',[['date','LESS_THAN',cut]]);
     for(var i=0;i<old.length&&i<200;i++)await fbDel('opsPhotos',old[i].id);
   }catch(e){}
