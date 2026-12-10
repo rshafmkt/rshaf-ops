@@ -558,5 +558,10 @@ html[data-theme="dark"] .ui-btn-ok{color:#06240F;}
 .ic.ic-solo{margin-inline-end:0;}
 .ic .ri{width:1.1em;height:1.1em;}
 .le-row{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin-bottom:8px;}
-.le-row.le-en{grid-template-columns:1fr 1fr auto;}
+/* اسمين (عربي + English): الحقول في سطر، والأزرار (واللون) في سطر تحتها عشان الجوال */
+.le-row.le-en{grid-template-columns:1fr 1fr;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.le-row.le-en .le-act{grid-column:1/-1;justify-self:end;}
+.le-row.le-en.le-col .le-c{grid-column:1;justify-self:start;}
+.le-row.le-en.le-col .le-act{grid-column:2;}
+.le-c{width:40px;height:40px;padding:2px;border:1px solid var(--border);border-radius:var(--r-sm,8px);background:var(--surface);cursor:pointer;}
 .le-act{display:flex;gap:4px;}
