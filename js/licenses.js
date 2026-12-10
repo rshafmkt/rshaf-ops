@@ -54,7 +54,7 @@ function buildLicenseCard(b,lic,supName){
     h+='<div style="font-size:11px;color:'+statusColor+';font-weight:600;margin-top:2px;">'+statusText+'</div></div>';
     var _dl=certDaysLeft(val);
     h+='<div class="d-flex ai-center">'+'';
-    h+='<button onclick="openLicEditById(this)" data-bid="'+bid+'" data-bn="'+b.name+'" data-fk="'+f.key+'" data-fl="'+UI.attr(f.label)+'" data-val="'+val+'" ';
+    h+='<button onclick="openLicEditById(this)" data-bid="'+bid+'" data-bn="'+b.name+'" data-fk="'+UI.attr(f.key)+'" data-fl="'+UI.attr(f.label)+'" data-val="'+val+'" ';
     h+=' class="p-5-12 bg-navy c-fff bd-none r-7 fs-11 fw-600 cur-pointer">تعديل</button></div>';
     h+='</div>';
   });
