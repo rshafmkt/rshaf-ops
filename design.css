@@ -424,7 +424,10 @@ html[data-theme="dark"] .ref-btn,html[data-theme="dark"] .ref-show{background:rg
 .inc-tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0;}
 .inc-tbl th{font-size:11px;color:#636366;font-weight:700;padding:6px 4px;border-bottom:1px solid #E5E5EA;}
 .inc-tbl td{padding:6px 4px;border-bottom:1px solid #F2F2F7;}
-.inc-mrow{display:grid;grid-template-columns:1fr 1fr 80px auto;gap:6px;align-items:center;margin-bottom:6px;}
+.inc-mrow{display:grid;grid-template-columns:1fr 1fr 80px auto;gap:6px;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);}
+.inc-mact{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end;}
+.ui-up .ri{transform:rotate(-90deg);}.ui-down .ri{transform:rotate(90deg);}
+.inc-gone{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-top:6px;border:1px dashed var(--border-2);border-radius:var(--r-sm);font-size:12px;color:var(--text-3);}
 html[data-theme=dark] .att-leave-btn,html[data-theme=dark] .inc-filter button{background:#1C1C1E;border-color:#3A3A3C;color:#E5E5EA;}
 html[data-theme=dark] .att-done,html[data-theme=dark] .inc-ok{background:#052E1A;color:#86EFAC;}
 html[data-theme=dark] .inc-alerts,html[data-theme=dark] .att-msg.bad{background:#3B0A0A;color:#FCA5A5;}
