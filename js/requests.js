@@ -419,7 +419,7 @@ function openNewRequest(pre){
   h+='<option value=""'+(pre.branchId===''?' selected':'')+'>عام (غير مرتبط بفرع)</option></select>';
   h+='<div id="rq-lic-wrap" style="display:none;"><label class="flbl">الرخصة / الوثيقة</label><select class="finp" id="rq-lic" onchange="_reqLicTitle()">';
   h+='<optgroup label="أوراق الفرع">';
-  LICENSE_FIELDS.forEach(function(f){h+='<option value="'+f.key+'"'+(pre.licenseKey===f.key?' selected':'')+'>'+f.label+'</option>';});
+  licFields().forEach(function(f){h+='<option value="'+UI.attr(f.key)+'"'+(pre.licenseKey===f.key?' selected':'')+'>'+esc(f.label)+'</option>';});
   h+='</optgroup>';
   var _cs=_reqMySubs();
   if(_cs.length){
@@ -464,7 +464,7 @@ function _reqTypeChanged(){
 function _reqLicTitle(onlyIfEmpty){
   var ti=document.getElementById('rq-title'),sel=document.getElementById('rq-lic');if(!ti||!sel)return;
   if(onlyIfEmpty&&ti.value.trim())return;
-  var f=LICENSE_FIELDS.find(function(x){return x.key===sel.value;}),c=_reqCertOf(sel.value);
+  var f=licField(sel.value),c=_reqCertOf(sel.value);
   if(f)ti.value='تجديد '+f.label;else if(c)ti.value='تجديد '+c.label+' — '+c.subName;else if(!onlyIfEmpty)ti.value='';
 }
 function _reqRoutePreview(){
@@ -542,7 +542,7 @@ function supExpiringItems(emp,licDocs){
   (emp.branches||[]).forEach(function(b){
     if(!licOwnBranch(b,emp))return;
     var bid=b.branchId||b.name,lic=licMap[bid]||{};
-    LICENSE_FIELDS.forEach(function(f){var d=certDaysLeft(lic[f.key]);if(d!==null&&d<=30)out.push({kind:'lic',key:f.key,branchId:bid,title:'تجديد '+f.label,label:f.label,who:b.name,days:d,date:lic[f.key]});});
+    licFields().forEach(function(f){var d=certDaysLeft(lic[f.key]);if(d!==null&&d<=30)out.push({kind:'lic',key:f.key,branchId:bid,title:'تجديد '+f.label,label:f.label,who:b.name,days:d,date:lic[f.key]});});
   });
   (subs||[]).filter(function(sb){return sb.supervisorId===emp.id&&!sb.isLabEmp;}).forEach(function(sb){
     REQ_CERTS.forEach(function(c){var d=certDaysLeft(sb[c.field]);if(d!==null&&d<=30)out.push({kind:'cert',key:c.code+':'+sb.id,branchId:'',title:'تجديد '+c.label+' — '+sb.name,label:c.label,who:sb.name,days:d,date:sb[c.field]});});
@@ -942,7 +942,7 @@ async function openRequest(id){
   if(r.desc)h+='<div class="fs-13 c-text ws-pre-wrap mb-10">'+esc(r.desc)+'</div>';
   h+='<div class="infosec">';
   h+=_reqRow('🏪','الفرع',r.branchName||'عام');
-  h+=_reqRow('🏷️','النوع',(r.typeName||'')+(r.licenseKey?' — '+((LICENSE_FIELDS.find(function(f){return f.key===r.licenseKey;})||{}).label||''):'')+(r.certSubId?' — '+(r.certLabel||'')+' ('+(r.certSubName||'')+')':''));
+  h+=_reqRow('🏷️','النوع',(r.typeName||'')+(r.licenseKey?' — '+((licField(r.licenseKey)||{}).label||''):'')+(r.certSubId?' — '+(r.certLabel||'')+' ('+(r.certSubName||'')+')':''));
   h+=_reqRow('⚡','الأولوية',(REQ_PRI[r.priority]||{}).n||'');
   h+=_reqTimelineHtml(r);
   h+=_reqRow('👤','رافع الطلب',(r.requesterName||'')+' · '+_reqFmtDT(r.createdAt));
@@ -1093,8 +1093,8 @@ function reqAct(act){
     h+='<label class="flbl">التكلفة الفعلية (ريال)</label><input class="finp" id="ra-cost" type="number" min="0" inputmode="decimal" value="'+(r.actualCost||'')+'"/>';
     if(r.certSubId)h+='<label class="flbl">تاريخ الانتهاء الجديد لـ'+esc(r.certLabel||'')+' — '+esc(r.certSubName||'')+' (يُحدَّث في بيانات الموظف تلقائياً)</label><input class="finp" id="ra-cert" type="date"/>';
     if(r.licenseKey&&r.branchId){
-      var f=LICENSE_FIELDS.find(function(x){return x.key===r.licenseKey;});
-      if(f)h+='<label class="flbl">تاريخ الانتهاء الجديد لـ'+f.label+' (يُحدَّث في التراخيص تلقائياً)</label><input class="finp" id="ra-lic" type="date"/>';
+      var f=licField(r.licenseKey);
+      if(f)h+='<label class="flbl">تاريخ الانتهاء الجديد لـ'+esc(f.label)+' (يُحدَّث في التراخيص تلقائياً)</label><input class="finp" id="ra-lic" type="date"/>';
     }
   }
   h+='<label class="flbl">ملاحظة'+(needNote[act]?' (مطلوبة)':' (اختياري)')+'</label><textarea class="finp" id="ra-note" rows="3"></textarea>';

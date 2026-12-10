@@ -109,7 +109,7 @@ function countExpiringLicenses(branches,docs){
   var n=0;
   (branches||[]).filter(function(b){return b&&b.name&&!_isLabBr(b)&&!b.hiddenFromLic;}).forEach(function(b){
     var lic=licMap[b.branchId||b.name]||{};
-    LICENSE_FIELDS.forEach(function(f){var d=certDaysLeft(lic[f.key]);if(d!==null&&d<=30)n++;});
+    licFields().forEach(function(f){var d=certDaysLeft(lic[f.key]);if(d!==null&&d<=30)n++;});
   });
   return n;
 }

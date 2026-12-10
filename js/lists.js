@@ -6,7 +6,9 @@ var LISTS={
   platforms:{title:'منصات التقرير اليومي',hint:'المنصات اللي يكتب المشرف ملاحظته عنها في التقرير اليومي.',
     defaults:['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'].map(function(n){return {id:n,name:n};})},
   leaveTypes:{title:'أنواع الإجازات',hint:'الأنواع اللي يختار منها الموظف في طلب الإجازة.',en:true,
-    defaults:[{id:'annual',name:'سنوية',nameEn:'Annual'},{id:'sick',name:'مرضية',nameEn:'Sick'},{id:'emergency',name:'اضطرارية',nameEn:'Emergency'},{id:'unpaid',name:'بدون راتب',nameEn:'Unpaid'}]}
+    defaults:[{id:'annual',name:'سنوية',nameEn:'Annual'},{id:'sick',name:'مرضية',nameEn:'Sick'},{id:'emergency',name:'اضطرارية',nameEn:'Emergency'},{id:'unpaid',name:'بدون راتب',nameEn:'Unpaid'}]},
+  licenses:{title:'تراخيص الفروع',hint:'التراخيص اللي يتسجّل تاريخ انتهائها لكل فرع ويطلع لها تنبيه قبل 30 يوم.',
+    defaults:[{id:'commercial',name:'السجل التجاري'},{id:'municipal',name:'رخصة البلدية'},{id:'h24',name:'ترخيص 24 ساعة'},{id:'safety',name:'رخصة السلامة'},{id:'fireExt',name:'طفاية الحريق'}]}
 };
 var _lists={};
 // لو القراءة فشلت نخلّي آخر نسخة محمّلة بدل ما نرجع للافتراضي
