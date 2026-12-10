@@ -1,11 +1,8 @@
 // ══ تراخيص الفروع ══
-var LICENSE_FIELDS=[
-  {key:'commercial', label:'السجل التجاري'},
-  {key:'municipal',  label:'رخصة البلدية'},
-  {key:'h24',        label:'ترخيص 24 ساعة'},
-  {key:'safety',     label:'رخصة السلامة'},
-  {key:'fireExt',    label:'طفاية الحريق'},
-];
+// أنواع التراخيص تتدار من الإعدادات ← القوائم. معرّف النوع = اسم الحقل في branchLicenses.
+function licFields(){return listItems('licenses').map(function(x){return {key:x.id,label:x.name};});}
+// يشمل المحذوف، عشان الطلبات القديمة تبقى باسم الترخيص
+function licField(key){var x=_listAll('licenses').find(function(i){return i.id===key;});return x?{key:x.id,label:x.name}:null;}
 
 async function initLicensesAdmin(){
   var body=document.getElementById('licenses-body');if(!body)return;
@@ -37,12 +34,12 @@ async function initSupLicenses(body){
 function buildLicenseCard(b,lic,supName){
   var bid=b.branchId||b.name;
   var today=new Date();today.setHours(0,0,0,0);
-  var alertCard=LICENSE_FIELDS.some(function(f){var d=certDaysLeft(lic[f.key]);return d!==null&&d<=30;});
+  var alertCard=licFields().some(function(f){var d=certDaysLeft(lic[f.key]);return d!==null&&d<=30;});
   var h='<div style="background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:14px;margin-bottom:12px;'+(alertCard?RED_BOX:'')+'">';
   h+='<div class="d-flex ai-center jc-space-between mb-10">';
   h+='<div class="fs-14 fw-700">'+ic('branch')+b.name+'</div>';
   h+='<div class="fs-11 c-text-3">'+supName+'</div></div>';
-  LICENSE_FIELDS.forEach(function(f){
+  licFields().forEach(function(f){
     var val=lic[f.key]||'';
     var statusColor='#8E8E93',statusText='غير محدد',bgColor='#F9F9FB';
     if(val){
@@ -53,11 +50,11 @@ function buildLicenseCard(b,lic,supName){
       else{statusColor='#16A34A';statusText='✓ ينتهي '+exp.toLocaleDateString('ar-SA',{day:'numeric',month:'long',year:'numeric'});bgColor='#F0FDF4';}
     }
     h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:'+bgColor+';border-radius:9px;margin-bottom:6px;">';
-    h+='<div><div class="fs-12 fw-600">'+f.label+'</div>';
+    h+='<div><div class="fs-12 fw-600">'+esc(f.label)+'</div>';
     h+='<div style="font-size:11px;color:'+statusColor+';font-weight:600;margin-top:2px;">'+statusText+'</div></div>';
     var _dl=certDaysLeft(val);
     h+='<div class="d-flex ai-center">'+'';
-    h+='<button onclick="openLicEditById(this)" data-bid="'+bid+'" data-bn="'+b.name+'" data-fk="'+f.key+'" data-fl="'+f.label+'" data-val="'+val+'" ';
+    h+='<button onclick="openLicEditById(this)" data-bid="'+bid+'" data-bn="'+b.name+'" data-fk="'+UI.attr(f.key)+'" data-fl="'+UI.attr(f.label)+'" data-val="'+val+'" ';
     h+=' class="p-5-12 bg-navy c-fff bd-none r-7 fs-11 fw-600 cur-pointer">تعديل</button></div>';
     h+='</div>';
   });
@@ -75,7 +72,7 @@ function openLicEditById(el){
   );
 }
 function openLicenseEdit(branchId,branchName,field,label,currentVal){
-  var html='<div class="shtitle">'+ic('list')+label+'</div>';
+  var html='<div class="shtitle">'+ic('list')+esc(label)+'</div>';
   html+='<div class="fs-12 c-text-2 ta-center mb-10">'+branchName+'</div>';
   html+='<label class="flbl">تاريخ الانتهاء</label>';
   html+='<input class="finp" type="date" id="lic-date" value="'+currentVal+'" />';
