@@ -99,7 +99,7 @@ async function initSupWarehousePage(body){
   if(!window._warehouseSettings)await loadWarehouseSettings();
   var wSup=getWarehouseSup();
   if(!wSup||!curUser||wSup.id!==curUser.id){
-    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('warehouse')+'</div>'+
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('warehouse',0,1)+'</div>'+
       '<div class="fs-13 mt-10">لستَ المشرف المسؤول عن المستودع</div></div>';
     return;
   }

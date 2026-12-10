@@ -39,7 +39,7 @@ function renderIssuesAdminPage(body){
     monthIssues.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})
       .forEach(function(r){h+=_renderIssueCard(r,true);});
   } else {
-    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مشاكل مسجلة هذا الشهر</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check',0,1)+'</div><div class="fs-13 mt-10">لا توجد مشاكل مسجلة هذا الشهر</div></div>';
   }
 
   body.innerHTML=h;
@@ -163,7 +163,7 @@ function renderSupIssuesPage(body){
   h+='</div></div>';
 
   if(!records.length){
-    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مشاكل مسجلة</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check',0,1)+'</div><div class="fs-13 mt-10">لا توجد مشاكل مسجلة</div></div>';
     body.innerHTML=h; return;
   }
   h+='<div class="sechd">السجل الكامل</div>';

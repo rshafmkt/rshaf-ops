@@ -35,7 +35,7 @@ function renderWhatsappAdminPage(body){
     h+='<div class="sechd">ملاحظات هذا الشهر ('+monthRecords.length+')</div>';
     monthRecords.forEach(function(r){h+=_renderWARecord(r,true);});
   } else {
-    h+='<div class="empty-st"><div class="fs-40">'+ic('message')+'</div><div class="fs-13 mt-10">لا توجد ملاحظات هذا الشهر</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('message',0,1)+'</div><div class="fs-13 mt-10">لا توجد ملاحظات هذا الشهر</div></div>';
   }
   body.innerHTML=h;
 }
@@ -220,7 +220,7 @@ function renderSupWhatsappPage(body){
   h+='</div></div>';
 
   if(!records.length){
-    h+='<div class="empty-st"><div class="fs-40">'+ic('message')+'</div><div class="fs-13 mt-10">لا توجد ملاحظات</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('message',0,1)+'</div><div class="fs-13 mt-10">لا توجد ملاحظات</div></div>';
     body.innerHTML=h;return;
   }
 

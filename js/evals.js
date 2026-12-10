@@ -156,7 +156,7 @@ async function initSupEvals(body){
   subs=res[1];
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id&&!s.isLabEmp;});
   if(!mySubs.length){
-    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('employees')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('employees',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';
     return;
   }
   renderSupEvalsList(body);
@@ -174,7 +174,7 @@ function renderSupEvalsList(body){
   h+='</div>';
   var activeSubs=mySubs.filter(function(s){return (s.evalCount||0)>0;});
   if(!activeSubs.length){
-    h+='<div class="empty-st"><div class="fs-36">'+ic('star')+'</div><div class="fs-13 mt-10">لا يوجد موظفون بهدف تقييم محدد</div></div>';
+    h+='<div class="empty-st"><div class="fs-36">'+ic('star',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون بهدف تقييم محدد</div></div>';
     body.innerHTML=h; return;
   }
   activeSubs.forEach(function(sub){
@@ -246,7 +246,7 @@ function renderBranchEvalsList(body){
   });
   
   if(!activeBranches.length){
-    h+='<div class="empty-st"><div class="fs-36">'+ic('branch')+'</div><div class="fs-13 mt-10">لا توجد فروع بهدف تقييم محدد</div></div>';
+    h+='<div class="empty-st"><div class="fs-36">'+ic('branch',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع بهدف تقييم محدد</div></div>';
     body.innerHTML=h; return;
   }
   
@@ -475,7 +475,7 @@ async function initSupLabPage(body){
   if(!window._labSettings)await loadLabSettings();
   var labSup=getLabSup();
   if(!labSup||!curUser||labSup.id!==curUser.id){
-    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('lab')+'</div>'+
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('lab',0,1)+'</div>'+
       '<div class="fs-13 mt-10">لستَ مشرف المعمل الحالي</div></div>';
     return;
   }
@@ -694,7 +694,7 @@ function renderAdminEmpRating(body){
     '<button onclick="openEvalSummary()" class="p-9 bg-ink c-fff bd-none r-9 fs-12 fw-600 cur-pointer">'+ic('chart')+'ملخص</button>'+
     '</div>';
   if(!subs.length){
-    body.innerHTML=h+'<div class="empty-st"><div class="fs-36">'+ic('employees')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';
+    body.innerHTML=h+'<div class="empty-st"><div class="fs-36">'+ic('employees',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';
     return;
   }
   var bySuper={};
@@ -719,7 +719,7 @@ function renderAdminEmpRating(body){
       h+='<div class="d-flex ai-center gap-8">';
       h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+(required>0?'/'+required:'')+'</div>';
       h+='<div style="font-size:10px;color:'+color+';">'+(required===0?'—':done>=required?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div>';
-      h+='<button data-sid="'+sub.id+'" onclick="adminOpenEvalSettings(this)" class="p-6-10 bg-surface-2 bd-none r-8 fs-12 cur-pointer">'+ic('settings')+'</button>';
+      h+='<button data-sid="'+sub.id+'" onclick="adminOpenEvalSettings(this)" class="p-6-10 bg-surface-2 bd-none r-8 fs-12 cur-pointer">'+ic('settings',0,1)+'</button>';
       h+='</div></div>';
       if(lastEval){
         var lc=lastEval.pct>=80?'#16A34A':lastEval.pct>=64?'#D97706':'#DC2626';
@@ -758,7 +758,7 @@ function renderAdminBranchEvals(body){
       '</div></div>';
       h+='<div class="d-flex ai-center gap-8">';
       h+='<div style="font-size:15px;font-weight:800;color:'+c+';">'+done+(req>0?'/'+req:'')+'</div>';
-      h+='<button data-eid="'+emp.id+'" data-bidx="'+i+'" onclick="openBranchEvalTarget(this)" class="p-5-9 bg-surface-2 bd-none r-7 fs-12 cur-pointer">'+ic('settings')+'</button>';
+      h+='<button data-eid="'+emp.id+'" data-bidx="'+i+'" onclick="openBranchEvalTarget(this)" class="p-5-9 bg-surface-2 bd-none r-7 fs-12 cur-pointer">'+ic('settings',0,1)+'</button>';
       h+='</div></div>';
       if(last){
         var lc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
@@ -771,7 +771,7 @@ function renderAdminBranchEvals(body){
       h+='</div>';
     });
   });
-  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('branch')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
+  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('branch',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
 }
 
 // ══════════════════════════════════════════

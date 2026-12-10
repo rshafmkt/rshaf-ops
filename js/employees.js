@@ -35,7 +35,7 @@ function avs(){return['a0','a1','a2','a3','a4'];}
 // ── EMPS ──
 function renderEmps(){
   var el=document.getElementById('emp-list');if(!el)return;
-  if(!emps.length){el.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('employees')+'</div><div class="fs-13 mt-10">لا يوجد موظفون</div></div>';return;}
+  if(!emps.length){el.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('employees',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون</div></div>';return;}
   el.innerHTML=emps.map(function(e,i){
     var s=score(e);
     return '<div class="card" onclick="openDet(\''+e.id+'\')"><div class="crow">'+
@@ -61,17 +61,17 @@ function openDet(id){
   var ih='';
   if(e.phone||e.healthEduExpiry||e.healthCertExpiry){
     ih='<div class="sechd">البيانات</div><div class="infosec">';
-    if(e.phone)ih+='<div class="inforow"><span class="infoico">'+ic('phone')+'</span><div class="infotxt"><div class="infolvl">الجوال</div><div class="infoval">'+e.phone+'</div></div></div>';
-    if(e.healthCertExpiry)ih+='<div class="inforow"><span class="infoico">'+ic('list')+'</span><div class="infotxt"><div class="infolvl">الشهادة الصحية</div><div class="infoval">'+e.healthCertExpiry+'</div></div>'+expBadge(e.healthCertExpiry)+'</div>';
-    if(e.healthEduExpiry)ih+='<div class="inforow"><span class="infoico">'+ic('stethoscope')+'</span><div class="infotxt"><div class="infolvl">التثقيف الصحي</div><div class="infoval">'+e.healthEduExpiry+'</div></div>'+expBadge(e.healthEduExpiry)+'</div>';
+    if(e.phone)ih+='<div class="inforow"><span class="infoico">'+ic('phone',0,1)+'</span><div class="infotxt"><div class="infolvl">الجوال</div><div class="infoval">'+e.phone+'</div></div></div>';
+    if(e.healthCertExpiry)ih+='<div class="inforow"><span class="infoico">'+ic('list',0,1)+'</span><div class="infotxt"><div class="infolvl">الشهادة الصحية</div><div class="infoval">'+e.healthCertExpiry+'</div></div>'+expBadge(e.healthCertExpiry)+'</div>';
+    if(e.healthEduExpiry)ih+='<div class="inforow"><span class="infoico">'+ic('stethoscope',0,1)+'</span><div class="infotxt"><div class="infolvl">التثقيف الصحي</div><div class="infoval">'+e.healthEduExpiry+'</div></div>'+expBadge(e.healthEduExpiry)+'</div>';
     ih+='</div>';
   }
   var sh=mySubs.length?mySubs.map(function(s){
     var onLeave=isOnLeave(s);
-    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span class="fs-15">'+ic('user')+'</span>'+
-      '<div class="sbname">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'</span>':'')+'<br><span class="fs-10 c-text-3">'+(s.role||'')+'</span></div>'+
+    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span class="fs-15">'+ic('user',0,1)+'</span>'+
+      '<div class="sbname">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'<br><span class="fs-10 c-text-3">'+(s.role||'')+'</span></div>'+
       '<div class="sbbtns">'+
-      '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves')+'</button>'+
+      '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves',0,1)+'</button>'+
       '<button class="c-brand bg-brand-soft sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')">نقل</button>'+
       '</div></div>';
   }).join(''):'<div class="c-text-3 fs-12">لا يوجد موظفون فرعيون</div>';
@@ -186,19 +186,19 @@ async function _linkRole(uid,empId,oldUid,mods){
 function renderSubs(){
   _refreshSettingsIfOpen();
   var el=document.getElementById('sub-list');if(!el)return;
-  if(!subs.length){el.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('user')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';return;}
+  if(!subs.length){el.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('user',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';return;}
   el.innerHTML=subs.map(function(s){
     var sup=emps.find(function(e){return e.id===s.supervisorId;});
     var onLeave=isOnLeave(s);
     return '<div class="card"><div class="crow">'+
-      '<div class="fs-17 av a1">'+ic('user')+'</div>'+
-      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'</span>':'')+
+      '<div class="fs-17 av a1">'+ic('user',0,1)+'</div>'+
+      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+
       (s.healthCertExpiry?' '+expBadge(s.healthCertExpiry):'')+
       '</div><div class="cs">'+(s.role||'موظف فرعي')+' · '+(sup?'مشرف: '+sup.name:'غير معيّن')+'</div></div>'+
       '<div class="sbbtns">'+
       '<button class="c-ok bg-ok-soft sbbtn" onclick="editSub(\''+s.id+'\')">تعديل</button>'+
       (onLeave?'<button class="c-ok bg-ok-soft sbbtn" onclick="cancelLeave(\''+s.id+'\')">إلغاء إجازة</button>':
-               '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves')+'</button>')+
+               '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves',0,1)+'</button>')+
       '<button class="c-brand bg-brand-soft sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')">نقل</button>'+
       '<button class="c-bad bg-bad-soft sbbtn" onclick="delSub(\''+s.id+'\')">حذف</button>'+
       '</div></div></div>';

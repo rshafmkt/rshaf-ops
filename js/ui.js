@@ -37,4 +37,4 @@ var UI=(function(){
   return {attr:attr,icon:icon,btn:btn,chip:chip,note:note,empty:empty,stats:stats,tabs:tabs,monthNav:monthNav,card:card,head:head,meta:meta,row:row};
 })();
 // أيقونة صغيرة داخل سطر نص (بدل الإيموجي)
-function ic(name,size){return '<span class="ic">'+UI.icon(name,size||15)+'</span>';}
+function ic(name,size,solo){return '<span class="ic'+(solo?' ic-solo':'')+'">'+UI.icon(name,size||15)+'</span>';}

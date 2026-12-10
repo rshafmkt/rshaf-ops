@@ -109,11 +109,17 @@ service cloud.firestore {
       allow write: if hasRole() && role() in ['super', 'integration'];
     }
 
+    // قوائم النظام (منصات، أنواع...): أي حساب مسجّل يقرا، والمدير العام بس يعدّل
+    match /appLists/{docId} {
+      allow read: if hasRole();
+      allow write: if isSuper();
+    }
+
     // الباقي: المدير ومدراء الأقسام. الدخل للمدير العام والمحاسب بس.
     match /{collection}/{docId=**} {
       allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg']) && hasRole() && role() in ['super', 'supervisor', 'integration'];
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
-      allow write: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg']) && isStaff();
+      allow write: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'appLists']) && isStaff();
       allow write: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && isSuper();
     }
   }

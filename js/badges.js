@@ -153,7 +153,7 @@ function setTab(t){window._setTab=t;renderSettings();}
 function renderSettings(){
   var body=document.getElementById('set-body');if(!body)return;
   var tab=window._setTab||'sups';
-  var tabs=[['sups',ic('user')+'المشرفون'],['subs',ic('employees')+'الموظفون'],['branches',ic('branch')+'الفروع'],['reports',ic('edit')+'التقارير'],['requests',ic('requests')+'الطلبات']];
+  var tabs=[['sups',ic('user')+'المشرفون'],['subs',ic('employees')+'الموظفون'],['branches',ic('branch')+'الفروع'],['reports',ic('edit')+'التقارير'],['requests',ic('requests')+'الطلبات'],['lists',ic('list')+'القوائم']];
   var h='<div class="d-flex gap-6 ofx-auto mb-14 pb-2">';
   tabs.forEach(function(t){
     h+='<button onclick="setTab(\''+t[0]+'\')" style="flex:1;white-space:nowrap;padding:9px 10px;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;'+
@@ -164,6 +164,7 @@ function renderSettings(){
   else if(tab==='subs')h+=_setSubsHtml();
   else if(tab==='branches')h+=_setBranchesHtml();
   else if(tab==='requests')h+=_setReqsHtml();
+  else if(tab==='lists')h+=_setListsHtml();
   else h+=_setReportsHtml();
   body.innerHTML=h;
 }
