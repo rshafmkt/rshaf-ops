@@ -3,7 +3,7 @@
 // المدير العام يضيف ويعدّل بداية كل شهر. المشرفين والفروع يشوفونه قراءة بس.
 var _cal={ym:'',doc:null,edit:false,el:null};
 // أنواع التقويم تتدار من الإعدادات ← القوائم (js/lists.js). calKind يرجّع [الاسم، English، اللون] ويشمل المحذوف.
-function calKind(k){var all=_listAll('calKinds'),x=all.find(function(i){return i.id===k;})||all[0];
+function calKind(k){var all=_listAll('calKinds'),x=all.find(function(i){return i.id===k;})||all[0]||LISTS.calKinds.defaults[0];
   return [x.name,x.nameEn||x.name,/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#003B72'];}
 var CAL_DAYS=[['أحد','Sun'],['اثنين','Mon'],['ثلاثاء','Tue'],['أربعاء','Wed'],['خميس','Thu'],['جمعة','Fri'],['سبت','Sat']];
 var CAL_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -67,7 +67,7 @@ function calEdit(id,day){
   if(!_cal.edit)return;
   var e=(_cal.doc.events||[]).find(function(x){return x.id===id;})||{from:day||_cal.ym+'-01',to:'',kind:'event',title:'',desc:''};
   showM('<div class="shtitle">'+(id?'تعديل':'إضافة')+' فعالية أو عرض</div>'+
-    '<label class="flbl">النوع</label><select class="finp" id="ce-k">'+listItems('calKinds').map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e.kind===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">النوع</label><select class="finp" id="ce-k">'+listItemsFor('calKinds',function(x){return x.id===e.kind;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e.kind===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<label class="flbl">العنوان</label><input class="finp" id="ce-t" value="'+esc(e.title)+'" placeholder="مثال: الجمعة البيضاء"/>'+
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">من</label><input type="date" class="finp" id="ce-f" value="'+esc(e.from)+'"/></div><div><label class="flbl">إلى (اختياري)</label><input type="date" class="finp" id="ce-to" value="'+esc(e.to||'')+'"/></div></div>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ce-d" rows="3" placeholder="الخصم، الكود، المنتجات، الفروع">'+esc(e.desc||'')+'</textarea>'+
