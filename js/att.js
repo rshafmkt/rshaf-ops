@@ -318,7 +318,7 @@ function attRenderLeaves(){
   var pend=L2.filter(function(x){return x.status==='pending';}),done=L2.filter(function(x){return x.status!=='pending';}).slice(0,30);
   var row=function(x){var st=x.status==='approved'?['موافق عليها','#16A34A','#ECFDF5']:x.status==='rejected'?['مرفوضة','#DC2626','#FEF2F2']:['تنتظر','#D97706','#FFF7ED'];
     return '<div class="mb-8 card rs-in"><div class="d-flex jc-space-between gap-8 ai-center"><b class="fs-14">'+esc(x.name)+'</b><span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+st[1]+';background:'+st[2]+';">'+st[0]+'</span></div>'+
-      '<div class="fs-12 c-text-2 mt-4">'+attLeaveType(x.type)+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
+      '<div class="fs-12 c-text-2 mt-4">'+esc(attLeaveType(x.type))+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
       (x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+
       (x.status==='pending'?'<div class="d-flex gap-8 mt-10"><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'approved\')" class="flex-1 p-9 bg-16a34a c-fff bd-none r-9 fw-700 cur-pointer">موافقة</button><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'rejected\')" class="flex-1 p-9 bg-bad-soft c-bad bd-none r-9 fw-700 cur-pointer">رفض</button></div>':'')+'</div>';};
   el.innerHTML=(pend.length?'<div class="sechd">تنتظر قرارك ('+pend.length+')</div>'+pend.map(row).join(''):'<div class="empty-st">ما فيه طلبات إجازة تنتظر</div>')+(done.length?'<div class="sechd">السابقة</div>'+done.map(row).join(''):'');
@@ -355,7 +355,7 @@ async function attMeLeaves(){
       var st=x.status==='approved'?L('موافق عليها','Approved'):x.status==='rejected'?L('مرفوضة','Rejected'):L('تنتظر الموافقة','Pending');
       var c=x.status==='approved'?'#16A34A':x.status==='rejected'?'#DC2626':'#D97706';
       var t=['',listName('leaveTypes',x.type),listNameEn('leaveTypes',x.type)];
-      return '<div class="cur-default ops-row"><span class="flex-1">'+L(t[1],t[2])+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
+      return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(t[1],t[2]))+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
   }catch(e){box.innerHTML='';}
 }
 function attLeaveForm(){
