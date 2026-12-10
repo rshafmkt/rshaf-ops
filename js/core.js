@@ -362,7 +362,7 @@ async function saveReportWa(){
 }
 
 async function loadAll(){
-  loadAppCfg();loadLists();
+  loadAppCfg();await loadLists();
   var results=await Promise.all([
     fbGet('employees'),
     fbGet('subEmployees'),

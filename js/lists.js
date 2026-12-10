@@ -7,7 +7,8 @@ var LISTS={
     defaults:['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'].map(function(n){return {id:n,name:n};})}
 };
 var _lists={};
-async function loadLists(){try{_lists=(await attDoc('appLists','main'))||{};}catch(e){_lists={};}return _lists;}
+// لو القراءة فشلت نخلّي آخر نسخة محمّلة بدل ما نرجع للافتراضي
+async function loadLists(){try{_lists=(await attDoc('appLists','main'))||{};}catch(e){}return _lists;}
 function _listAll(key){var saved=_lists[key];return (Array.isArray(saved)&&saved.length?saved:LISTS[key].defaults).slice();}
 // العناصر الحالية (بدون المحذوفة)، بترتيب المدير
 function listItems(key){return _listAll(key).filter(function(x){return !x.deleted;});}
@@ -47,7 +48,7 @@ function _leDel(btn){
 }
 function _leRestore(i){var x=_le.gone.splice(i,1)[0];delete x.deleted;document.getElementById('le-rows').insertAdjacentHTML('beforeend',_leRow(x));document.getElementById('le-gone').innerHTML=_leGoneHtml();}
 async function saveListEditor(){
-  var out=[],seen={},bad='';
+  var out=[],seen=Object.create(null),bad='';
   document.querySelectorAll('#le-rows .le-row').forEach(function(r){var x=_leRead(r);if(!x.name)bad='كل عنصر يحتاج اسم';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
   if(!bad&&!out.length)bad='لازم عنصر واحد على الأقل';
   if(bad){alert(bad);return;}
