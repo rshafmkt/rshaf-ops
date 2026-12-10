@@ -305,8 +305,8 @@ async function attPunch(){
 }
 
 // ══ الإجازات: الموظف يطلب من جواله، ومديره يوافق أو يرفض ══
-var ATT_LEAVE_TYPES=[['annual','سنوية','Annual'],['sick','مرضية','Sick'],['emergency','اضطرارية','Emergency'],['unpaid','بدون راتب','Unpaid']];
-function attLeaveType(k){var t=ATT_LEAVE_TYPES.find(function(x){return x[0]===k;});return t?t[1]:k;}
+// أنواع الإجازات تتدار من الإعدادات ← القوائم (js/lists.js)
+function attLeaveType(k){return listName('leaveTypes',k);}
 function attDays(a,b){return Math.round((new Date(b+'T12:00:00Z')-new Date(a+'T12:00:00Z'))/864e5)+1;}
 async function attLoadLeaves(){
   try{var all=await fbGet('attLeaves',{fresh:true});var ids={};attScopeSubs().forEach(function(x){ids[x.id]=1;});
@@ -318,7 +318,7 @@ function attRenderLeaves(){
   var pend=L2.filter(function(x){return x.status==='pending';}),done=L2.filter(function(x){return x.status!=='pending';}).slice(0,30);
   var row=function(x){var st=x.status==='approved'?['موافق عليها','#16A34A','#ECFDF5']:x.status==='rejected'?['مرفوضة','#DC2626','#FEF2F2']:['تنتظر','#D97706','#FFF7ED'];
     return '<div class="mb-8 card rs-in"><div class="d-flex jc-space-between gap-8 ai-center"><b class="fs-14">'+esc(x.name)+'</b><span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+st[1]+';background:'+st[2]+';">'+st[0]+'</span></div>'+
-      '<div class="fs-12 c-text-2 mt-4">'+attLeaveType(x.type)+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
+      '<div class="fs-12 c-text-2 mt-4">'+esc(attLeaveType(x.type))+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
       (x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+
       (x.status==='pending'?'<div class="d-flex gap-8 mt-10"><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'approved\')" class="flex-1 p-9 bg-16a34a c-fff bd-none r-9 fw-700 cur-pointer">موافقة</button><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'rejected\')" class="flex-1 p-9 bg-bad-soft c-bad bd-none r-9 fw-700 cur-pointer">رفض</button></div>':'')+'</div>';};
   el.innerHTML=(pend.length?'<div class="sechd">تنتظر قرارك ('+pend.length+')</div>'+pend.map(row).join(''):'<div class="empty-st">ما فيه طلبات إجازة تنتظر</div>')+(done.length?'<div class="sechd">السابقة</div>'+done.map(row).join(''):'');
@@ -347,20 +347,21 @@ async function attDecide(id,status){
 // ── من جوال الموظف ──
 async function attMeLeaves(){
   var s=curStaff,box=document.getElementById('att-me-leaves');if(!box)return;
+  await loadLists();
   try{
     var mine=await opsQuery('attLeaves',[['subId','EQUAL',s.subId]]);
     mine.sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});
     box.innerHTML='<div class="sechd">'+L('إجازاتي','My leaves')+'</div>'+(mine.length?mine.slice(0,6).map(function(x){
       var st=x.status==='approved'?L('موافق عليها','Approved'):x.status==='rejected'?L('مرفوضة','Rejected'):L('تنتظر الموافقة','Pending');
       var c=x.status==='approved'?'#16A34A':x.status==='rejected'?'#DC2626':'#D97706';
-      var t=ATT_LEAVE_TYPES.find(function(y){return y[0]===x.type;})||['',x.type,x.type];
-      return '<div class="cur-default ops-row"><span class="flex-1">'+L(t[1],t[2])+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
+      var t=['',listName('leaveTypes',x.type),listNameEn('leaveTypes',x.type)];
+      return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(t[1],t[2]))+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
   }catch(e){box.innerHTML='';}
 }
 function attLeaveForm(){
   var t=opsNow().date;
   showM('<div class="shtitle">'+L('طلب إجازة','Leave request')+'</div>'+
-    '<label class="flbl">'+L('النوع','Type')+'</label><select class="finp" id="lv-type">'+ATT_LEAVE_TYPES.map(function(x){return '<option value="'+x[0]+'">'+L(x[1],x[2])+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">'+L('النوع','Type')+'</label><select class="finp" id="lv-type">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'">'+esc(L(x.name,x.nameEn||x.name))+'</option>';}).join('')+'</select>'+
     '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">'+L('من','From')+'</label><input type="date" class="finp" id="lv-from" value="'+t+'"/></div><div><label class="flbl">'+L('إلى','To')+'</label><input type="date" class="finp" id="lv-to" value="'+t+'"/></div></div>'+
     '<label class="flbl">'+L('ملاحظة (اختياري)','Note (optional)')+'</label><textarea class="finp" id="lv-note" rows="2" maxlength="300"></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="attSendLeave()">'+L('إرسال','Send')+'</button></div>');

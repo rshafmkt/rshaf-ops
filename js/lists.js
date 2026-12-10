@@ -4,7 +4,9 @@
 // قائمة جديدة = سطر واحد في LISTS، وبعدها listItems('المفتاح') في الشاشة اللي تستخدمها.
 var LISTS={
   platforms:{title:'منصات التقرير اليومي',hint:'المنصات اللي يكتب المشرف ملاحظته عنها في التقرير اليومي.',
-    defaults:['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'].map(function(n){return {id:n,name:n};})}
+    defaults:['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'].map(function(n){return {id:n,name:n};})},
+  leaveTypes:{title:'أنواع الإجازات',hint:'الأنواع اللي يختار منها الموظف في طلب الإجازة.',en:true,
+    defaults:[{id:'annual',name:'سنوية',nameEn:'Annual'},{id:'sick',name:'مرضية',nameEn:'Sick'},{id:'emergency',name:'اضطرارية',nameEn:'Emergency'},{id:'unpaid',name:'بدون راتب',nameEn:'Unpaid'}]}
 };
 var _lists={};
 // لو القراءة فشلت نخلّي آخر نسخة محمّلة بدل ما نرجع للافتراضي
@@ -15,6 +17,7 @@ function listItems(key){return _listAll(key).filter(function(x){return !x.delete
 // للعرض القديم: الحالية + أي عنصر محذوف يرجّع له hasData(item) قيمة
 function listItemsFor(key,hasData){return _listAll(key).filter(function(x){return !x.deleted||hasData(x);});}
 function listName(key,id){var x=_listAll(key).find(function(i){return i.id===id;});return x?x.name:id;}
+function listNameEn(key,id){var x=_listAll(key).find(function(i){return i.id===id;});return x?(x.nameEn||x.name):id;}
 
 // ── محرّر عام: إضافة، تعديل اسم، ترتيب، حذف، استرجاع ──
 var _le={key:'',gone:[]};
