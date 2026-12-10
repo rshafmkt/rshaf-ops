@@ -756,7 +756,6 @@ function getMonthFullWeeks(year,month){
   }
   return weeks;
 }
-var DAILY_REQ_PER_WEEK=6;
 // تفصيل أسبوعي: الأيام بدون تقرير، والتقارير المتأخرة (بالتاريخ واليوم)
 function dailyMissingHtml(de){
   var DN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -795,7 +794,7 @@ function evalDailyReports(emp, year, month, nowMs){
       days.push({date:ds,reported:!!rep,onTime:onTime,late:late,uploadedAt:up,pts:0,wk:w.wkKey});
     });
     if(!passed)return;
-    var full=Math.round(DAILY_REQ_PER_WEEK*n/7);
+    var full=Math.round(amt('dailyPerWeek')*n/7);
     var req=passed>=n?full:Math.min(full,Math.max(0,passed-1)); // الجزء الجاري: يوم أوف مسموح
     var done=Math.min(onTimeCnt,req);
     required+=req;counted+=done;

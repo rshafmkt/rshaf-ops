@@ -67,8 +67,55 @@ function _setListsHtml(){
   return '<div class="ui-hint">القوائم اللي تتغيّر مع الشغل. تضيف وتحذف وترتّب بدون تعديل في البرنامج.</div>'+
     Object.keys(LISTS).map(function(k,i){var n=listItems(k);
       return UI.card(UI.head(esc(LISTS[k].title),n.map(function(x){return esc(x.name);}).join('، '),UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:"openListEditor('"+k+"')"})),{i:i});}).join('')+
+    _setAmountsCard(8)+
     UI.card(UI.head('طرق الدفع','تتعدّل من «الدخل اليومي» ← الإعدادات',''),{i:9});
 }
 // منصات التقرير اليومي: مفتاح الحقل في التقرير المحفوظ
 function pltKey(p){return 'plt_'+String(p.id).replace(/ /g,'_');}
 function platList(report){return report?listItemsFor('platforms',function(p){return !!report[pltKey(p)];}):listItems('platforms');}
+
+// ══ المبالغ والنِّسب: تتعدّل من الإعدادات ← القوائم ══
+// محفوظة في appLists/main.amountsLog = [{from:'YYYY-MM', v:{...}}]. التعديل يسري من الشهر الحالي،
+// والشهور السابقة تبقى على قيمها (عشان بونص شهر فات ما يتغيّر).
+var AMOUNTS={
+  bonusEmp:{d:4,label:'بونص الموظفين لكل 1000 ريال مبيعات',unit:'ريال',min:0,max:1000},
+  bonusSup:{d:1,label:'بونص المشرف لكل 1000 ريال مبيعات',unit:'ريال',min:0,max:1000},
+  bonusOps:{d:0.5,label:'بونص مدير التشغيل لكل 1000 ريال مبيعات',unit:'ريال',min:0,max:1000},
+  noteDeduct:{d:10,label:'خصم كل ملاحظة على المشرف',unit:'ريال',min:0,max:10000},
+  dailyPerWeek:{d:6,label:'التقارير اليومية المطلوبة في الأسبوع',unit:'تقرير',min:1,max:7,int:true},
+  incTol:{d:1,label:'فرق الدخل اللي يطلع عليه تنبيه',unit:'ريال',min:0.01,max:1000},
+  opsKeepDays:{d:14,label:'أيام حفظ ملفات المهام قبل الحذف',unit:'يوم',min:14,max:90,int:true}
+};
+function _ym(y,m){return y+'-'+String(m).padStart(2,'0');}
+function _amtLog(){var a=_lists.amountsLog;return Array.isArray(a)?a.slice().sort(function(x,y){return String(x.from).localeCompare(String(y.from));}):[];}
+// amt(key) = القيمة الحالية. amt(key,year,month) = القيمة اللي كانت سارية في ذاك الشهر.
+function amt(key,year,month){
+  var log=_amtLog(),ym=year?_ym(year,month):'9999-12',v;
+  log.forEach(function(e){if(String(e.from)<=ym&&e.v&&typeof e.v[key]==='number'&&isFinite(e.v[key]))v=e.v[key];});
+  return v===undefined?AMOUNTS[key].d:v;
+}
+function _amtNowYM(){var d=new Date();return _ym(d.getFullYear(),d.getMonth()+1);}
+function _setAmountsCard(i){
+  return UI.card(UI.head('المبالغ والنِّسب',Object.keys(AMOUNTS).map(function(k){return esc(AMOUNTS[k].label)+': '+amt(k);}).join(' · '),
+    UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:'openAmountsEditor()'})),{i:i});
+}
+function openAmountsEditor(){
+  showM('<div class="shtitle">المبالغ والنِّسب</div><div class="ui-hint">التعديل يسري من الشهر الحالي. الشهور السابقة تبقى على قيمها.</div>'+
+    Object.keys(AMOUNTS).map(function(k){var a=AMOUNTS[k];
+      return '<label class="flbl">'+esc(a.label)+' ('+esc(a.unit)+')</label><input class="finp dir-ltr" id="am-'+k+'" type="number" inputmode="decimal" step="'+(a.int?1:'any')+'" min="'+a.min+'" max="'+a.max+'" value="'+amt(k)+'"/>';}).join('')+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="am-save" onclick="saveAmounts()">حفظ</button></div>');
+}
+async function saveAmounts(){
+  var v={},bad='';
+  Object.keys(AMOUNTS).forEach(function(k){var a=AMOUNTS[k],raw=document.getElementById('am-'+k).value.trim(),n=Number(raw);
+    if(raw===''||!isFinite(n)||n<a.min||n>a.max||(a.int&&n!==Math.round(n)))bad=bad||('«'+a.label+'» لازم يكون رقم'+(a.int?' صحيح':'')+' بين '+a.min+' و'+a.max);
+    v[k]=n;});
+  if(bad){alert(bad);return;}
+  var now=_amtNowYM(),log=_amtLog().filter(function(e){return e.from!==now;});
+  // أول تعديل: نثبّت القيم الأصلية للشهور السابقة صراحةً
+  if(!log.length){var d0={};Object.keys(AMOUNTS).forEach(function(k){d0[k]=AMOUNTS[k].d;});log.push({from:'2000-01',v:d0});}
+  log.push({from:now,v:v,at:new Date().toISOString()});
+  var b=document.getElementById('am-save');b.disabled=true;
+  try{await fbUp('appLists','main',{amountsLog:log});_lists.amountsLog=log;closeM();if(window.renderSettings)renderSettings();}
+  catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
+}

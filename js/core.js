@@ -84,7 +84,7 @@ async function doLogin(){
     }
     if(r&&r.role==='branch'&&r.branchId){
       curRole='branch';curUser=null;curBranch={id:r.branchId,name:r.branchName||'',shiftId:r.shiftId||'',shiftName:r.shiftName||'',shiftNameEn:r.shiftNameEn||''};
-      go('pg-branch');opsBranchInit();return;
+      await loadLists();go('pg-branch');opsBranchInit();return;
     }
     if(r&&r.role==='staff'&&r.subId){
       curRole='staff';curUser=null;curStaff=r;
@@ -93,7 +93,7 @@ async function doLogin(){
     if(r&&r.role==='accountant'){
       curRole='accountant';curUser=null;curAcc=r;
       document.getElementById('inc-back').style.display='none';document.getElementById('inc-out').style.display='';
-      go('pg-income');incInit();return;
+      await loadLists();go('pg-income');incInit();return;
     }
     if(r&&r.role==='supervisor'&&r.empId){
       try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
@@ -343,13 +343,12 @@ async function loadEmpsOnly(cb){
 }
 
 // ── إعدادات عامة (appConfig/main) ──
-var DEFAULT_REPORT_WA='966538233999'; // الرقم السابق، يُستخدم لين ينحفظ رقم من الإعدادات
 var _appCfg={};
 async function loadAppCfg(fresh){
   try{var d=await fbGet('appConfig',fresh?{fresh:true}:null);_appCfg=(d||[]).find(function(x){return x.id==='main';})||{};}catch(e){}
   return _appCfg;
 }
-function reportWa(){return (_appCfg.reportWa||DEFAULT_REPORT_WA).replace(/\D/g,'');}
+function reportWa(){return (_appCfg.reportWa||'').replace(/\D/g,'');}
 function _waNorm(v){v=String(v||'').replace(/\D/g,'');if(/^05\d{8}$/.test(v))v='966'+v.slice(1);if(/^5\d{8}$/.test(v))v='966'+v;return v;}
 async function saveReportWa(){
   var el=document.getElementById('set-wa'),btn=document.getElementById('set-wa-btn');
