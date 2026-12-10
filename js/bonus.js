@@ -274,7 +274,7 @@ function renderBonusResults(){
   var allBranches=_bonusBranchList();
 
   if(!allBranches.length){
-    body.innerHTML='<div class="ta-center p-30 c-text-3"><div class="fs-40">'+ic('bonus')+'</div><div class="fs-13 mt-10">جاري تحميل الفروع...</div></div>';
+    body.innerHTML='<div class="ta-center p-30 c-text-3"><div class="fs-40">'+ic('bonus',0,1)+'</div><div class="fs-13 mt-10">جاري تحميل الفروع...</div></div>';
     setTimeout(function(){if(emps.length)renderBonusResults();else fbGet('employees').then(function(r){emps=r;renderBonusResults();});},1000);
     return;
   }
@@ -292,14 +292,14 @@ function renderBonusResults(){
   h+='</div>';
   h+='<div class="d-grid cols-1fr-auto gap-8 mb-14">';
   h+='<button onclick="openBonusDataEntry('+month+','+year+')" class="p-11 bg-ink c-fff bd-none r-10 fs-13 fw-700 cur-pointer">'+ic('edit')+'إدخال بيانات الفروع</button>';
-  h+='<button onclick="exportBonusExcel('+month+','+year+')" class="p-11-14 bg-16a34a c-fff bd-none r-10 fs-13 cur-pointer" title="تصدير Excel">'+ic('chart')+'</button>';
+  h+='<button onclick="exportBonusExcel('+month+','+year+')" class="p-11-14 bg-16a34a c-fff bd-none r-10 fs-13 cur-pointer" title="تصدير Excel">'+ic('chart',0,1)+'</button>';
   h+='</div>';
 
   // ══ 3 مربعات الأقسام ══
   h+='<div class="d-grid cols-repeat-3-1fr gap-8 mb-16">';
-  h+='<div onclick="toggleBonusSec(this)" id="btn-s1" class="bg-navy c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('income')+'</div><div class="fs-12 fw-700">متوسط الفاتورة</div><div class="fs-9 op-_8 mt-2">50+50 نقطة</div><div id="arr-s1" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
-  h+='<div onclick="toggleBonusSec(this)" id="btn-s2" class="bg-4285f4 c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('visits')+'</div><div class="fs-12 fw-700">رضا العملاء</div><div class="fs-9 op-_8 mt-2">جوجل ماب</div><div id="arr-s2" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
-  h+='<div onclick="toggleBonusSec(this)" id="btn-s3" class="bg-16a34a c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('sparkles')+'</div><div class="fs-12 fw-700">الخدمة والتحضير</div><div class="fs-9 op-_8 mt-2">إدخال يدوي</div><div id="arr-s3" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
+  h+='<div onclick="toggleBonusSec(this)" id="btn-s1" class="bg-navy c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('income',0,1)+'</div><div class="fs-12 fw-700">متوسط الفاتورة</div><div class="fs-9 op-_8 mt-2">50+50 نقطة</div><div id="arr-s1" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
+  h+='<div onclick="toggleBonusSec(this)" id="btn-s2" class="bg-4285f4 c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('visits',0,1)+'</div><div class="fs-12 fw-700">رضا العملاء</div><div class="fs-9 op-_8 mt-2">جوجل ماب</div><div id="arr-s2" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
+  h+='<div onclick="toggleBonusSec(this)" id="btn-s3" class="bg-16a34a c-fff r-12 p-13-10 ta-center cur-pointer"><div class="fs-24 mb-5">'+ic('sparkles',0,1)+'</div><div class="fs-12 fw-700">الخدمة والتحضير</div><div class="fs-9 op-_8 mt-2">إدخال يدوي</div><div id="arr-s3" class="mt-6 fs-10 op-_7">▼ عرض</div></div>';
   h+="</div>";
 
   h+='</div>';
@@ -543,7 +543,7 @@ function openExcelUpload(){
   var html='<div class="shtitle">'+ic('chart')+'رفع Excel — انستقرام / واتس</div>';
   html+='<div class="fs-11 c-text-3 mb-10">الملف يحتوي على: اسم الفرع، التعليق، المصدر<br>تعليقات جوجل ماب لا تُحسب من هنا</div>';
   html+='<div class="bg-surface bd-2-dashed-border-2 r-10 p-20 ta-center cur-pointer mb-8" onclick="document.getElementById(\'bx-file\').click()">';
-  html+='<div class="fs-28 mb-6">'+ic('folder')+'</div>';
+  html+='<div class="fs-28 mb-6">'+ic('folder',0,1)+'</div>';
   html+='<div class="fs-12 c-text-2" id="bx-label">اضغط لاختيار ملف Excel</div></div>';
   html+='<input type="file" id="bx-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleBonusExcel(this,'+month+','+year+')"/>';
   html+='<div id="bx-preview" class="maxh-180 ofy-auto mb-8"></div>';
@@ -771,7 +771,7 @@ function renderSupBonusResults(){
     h+='</div>';
     if(!res.hasData)h+='<span class="fs-11 c-text-3">لم ترفع نتائج</span>';
     else if(!res.hasTarget)h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
-    else if(!res.salesAchieved)h+='<div class="ta-center"><div class="fs-22">'+ic('x')+'</div><div class="fs-10 c-bad fw-700">لم يحقق التارقت ('+res.salesPct+'%)</div></div>';
+    else if(!res.salesAchieved)h+='<div class="ta-center"><div class="fs-22">'+ic('x',0,1)+'</div><div class="fs-10 c-bad fw-700">لم يحقق التارقت ('+res.salesPct+'%)</div></div>';
     else h+='<div class="ta-center"><div style="font-size:28px;font-weight:900;color:'+bc+';">'+res.bonusPct+'%</div><div style="font-size:11px;color:'+bc+';">نسبة البونص'+(res.tier<1?' — يُصرف نصف المبلغ (المبيعات '+res.salesPct+'%)':'')+'</div></div>';
     h+='</div>';
 
@@ -789,7 +789,7 @@ function renderSupBonusResults(){
     h+='</div>';
   });
 
-  if(!branches.length)h='<div class="empty-st"><div class="fs-40">'+ic('bonus')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
+  if(!branches.length)h='<div class="empty-st"><div class="fs-40">'+ic('bonus',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
   body.innerHTML=h;
 }
 

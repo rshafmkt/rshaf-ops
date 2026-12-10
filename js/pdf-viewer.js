@@ -111,7 +111,7 @@ async function initPDFRecords(body){
 
 function renderPDFRecords(body,all){
   if(!all||!all.length){
-    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('file')+'</div><div class="fs-13 mt-10">لا توجد سجلات محفوظة بعد</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('file',0,1)+'</div><div class="fs-13 mt-10">لا توجد سجلات محفوظة بعد</div></div>';
     return;
   }
   var h='<div class="sechd">السجلات المحفوظة ('+all.length+')</div>';

@@ -330,7 +330,7 @@ function evalCustomForm(emp,key,year,month){
 }
 function renderFormsPage(body){
   var emp=curUser,keys=customFormsFor(emp),n=new Date(),y=n.getFullYear(),m=n.getMonth();
-  if(!keys.length){body.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('edit')+'</div><div>لا توجد نماذج مطلوبة منك</div></div>';return;}
+  if(!keys.length){body.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('edit',0,1)+'</div><div>لا توجد نماذج مطلوبة منك</div></div>';return;}
   var h='';
   keys.forEach(function(k){
     var d=formDef(k),ev=evalCustomForm(emp,k,y,m);

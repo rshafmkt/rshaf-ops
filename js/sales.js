@@ -56,7 +56,7 @@ function renderSalesResults(){
   });
 
   if(!allBranches.length){
-    body.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('sales_target')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('sales_target',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
     return;
   }
 
@@ -360,7 +360,7 @@ function openUploadActual(){
   html+='<button onclick="importSalesFromSystem()" class="w-100p p-11 bg-brand-soft c-brand bd-none r-10 fs-13 fw-700 cur-pointer mb-10">'+ic('download')+'استيراد من سيستم التقارير (فودكس + رتم)</button>';
   html+='<label class="flbl">أو ملف Excel</label>';
   html+='<div class="bg-surface bd-2-dashed-border-2 r-10 p-20 ta-center mb-10 cur-pointer" onclick="document.getElementById(\'ua-file\').click()">';
-  html+='<div class="fs-28 mb-6">'+ic('folder')+'</div>';
+  html+='<div class="fs-28 mb-6">'+ic('folder',0,1)+'</div>';
   html+='<div class="fs-12 c-text-2" id="ua-file-label">اضغط لاختيار ملف Excel</div>';
   html+='</div>';
   html+='<input type="file" id="ua-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelFile(this)"/>';
@@ -520,7 +520,7 @@ function renderParsedPreview(){
     h+='<div class="ta-left ml-8">';
     h+='<div class="fs-11 c-ok">'+Number(r.actualSales).toLocaleString('ar-SA')+' ﷼</div>';
     h+='<div class="fs-10 c-text-2">متوسط: '+r.actualAvg.toFixed(2)+'</div></div>';
-    h+='<button onclick="editParsedRow('+idx+')" class="mr-6 p-4-8 bg-surface-2 bd-none r-6 fs-12 cur-pointer">'+ic('edit')+'</button>';
+    h+='<button onclick="editParsedRow('+idx+')" class="mr-6 p-4-8 bg-surface-2 bd-none r-6 fs-12 cur-pointer">'+ic('edit',0,1)+'</button>';
     h+='</div>';
   });
   preview.innerHTML=h;
@@ -573,7 +573,7 @@ function renderSupSalesPage(body){
 
   var branches=(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);});
   if(!branches.length){
-    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('sales_target')+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('sales_target',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
     return;
   }
 

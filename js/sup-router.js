@@ -48,7 +48,7 @@ function renderSupDailyMod(body){
   var today=bizDate();
   var h='<button onclick="openNewSupReportMod()" class="w-100p p-13 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer mb-16">+ تقرير يوم جديد</button>';
   if(!savedReports.length){
-    h+='<div class="empty-st"><div class="fs-40">'+ic('list')+'</div><div class="fs-13 mt-10">لا توجد تقارير محفوظة</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('list',0,1)+'</div><div class="fs-13 mt-10">لا توجد تقارير محفوظة</div></div>';
   } else {
     h+='<div class="sechd">تقاريري ('+savedReports.length+')</div>';
     savedReports.forEach(function(r){
@@ -98,10 +98,10 @@ function openExistingSupReportMod(date){
 
 function renderSupLeavesList(body){
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id;});
-  if(!mySubs.length){body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('user')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';return;}
+  if(!mySubs.length){body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('user',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';return;}
   var h=mySubs.map(function(s){
     var onLeave=isOnLeave(s);
-    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span class="fs-16">'+ic('user')+'</span>'+
+    return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span class="fs-16">'+ic('user',0,1)+'</span>'+
       '<div class="sbname">'+s.name+(onLeave?'<br><span class="leavebadge">'+ic('leaves')+leaveTxt(s)+'</span>':'<br><span class="fs-10 c-text-3">'+(s.role||'')+'</span>')+'</div>'+
       '<div class="sbbtns">'+(onLeave
         ?'<button class="c-ok bg-ok-soft sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)">إلغاء</button>'
@@ -146,12 +146,12 @@ function renderSupEmployees(body){
   if(!curUser)return;
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id;});
   var h='<div class="greet"><div class="gname">موظفوني الفرعيون</div><div class="gsub">'+mySubs.length+' موظف</div></div>';
-  if(!mySubs.length){h+='<div class="empty-st"><div class="fs-40">'+ic('user')+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';body.innerHTML=h;return;}
+  if(!mySubs.length){h+='<div class="empty-st"><div class="fs-40">'+ic('user',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';body.innerHTML=h;return;}
   h+=mySubs.map(function(s){
     var onLeave=isOnLeave(s);
     return '<div class="card"'+(subCertAlert(s)?' style="'+RED_BOX+'"':'')+'>'+
-      '<div class="crow"><div class="fs-18 av a1">'+ic('user')+'</div>'+
-      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'</span>':'')+'</div>'+
+      '<div class="crow"><div class="fs-18 av a1">'+ic('user',0,1)+'</div>'+
+      '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'</div>'+
       '<div class="cs">'+(s.role||'موظف فرعي')+(s.phone?' · '+s.phone:'')+'</div>'+
       (s.healthCertExpiry?'<div class="fs-10 c-text-3">شهادة: '+s.healthCertExpiry+' '+expBadge(s.healthCertExpiry)+'</div>':'')+
       (s.healthEduExpiry?'<div class="fs-10 c-text-3">تثقيف: '+s.healthEduExpiry+' '+expBadge(s.healthEduExpiry)+'</div>':'')+
@@ -160,7 +160,7 @@ function renderSupEmployees(body){
       '<button class="c-brand bg-brand-soft sbbtn" data-sid="'+s.id+'" onclick="supEditSub(this)">تعديل</button>'+
       (onLeave
         ?'<button class="c-ok bg-ok-soft sbbtn" data-sid="'+s.id+'" onclick="doLeaveAction(this,false)">إلغاء إجازة</button>'
-        :(_isOpsMgr(curUser)?'<button class="c-warn bg-warn-soft sbbtn" data-sid="'+s.id+'" data-sname="'+s.name+'" onclick="doLeaveAction(this,true)">'+ic('leaves')+'</button>':'')
+        :(_isOpsMgr(curUser)?'<button class="c-warn bg-warn-soft sbbtn" data-sid="'+s.id+'" data-sname="'+s.name+'" onclick="doLeaveAction(this,true)">'+ic('leaves',0,1)+'</button>':'')
       )+
       '</div></div>'+
       (onLeave?'<div class="fs-11 c-warn mt-6 p-5-8 bg-warn-soft r-6">'+leaveTxt(s)+'</div>':'')+

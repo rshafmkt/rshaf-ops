@@ -31,7 +31,6 @@ var MODS=[
   {id:'calendar',      n:'تقويم الشهر',          i:'📅', pts:false,always:true},
 ];
 
-var PLATFORMS=['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'];
 var p='', emps=[], subs=[], curEmp=null, selM={}, editEmpId=null, curRole='super', curUser=null;
 
 // ── PIN ──
@@ -363,7 +362,7 @@ async function saveReportWa(){
 }
 
 async function loadAll(){
-  loadAppCfg();
+  loadAppCfg();await loadLists();
   var results=await Promise.all([
     fbGet('employees'),
     fbGet('subEmployees'),

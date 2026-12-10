@@ -80,7 +80,7 @@ function renderTasksAdmin(body){
   });
 
   if(!filtered.length){
-    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مهام بعد</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check',0,1)+'</div><div class="fs-13 mt-10">لا توجد مهام بعد</div></div>';
     body.innerHTML=h; return;
   }
 
@@ -138,8 +138,8 @@ function _renderTaskCard(t,isAdmin){
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'done\')" style="flex:1;padding:7px;background:'+(t.status==='done'?'#DCFCE7':'#F2F2F7')+';color:'+(t.status==='done'?'#16A34A':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">✓ تم</button>';
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'not_done\')" style="flex:1;padding:7px;background:'+(t.status==='not_done'?'#F3F4F6':'#F2F2F7')+';color:'+(t.status==='not_done'?'#6B7280':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">✗ لم ينفذ</button>';
     h+='<button onclick="changeTaskStatus(\''+t.id+'\',\'late\')" style="flex:1;padding:7px;background:'+(t.status==='late'?'#FEE2E2':'#F2F2F7')+';color:'+(t.status==='late'?'#DC2626':'#636366')+';border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;">⚠ تأخير</button>';
-    h+='<button onclick="openTaskAttachModal(\''+t.id+'\')" title="إضافة مرفقات أو روابط" class="p-7-10 bg-brand-tint c-2563eb bd-none r-7 fs-11 cur-pointer">'+ic('paperclip')+'</button>';
-    h+='<button onclick="deleteTask(\''+t.id+'\')" class="p-7-10 bg-bad-soft c-bad bd-none r-7 fs-11 cur-pointer">'+ic('trash')+'</button>';
+    h+='<button onclick="openTaskAttachModal(\''+t.id+'\')" title="إضافة مرفقات أو روابط" class="p-7-10 bg-brand-tint c-2563eb bd-none r-7 fs-11 cur-pointer">'+ic('paperclip',0,1)+'</button>';
+    h+='<button onclick="deleteTask(\''+t.id+'\')" class="p-7-10 bg-bad-soft c-bad bd-none r-7 fs-11 cur-pointer">'+ic('trash',0,1)+'</button>';
     h+='</div>';
   } else {
     // المشرف — يقدر يؤكد فقط
@@ -348,7 +348,7 @@ function renderSupTasksPage(body){
   }
 
   if(!tasks.length){
-    h+='<div class="empty-st"><div class="fs-40">'+ic('check')+'</div><div class="fs-13 mt-10">لا توجد مهام مسندة إليك</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('check',0,1)+'</div><div class="fs-13 mt-10">لا توجد مهام مسندة إليك</div></div>';
     body.innerHTML=h; return;
   }
 

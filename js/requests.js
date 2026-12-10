@@ -284,7 +284,7 @@ async function renderRequests(body){
     return (b.createdAt||'').localeCompare(a.createdAt||'');
   });
   if(!shown.length){
-    h+='<div class="empty-st"><div class="fs-40">'+ic('requests')+'</div><div class="fs-13 mt-10">'+(tab==='mine_action'?'ما فيه شيء بانتظارك 👌':'لا توجد طلبات')+'</div></div>';
+    h+='<div class="empty-st"><div class="fs-40">'+ic('requests',0,1)+'</div><div class="fs-13 mt-10">'+(tab==='mine_action'?'ما فيه شيء بانتظارك 👌':'لا توجد طلبات')+'</div></div>';
   } else {
     shown.forEach(function(r){h+=_reqCard(r,me);});
   }
@@ -630,7 +630,7 @@ function reqCertUploaded(){
   h+='<div class="fs-12 c-text-2 ta-center mb-12">'+esc(r.title||'')+'</div>';
   h+='<div class="fs-12 bg-f0fdfa c-0f766e r-9 p-9-11 mb-12 lh-1_7">تُنشأ مهمة للمشرف <b>«تجديد شهادة صحية»</b> — المدة 5 أيام، الخصم 5، ويُغلق الطلب عندما يُتمّها ويدخل بيانات الشهادة الجديدة. أرفق المستند أو اكتب رقم الطلب (واحد منهما على الأقل).</div>';
   h+='<label class="flbl">'+ic('paperclip')+'المستند (صورة أو PDF)</label>';
-  h+='<label class="d-flex ai-center gap-8 p-12 bd-1_5-dashed-border-2 r-10 cur-pointer mb-11 fs-13 c-text-2"><span class="fs-20">'+ic('paperclip')+'</span><span id="cu-fname">اختر ملفاً</span>'+
+  h+='<label class="d-flex ai-center gap-8 p-12 bd-1_5-dashed-border-2 r-10 cur-pointer mb-11 fs-13 c-text-2"><span class="fs-20">'+ic('paperclip',0,1)+'</span><span id="cu-fname">اختر ملفاً</span>'+
     '<input type="file" accept="image/*,application/pdf" style="display:none;" onchange="_certPickFile(this)"/></label>';
   h+='<label class="flbl">رقم الطلب / رسالة</label><textarea class="finp" id="cu-note" rows="3" placeholder="مثال: رقم الطلب في بلدي 123456"></textarea>';
   h+='<div class="fbrow"><button class="fcancel" onclick="openRequest(\''+r.id+'\')">رجوع</button><button class="fok" id="fok" onclick="reqCertUploadedSave()">تأكيد</button></div>';
@@ -1256,7 +1256,7 @@ function _setReqsHtml(){
     h+='<div class="sbrow"><span class="fs-18">'+esc(t.icon)+'</span><span class="sbname">'+esc(t.name)+(t.license?' <span class="fs-10 c-2563eb">(مرتبط بالتراخيص)</span>':'')+'</span>';
     h+='<select class="m-0 w-auto p-5-7 fs-11 finp" data-tid="'+esc(t.id)+'" onchange="_reqSetTypeLevel(this)">'+
       _reqCfg.levels.map(function(l){return '<option value="'+l.id+'"'+(l.id===t.level?' selected':'')+'>'+esc(l.name)+'</option>';}).join('')+'</select>';
-    h+='<button onclick="_reqEditType(\''+esc(t.id)+'\')" class="p-5-9 bg-surface-2 bd-none r-7 fs-11 cur-pointer">'+ic('edit')+'</button></div>';
+    h+='<button onclick="_reqEditType(\''+esc(t.id)+'\')" class="p-5-9 bg-surface-2 bd-none r-7 fs-11 cur-pointer">'+ic('edit',0,1)+'</button></div>';
   });
   h+='<button class="addbtn" onclick="_reqEditType(\'\')">+ إضافة نوع</button>';
   h+='<div class="sechd">'+ic('clock')+'المدة المسموحة قبل اعتبار الطلب متأخراً (بالساعات)</div><div class="d-grid cols-repeat-3-1fr gap-8">';

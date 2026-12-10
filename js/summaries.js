@@ -37,7 +37,7 @@ function openEvalSummary(){
   html+='<div class="fbrow">';
   html+='<button class="fcancel" onclick="closeM()">إغلاق</button>';
   html+='<button onclick="calcEvalSummary()" class="flex-1 p-11 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">عرض النتائج</button>';
-  html+='<button onclick="exportEvalSummaryPDF()" class="p-11-14 bg-16a34a c-fff bd-none r-9 fs-13 cur-pointer">'+ic('printer')+'</button>';
+  html+='<button onclick="exportEvalSummaryPDF()" class="p-11-14 bg-16a34a c-fff bd-none r-9 fs-13 cur-pointer">'+ic('printer',0,1)+'</button>';
   html+='</div>';
   showM(html);
   fbGet('empEvals').then(function(r){
@@ -287,7 +287,7 @@ function openBranchEvalSummary(){
   html+='<div class="fbrow">';
   html+='<button class="fcancel" onclick="closeM()">إغلاق</button>';
   html+='<button onclick="calcBranchEvalSummary()" class="flex-1 p-11 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">عرض</button>';
-  html+='<button onclick="exportBranchSummaryPDF()" class="p-11-14 bg-16a34a c-fff bd-none r-9 fs-13 cur-pointer">'+ic('printer')+'</button>';
+  html+='<button onclick="exportBranchSummaryPDF()" class="p-11-14 bg-16a34a c-fff bd-none r-9 fs-13 cur-pointer">'+ic('printer',0,1)+'</button>';
   html+='</div>';
   showM(html);
   // تحميل بيانات تقييمات الفروع أولاً

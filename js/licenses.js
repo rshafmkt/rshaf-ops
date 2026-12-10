@@ -19,7 +19,7 @@ async function initLicensesAdmin(){
       h+=buildLicenseCard(b,licMap[b.branchId||b.name]||{},emp.name);
     });
   });
-  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('list')+'</div><div>لا توجد فروع</div></div>';
+  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('list',0,1)+'</div><div>لا توجد فروع</div></div>';
 }
 
 async function initSupLicenses(body){
@@ -31,7 +31,7 @@ async function initSupLicenses(body){
   (curUser.branches||[]).filter(function(b){return licOwnBranch(b,curUser);}).forEach(function(b){
     h+=buildLicenseCard(b,licMap[b.branchId||b.name]||{},curUser.name);
   });
-  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('list')+'</div><div>لا توجد فروع</div></div>';
+  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('list',0,1)+'</div><div>لا توجد فروع</div></div>';
 }
 
 function buildLicenseCard(b,lic,supName){

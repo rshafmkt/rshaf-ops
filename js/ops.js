@@ -389,7 +389,7 @@ function opsRenderLogins(){
     '<div class="d-flex wrap-wrap gap-6 mt-9">'+shifts.map(function(x){return '<span class="shift-tag">'+esc(x.name)+(x.nameEn?' · <span dir="ltr">'+esc(x.nameEn)+'</span>':'')+'</span>';}).join('')+'</div></div>';
   opsAllBranches().forEach(function(b){
     var m=sa[b.id]||{},on=shifts.filter(function(x){return m[x.id];}).length;
-    h+='<div class="mb-8 card rs-in"><div class="mb-8 list-row"><span class="list-ico" style="'+(on||auth[b.id]?'background:#ECFDF5;color:#16A34A;':'')+'">'+ic(on||auth[b.id]?'lock':'key',20)+'</span><div class="flex-1"><b class="fs-14">'+b.name+'</b><div class="fs-12 mt-2 c-text-2">'+on+' من '+shifts.length+' شفت مفعّل</div></div></div>';
+    h+='<div class="mb-8 card rs-in"><div class="mb-8 list-row"><span class="list-ico" style="'+(on||auth[b.id]?'background:#ECFDF5;color:#16A34A;':'')+'">'+ic(on||auth[b.id]?'lock':'key',20,1)+'</span><div class="flex-1"><b class="fs-14">'+b.name+'</b><div class="fs-12 mt-2 c-text-2">'+on+' من '+shifts.length+' شفت مفعّل</div></div></div>';
     shifts.forEach(function(x){
       h+='<div class="cur-default ops-row"><span class="flex-1">'+esc(x.name)+'</span><span style="font-size:12px;color:'+(m[x.id]?'#16A34A':'#8E8E93')+';">'+(m[x.id]?'مفعّل':'بدون يوزر')+'</span>'+
         '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" data-shift="'+esc(x.id)+'" onclick="opsBranchPin(this)" class="p-6-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">'+(m[x.id]?'تغيير':'تفعيل')+'</button></div>';
