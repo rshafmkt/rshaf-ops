@@ -7,6 +7,9 @@ rules_version = '2';
 // - حساب الفرع (branch) يقرأ القوائم والجدولة، ويسجّل مهام فرعه، ويرسل إقفال الدخل لفرعه بس.
 // - حساب الموظف (staff) يسجّل حضوره وانصرافه ويطلب إجازة لنفسه بس.
 // - حساب المحاسب (accountant) يشوف الدخل ويعتمده بس. والمشرف اللي عنده صلاحية «الدخل اليومي» نفس المحاسب في الدخل.
+// - المشرف (supervisor) يكتب بس في أقسامه: الأقسام من بطاقته في employees/{empId}.modules (نفس اختيار الأقسام في الواجهة)،
+//   وسجلاته هو (زياراته، تقاريره، تقييماته، مهامه)، وموظفينه هو. الإعدادات والقوائم والموظفين والمبيعات والبونص للمدير العام بس.
+//   مدير التشغيل (employees.opsMgr = true) يعتمد إجازات الموظفين. مدير الجودة (supType = 'quality') يقيّم الموظفين والفروع.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -26,6 +29,16 @@ service cloud.firestore {
     function isInteg() { return hasRole() && role() == 'integration'; }
     function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function dateOk(d) { return d is string && d.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
+    // بطاقة المشرف (أقسامه ونوعه) — الواجهة تقرا نفس الحقول
+    function myCard() { return get(/databases/$(database)/documents/employees/$(myEmp())).data; }
+    function hasMod(m) { return isSupervisor() && m in myCard().get('modules', []); }
+    function isQuality() { return isSupervisor() && myCard().get('supType', 'branch') == 'quality'; }
+    function isOpsMgr() { return isSupervisor() && myCard().get('opsMgr', false) == true; }
+    // السجل الجديد باسمه هو
+    function newMine(f) { return request.resource.data.get(f, '') == myEmp(); }
+    // السجل الموجود باسمه هو، وما يقدر ينقله لغيره
+    function keepMine(f) { return resource.data.get(f, '') == myEmp() && request.resource.data.get(f, '') == myEmp(); }
+    function subDoc(id) { return get(/databases/$(database)/documents/subEmployees/$(id)).data; }
 
     match /roles/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isSuper()
@@ -115,12 +128,103 @@ service cloud.firestore {
       allow write: if isSuper();
     }
 
-    // الباقي: المدير ومدراء الأقسام. الدخل للمدير العام والمحاسب بس.
+    // ══ أقسام المشرفين: كل قسم بقاعدته (المدير العام يكتب في الكل من القاعدة العامة تحت) ══
+
+    // الزيارات والتقرير اليومي: لكل مشرف، في سجلاته هو بس
+    match /visits2/{docId} {
+      allow create: if isSupervisor() && newMine('empId');
+      allow update: if isSupervisor() && keepMine('empId');
+      allow delete: if isSupervisor() && resource.data.get('empId', '') == myEmp();
+    }
+    match /dailyReports/{docId} {
+      allow create: if isSupervisor() && newMine('empId');
+      allow update: if isSupervisor() && keepMine('empId');
+    }
+    // طلب إعفاء من زيارات أسبوع: يرفعه لنفسه، والاعتماد للمدير العام
+    match /exemptRequests/{docId} {
+      allow create: if isSupervisor() && newMine('empId') && request.resource.data.status == 'pending';
+    }
+
+    // التقييمات: حسب القسم
+    match /empEvals/{docId} {
+      allow create: if (hasMod('emp_rating') || hasMod('lab') || isQuality()) && newMine('supervisorId');
+    }
+    match /branchEvals/{docId} {
+      allow create: if (hasMod('branch_rate') || hasMod('lab') || isQuality()) && newMine('supervisorId');
+      // حذف زيارة فيها تقييم فرع: يحذف تقييمه هو بس
+      allow delete: if isSupervisor() && resource.data.get('supervisorId', '') == myEmp();
+    }
+    match /housingEvals/{docId} {
+      allow create: if hasMod('housing') && newMine('supervisorId');
+    }
+    match /warehouseEvals/{docId} {
+      allow create: if hasMod('warehouse') && newMine('supervisorId');
+    }
+    // النماذج الإضافية اللي يعبّيها المشرف
+    match /customEvals/{docId} {
+      allow create: if isSupervisor() && newMine('supervisorId');
+    }
+    // نسخ PDF للتقييمات (أرشيف «السجلات المحفوظة»): إضافة بس
+    match /branchEvalPDFs/{docId} { allow create: if isSupervisor(); }
+    match /empEvalPDFs/{docId} { allow create: if isSupervisor(); }
+    match /warehouseEvalPDFs/{docId} { allow create: if isSupervisor(); }
+    match /housingEvalPDFs/{docId} { allow create: if isSupervisor(); }
+
+    // المهام: المدير يضيفها، والمشرف يحدّث مهامه هو (تنفيذ / ملاحظة)
+    match /tasks/{docId} {
+      allow update: if isSupervisor() && keepMine('empId');
+      // مهمة «تجديد شهادة» اللي ينشئها نظام الطلبات لمشرف الموظف
+      allow create, update: if isSupervisor() && docId.matches('reqtask_.*') && request.resource.data.createdBy == 'system';
+    }
+    match /taskFiles/{docId} {
+      allow create, update: if isSupervisor() && docId.matches('reqtask_.*');
+    }
+
+    // التراخيص والطلبات: قسم ثابت لكل المشرفين (بدون حذف)
+    match /branchLicenses/{docId} {
+      allow create, update: if isSupervisor();
+    }
+    match /requests/{docId} {
+      allow create, update: if isSupervisor();
+    }
+    match /requestPhotos/{docId} {
+      allow create: if isSupervisor();
+    }
+
+    // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
+    // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات
+    match /subEmployees/{docId} {
+      allow update: if isSupervisor() && keepMine('supervisorId');
+      allow update: if isOpsMgr() && onlyKeys(['leaveStart', 'leaveEnd', 'leaves']);
+      allow update: if isSupervisor() && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
+    }
+    // طلبات الإجازة: مدير التشغيل يرفعها ويعتمدها
+    match /leaveRequests/{docId} {
+      allow create: if isSupervisor() && newMine('requestedBy') && request.resource.data.status == 'pending';
+      allow update, delete: if isOpsMgr();
+      allow delete: if isSupervisor() && resource.data.get('requestedBy', '') == myEmp() && resource.data.status == 'pending';
+    }
+    // إجازات الحضور: مدير الموظف يوافق أو يرفض
+    match /attLeaves/{docId} {
+      allow update: if isSupervisor() && subDoc(resource.data.subId).get('supervisorId', '') == myEmp()
+        && onlyKeys(['status', 'decidedBy', 'decidedAt']) && request.resource.data.status in ['approved', 'rejected'];
+    }
+    // فك ربط جوال موظف من موظفينه (أو جوال حساب انحذف)
+    match /attDevices/{uid} {
+      allow delete: if isSupervisor() && (!exists(/databases/$(database)/documents/roles/$(uid))
+        || get(/databases/$(database)/documents/roles/$(uid)).data.get('supervisorId', '') == myEmp());
+    }
+    // آخر مشاهدة للإشعارات: له هو بس
+    match /badgeSeen/{docId} {
+      allow create: if isSupervisor() && newMine('userId');
+      allow update: if isSupervisor() && keepMine('userId');
+    }
+
+    // الباقي: القراءة للمدير ومدراء الأقسام. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
     match /{collection}/{docId=**} {
       allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg']) && hasRole() && role() in ['super', 'supervisor', 'integration'];
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
-      allow write: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'appLists']) && isStaff();
-      allow write: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && isSuper();
+      allow write: if !(collection in ['roles', 'imports', 'appLists']) && isSuper();
     }
   }
 }
