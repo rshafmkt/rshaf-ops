@@ -330,6 +330,8 @@ async function initBranchData(){
     if(!br.length)return true;
     return br.some(function(b){return !b||typeof b!=='object'||!b.name;});
   }
+  // تعبئة الفروع الأولى تكتب في بطاقات المشرفين: للمدير العام بس (قواعد الأمان تمنع المشرف)
+  if(curRole!=='super')rami=haitham=null;
   if(rami&&needsUpdate(rami)){
     await fbUp('employees',rami.id,{branches:RAMI_BRANCHES,weeklyVisits:34,weeklyVisitsMorning:16,weeklyVisitsEvening:18});
     var ri=emps.findIndex(function(x){return x.id===rami.id;});

@@ -1,0 +1,8 @@
+# اختبار قواعد الأمان
+
+يشغّل قواعد `firestore.rules` على Firebase emulator (بدون أي اتصال بالقاعدة الحقيقية) ويجرّب صلاحيات كل دور وقسم.
+
+```
+npm i firebase-tools @firebase/rules-unit-testing firebase
+npx firebase emulators:exec --only firestore --project demo-rshaf "node tests/rules.test.mjs firestore.rules"
+```
