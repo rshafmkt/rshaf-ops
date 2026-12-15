@@ -13,7 +13,7 @@ function _setSupsHtml(){
     h+='<div class="fs-14 fw-700">'+e.name+'</div>';
     h+='<div class="d-flex gap-6"><button data-id="'+e.id+'" onclick="curEmp=this.getAttribute(\'data-id\');openEditEmp();" class="p-5-11 bg-brand-soft c-brand bd-none r-8 fs-11 fw-700 cur-pointer">الأقسام والبيانات</button>'+
       '<button data-id="'+e.id+'" onclick="setOpenDet(this)" class="p-5-11 bg-surface-2 bd-none r-8 fs-11 fw-600 cur-pointer">التفاصيل ›</button></div></div>';
-    h+='<label class="flbl">النوع</label><select class="mb-8 finp" data-id="'+e.id+'" onchange="setSupType(this)">'+userTypeOptions(e)+'</select>';
+    h+='<div class="fs-11 c-text-2 mb-4">النوع: <b>'+esc(userTypeName(e))+'</b> <span class="c-text-3">(يتغيّر من «الأقسام والبيانات»)</span></div>';
     if(t==='admin'){h+='<div class="fs-11 c-text-2">'+(e.modules||[]).length+' قسم</div></div>';return;}
     h+='<div class="fs-11 c-text-2">'+
       (t==='quality'?'🔍 يشرف على '+nQ+' فرع (المفعّل لها مشرف الجودة)':'🏪 '+nBr+' فرع أساسي'+(t==='branch_oversight'?' · 👁️ '+nOv+' فرع تشغيل':''))+
@@ -63,13 +63,19 @@ function _setSubsHtml(){
     if(onLeave||s.leaveStart)h+='<div class="fs-10 c-warn mb-6">'+leaveTxt(s)+'</div>';
     h+='<div class="jc-flex-start sbbtns">'+
       '<button class="c-ok bg-ok-soft sbbtn" onclick="editSub(\''+s.id+'\')">تعديل</button>'+
-      (s.leaveStart?'<button class="c-ok bg-ok-soft sbbtn" onclick="cancelLeave(\''+s.id+'\')">إنهاء الإجازة</button>':
+      (window._setSolo?'':s.leaveStart?'<button class="c-ok bg-ok-soft sbbtn" onclick="cancelLeave(\''+s.id+'\')">إنهاء الإجازة</button>':
         '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves')+'إجازة</button>')+
       '<button class="c-brand bg-brand-soft sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')">نقل</button>'+
       '<button class="c-bad bg-bad-soft sbbtn" onclick="delSub(\''+s.id+'\')">حذف</button>'+
       '</div></div>';
   });
   return h;
+}
+
+// ── الفريق: تقييمات الموظفين والفروع (انتقلت من الرئيسية) ──
+function _setTeamHtml(){
+  var c=function(id,icon,n,d){return '<div class="bg-surface r-13 bd-1-solid-border p-13 mb-10 d-flex ai-center gap-10 cur-pointer" onclick="modClick(\''+id+'\')"><div class="mico">'+modIco(id,icon)+'</div><div class="flex-1"><div class="fs-14 fw-700">'+n+'</div><div class="fs-11 c-text-2">'+d+'</div></div><span class="c-text-3">‹</span></div>';};
+  return c('emp_rating','⭐','تقييمات الموظفين','تقييم الموظفين ونماذجه')+c('branch_rate','🏪','تقييمات الفروع','تقييم الفروع ونماذجه');
 }
 
 // ── الفروع ──

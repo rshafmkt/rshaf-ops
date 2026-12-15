@@ -21,6 +21,12 @@ async function calLoad(){
   catch(e){_cal.el.innerHTML='<div class="empty-st">'+calL('تعذّر التحميل','Could not load')+'</div>';return;}
   calRender();
 }
+// ── الجديد لكل مستخدم: الفعالية الجديدة أو المعدّلة تطلع حمراء لين يفتحها (محفوظ على الجهاز لكل حساب) ──
+function _calSeenKey(){return 'rs_calseen_'+((typeof _auth!=='undefined'&&_auth.uid)||'x');}
+function _calSeen(){try{return JSON.parse(localStorage.getItem(_calSeenKey())||'{}');}catch(e){return {};}}
+function calIsNew(e){return !!(e&&e.at)&&_calSeen()[e.id]!==e.at;}
+function calMarkSeen(evs){var s=_calSeen(),ch=0;(evs||[]).forEach(function(e){if(e&&e.at&&s[e.id]!==e.at){s[e.id]=e.at;ch=1;}});if(ch)try{localStorage.setItem(_calSeenKey(),JSON.stringify(s));}catch(e){}return ch;}
+function calSeenRow(id){var e=(_cal.doc.events||[]).find(function(x){return x.id===id;});if(calMarkSeen([e])){calRender();calHomeAlert();}}
 function calMove(n){_cal.ym=calShift(_cal.ym,n);calLoad();}
 function calEventsOn(d){return (_cal.doc.events||[]).filter(function(e){return e.from<=d&&(e.to||e.from)>=d;});}
 function calRender(){
@@ -32,7 +38,7 @@ function calRender(){
   for(var i=0;i<first;i++)h+='<div class="cal-c empty"></div>';
   for(var d=1;d<=days;d++){
     var ds=ym+'-'+String(d).padStart(2,'0'),evs=calEventsOn(ds);
-    h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length?' has':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+
+    h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length?' has':'')+(evs.some(calIsNew)?' unseen':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+
       evs.slice(0,2).map(function(e){return '<span class="cal-ev" style="background:'+calKind(e.kind)[2]+'">'+esc(e.title)+'</span>';}).join('')+
       (evs.length>2?'<span class="cal-more">+'+(evs.length-2)+'</span>':'')+'</div>';
   }
@@ -41,7 +47,7 @@ function calRender(){
   var list=(_cal.doc.events||[]).slice().sort(function(a,b){return a.from.localeCompare(b.from);});
   h+='<div class="mt-16 sechd">'+calL('فعاليات وعروض الشهر','This month\'s events and offers')+'</div>';
   h+=list.length?list.map(function(e){var k=calKind(e.kind);
-    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+esc(e.title)+'</b><div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
+    return '<div class="cal-row'+(calIsNew(e)?' unseen':'')+'" data-id="'+esc(e.id)+'" onclick="calSeenRow(this.getAttribute(\'data-id\'))"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+(calIsNew(e)?'<span class="cal-new">'+calL('جديد','New')+'</span>':'')+esc(e.title)+'</b><div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('')
     :'<div class="p-14 empty-st">'+calL('ما فيه فعاليات أو عروض لهذا الشهر','No events or offers this month')+'</div>';
   if(_cal.edit||_cal.doc.notes)h+='<div class="sechd">'+calL('ملاحظات الشهر','Month notes')+'</div>';
@@ -54,6 +60,7 @@ function calFmt(d){var p=d.split('-');return (+p[2])+'/'+(+p[1]);}
 function calRange(e){return (!e.to||e.to===e.from)?calFmt(e.from):calFmt(e.from)+' – '+calFmt(e.to);}
 function calDay(ds){
   var evs=calEventsOn(ds),en=(typeof rsEn==='function')&&rsEn();
+  if(calMarkSeen(evs)){calRender();calHomeAlert();}
   if(!_cal.edit&&document.getElementById('cal-m'))return; // داخل نافذة الفرع: القائمة تحت الجدول تكفي
   if(!evs.length&&!_cal.edit)return;
   if(!evs.length){calEdit('',ds);return;}
@@ -83,7 +90,8 @@ async function calSave(id){
   if(!t){alert('العنوان مطلوب');return;}if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){alert('حدّد تاريخ البداية');return;}
   if(to&&to<f){alert('تاريخ النهاية قبل البداية');return;}
   if(calYm(f)!==_cal.ym){alert('التاريخ لازم يكون في نفس الشهر المعروض. للشهر الثاني انتقل له وأضفها هناك.');return;}
-  var ev={id:id||('e'+Date.now().toString(36)),from:f,to:to&&to!==f?to:'',kind:document.getElementById('ce-k').value,title:t,desc:document.getElementById('ce-d').value.trim()};
+  var ev={id:id||('e'+Date.now().toString(36)),from:f,to:to&&to!==f?to:'',kind:document.getElementById('ce-k').value,title:t,desc:document.getElementById('ce-d').value.trim(),at:new Date().toISOString()};
+  calMarkSeen([ev]); // اللي كتبها ما تطلع له جديدة
   var list=(_cal.doc.events||[]).filter(function(x){return x.id!==ev.id;});list.push(ev);
   document.getElementById('fok').disabled=true;
   try{await calPut(list,null);closeM();calRender();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;}
@@ -99,3 +107,28 @@ async function calSaveNotes(){
 }
 // الفرع يفتحه من صفحته (قراءة بس)
 function calOpenBranch(){showM('<div class="shtitle">'+calL('تقويم الشهر','Monthly calendar')+'</div><div id="cal-m"></div><div class="fbrow"><button class="fok" onclick="closeM()">'+calL('إغلاق','Close')+'</button></div>');calInit(document.getElementById('cal-m'),false);}
+
+// ── تنبيه في الرئيسية: جديد في التقويم + فعالية تبدأ خلال يومين ──
+function calOpenAny(){
+  if(curRole==='branch'){calOpenBranch();return;}
+  if(curRole==='super'){modClick('calendar');return;}
+  onSupModClick('calendar',calL('تقويم الشهر','Monthly calendar'));
+}
+async function calHomeAlert(){
+  var host=curRole==='branch'?document.getElementById('br-body'):curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');
+  if(!host||!host.parentNode)return;
+  var old=document.getElementById('cal-alert');
+  try{
+    var today=opsNow().date,soon=opsAddDays(today,2),yms=[calYm(today)];if(calYm(soon)!==yms[0])yms.push(calYm(soon));
+    var evs=[];for(var i=0;i<yms.length;i++){var d=await attDoc('opsCalendar',yms[i]);evs=evs.concat((d&&d.events)||[]);}
+    var fresh=evs.filter(calIsNew),coming=evs.filter(function(e){return e.from>=today&&e.from<=soon;}).sort(function(a,b){return a.from.localeCompare(b.from);});
+    var el=old||document.createElement('div');el.id='cal-alert';
+    if(!fresh.length&&!coming.length){if(old)old.remove();return;}
+    var when=function(e){return e.from===today?calL('اليوم','Today'):e.from===opsAddDays(today,1)?calL('بكرة','Tomorrow'):calL('بعد يومين','In 2 days');};
+    el.className='cal-alert';el.setAttribute('role','button');el.onclick=calOpenAny;
+    el.innerHTML='<b>'+(window.rsIcon?rsIcon('calendar',18):'')+calL('تقويم الشهر','Monthly calendar')+'</b>'+
+      (fresh.length?'<div>'+calL('جديد ما فتحته: ','New, not opened yet: ')+fresh.length+'</div>':'')+
+      coming.map(function(e){return '<div>'+when(e)+': '+esc(e.title)+'</div>';}).join('');
+    if(!old)host.parentNode.insertBefore(el,host);
+  }catch(e){}
+}

@@ -148,19 +148,23 @@ function branchPerm(b,role,type){
   return !!((PERM_DEFAULT[role]||{})[type]);
 }
 function _empName(id){var e=emps.find(function(x){return x.id===id;});return e?e.name:'—';}
-function openSettings(tab){window._setTab=tab||window._setTab||'sups';go('pg-settings');renderSettings();}
+// solo = صفحة لوحدها بدون تبويبات (زر «الموظفون» في الرئيسية يفتح قائمة الموظفين بس)
+function openSettings(tab,solo){window._setSolo=!!solo;window._setTab=tab||(solo?'subs':window._setTab)||'sups';go('pg-settings');renderSettings();}
 function setTab(t){window._setTab=t;renderSettings();}
 function renderSettings(){
   var body=document.getElementById('set-body');if(!body)return;
-  var tab=window._setTab||'sups';
+  var tab=window._setTab||'sups',solo=!!window._setSolo;
+  var tt=document.querySelector('#pg-settings .btitle');if(tt)tt.textContent=solo?'الموظفون':'الإعدادات';
   var tabs=[['sups',ic('user')+'المشرفون'],['subs',ic('employees')+'الموظفون'],['branches',ic('branch')+'الفروع'],['reports',ic('edit')+'التقارير'],['requests',ic('requests')+'الطلبات'],['lists',ic('list')+'القوائم']];
-  var h='<div class="d-flex gap-6 ofx-auto mb-14 pb-2">';
-  tabs.forEach(function(t){
+  tabs.splice(2,0,['team',ic('employees')+'الفريق']);
+  var h=solo?'':'<div class="d-flex gap-6 ofx-auto mb-14 pb-2">';
+  if(!solo)tabs.forEach(function(t){
     h+='<button onclick="setTab(\''+t[0]+'\')" style="flex:1;white-space:nowrap;padding:9px 10px;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;'+
       (tab===t[0]?'background:#003B72;color:#fff;':'background:#F2F2F7;color:#3A3A3C;')+'">'+t[1]+'</button>';
   });
-  h+='</div>';
+  if(!solo)h+='</div>';
   if(tab==='sups')h+=_setSupsHtml();
+  else if(tab==='team')h+=_setTeamHtml();
   else if(tab==='subs')h+=_setSubsHtml();
   else if(tab==='branches')h+=_setBranchesHtml();
   else if(tab==='requests')h+=_setReqsHtml();

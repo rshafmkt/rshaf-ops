@@ -3,9 +3,11 @@
 // الحذف ما يمسح العنصر: يعلّمه deleted عشان البيانات القديمة اللي تشير له تبقى باسمها.
 // قائمة جديدة = سطر واحد في LISTS، وبعدها listItems('المفتاح') في الشاشة اللي تستخدمها.
 var LISTS={
-  platforms:{title:'منصات التقرير اليومي',hint:'المنصات اللي يكتب المشرف ملاحظته عنها في التقرير اليومي.',
+  platforms:{title:'منصات التقرير اليومي',hint:'المنصات اللي يكتب المشرف ملاحظته عنها في التقرير اليومي. علّم «إجباري» للي لازم يتعبّى.',
+    extra:[{k:'req',type:'check',label:'إجباري',def:true}],
     defaults:['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'].map(function(n){return {id:n,name:n};})},
-  leaveTypes:{title:'أنواع الإجازات',hint:'الأنواع اللي يختار منها الموظف في طلب الإجازة.',en:true,
+  leaveTypes:{title:'أنواع الإجازات',hint:'الأنواع اللي يختار منها الموظف في طلب الإجازة. «الرصيد السنوي» بالأيام (فاضي = بدون رصيد).',en:true,
+    extra:[{k:'bal',type:'num',label:'الرصيد السنوي (يوم)'}],
     defaults:[{id:'annual',name:'سنوية',nameEn:'Annual'},{id:'sick',name:'مرضية',nameEn:'Sick'},{id:'emergency',name:'اضطرارية',nameEn:'Emergency'},{id:'unpaid',name:'بدون راتب',nameEn:'Unpaid'}]},
   licenses:{title:'تراخيص الفروع',hint:'التراخيص اللي يتسجّل تاريخ انتهائها لكل فرع ويطلع لها تنبيه قبل 30 يوم.',
     defaults:[{id:'commercial',name:'السجل التجاري'},{id:'municipal',name:'رخصة البلدية'},{id:'h24',name:'ترخيص 24 ساعة'},{id:'safety',name:'رخصة السلامة'},{id:'fireExt',name:'طفاية الحريق'}]},
@@ -31,13 +33,20 @@ function _leNewId(){return 'i'+Date.now().toString(36)+Math.floor(Math.random()*
 function _leRow(x,isNew){
   var en=LISTS[_le.key].en;
   var col=LISTS[_le.key].color;
-  return '<div class="le-row'+(en?' le-en':'')+(col?' le-col':'')+'" data-id="'+UI.attr(x.id||_leNewId())+'" data-new="'+(isNew?'1':'')+'">'+
+  return '<div class="le-row'+(en?' le-en':'')+(col?' le-col':'')+(LISTS[_le.key].extra?' le-has-x':'')+'" data-id="'+UI.attr(x.id||_leNewId())+'" data-new="'+(isNew?'1':'')+'">'+
     '<input class="m-0 finp le-n" value="'+UI.attr(x.name||'')+'" placeholder="الاسم"/>'+
     (en?'<input class="m-0 finp le-e" dir="ltr" value="'+UI.attr(x.nameEn||'')+'" placeholder="English"/>':'')+
     (col?'<input class="le-c" type="color" title="اللون" aria-label="اللون" value="'+(/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#003B72')+'"/>':'')+
+    _leExtraHtml(x)+
     '<div class="le-act">'+UI.btn({icon:'chev',variant:'ghost',small:true,title:'فوق',onclick:'_leMove(this,-1)'}).replace('ui-btn ','ui-btn ui-up ')+
     UI.btn({icon:'chev',variant:'ghost',small:true,title:'تحت',onclick:'_leMove(this,1)'}).replace('ui-btn ','ui-btn ui-down ')+
     UI.btn({icon:'trash',variant:'danger-soft',small:true,title:'حذف',onclick:'_leDel(this)'})+'</div></div>';
+}
+// حقول إضافية لبعض القوائم (إجباري للمنصات، الرصيد السنوي للإجازات)
+function _leExtraHtml(x){
+  return (LISTS[_le.key].extra||[]).map(function(f){var v=x[f.k];if(v===undefined)v=f.def;
+    if(f.type==='check')return '<label class="le-x d-flex ai-center gap-6 fs-12 fw-600"><input type="checkbox" class="le-x-'+f.k+'"'+(v!==false?' checked':'')+'/>'+esc(f.label)+'</label>';
+    return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<input type="number" min="0" max="365" class="m-0 finp w-80 le-x-'+f.k+'" value="'+(v==null||v===''?'':UI.attr(v))+'"/></label>';}).join('');
 }
 function _leGoneHtml(){
   return _le.gone.map(function(x,i){return '<div class="inc-gone"><span>'+esc(x.name)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:'_leRestore('+i+')'})+'</div>';}).join('');
@@ -51,7 +60,8 @@ function openListEditor(key){
 }
 function _leAdd(){document.getElementById('le-rows').insertAdjacentHTML('beforeend',_leRow({},true));var i=document.querySelector('#le-rows .le-row:last-child .le-n');if(i)i.focus();}
 function _leMove(btn,d){var r=btn.closest('.le-row'),o=d<0?r.previousElementSibling:r.nextElementSibling;if(!o)return;if(d<0)r.parentNode.insertBefore(r,o);else r.parentNode.insertBefore(o,r);}
-function _leRead(r){var e=r.querySelector('.le-e'),x={id:r.dataset.id,name:r.querySelector('.le-n').value.trim()};if(e)x.nameEn=e.value.trim();var c=r.querySelector('.le-c');if(c)x.color=c.value;return x;}
+function _leRead(r){var e=r.querySelector('.le-e'),x={id:r.dataset.id,name:r.querySelector('.le-n').value.trim()};if(e)x.nameEn=e.value.trim();var c=r.querySelector('.le-c');if(c)x.color=c.value;
+  (LISTS[_le.key].extra||[]).forEach(function(f){var i=r.querySelector('.le-x-'+f.k);if(!i)return;if(f.type==='check')x[f.k]=i.checked;else{var n=parseInt(i.value,10);x[f.k]=isNaN(n)?null:n;}});return x;}
 function _leDel(btn){
   var r=btn.closest('.le-row'),x=_leRead(r);
   if(!r.dataset.new){if(!confirm('حذف «'+x.name+'»؟ ينطبق بعد «حفظ».'))return;x.deleted=true;_le.gone.push(x);document.getElementById('le-gone').innerHTML=_leGoneHtml();}
@@ -193,3 +203,6 @@ async function saveUserTypes(){
   try{await fbUp('appLists','main',{userTypes:out});_lists.userTypes=out;closeM();if(window.renderSettings)renderSettings();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
 }
+
+// منصة التقرير إجبارية؟ (القديم بدون الحقل = إجباري زي قبل)
+function platReq(p){return !p||p.req!==false;}

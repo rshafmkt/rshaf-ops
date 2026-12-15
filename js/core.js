@@ -35,10 +35,12 @@ var p='', emps=[], subs=[], curEmp=null, selM={}, editEmpId=null, curRole='super
 
 // ── PIN ──
 function upd(){
-  var dots='';for(var i=0;i<10;i++)dots+='<span class="pdot'+(i<p.length?' on':'')+'"></span>';
+  var n=p.length<=5?5:10,dots='';for(var i=0;i<n;i++)dots+='<span class="pdot'+(i<p.length?' on':'')+'"></span>';
   document.getElementById('pdisp').innerHTML=dots;
-  document.getElementById('lbtn').disabled=p.length!==10;
+  document.getElementById('lbtn').disabled=!_pinLenOk(p);
 }
+// كلمة السر 10 أرقام، ويوزرات الشفتات ممكن 5
+function _pinLenOk(x){return x.length===5||x.length===10;}
 function add(k){if(p.length<10){p+=k;upd();}document.getElementById('lerr').textContent='';document.getElementById('pdisp').classList.remove('err');}
 function del(){p=p.slice(0,-1);upd();document.getElementById('lerr').textContent='';document.getElementById('pdisp').classList.remove('err');}
 // إدخال كلمة السر من لوحة المفاتيح (أرقام إنجليزية أو عربية، Backspace للمسح، Enter للدخول)
@@ -50,7 +52,7 @@ document.addEventListener('keydown',function(e){
   if(d){e.preventDefault();add(d);}
   else if(e.key==='Backspace'){e.preventDefault();del();}
   else if(e.key==='Escape'||e.key==='Delete'){e.preventDefault();p='';upd();}
-  else if(e.key==='Enter'){e.preventDefault();if(p.length===10)doLogin();}
+  else if(e.key==='Enter'){e.preventDefault();if(_pinLenOk(p))doLogin();}
 });
 document.addEventListener('paste',function(e){
   if(!_loginOn())return;
@@ -82,6 +84,7 @@ async function doLogin(){
       curRole='super';curUser=null;
       go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();});return;
     }
+    if(r&&r.role==='branch'&&r.paused==='yes'){authSignOut();_loginErr(L('دخول هذا الشفت موقوف مؤقتاً — راجع المدير','This shift login is paused — contact your manager'));return;}
     if(r&&r.role==='branch'&&r.branchId){
       curRole='branch';curUser=null;curBranch={id:r.branchId,name:r.branchName||'',shiftId:r.shiftId||'',shiftName:r.shiftName||'',shiftNameEn:r.shiftNameEn||''};
       await loadLists();go('pg-branch');opsBranchInit();return;
