@@ -21,6 +21,7 @@ function modClick(id,n,ico){
   else if(id==='attendance'){go('pg-att');attInit();}
   else if(id==='calendar'){go('pg-cal');calInit(document.getElementById('cal-body'),true);}
   else if(id==='income'){go('pg-income');incInit();}
+  else if(id==='team_tasks'){go('pg-tt');ttInit(document.getElementById('tt-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 
@@ -317,6 +318,7 @@ function initMonthSel(){
 function renderSupHome(){
   var body=document.getElementById('sup-body');if(!body||!curUser)return;
   if(window.calHomeAlert)setTimeout(calHomeAlert,300);
+  if(window.ttHomeAlert)setTimeout(ttHomeAlert,350);
   var emp=curUser;
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}
   if(isAdminKind(emp)){_renderAdminKindHome(body,emp);return;}
