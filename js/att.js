@@ -194,6 +194,7 @@ function attRenderSettings(){
   var el=document.getElementById('att-tab'),c=_att.cfg||ATT_DEF;
   var h='<div class="mb-12 card"><div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">نطاق الفرع (متر)</label><input type="number" class="finp" id="as-rad" min="30" max="2000" value="'+c.radius+'"/></div><div><label class="flbl">سماح التأخير (دقيقة)</label><input type="number" class="finp" id="as-gr" min="0" max="120" value="'+c.grace+'"/></div></div>'+
     '<button onclick="attSaveCfg()" class="w-100p p-10 bg-navy c-fff bd-none r-10 fw-700 cur-pointer">حفظ</button></div>'+
+    '<button onclick="attAddBranch()" class="w-100p p-10 mb-10 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">+ إضافة فرع</button>'+
     '<div class="fs-12 c-text-2 lh-1_7 mb-10">موقع كل فرع: الأسهل تفتح الصفحة وأنت داخل الفرع وتضغط «موقعي الحالي». أو الصق الإحداثيات من قوقل ماب (مثال 26.3260, 43.9750).</div>';
   opsAllBranches().forEach(function(b){var g=_att.geo[b.id];
     h+='<div class="mb-8 card rs-in"><div class="list-row"><span class="list-ico" style="'+(g?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon('branch',20):'')+'</span><div class="flex-1"><b class="fs-14">'+esc(b.name)+'</b><div class="fs-12 c-text-2 dir-ltr ta-right">'+(g?g.lat.toFixed(5)+', '+g.lng.toFixed(5):'الموقع غير محدد')+'</div></div></div>'+
@@ -202,6 +203,31 @@ function attRenderSettings(){
       '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="attSaveGeo(this)" class="flex-none p-0-12 bg-brand-soft c-brand bd-none r-9 fs-12 fw-700 cur-pointer">حفظ</button></div></div>';
   });
   el.innerHTML=h;
+}
+// إضافة فرع من شاشة المواقع: ينضاف على مشرف (نفس فروع الإعدادات) ومعه موقعه لو انكتب
+function attAddBranch(){
+  var sups=supEmps().filter(function(e){return supType(e)!=='quality';});
+  if(!sups.length){alert('أضف مشرف أول من الإعدادات');return;}
+  showM('<div class="shtitle">إضافة فرع</div>'+
+    '<label class="flbl">اسم الفرع</label><input class="finp" id="aab-n" placeholder="اسم الفرع"/>'+
+    '<label class="flbl">مشرف الفرع</label><select class="finp" id="aab-s">'+sups.map(function(e){return '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">الموقع (اختياري)</label><div class="d-flex gap-6"><input class="m-0 finp" id="ag-_new" dir="ltr" placeholder="lat, lng"/><button onclick="attHere(\'_new\')" class="flex-none p-0-10 bg-surface-2 bd-none r-9 fs-12 cur-pointer">موقعي الحالي</button></div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="aab-ok" onclick="attAddBranchSave()">إضافة</button></div>');
+}
+async function attAddBranchSave(){
+  var name=(document.getElementById('aab-n').value||'').trim();if(!name){alert('اسم الفرع مطلوب');return;}
+  var dup=opsAllBranches().some(function(b){return String(b.name).trim()===name;});if(dup){alert('فيه فرع بنفس الاسم');return;}
+  var raw=(document.getElementById('ag-_new').value||'').trim(),lat=NaN,lng=NaN;
+  if(raw){var v=raw.split(/[,،\s]+/).filter(Boolean);lat=parseFloat(v[0]);lng=parseFloat(v[1]);
+    if(isNaN(lat)||isNaN(lng)||Math.abs(lat)>90||Math.abs(lng)>180){alert('اكتب الإحداثيات مثل 26.3260, 43.9750 أو خلّها فاضية');return;}}
+  var emp=emps.find(function(e){return e.id===document.getElementById('aab-s').value;});if(!emp)return;
+  document.getElementById('aab-ok').disabled=true;
+  var bid=genBranchId(),branches=[].concat(emp.branches||[],{name:name,region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,branchId:bid,startDate:''});
+  try{
+    await fbUp('employees',emp.id,{branches:branches});emp.branches=branches;
+    if(!isNaN(lat)){await fbUp('attGeo',bid,{lat:lat,lng:lng,name:name});_att.geo[bid]={id:bid,lat:lat,lng:lng};}
+  }catch(e){alert('تعذّر: '+(e&&e.message||''));document.getElementById('aab-ok').disabled=false;return;}
+  closeM();attRenderSettings();
 }
 async function attSaveCfg(){
   var r=parseInt(document.getElementById('as-rad').value,10)||ATT_DEF.radius,g=parseInt(document.getElementById('as-gr').value,10);if(isNaN(g))g=ATT_DEF.grace;
