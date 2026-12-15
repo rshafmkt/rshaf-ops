@@ -34,8 +34,18 @@ await env.withSecurityRulesDisabled(async c => {
   await S('appConfig/main', { x: 1 });
   await S('badgeSeen/BA', { userId: 'A', section: 'tasks' });
   await S('requests/R1', { status: 'new' });
+  await S('roles/U_m', { role: 'supervisor', empId: 'M' });
+  await S('roles/U_acc', { role: 'supervisor', empId: 'C' });
+  await S('roles/U_acch', { role: 'supervisor', empId: 'CH' });
+  await S('roles/U_mh', { role: 'supervisor', empId: 'MH' });
+  await S('employees/M', { name: 'm', modules: [], supType: 'admin', userType: 'mkt' });
+  await S('employees/C', { name: 'c', modules: ['income'], supType: 'admin', userType: 'acc' });
+  await S('employees/CH', { name: 'ch', modules: [], supType: 'admin', userType: 'acc', deptHead: true });
+  await S('employees/MH', { name: 'mh', modules: [], supType: 'admin', userType: 'mkt', deptHead: true });
+  await S('requests/D1', { status: 'in_progress', requesterId: 'M', fromDept: 'mkt', toDept: 'acc' });
 });
 const db = u => env.authenticatedContext(u).firestore();
+const m = db('U_m'), acc = db('U_acc'), acch = db('U_acch'), mh = db('U_mh');
 const sup = db('U_super'), a = db('U_a'), b = db('U_b'), q = db('U_q'), o = db('U_o'), br = db('U_br'), anon = env.unauthenticatedContext().firestore();
 let pass = 0, fail = 0; const R = [];
 async function t(name, p, ok) { try { await (ok ? assertSucceeds(p) : assertFails(p)); pass++; R.push('✓ ' + name); } catch (e) { fail++; R.push('✗ ' + name + ' :: ' + (e.message || e).slice(0, 200)); } }
@@ -93,6 +103,17 @@ await t('مشرف يرفع طلب', addDoc(collection(b, 'requests'), { status: 
 await t('مشرف يحدّث طلب', updateDoc(D(b, 'requests/R1'), { status: 'in_progress' }), true);
 await t('مشرف ما يحذف طلب', deleteDoc(D(b, 'requests/R1')), false);
 await t('مشرف يرفع صورة طلب', addDoc(collection(b, 'requestPhotos'), { reqId: 'R1' }), true);
+// ── طلبات الأقسام ──
+await t('التسويق يرفع طلب لقسم المحاسبة باسمه', addDoc(collection(m, 'requests'), { requesterId: 'M', fromDept: 'mkt', toDept: 'acc', status: 'in_progress' }), true);
+await t('ما يرفع طلب قسم باسم غيره', addDoc(collection(m, 'requests'), { requesterId: 'C', toDept: 'acc' }), false);
+await t('موظف المحاسبة (القسم المستلم) ينفّذ', updateDoc(D(acc, 'requests/D1'), { status: 'done' }), true);
+await t('رافع الطلب يعلّق', updateDoc(D(m, 'requests/D1'), { comments: ['x'] }), true);
+await t('مدير قسم التسويق (القسم الرافع) يتابع', updateDoc(D(mh, 'requests/D1'), { comments: ['y'] }), true);
+await t('مدير المحاسبة يتابع', updateDoc(D(acch, 'requests/D1'), { comments: ['z'] }), true);
+await t('مشرف فروع من قسم ثاني ما يعدّل طلب قسم', updateDoc(D(a, 'requests/D1'), { status: 'closed' }), false);
+await t('ما يقدر يحوّل الطلب لقسم ثاني', updateDoc(D(acc, 'requests/D1'), { toDept: 'branch' }), false);
+await t('ما يقدر يحوّل طلب فرع لطلب قسم', updateDoc(D(b, 'requests/R1'), { toDept: 'acc' }), false);
+await t('طلب الفرع العادي يتحدّث زي قبل', updateDoc(D(b, 'requests/R1'), { status: 'pending' }), true);
 // ── الموظفين الفرعيين ──
 await t('A يعدّل بيانات موظفه', updateDoc(D(a, 'subEmployees/S1'), { phone: '1' }), true);
 await t('A ما يعدّل موظف B', updateDoc(D(a, 'subEmployees/S2'), { phone: '1' }), false);
