@@ -13,6 +13,8 @@ var LISTS={
     defaults:[{id:'commercial',name:'السجل التجاري'},{id:'municipal',name:'رخصة البلدية'},{id:'h24',name:'ترخيص 24 ساعة'},{id:'safety',name:'رخصة السلامة'},{id:'fireExt',name:'طفاية الحريق'}]},
   userTypes:{title:'أنواع المستخدمين',hint:'الأقسام والأدوار اللي يتضاف منها المستخدم (محاسب، تسويق، موارد بشرية...)، ولكل نوع أقسامه الافتراضية.',custom:true,
     defaults:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'branch_oversight',name:'مشرف فروع + مدير تشغيل',kind:'branch_oversight',mods:[]},{id:'quality',name:'مدير جودة',kind:'quality',mods:[]}]},
+  brands:{title:'البراندات',hint:'البراندات اللي تنسند لها مهام الفريق، ولكل براند لونه.',color:true,
+    defaults:[{id:'rshaf',name:'رشف',color:'#003B72'},{id:'rmima',name:'آرميما',color:'#B4536B'},{id:'perk',name:'بيرك',color:'#0F766E'},{id:'all',name:'عام',color:'#64748B'}]},
   calKinds:{title:'أنواع التقويم',hint:'أنواع المناسبات في تقويم الشهر، ولكل نوع لونه.',en:true,color:true,
     defaults:[{id:'event',name:'فعالية تسوق',nameEn:'Shopping event',color:'#003B72'},{id:'offer',name:'عرض',nameEn:'Offer',color:'#D97706'}]}
 };

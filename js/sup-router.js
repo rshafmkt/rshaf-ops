@@ -2,6 +2,7 @@
 function onSupModClick(id,name,ico){
   document.getElementById('sup-mod-title').textContent=name;
   var body=document.getElementById('sup-mod-body');
+  body.classList.remove('tt-scope');
   go('pg-sup-mod');
   if(id==='q_emp'){renderQEmpPage(body);}
   else if(id==='q_branch'){renderQBranchPage(body);}
@@ -11,6 +12,7 @@ function onSupModClick(id,name,ico){
   else if(id==='leaves'){if(_isOpsMgr(curUser))renderLvOps(body);else renderSupLeavesList(body);}
   else if(id==='attendance'){attInit(body);}
   else if(id==='calendar'){calInit(body,false);}
+  else if(id==='team_tasks'){body.classList.add('tt-scope');ttInit(body);}
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='visit_notes'){initSupVisitNotes(body);setTimeout(function(){markSeen('visit_notes');},500);}
   else if(id==='employees'){renderSupEmployees(body);}
