@@ -38,6 +38,9 @@ service cloud.firestore {
     function newMine(f) { return request.resource.data.get(f, '') == myEmp(); }
     // السجل الموجود باسمه هو، وما يقدر ينقله لغيره
     function keepMine(f) { return resource.data.get(f, '') == myEmp() && request.resource.data.get(f, '') == myEmp(); }
+    // قسم المستخدم = نوعه (محاسب، تسويق...)، وللقدامى نوع الإشراف
+    function myDept() { return myCard().get('userType', myCard().get('supType', 'branch')); }
+    function isDeptHead() { return myCard().get('deptHead', false) == true; }
     function subDoc(id) { return get(/databases/$(database)/documents/subEmployees/$(id)).data; }
 
     match /roles/{uid} {
@@ -184,8 +187,14 @@ service cloud.firestore {
     match /branchLicenses/{docId} {
       allow create, update: if isSupervisor();
     }
+    // طلبات الفروع: لكل المشرفين. «طلب لقسم» (toDept): رافعه، وموظفين القسم المستلم، ومدير القسمين بس
     match /requests/{docId} {
-      allow create, update: if isSupervisor();
+      allow create: if isSupervisor() && (request.resource.data.get('toDept', '') == '' || newMine('requesterId'));
+      allow update: if isSupervisor() && request.resource.data.get('toDept', '') == resource.data.get('toDept', '')
+        && (resource.data.get('toDept', '') == ''
+          || resource.data.get('requesterId', '') == myEmp()
+          || myDept() == resource.data.toDept
+          || (isDeptHead() && myDept() in [resource.data.get('fromDept', ''), resource.data.toDept]));
     }
     match /requestPhotos/{docId} {
       allow create: if isSupervisor();

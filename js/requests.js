@@ -35,7 +35,8 @@ function _reqDefaultCfg(){
       {id:'improve',name:'تحسينات',       icon:'✨',level:'L3',license:false},
       {id:'license',name:'رخص ووثائق',    icon:'📄',level:'L2',license:true},
       {id:'purchase',name:'شراء ومستلزمات',icon:'🛒',level:'L3',license:false},
-      {id:'other',  name:'أخرى',          icon:'📦',level:'L2',license:false}
+      {id:'other',  name:'أخرى',          icon:'📦',level:'L2',license:false},
+      {id:'dept',   name:'طلب لقسم',      icon:'📨',level:'L2',license:false,dept:true}
     ],
     sla:{urgent:24,high:72,normal:168}
   };
@@ -45,6 +46,8 @@ async function _reqLoadCfg(fresh){
   var m=(d||[]).find(function(x){return x.id==='main';});
   var def=_reqDefaultCfg();
   _reqCfg=m&&Array.isArray(m.levels)&&m.levels.length?{levels:m.levels,types:Array.isArray(m.types)&&m.types.length?m.types:def.types,sla:Object.assign({},def.sla,m.sla||{})}:def;
+  // نوع «طلب لقسم» يظهر دايماً حتى لو المدير حفظ أنواعه قبل إضافته
+  if(!_reqCfg.types.some(function(t){return t.dept;}))_reqCfg.types=_reqCfg.types.concat([def.types.find(function(t){return t.dept;})]);
   _reqCfg.levels.forEach(function(l){if(!Array.isArray(l.steps))l.steps=[];l.maxCost=parseFloat(l.maxCost)||0;
     l.steps=l.steps.map(_reqToRole).filter(function(x,i,a){return a.indexOf(x)===i;});l.executor=_reqToRole(l.executor||'admin');});
   return _reqCfg;
@@ -63,12 +66,21 @@ async function _reqLoad(fresh){
 function _reqMe(){return curRole==='super'?'admin':(curUser&&curUser.id)||'';}
 function _reqMeName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
 function _reqIsAdmin(){return curRole==='super';}
+// ── الأقسام: القسم = نوع المستخدم (محاسب، تسويق، جودة...) ──
+function _reqMyDept(){return curRole==='super'||!curUser?'':userTypeOf(curUser).id;}
+function _reqIsDeptHead(){return curRole!=='super'&&!!curUser&&curUser.deptHead===true;}
+function _reqDeptOf(empId){var e=(emps||[]).find(function(x){return x.id===empId;});return e?userTypeOf(e).id:'';}
+function _reqDeptName(id){var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
+// «أنا» تشمل القسم: طلب منفّذه «قسم المحاسبة» ينتظر أي موظف في المحاسبة
+function _reqIsMe(who,me){me=me||_reqMe();if(!who||!me)return false;if(who===me)return true;
+  return me!=='admin'&&who.indexOf('dept:')===0&&who.slice(5)===_reqMyDept();}
 function _reqWhoName(who){
   if(!who)return '—';
   if(who==='admin')return 'المدير العام';
   if(who==='oversight')return 'مدير التشغيل';
   if(who==='owner')return 'مشرف الفرع';
   if(who==='requester')return 'رافع الطلب نفسه';
+  if(who.indexOf('dept:')===0)return 'قسم '+_reqDeptName(who.slice(5));
   return _empName(who);
 }
 function _reqLevel(id){return (_reqCfg.levels||[]).find(function(l){return l.id===id;});}
@@ -177,7 +189,7 @@ function _reqCurrentWho(r){
 }
 function _reqNeedsMe(r,me){me=me||_reqMe();if(me==='admin'&&r.status==='done')return false; // بانتظاري للمدير: التنفيذ والاعتماد فقط
   if(r.status==='in_progress'&&r.certSubId&&r.taskId)return false; // رُفع الطلب وينتظر إتمام مهمة المشرف
-  return !!me&&_reqCurrentWho(r)===me;}
+  return !!me&&_reqIsMe(_reqCurrentWho(r),me);}
 function _reqAgeH(r){var t=Date.parse(r.createdAt||'');return isNaN(t)?0:(Date.now()-t)/36e5;}
 function _reqOverdue(r){
   var st=REQ_ST[r.status];if(!st||!st.open)return false;
@@ -187,7 +199,10 @@ function _reqOverdue(r){
 function _reqVisible(r){
   if(_reqIsAdmin())return true;
   var me=_reqMe();
-  if(r.requesterId===me||(r.executor&&r.executor.who===me))return true;
+  if(r.requesterId===me||(r.executor&&_reqIsMe(r.executor.who,me)))return true;
+  // مدير القسم: كل طلبات موظفي قسمه (الطالعة والجاية والداخلية)
+  var dp=_reqMyDept();
+  if(dp&&_reqIsDeptHead()&&(r.fromDept===dp||r.toDept===dp||_reqDeptOf(r.requesterId)===dp||(r.executor&&_reqDeptOf(r.executor.who)===dp)))return true;
   if((r.chain||[]).some(function(c){return c.who===me;}))return true;
   // يرى طلبات فروعه حتى لو رفعها غيره
   return _reqMyBranches().some(function(b){return b.id===r.branchId;});
@@ -387,6 +402,31 @@ async function _reqSavePhotos(reqId,arr,kind){
   }
   delete _reqPhotoCache[reqId];
 }
+// ملفات الطلب (PDF، إكسل، وورد...): تنحفظ مع الصور في requestPhotos بنوع file
+var _reqNewFiles=[];
+var REQ_FILE_MAX=700*1024;
+function _reqPickFiles(input){
+  var files=Array.prototype.slice.call(input.files||[]);
+  files.forEach(function(f){
+    if(_reqNewFiles.length>=3){alert('الحد 3 ملفات');return;}
+    if(f.size>REQ_FILE_MAX){alert('«'+f.name+'» أكبر من 700 كيلو. ارفعه على درايف وحط رابطه.');return;}
+    var fr=new FileReader();
+    fr.onload=function(){if(_reqNewFiles.length<3)_reqNewFiles.push({name:f.name,type:f.type||'application/octet-stream',data:fr.result});_reqRenderFiles();};
+    fr.readAsDataURL(f);
+  });
+  input.value='';
+}
+function _reqRenderFiles(){
+  var box=document.getElementById('rq-files');if(!box)return;
+  box.innerHTML=_reqNewFiles.map(function(f,i){return '<div class="d-flex ai-center gap-8 fs-12 p-6-9 bg-surface r-8">'+ic('paperclip')+'<span class="flex-1">'+esc(f.name)+'</span>'+
+    '<button onclick="_reqNewFiles.splice('+i+',1);_reqRenderFiles()" class="bd-none bg-none c-bad cur-pointer" aria-label="حذف">✕</button></div>';}).join('');
+}
+async function _reqSaveFiles(reqId,arr){
+  for(var i=0;i<arr.length;i++){
+    await fbAdd('requestPhotos',{reqId:reqId,kind:'file',name:arr[i].name,mime:arr[i].type,data:arr[i].data,at:new Date().toISOString(),by:_reqMe()});
+  }
+  delete _reqPhotoCache[reqId];
+}
 async function _reqLoadPhotos(reqId){
   if(_reqPhotoCache[reqId])return _reqPhotoCache[reqId];
   var body={structuredQuery:{from:[{collectionId:'requestPhotos'}],where:{fieldFilter:{field:{fieldPath:'reqId'},op:'EQUAL',value:{stringValue:reqId}}}}};
@@ -405,7 +445,7 @@ function _reqViewPhoto(el){
 function openNewRequest(pre){
   pre=pre||{};
   if(!_reqCfg){_reqLoad().then(function(){openNewRequest(pre);});return;}
-  _reqNewPhotos=[];window._reqNewPhotos=_reqNewPhotos;
+  _reqNewPhotos=[];window._reqNewPhotos=_reqNewPhotos;_reqNewFiles=[];
   var brs=_reqMyBranches();
   var t0=pre.typeId||(_reqCfg.types[0]&&_reqCfg.types[0].id);
   var h='<div class="shtitle">'+ic('requests')+'طلب جديد</div>';
@@ -414,9 +454,16 @@ function openNewRequest(pre){
     h+='<div class="fd-column jc-center p-9-4 mt'+(t.id===t0?' on':'')+'" data-tid="'+esc(t.id)+'" onclick="_reqPickType(this)"><div class="fs-20">'+esc(t.icon)+'</div><div class="ta-center flex-none mtname">'+esc(t.name)+'</div></div>';
   });
   h+='</div><input type="hidden" id="rq-type" value="'+esc(t0)+'"/>';
-  h+='<label class="flbl">الفرع</label><select class="finp" id="rq-branch">';
+  // طلب لقسم: القسم المستلم + روابط + ملفات
+  var myDp=_reqMyDept();
+  h+='<div id="rq-dept-wrap" style="display:none;"><label class="flbl">القسم المستلم</label><select class="finp" id="rq-dept" onchange="_reqRoutePreview()">'+
+    userTypes().map(function(t){return '<option value="'+UI.attr(t.id)+'"'+(pre.toDept===t.id?' selected':'')+'>'+esc(t.name)+(t.id===myDp?' (قسمي)':'')+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">روابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="rq-links" rows="2" dir="ltr" placeholder="https://..."></textarea>'+
+    '<label class="flbl">'+ic('paperclip')+'ملفات (اختياري، حتى 3، كل ملف أقل من 700 كيلو)</label><div class="mb-11"><div id="rq-files" class="d-flex fd-column gap-5 mb-6"></div>'+
+    '<label class="ui-btn ui-soft ui-sm cur-pointer">'+ic('plus')+'إضافة ملف<input type="file" multiple style="display:none;" onchange="_reqPickFiles(this)"/></label></div></div>';
+  h+='<div id="rq-branch-wrap"><label class="flbl">الفرع</label><select class="finp" id="rq-branch">';
   brs.forEach(function(b){h+='<option value="'+esc(b.id)+'"'+(pre.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';});
-  h+='<option value=""'+(pre.branchId===''?' selected':'')+'>عام (غير مرتبط بفرع)</option></select>';
+  h+='<option value=""'+(pre.branchId===''?' selected':'')+'>عام (غير مرتبط بفرع)</option></select></div>';
   h+='<div id="rq-lic-wrap" style="display:none;"><label class="flbl">الرخصة / الوثيقة</label><select class="finp" id="rq-lic" onchange="_reqLicTitle()">';
   h+='<optgroup label="أوراق الفرع">';
   licFields().forEach(function(f){h+='<option value="'+UI.attr(f.key)+'"'+(pre.licenseKey===f.key?' selected':'')+'>'+esc(f.label)+'</option>';});
@@ -437,7 +484,7 @@ function openNewRequest(pre){
     h+='<div class="fd-column p-8-4 mt'+(on?' on':'')+'" data-pri="'+k+'" onclick="_reqPickPri(this)"><div class="fs-12 fw-700">'+REQ_PRI[k].n+'</div><div class="fs-9 c-text-3 ta-center">'+REQ_PRI[k].d+'</div></div>';
   });
   h+='</div><input type="hidden" id="rq-pri" value="'+(pre.priority||'normal')+'"/>';
-  h+='<div class="mb-0 fgrid"><div><label class="flbl">التكلفة التقديرية (اختياري)</label><input class="finp" id="rq-cost" type="number" min="0" inputmode="decimal" placeholder="ريال" oninput="_reqRoutePreview()"/></div>';
+  h+='<div class="mb-0 fgrid"><div id="rq-cost-wrap"><label class="flbl">التكلفة التقديرية (اختياري)</label><input class="finp" id="rq-cost" type="number" min="0" inputmode="decimal" placeholder="ريال" oninput="_reqRoutePreview()"/></div>';
   h+='<div><label class="flbl">مطلوب قبل (اختياري)</label><input class="finp" id="rq-need" type="date" value="'+esc(pre.neededBy||'')+'"/></div></div>';
   h+=_reqPhotoInput('_reqNewPhotos','rq-thumbs');
   h+='<div id="rq-route" class="bg-brand-tint bd-1-solid-dce7f4 r-10 p-9-11 fs-11 c-brand mb-6"></div>';
@@ -458,6 +505,8 @@ function _reqPickPri(el){
 function _reqTypeChanged(){
   var t=_reqType(document.getElementById('rq-type').value)||{};
   var w=document.getElementById('rq-lic-wrap');if(w)w.style.display=t.license?'block':'none';
+  var dw=document.getElementById('rq-dept-wrap');if(dw)dw.style.display=t.dept?'block':'none';
+  ['rq-branch-wrap','rq-cost-wrap'].forEach(function(id){var x=document.getElementById(id);if(x)x.style.display=t.dept?'none':'';});
   if(t.license)_reqLicTitle(true);
   _reqRoutePreview();
 }
@@ -472,6 +521,8 @@ function _reqRoutePreview(){
   var t=_reqType(document.getElementById('rq-type').value)||{};
   var cost=parseFloat((document.getElementById('rq-cost')||{}).value)||0;
   var lid=_reqLevelForCost(t.level,cost);
+  if(t.dept){var dv=(document.getElementById('rq-dept')||{}).value||'';
+    box.innerHTML=_reqFlowHtml([],_reqWhoName('dept:'+dv),_reqMeName(),'مباشرة');return;}
   var rt=_reqBuildRoute(lid,(document.getElementById('rq-branch')||{}).value||'',_reqMe());
   var s='<div class="mb-6">'+ic('compass')+'<b>'+esc(rt.level.name)+'</b>'+(lid!==t.level?' <span class="c-warn">(صُعِّد بسبب التكلفة)</span>':'')+'</div>';
   s+=_reqFlowHtml(rt.chain.map(function(c){return c.name;}),rt.executor.name,_reqMeName(),rt.chain.length?'':'مباشرة');
@@ -482,6 +533,7 @@ async function _reqCreate(o){
   await _reqLoad(true);
   var t=o.t,levelId=_reqLevelForCost(t.level,o.cost||0);
   var rt=_reqBuildRoute(levelId,o.branchId||'',_reqMe());
+  if(t.dept){o.branchId='';o.cost=0;rt={level:{id:'dept',name:'طلب لقسم'},chain:[],executor:{who:'dept:'+o.toDept,name:_reqWhoName('dept:'+o.toDept)}};}
   var br=_reqBranchInfo(o.branchId);
   var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},0)+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
@@ -495,7 +547,8 @@ async function _reqCreate(o){
     status:rt.chain.length?'pending':'in_progress',execAt:rt.chain.length?'':now,
     requesterId:_reqMe(),requesterName:_reqMeName(),
     createdAt:now,updatedAt:now,date:bizDate(),photoCount:(o.photos||[]).length,
-    actualCost:0,doneNote:'',doneAt:'',closedAt:''
+    actualCost:0,doneNote:'',doneAt:'',closedAt:'',
+    fromDept:_reqMyDept(),toDept:t.dept?o.toDept:'',links:t.dept?(o.links||[]):[],fileCount:(o.files||[]).length
   };
   r.log=[{at:now,by:_reqMe(),byName:_reqMeName(),act:'إنشاء الطلب'+(o.quick?' (رفع سريع)':''),note:rt.chain.length?('بانتظار موافقة '+rt.chain[0].name):('أُرسل مباشرة إلى '+rt.executor.name)}];
   var res=await fbAdd('requests',r);
@@ -512,12 +565,17 @@ async function submitRequest(){
   var cost=parseFloat(document.getElementById('rq-cost').value)||0;
   var need=document.getElementById('rq-need').value||'';
   var lic=t&&t.license?(document.getElementById('rq-lic').value||''):'';
+  var toDept=t&&t.dept?(document.getElementById('rq-dept').value||''):'';
+  var links=t&&t.dept?(document.getElementById('rq-links').value||'').split(/\s+/).filter(function(x){return /^https?:\/\//i.test(x);}).slice(0,10):[];
+  if(t&&t.dept&&!toDept){alert('اختر القسم المستلم');return;}
   if(!t){alert('اختر نوع الطلب');return;}
   if(!title){alert('اكتب عنوان الطلب');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الإرسال...';
   try{
-    var x=await _reqCreate({t:t,title:title,desc:desc,branchId:branchId,pri:pri,cost:cost,need:need,lic:lic,photos:_reqNewPhotos});
+    var files=t.dept?_reqNewFiles:[];
+    var x=await _reqCreate({t:t,title:title,desc:desc,branchId:branchId,pri:pri,cost:cost,need:need,lic:lic,photos:_reqNewPhotos,toDept:toDept,links:links,files:files});
     if(x.r.id&&_reqNewPhotos.length){btn.textContent='جاري رفع الصور...';await _reqSavePhotos(x.r.id,_reqNewPhotos,'before');}
+    if(x.r.id&&files.length){btn.textContent='جاري رفع الملفات...';await _reqSaveFiles(x.r.id,files);}
     closeM();
     _reqAfterChange();
     _reqOfferWA(x.r,x.next,'✓ تم إرسال الطلب #'+x.r.no);
@@ -819,6 +877,8 @@ function _reqAfterChange(){
 // ══ واتساب ══
 function _reqPhoneOf(who){
   if(!who||who==='admin')return '';
+  // طلب لقسم: التذكير يروح لمدير القسم (لو محدد)
+  if(who.indexOf('dept:')===0){var hd=(emps||[]).find(function(x){return x.deptHead===true&&userTypeOf(x).id===who.slice(5);});who=hd?hd.id:'';if(!who)return '';}
   var e=(emps||[]).find(function(x){return x.id===who;});
   var p=String(e&&e.phone||'').replace(/\D/g,'');
   if(!p)return '';
@@ -830,7 +890,7 @@ function _reqWAText(r){
   var st=REQ_ST[r.status]||{};
   return '🛠️ طلب #'+r.no+' — '+(r.typeName||'')+'\n'+
     '📌 '+(r.title||'')+'\n'+
-    '🏪 '+(r.branchName||'عام')+' · '+((REQ_PRI[r.priority]||{}).n||'')+'\n'+
+    (r.toDept?'📨 '+_reqDeptName(r.fromDept||'')+' ← '+_reqDeptName(r.toDept):'🏪 '+(r.branchName||'عام'))+' · '+((REQ_PRI[r.priority]||{}).n||'')+'\n'+
     '📍 الحالة: '+(st.n||r.status)+'\n'+
     'افتح نظام رشف ← الطلبات للمتابعة';
 }
@@ -853,7 +913,7 @@ function _reqOfferWA(r,who,title){
 // ══ تعليقات الطلبات + تنبيه واضح للطرف الآخر ══
 // التعليقات تُحفظ في الطلب (comments)، ومن لم يقرأها بعد في cmtUnread — يظهر له رقم أحمر على أيقونة الطلبات
 // وشريط أحمر أعلى صفحته الرئيسية حتى يفتح الطلب
-function _reqCmtUnreadFor(r,me){me=me||_reqMe();return !!me&&Array.isArray(r.cmtUnread)&&r.cmtUnread.indexOf(me)!==-1;}
+function _reqCmtUnreadFor(r,me){me=me||_reqMe();return !!me&&Array.isArray(r.cmtUnread)&&r.cmtUnread.some(function(x){return _reqIsMe(x,me);});}
 // من يُبلَّغ بالتعليق: كل أطراف الطلب (رافعه، المعتمدون، المنفّذ، مشرف الفرع، والمدير) ما عدا كاتب التعليق
 function _reqCmtTargets(r,me){
   var ids={};
@@ -898,7 +958,7 @@ async function reqAddComment(){
 // عند فتح الطلب: اعتبر التعليقات مقروءة
 async function _reqCmtMarkRead(r){
   var me=_reqMe();if(!_reqCmtUnreadFor(r,me))return;
-  var unread=r.cmtUnread.filter(function(x){return x!==me;});
+  var unread=r.cmtUnread.filter(function(x){return !_reqIsMe(x,me);});
   r.cmtUnread=unread;
   try{await fbUp('requests',r.id,{cmtUnread:unread});}catch(e){console.warn('cmt read',e);}
   loadReqBadge();
@@ -941,7 +1001,8 @@ async function openRequest(id){
   h+='<div class="fs-15 fw-700 mb-4">'+esc(r.title||'')+'</div>';
   if(r.desc)h+='<div class="fs-13 c-text ws-pre-wrap mb-10">'+esc(r.desc)+'</div>';
   h+='<div class="infosec">';
-  h+=_reqRow('🏪','الفرع',r.branchName||'عام');
+  if(r.toDept){h+=_reqRow('📨','من قسم ← إلى قسم',(r.fromDept?_reqDeptName(r.fromDept):'الإدارة')+' ← '+_reqDeptName(r.toDept));}
+  else h+=_reqRow('🏪','الفرع',r.branchName||'عام');
   h+=_reqRow('🏷️','النوع',(r.typeName||'')+(r.licenseKey?' — '+((licField(r.licenseKey)||{}).label||''):'')+(r.certSubId?' — '+(r.certLabel||'')+' ('+(r.certSubName||'')+')':''));
   h+=_reqRow('⚡','الأولوية',(REQ_PRI[r.priority]||{}).n||'');
   h+=_reqTimelineHtml(r);
@@ -951,6 +1012,8 @@ async function openRequest(id){
   if(r.actualCost)h+=_reqRow('💰','التكلفة الفعلية',_fmtNum(r.actualCost)+' ر.س');
   if(r.doneNote)h+=_reqRow('✅','ملاحظة الإنجاز',r.doneNote);
   h+='</div>';
+  if(Array.isArray(r.links)&&r.links.length)h+='<div class="sechd">'+ic('link')+'الروابط</div><div class="d-flex fd-column gap-5 mb-10">'+
+    r.links.map(function(u){return /^https?:\/\//i.test(u)?'<a href="'+UI.attr(u)+'" target="_blank" rel="noopener" dir="ltr" class="fs-12 c-brand p-6-9 bg-surface r-8">'+esc(u)+'</a>':'';}).join('')+'</div>';
   // مسار الطلب
   h+='<div class="sechd">'+ic('compass')+'المسار — '+esc(r.levelName||'')+'</div><div class="d-flex fd-column gap-6 mb-10">';
   (r.chain||[]).forEach(function(c,i){
@@ -961,7 +1024,7 @@ async function openRequest(id){
   h+='<div class="d-flex gap-8 ai-center fs-12 p-7-10 bg-surface r-9">'+exIc+' <span class="flex-1">التنفيذ: <b>'+esc(r.executor&&r.executor.name||'')+'</b></span><span class="fs-10 c-text-3">'+_reqFmtDT(r.doneAt)+'</span></div>';
   h+='</div>';
   // الصور
-  h+='<div id="rq-photos" class="mb-10">'+(r.photoCount||r.afterPhotoCount?'<div class="fs-11 c-text-3">جاري تحميل الصور...</div>':'')+'</div>';
+  h+='<div id="rq-photos" class="mb-10">'+(r.photoCount||r.afterPhotoCount||r.fileCount?'<div class="fs-11 c-text-3">جاري تحميل الصور...</div>':'')+'</div>';
   // الإجراءات
   h+=_reqActionsHtml(r,me,admin);
   h+=_reqCommentsHtml(r,me);
@@ -974,12 +1037,12 @@ async function openRequest(id){
   h+='<button class="w-100p fcancel" onclick="closeM()">إغلاق</button>';
   showM(h);
   _reqCmtMarkRead(r);
-  if(r.photoCount||r.afterPhotoCount){
+  if(r.photoCount||r.afterPhotoCount||r.fileCount){
     try{
       var ph=await _reqLoadPhotos(id);
       var box=document.getElementById('rq-photos');
       if(box&&window._reqOpenId===id){
-        var grp={before:[],after:[],info:[]};ph.forEach(function(p){(grp[p.kind]||grp.before).push(p);});
+        var grp={before:[],after:[],info:[],file:[]};ph.forEach(function(p){(grp[p.kind]||grp.before).push(p);});
         var lbl={before:'📷 صور الطلب',info:'📷 صور التوضيح',after:'📷 صور بعد الإنجاز'};
         var hh='';
         ['before','info','after'].forEach(function(k){
@@ -987,6 +1050,8 @@ async function openRequest(id){
           hh+='<div class="fs-11 c-text-3 m-6-0-5">'+lbl[k]+'</div><div class="d-flex wrap-wrap gap-7">'+
             grp[k].map(function(p){return '<img src="'+p.data+'" onclick="_reqViewPhoto(this)" class="w-78 h-78 fit-cover r-9 bd-1-solid-border cur-pointer"/>';}).join('')+'</div>';
         });
+        if(grp.file.length)hh+='<div class="fs-11 c-text-3 m-6-0-5">'+ic('paperclip')+'الملفات</div><div class="d-flex fd-column gap-5">'+
+          grp.file.map(function(p){return /^data:/.test(p.data||'')?'<a href="'+UI.attr(p.data)+'" download="'+UI.attr(p.name||'file')+'" class="fs-12 c-brand p-6-9 bg-surface r-8">'+ic('download')+esc(p.name||'ملف')+'</a>':'';}).join('')+'</div>';
         box.innerHTML=hh;
       }
     }catch(e){var b2=document.getElementById('rq-photos');if(b2)b2.innerHTML='<div class="fs-11 c-bad">تعذّر تحميل الصور</div>';}
@@ -995,7 +1060,7 @@ async function openRequest(id){
 function _reqRow(ic,l,v){return '<div class="inforow"><span class="infoico">'+ic+'</span><div class="infotxt"><div class="infolvl">'+l+'</div><div class="ws-pre-wrap infoval">'+esc(v)+'</div></div></div>';}
 function _reqBtn(lbl,fn,bg,c){return '<button onclick="'+fn+'" style="flex:1;min-width:30%;padding:11px 8px;background:'+bg+';color:'+(c||'#fff')+';border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">'+lbl+'</button>';}
 function _reqActionsHtml(r,me,admin){
-  var cur=_reqCurrentWho(r),isCur=cur===me,isReq=r.requesterId===me;
+  var cur=_reqCurrentWho(r),isCur=_reqIsMe(cur,me),isReq=r.requesterId===me;
   var b=[];
   var onBehalf=admin&&!isCur?' (بالنيابة)':'';
   if(r.status==='pending'&&(isCur||admin)){
@@ -1079,7 +1144,7 @@ function _reqTimelineHtml(r){
   return h+'</div>';
 }
 // طلب وصل للمنفّذ ولم يُكتب عليه «تم الاطلاع»
-function _reqUnseen(r,me){return r.status==='in_progress'&&!r.seenAt&&(_reqIsAdmin()||(r.executor&&r.executor.who===me));}
+function _reqUnseen(r,me){return r.status==='in_progress'&&!r.seenAt&&(_reqIsAdmin()||(r.executor&&_reqIsMe(r.executor.who,me)));}
 
 // ── نافذة الإجراء (ملاحظة/تكلفة/صور) ──
 function reqAct(act){
