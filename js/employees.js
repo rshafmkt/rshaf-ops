@@ -101,10 +101,10 @@ function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementBy
 function gpFn(){document.getElementById('m-pin').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join('');}
 function empForm(e){
   var pts=e?e.points||{}:{};
-  var h='<div class="shtitle">'+(e?'تعديل '+e.name:'إضافة مشرف')+'</div>';
+  var h='<div class="shtitle">'+(e?'تعديل '+e.name:'إضافة مستخدم')+'</div>';
   var st=supType(e);
-  h+='<label class="flbl">نوع الإشراف</label><select class="finp" id="m-suptype" onchange="document.getElementById(\'m-qnote\').style.display=this.value===\'quality\'?\'block\':\'none\';">'+
-    Object.keys(SUP_TYPES).map(function(k){return '<option value="'+k+'"'+(k===st?' selected':'')+'>'+SUP_TYPES[k]+'</option>';}).join('')+'</select>';
+  h+='<label class="flbl">النوع</label><select class="finp" id="m-utype" onchange="_empTypeChange(this)">'+userTypeOptions(e)+'</select>';
+  h+='<div class="ui-hint mb-11">الأنواع (محاسب، تسويق، موارد بشرية...) تنضاف من الإعدادات ← القوائم ← أنواع المستخدمين.</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="m-name" value="'+(e?e.name||'':'')+'" placeholder="مثال: خالد العتيبي"/>';
   h+='<label class="flbl">الدور</label><input class="finp" id="m-role" value="'+(e?e.role||'':'')+'" placeholder="مثال: مشرف فرع"/>';
   h+='<label class="flbl">الجوال</label><input class="finp" id="m-phone" type="tel" value="'+(e?e.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
@@ -114,15 +114,27 @@ function empForm(e){
   h+='<input class="ff-monospace ls-3 fs-15 ta-center finp" id="m-pin" type="text" maxlength="10" inputmode="numeric" value="" placeholder="'+(e&&e.authUid?'اتركها فاضية لإبقاء كلمة السر الحالية':'0000000000')+'" autocomplete="off"/>';
   h+='<button onclick="gpFn()" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-11 c-brand cur-pointer">'+ic('shuffle')+'توليد عشوائي</button>';
   h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'مدير الجودة تظهر له دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. اختر أدناه أي أقسام إضافية تظهر له. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
-  h+='<label class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
+  h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<div id="m-supmods">';
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
-  h+='<div class="sechd">النقاط</div><div id="pt-grid">'+buildPT(pts)+'</div>';
+  h+='<div id="m-ptwrap" style="display:'+(st==='admin'?'none':'')+'"><div class="sechd">النقاط</div><div id="pt-grid">'+buildPT(pts)+'</div></div>';
   h+='</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveEmp()">'+(e?'حفظ':'إضافة')+'</button></div>';
   showM(h);
 }
-function openAddEmp(){editEmpId=null;selM={};empForm(null);}
+function openAddEmp(){editEmpId=null;selM={};var t=userTypes()[0];if(t)(t.mods||[]).forEach(function(m){selM[m]=true;});empForm(null);}
+// اختيار النوع: يعلّم أقسامه الافتراضية (لو له أقسام)، ويخفي اللي ما يخص الأقسام الإدارية
+function _empTypeChange(sel){
+  var t=_listAll('userTypes').find(function(x){return x.id===sel.value;})||{kind:sel.value,mods:[]};
+  if((t.mods||[]).length){selM={};t.mods.forEach(function(m){selM[m]=true;});
+    var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});
+    document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);}
+  var adm=t.kind==='admin';
+  document.getElementById('m-qnote').style.display=t.kind==='quality'?'block':'none';
+  document.getElementById('m-opswrap').style.display=adm?'none':'';
+  document.getElementById('m-ptwrap').style.display=adm?'none':'';
+  if(adm){var om=document.getElementById('m-opsmgr');if(om)om.checked=false;}
+}
 function openEditEmp(){editEmpId=curEmp;var e=emps.find(function(x){return x.id===curEmp;});if(!e)return;selM={};(e.modules||[]).forEach(function(m){selM[m]=true;});if(!e.bonusSet)selM.bonus=true;empForm(e);}
 async function saveEmp(){
   var name=(document.getElementById('m-name').value||'').trim();
@@ -136,7 +148,8 @@ async function saveEmp(){
   var mods=Object.keys(selM).filter(function(k){return selM[k];});
   var pts={};mods.forEach(function(m){var x=document.getElementById('pt-'+m);if(x)pts[m]=parseInt(x.value)||0;});
   document.getElementById('fok').disabled=true;
-  var stEl=document.getElementById('m-suptype');
+  var utEl=document.getElementById('m-utype');
+  var ut=utEl?(_listAll('userTypes').find(function(x){return x.id===utEl.value;})||null):null;
   var prev=editEmpId?(emps.find(function(x){return x.id===editEmpId;})||{}):{};
   var oldUid=prev.authUid||''; // يُحفظ قبل الحفظ لأن الكاش يحدّث نفس الكائن
   var newUid='';
@@ -149,7 +162,7 @@ async function saveEmp(){
   }
   var data={name:name,role:role,phone:phone,healthEduExpiry:hedu,healthCertExpiry:hcert,pin:'',modules:mods,
     points:Object.assign({},prev.points||{},pts), // لا تُحذف نقاط «نقاط الأقسام» (الجودة والنماذج)
-    supType:stEl?stEl.value:supType(prev),bonusSet:true};
+    supType:ut?ut.kind:supType(prev),userType:ut?ut.id:(prev.userType||supType(prev)),bonusSet:true};
   var omEl=document.getElementById('m-opsmgr');
   if(omEl){
     data.opsMgr=!!omEl.checked;
@@ -303,6 +316,7 @@ function renderSupHome(){
   var body=document.getElementById('sup-body');if(!body||!curUser)return;
   var emp=curUser;
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}
+  if(isAdminKind(emp)){_renderAdminKindHome(body,emp);return;}
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=emp.modules||[];
@@ -327,6 +341,16 @@ function renderSupHome(){
   setTimeout(renderBadges,50);
 }
 
+// قسم إداري (محاسب، تسويق، موارد بشرية...): أقسامه المختارة + الطلبات والتقويم، بدون زيارات ولا تقرير يومي
+function _renderAdminKindHome(body,emp){
+  var mods=emp.modules||[];
+  var show=MODS.filter(function(m){return mods.indexOf(m.id)!==-1||m.id==='requests'||m.id==='calendar';});
+  var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">'+esc(userTypeName(emp))+'</div></div><div class="mgrid">';
+  show.forEach(function(m){h+='<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';});
+  if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
+  body.innerHTML=h+'</div>';
+  setTimeout(renderBadges,50);
+}
 function supModById(id){
   var mod=MODS.find(function(m){return m.id===id;});
   var name=mod?mod.n:(id==='leaves'?'الإجازات':EXTRA_MOD_NAMES[id]?EXTRA_MOD_NAMES[id][0]:id);

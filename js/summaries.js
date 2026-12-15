@@ -448,7 +448,7 @@ async function saveNewBranch(){
 function adminTransferBranch(){
   // نقل فرع من مشرف لآخر
   var branchList=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).forEach(function(b){
       if(b&&b.name&&!b.isLabBranch)branchList.push({name:b.name,bid:b.branchId||b.name,empId:emp.id,empName:emp.name});
     });

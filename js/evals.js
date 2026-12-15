@@ -740,7 +740,7 @@ function renderAdminBranchEvals(body){
     '<button onclick="adminTransferBranch()" class="p-8 bg-brand-soft c-brand bd-none r-9 fs-11 fw-600 cur-pointer">↔ نقل</button>'+
     '<button onclick="openBranchEvalSummary()" class="p-8 bg-ink c-fff bd-none r-9 fs-11 fw-600 cur-pointer">'+ic('chart')+'ملخص</button>'+
     '</div>';
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     var branches=(emp.branches||[]).filter(function(b){return b&&b.name&&!b.name.includes('معمل')&&!b.isLabBranch;});
     if(!branches.length)return;
     h+='<div class="sechd">'+emp.name+'</div>';

@@ -9,6 +9,8 @@ var LISTS={
     defaults:[{id:'annual',name:'سنوية',nameEn:'Annual'},{id:'sick',name:'مرضية',nameEn:'Sick'},{id:'emergency',name:'اضطرارية',nameEn:'Emergency'},{id:'unpaid',name:'بدون راتب',nameEn:'Unpaid'}]},
   licenses:{title:'تراخيص الفروع',hint:'التراخيص اللي يتسجّل تاريخ انتهائها لكل فرع ويطلع لها تنبيه قبل 30 يوم.',
     defaults:[{id:'commercial',name:'السجل التجاري'},{id:'municipal',name:'رخصة البلدية'},{id:'h24',name:'ترخيص 24 ساعة'},{id:'safety',name:'رخصة السلامة'},{id:'fireExt',name:'طفاية الحريق'}]},
+  userTypes:{title:'أنواع المستخدمين',hint:'الأقسام والأدوار اللي يتضاف منها المستخدم (محاسب، تسويق، موارد بشرية...)، ولكل نوع أقسامه الافتراضية.',custom:true,
+    defaults:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'branch_oversight',name:'مشرف فروع + مدير تشغيل',kind:'branch_oversight',mods:[]},{id:'quality',name:'مدير جودة',kind:'quality',mods:[]}]},
   calKinds:{title:'أنواع التقويم',hint:'أنواع المناسبات في تقويم الشهر، ولكل نوع لونه.',en:true,color:true,
     defaults:[{id:'event',name:'فعالية تسوق',nameEn:'Shopping event',color:'#003B72'},{id:'offer',name:'عرض',nameEn:'Offer',color:'#D97706'}]}
 };
@@ -70,7 +72,7 @@ async function saveListEditor(){
 function _setListsHtml(){
   return '<div class="ui-hint">القوائم اللي تتغيّر مع الشغل. تضيف وتحذف وترتّب بدون تعديل في البرنامج.</div>'+
     Object.keys(LISTS).map(function(k,i){var n=listItems(k);
-      return UI.card(UI.head(esc(LISTS[k].title),n.map(function(x){return esc(x.name);}).join('، '),UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:"openListEditor('"+k+"')"})),{i:i});}).join('')+
+      return UI.card(UI.head(esc(LISTS[k].title),n.map(function(x){return esc(x.name);}).join('، '),UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:LISTS[k].custom?"openUserTypeEditor()":"openListEditor('"+k+"')"})),{i:i});}).join('')+
     _setAmountsCard(8)+
     UI.card(UI.head('طرق الدفع','تتعدّل من «الدخل اليومي» ← الإعدادات',''),{i:9});
 }
@@ -121,5 +123,73 @@ async function saveAmounts(){
   log.push({from:now,v:v,at:new Date().toISOString()});
   var b=document.getElementById('am-save');b.disabled=true;
   try{await fbUp('appLists','main',{amountsLog:log});_lists.amountsLog=log;closeM();if(window.renderSettings)renderSettings();}
+  catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
+}
+
+// ══ أنواع المستخدمين ══
+// كل نوع: {id, name, kind, mods}. kind يحدد سلوك الشاشات:
+//   branch / branch_oversight = مشرف فروع (زيارات، تقرير يومي، بونص...)، quality = مدير جودة،
+//   admin = قسم إداري (محاسب، تسويق، موارد بشرية...): يشوف أقسامه المختارة بس، وما يدخل في البونص ولا تقييم المشرفين.
+// mods = الأقسام اللي تتعلّم لحالها لما يختار المدير النوع (ويقدر يعدّلها لكل شخص).
+var USER_KINDS={branch:'مشرف فروع',branch_oversight:'مشرف فروع + مدير تشغيل',quality:'مدير جودة',admin:'قسم إداري'};
+function userTypes(){return listItems('userTypes');}
+// نوع المستخدم: المحفوظ في بطاقته، وإلا حسب نوع الإشراف القديم
+function userTypeOf(e){
+  var all=_listAll('userTypes'),id=e&&e.userType;
+  return (id&&all.find(function(x){return x.id===id;}))||all.find(function(x){return x.id===supType(e);})||{id:supType(e),name:USER_KINDS[supType(e)]||supType(e),kind:supType(e),mods:[]};
+}
+function userTypeName(e){return userTypeOf(e).name;}
+function isAdminKind(e){return supType(e)==='admin';}
+// المشرفين اللي لهم فروع (بدون الأقسام الإدارية): للبونص والزيارات والتقييم الشهري
+function supEmps(){return emps.filter(function(e){return !isAdminKind(e);});}
+// خيارات القائمة المنسدلة (مع النوع الحالي لو انحذف)
+function userTypeOptions(e){
+  var cur=e?userTypeOf(e):null,list=userTypes();
+  if(cur&&!list.some(function(x){return x.id===cur.id;}))list=list.concat([cur]);
+  return list.map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(cur&&x.id===cur.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('');
+}
+function _utModsPick(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;});}
+var _ut={gone:[]};
+function _utRow(x,isNew){
+  x=x||{};var mods=x.mods||[];
+  var kinds=Object.keys(USER_KINDS).map(function(k){return '<option value="'+k+'"'+((x.kind||'admin')===k?' selected':'')+'>'+USER_KINDS[k]+'</option>';}).join('');
+  return '<div class="ut-row" data-id="'+UI.attr(x.id||_leNewId())+'" data-new="'+(isNew?'1':'')+'">'+
+    '<div class="ut-top"><input class="m-0 finp ut-n" value="'+UI.attr(x.name||'')+'" placeholder="مثال: محاسب"/>'+
+    '<select class="m-0 finp ut-k" aria-label="نوعه">'+kinds+'</select>'+
+    '<div class="le-act">'+UI.btn({icon:'chev',variant:'ghost',small:true,title:'فوق',onclick:'_utMove(this,-1)'}).replace('ui-btn ','ui-btn ui-up ')+
+    UI.btn({icon:'chev',variant:'ghost',small:true,title:'تحت',onclick:'_utMove(this,1)'}).replace('ui-btn ','ui-btn ui-down ')+
+    UI.btn({icon:'trash',variant:'danger-soft',small:true,title:'حذف',onclick:'_utDel(this)'})+'</div></div>'+
+    '<div class="ut-mods">'+_utModsPick().map(function(m){return '<label class="ut-m"><input type="checkbox" value="'+m.id+'"'+(mods.indexOf(m.id)!==-1?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div></div>';
+}
+function _utMove(btn,d){var r=btn.closest('.ut-row'),o=d<0?r.previousElementSibling:r.nextElementSibling;if(!o)return;if(d<0)r.parentNode.insertBefore(r,o);else r.parentNode.insertBefore(o,r);}
+function _utGoneHtml(){return _ut.gone.map(function(x,i){return '<div class="inc-gone"><span>'+esc(x.name)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:'_utRestore('+i+')'})+'</div>';}).join('');}
+function openUserTypeEditor(){
+  var all=_listAll('userTypes');_ut={gone:all.filter(function(x){return x.deleted;})};
+  showM('<div class="shtitle">أنواع المستخدمين</div><div class="ui-hint">لكل نوع: اسمه، وطريقة عمله (مشرف فروع، مدير جودة، أو قسم إداري)، والأقسام اللي تتعلّم لحالها لما تختاره في «إضافة مستخدم». تقدر تعدّل أقسام كل شخص بعدها. حذف النوع ما يغيّر المستخدمين اللي عليه.</div>'+
+    '<div id="ut-rows">'+all.filter(function(x){return !x.deleted;}).map(function(x){return _utRow(x);}).join('')+'</div>'+
+    UI.btn({label:'إضافة نوع',icon:'plus',variant:'soft',block:true,onclick:'_utAdd()'})+'<div id="ut-gone">'+_utGoneHtml()+'</div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ut-save" onclick="saveUserTypes()">حفظ</button></div>');
+}
+function _utAdd(){document.getElementById('ut-rows').insertAdjacentHTML('beforeend',_utRow({kind:'admin'},true));var i=document.querySelector('#ut-rows .ut-row:last-child .ut-n');if(i)i.focus();}
+function _utRead(r){return {id:r.dataset.id,name:r.querySelector('.ut-n').value.trim(),kind:r.querySelector('.ut-k').value,
+  mods:[].map.call(r.querySelectorAll('.ut-mods input:checked'),function(c){return c.value;})};}
+function _utDel(btn){
+  var r=btn.closest('.ut-row'),x=_utRead(r);
+  if(!r.dataset.new){
+    var n=emps.filter(function(e){return userTypeOf(e).id===x.id;}).length;
+    if(!confirm('حذف «'+x.name+'»؟'+(n?' عليه '+n+' مستخدم ويبقون عليه.':'')+' ينطبق بعد «حفظ».'))return;
+    x.deleted=true;_ut.gone.push(x);document.getElementById('ut-gone').innerHTML=_utGoneHtml();
+  }
+  r.remove();
+}
+function _utRestore(i){var x=_ut.gone.splice(i,1)[0];delete x.deleted;document.getElementById('ut-rows').insertAdjacentHTML('beforeend',_utRow(x));document.getElementById('ut-gone').innerHTML=_utGoneHtml();}
+async function saveUserTypes(){
+  var out=[],seen=Object.create(null),bad='';
+  document.querySelectorAll('#ut-rows .ut-row').forEach(function(r){var x=_utRead(r);if(!x.name)bad='كل نوع يحتاج اسم';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
+  if(!bad&&!out.length)bad='لازم نوع واحد على الأقل';
+  if(bad){alert(bad);return;}
+  out=out.concat(_ut.gone.map(function(x){return Object.assign({},x,{deleted:true});}));
+  var b=document.getElementById('ut-save');b.disabled=true;
+  try{await fbUp('appLists','main',{userTypes:out});_lists.userTypes=out;closeM();if(window.renderSettings)renderSettings();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
 }

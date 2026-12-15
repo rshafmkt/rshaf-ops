@@ -16,7 +16,7 @@ function renderHousingAdminPage(body){
   var h='';
   // ملخص الشهر — فقط الفروع المفعّلة (housingRequired >= 1)
   var totalActive=0, totalDone=0;
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     var branches=(emp.branches||[]).filter(function(b){return b&&b.name&&!b.name.includes('\u0645\u0639\u0645\u0644')&&!b.isLabBranch;});
     branches.forEach(function(b,i){if(_isOvCopy(b,emp))return; // نسخة رقابية مكررة
       var req=b.housingRequired||0;
@@ -37,7 +37,7 @@ function renderHousingAdminPage(body){
   h+='<div class="h-6 bg-border r-3 of-hidden"><div style="height:100%;width:'+pct+'%;background:'+lc+';border-radius:3px;"></div></div>';
   h+='</div>';
   // تفاصيل حسب المشرف
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     var branches=(emp.branches||[]).filter(function(b){return b&&b.name&&!b.name.includes('\u0645\u0639\u0645\u0644')&&!b.isLabBranch;});
     if(!branches.length)return;
     h+='<div class="sechd">'+emp.name+'</div>';

@@ -604,7 +604,7 @@ async function reqAutoRenewals(){
     var docs=r[0];if(!emps.length)emps=r[2];if(!subs.length)subs=r[3];
     var t=_reqLicType()||(_reqCfg&&_reqCfg.types&&_reqCfg.types[0]);if(!t)return;
     var items=[],seen={};
-    emps.forEach(function(emp){
+    supEmps().forEach(function(emp){
       supExpiringItems(emp,docs).forEach(function(it){it.supId=emp.id;var k=it.kind+'|'+it.branchId+'|'+it.key;if(!seen[k]){seen[k]=1;items.push(it);}});
     });
     // موظفون بدون مشرف: يعتمدها المدير العام

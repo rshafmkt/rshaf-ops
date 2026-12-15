@@ -226,7 +226,7 @@ function renderReview(){
   var year=parseInt(parts[0]),month=parseInt(parts[1])-1;
   var h='';
 
-  emps.forEach(function(emp,idx){
+  supEmps().forEach(function(emp,idx){
     var sections=_calcSupSections(emp,year,month);
     var totalPts=sections.reduce(function(s,x){return s+x.pts;},0);
     var earnedPts=sections.reduce(function(s,x){return s+x.earned;},0);

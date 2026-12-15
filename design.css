@@ -565,3 +565,10 @@ html[data-theme="dark"] .ui-btn-ok{color:#06240F;}
 .le-row.le-en.le-col .le-act{grid-column:2;}
 .le-c{width:40px;height:40px;padding:2px;border:1px solid var(--border);border-radius:var(--r-sm,8px);background:var(--surface);cursor:pointer;}
 .le-act{display:flex;gap:4px;}
+/* أنواع المستخدمين: الاسم + النوع + الأزرار، وتحتها الأقسام الافتراضية */
+.ut-row{padding:10px 0;border-bottom:1px solid var(--border);}
+.ut-top{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center;}
+.ut-mods{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.ut-m{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--border);border-radius:999px;font-size:12px;color:var(--text-2);background:var(--surface);cursor:pointer;}
+.ut-m input{width:15px;height:15px;margin:0;}
+@media (max-width:520px){.ut-top{grid-template-columns:1fr 1fr;}.ut-top .le-act{grid-column:1/-1;justify-self:end;}}

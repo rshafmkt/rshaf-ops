@@ -1,6 +1,6 @@
 // ── المشرفون ──
 function _setSupsHtml(){
-  var h='<button onclick="openAddEmp()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-12">+ إضافة مشرف</button>';
+  var h='<button onclick="openAddEmp()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-12">+ إضافة مستخدم</button>';
   if(!emps.length)return h+'<div class="empty-st">لا يوجد مشرفون</div>';
   emps.forEach(function(e){
     var t=supType(e);
@@ -13,9 +13,8 @@ function _setSupsHtml(){
     h+='<div class="fs-14 fw-700">'+e.name+'</div>';
     h+='<div class="d-flex gap-6"><button data-id="'+e.id+'" onclick="curEmp=this.getAttribute(\'data-id\');openEditEmp();" class="p-5-11 bg-brand-soft c-brand bd-none r-8 fs-11 fw-700 cur-pointer">الأقسام والبيانات</button>'+
       '<button data-id="'+e.id+'" onclick="setOpenDet(this)" class="p-5-11 bg-surface-2 bd-none r-8 fs-11 fw-600 cur-pointer">التفاصيل ›</button></div></div>';
-    h+='<label class="flbl">نوع الإشراف</label><select class="mb-8 finp" data-id="'+e.id+'" onchange="setSupType(this)">';
-    Object.keys(SUP_TYPES).forEach(function(k){h+='<option value="'+k+'"'+(k===t?' selected':'')+'>'+SUP_TYPES[k]+'</option>';});
-    h+='</select>';
+    h+='<label class="flbl">النوع</label><select class="mb-8 finp" data-id="'+e.id+'" onchange="setSupType(this)">'+userTypeOptions(e)+'</select>';
+    if(t==='admin'){h+='<div class="fs-11 c-text-2">'+(e.modules||[]).length+' قسم</div></div>';return;}
     h+='<div class="fs-11 c-text-2">'+
       (t==='quality'?'🔍 يشرف على '+nQ+' فرع (المفعّل لها مشرف الجودة)':'🏪 '+nBr+' فرع أساسي'+(t==='branch_oversight'?' · 👁️ '+nOv+' فرع تشغيل':''))+
       ' · 👥 '+nSubs+' موظف</div>';
@@ -26,9 +25,10 @@ function _setSupsHtml(){
 }
 function setOpenDet(el){window._detFromSettings=true;openDet(el.getAttribute('data-id'));go('pg-emp-det');}
 async function setSupType(el){
-  var id=el.getAttribute('data-id'),v=el.value;el.disabled=true;
-  await fbUp('employees',id,{supType:v});
-  var e=emps.find(function(x){return x.id===id;});if(e)e.supType=v;
+  var id=el.getAttribute('data-id'),ut=_listAll('userTypes').find(function(x){return x.id===el.value;});if(!ut)return;el.disabled=true;
+  var up={supType:ut.kind,userType:ut.id};
+  await fbUp('employees',id,up);
+  var e=emps.find(function(x){return x.id===id;});if(e)Object.assign(e,up);
   renderSettings();
 }
 
