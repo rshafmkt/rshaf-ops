@@ -25,7 +25,7 @@ function _ttIsMgr(){return curRole==='super'||(!!curUser&&curUser.deptHead===tru
 // يراجع ويعتمد: المدير العام، أو مدير قسم المهمة (ما يراجع شغله هو)
 function _ttCanReview(t){
   if(curRole==='super')return true;
-  return _ttIsMgr()&&t.dept===_ttMyDept()&&t.assigneeId!==_ttMe();
+  return _ttIsMgr()&&t.dept===_ttMyDept()&&t.assigneeId!==_ttMe()&&(t.submittedBy||'')!==_ttMe();
 }
 function _ttCanEdit(t){return curRole==='super'||(_ttIsMgr()&&t.dept===_ttMyDept());}
 // الموظفين اللي تنسند لهم مهام: عندهم قسم «مهام الفريق»، ومدير القسم يشوف قسمه بس
@@ -53,9 +53,9 @@ function _ttRiyadhYm(){return opsNow().date.slice(0,7);}
 
 // ── تحميل ──
 async function _ttLoad(){
-  var r=await Promise.all([fbGet('teamTasks',{fresh:true}),(emps&&emps.length)?Promise.resolve(emps):fbGet('employees'),loadLists()]);
-  if(!(emps&&emps.length))emps=r[1];
   var me=_ttMe(),dp=_ttMyDept();
+  var r=await Promise.all([_ttFetch(me,dp),(emps&&emps.length)?Promise.resolve(emps):fbGet('employees'),loadLists()]);
+  if(!(emps&&emps.length))emps=r[1];
   // المدير العام يشوف الكل، مدير القسم مهام قسمه، والموظف مهامه هو
   _tt.list=(r[0]||[]).filter(function(t){
     if(curRole==='super')return true;
@@ -63,6 +63,15 @@ async function _ttLoad(){
     return t.assigneeId===me;
   });
   return _tt.list;
+}
+
+// قواعد الأمان: المدير العام يقرا الكل، ومدير القسم مهام قسمه، والمسؤول مهامه هو، فنطلبها بالاستعلام
+async function _ttFetch(me,dp){
+  if(curRole==='super')return fbGet('teamTasks',{fresh:true});
+  if(!curUser||(curUser.modules||[]).indexOf('team_tasks')===-1)return [];
+  var q=await Promise.all([opsQuery('teamTasks',[['assigneeId','EQUAL',me]]),_ttIsMgr()&&dp?opsQuery('teamTasks',[['dept','EQUAL',dp]]):Promise.resolve([])]);
+  var seen={},out=[];q[0].concat(q[1]).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
+  return out;
 }
 
 // ══ الصفحة ══
@@ -178,6 +187,7 @@ async function ttSave(id){
   var a=(emps||[]).find(function(e){return e.id===aid;});if(!a){alert('اختاري المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});
+  if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها لغيرك يكون من الإدارة، عشان ما أحد يعتمد شغله بنفسه.');return;}
   var data={title:title,brand:g('tt-b'),assigneeId:aid,assigneeName:a.name,dept:userTypeOf(a).id,due:due.slice(0,16),details:g('tt-x').trim(),links:_ttLinks(g('tt-l')),updatedAt:new Date().toISOString()};
   try{
     if(old){
@@ -226,7 +236,7 @@ async function _ttSaveFiles(taskId,kind){
   _tt.newFiles=[];
 }
 async function _ttFilesOf(taskId){
-  var all=await fbGet('teamTaskFiles',{fresh:true});
+  var all=curRole==='super'?await fbGet('teamTaskFiles',{fresh:true}):await opsQuery('teamTaskFiles',[['taskId','EQUAL',taskId]]);
   return (all||[]).filter(function(f){return f.taskId===taskId;}).map(function(f){return {id:f.id,kind:f.kind,name:f.name,at:f.at};});
 }
 async function ttOpenFile(fid){
@@ -298,7 +308,7 @@ async function ttSubmit(id){
   var b=document.getElementById('tt-ws');b.disabled=true;
   try{
     await _ttSaveFiles(id,'work');
-    await _ttPatch(id,{status:'review',workLinks:links,submittedAt:new Date().toISOString()},'submit',note);
+    await _ttPatch(id,{status:'review',workLinks:links,submittedAt:new Date().toISOString(),submittedBy:_ttMe()},'submit',note);
     closeM();ttRender();ttHomeAlert();
   }catch(e){b.disabled=false;alert('ما انرسلت — '+(e.message||''));}
 }

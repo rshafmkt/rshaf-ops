@@ -6,7 +6,7 @@ async function loadBadges(){
   if(!curUser||!curUser.id)return;
   var uid=curUser.id;
   try{
-    var seen=await fbGet('badgeSeen');
+    var seen=await opsQuery('badgeSeen',[['userId','EQUAL',uid]]);
     _lastSeen={};
     (seen||[]).forEach(function(d){
       if(d.userId===uid&&d.section){
@@ -28,7 +28,7 @@ async function loadBadges(){
     }).length:myItems.length;
   });
   // زيارات المدير الجديدة على فروع المشرف (ملاحظات الزيارات)
-  try{
+  if(!_isAdmUser())try{
     var av=await fbGet('adminVisits'),lv=(_lastSeen.visit_notes&&_lastSeen.visit_notes.ts)||'';
     _badges.visit_notes=(av||[]).filter(function(v){return v.supId===uid2&&(v.createdAt||'')>lv;}).length;
   }catch(e){console.warn('visit notes badge',e);}

@@ -10,6 +10,8 @@ rules_version = '2';
 // - المشرف (supervisor) يكتب بس في أقسامه: الأقسام من بطاقته في employees/{empId}.modules (نفس اختيار الأقسام في الواجهة)،
 //   وسجلاته هو (زياراته، تقاريره، تقييماته، مهامه)، وموظفينه هو. الإعدادات والقوائم والموظفين والمبيعات والبونص للمدير العام بس.
 //   مدير التشغيل (employees.opsMgr = true) يعتمد إجازات الموظفين. مدير الجودة (supType = 'quality') يقيّم الموظفين والفروع.
+// - القسم الإداري (employees.supType = 'admin': تسويق، محاسب...) حسابه supervisor بس ما يورث صلاحيات مشرف الفروع:
+//   يقرا بطاقته وبطاقات قسمه والطلبات والإعدادات والتقويم، ويكتب في مهام الفريق وطلبات الأقسام بس.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -35,6 +37,10 @@ service cloud.firestore {
     function hasMod(m) { return isSupervisor() && m in myCard().get('modules', []); }
     function isQuality() { return isSupervisor() && myCard().get('supType', 'branch') == 'quality'; }
     function isOpsMgr() { return isSupervisor() && myCard().get('opsMgr', false) == true; }
+    // القسم الإداري (نوع المستخدم kind = admin: تسويق، محاسب، موارد بشرية...): مو مشرف فروع.
+    // يشوف ويكتب في أقسامه وطلبات الأقسام بس، وما يورث صلاحيات مشرف الفروع.
+    function isAdmKind() { return isSupervisor() && myCard().get('supType', 'branch') == 'admin'; }
+    function isFieldSup() { return isSupervisor() && myCard().get('supType', 'branch') != 'admin'; }
     // السجل الجديد باسمه هو
     function newMine(f) { return request.resource.data.get(f, '') == myEmp(); }
     // السجل الموجود باسمه هو، وما يقدر ينقله لغيره
@@ -136,17 +142,17 @@ service cloud.firestore {
 
     // الزيارات والتقرير اليومي: لكل مشرف، في سجلاته هو بس
     match /visits2/{docId} {
-      allow create: if isSupervisor() && newMine('empId');
-      allow update: if isSupervisor() && keepMine('empId');
-      allow delete: if isSupervisor() && resource.data.get('empId', '') == myEmp();
+      allow create: if isFieldSup() && newMine('empId');
+      allow update: if isFieldSup() && keepMine('empId');
+      allow delete: if isFieldSup() && resource.data.get('empId', '') == myEmp();
     }
     match /dailyReports/{docId} {
-      allow create: if isSupervisor() && newMine('empId');
-      allow update: if isSupervisor() && keepMine('empId');
+      allow create: if isFieldSup() && newMine('empId');
+      allow update: if isFieldSup() && keepMine('empId');
     }
     // طلب إعفاء من زيارات أسبوع: يرفعه لنفسه، والاعتماد للمدير العام
     match /exemptRequests/{docId} {
-      allow create: if isSupervisor() && newMine('empId') && request.resource.data.status == 'pending';
+      allow create: if isFieldSup() && newMine('empId') && request.resource.data.status == 'pending';
     }
 
     // التقييمات: حسب القسم
@@ -166,51 +172,67 @@ service cloud.firestore {
     }
     // النماذج الإضافية اللي يعبّيها المشرف
     match /customEvals/{docId} {
-      allow create: if isSupervisor() && newMine('supervisorId');
+      allow create: if isFieldSup() && newMine('supervisorId');
     }
     // نسخ PDF للتقييمات (أرشيف «السجلات المحفوظة»): إضافة بس
-    match /branchEvalPDFs/{docId} { allow create: if isSupervisor(); }
-    match /empEvalPDFs/{docId} { allow create: if isSupervisor(); }
-    match /warehouseEvalPDFs/{docId} { allow create: if isSupervisor(); }
-    match /housingEvalPDFs/{docId} { allow create: if isSupervisor(); }
+    match /branchEvalPDFs/{docId} { allow create: if isFieldSup(); }
+    match /empEvalPDFs/{docId} { allow create: if isFieldSup(); }
+    match /warehouseEvalPDFs/{docId} { allow create: if isFieldSup(); }
+    match /housingEvalPDFs/{docId} { allow create: if isFieldSup(); }
 
     // المهام: المدير يضيفها، والمشرف يحدّث مهامه هو (تنفيذ / ملاحظة)
     match /tasks/{docId} {
-      allow update: if isSupervisor() && keepMine('empId');
+      allow update: if isFieldSup() && keepMine('empId');
       // مهمة «تجديد شهادة» اللي ينشئها نظام الطلبات لمشرف الموظف
-      allow create, update: if isSupervisor() && docId.matches('reqtask_.*') && request.resource.data.createdBy == 'system';
+      allow create, update: if isFieldSup() && docId.matches('reqtask_.*') && request.resource.data.createdBy == 'system';
     }
     match /taskFiles/{docId} {
-      allow create, update: if isSupervisor() && docId.matches('reqtask_.*');
+      allow create, update: if isFieldSup() && docId.matches('reqtask_.*');
     }
 
     // مهام الفريق (قسم «team_tasks»): مدير القسم يضيف ويعدّل ويراجع مهام قسمه.
     // المسؤول عن المهمة يبدأها ويرسلها للمراجعة ويعلّمها مقروءة بس، وما يعتمدها لنفسه.
+    // القراءة: المدير العام، ومدير القسم مهام قسمه، والمسؤول مهامه هو بس (مو كل المشرفين).
     function ttMgr(d) { return hasMod('team_tasks') && isDeptHead() && d.get('dept', '') == myDept(); }
+    function ttSees(d) { return ttMgr(d) || (hasMod('team_tasks') && d.get('assigneeId', '') == myEmp()); }
+    function ttTask(id) { return get(/databases/$(database)/documents/teamTasks/$(id)).data; }
     match /teamTasks/{docId} {
+      allow read: if ttSees(resource.data);
       allow create: if ttMgr(request.resource.data) && newMine('createdBy') && request.resource.data.get('status', '') == 'new';
+      // مدير القسم: ما يغيّر حالة مهمة مسندة له أو هو اللي أرسل شغلها، وما ينقل مهمة مسندة له لغيره.
+      // كذا ما يقدر يعتمد شغله بنفسه بأي طريق (حتى لو حوّلها لنفسه أو منها). اعتمادها للمدير العام.
       allow update: if ttMgr(resource.data) && ttMgr(request.resource.data)
+        && (resource.data.get('assigneeId', '') != myEmp() || request.resource.data.get('assigneeId', '') == myEmp())
         && (request.resource.data.get('status', '') == resource.data.get('status', '')
-          || resource.data.get('assigneeId', '') != myEmp());
+          || (resource.data.get('assigneeId', '') != myEmp() && resource.data.get('submittedBy', '') != myEmp()));
+      // المسؤول: يبدأ ويرسل للمراجعة (باسمه) ويعلّم مقروءة. السجل يزيد بس، ما ينمسح.
       allow update: if hasMod('team_tasks') && keepMine('assigneeId')
-        && onlyKeys(['status', 'seen', 'log', 'workLinks', 'submittedAt', 'updatedAt'])
-        && (request.resource.data.get('status', '') == resource.data.get('status', '')
-          || (resource.data.get('status', '') in ['new', 'doing', 'fix'] && request.resource.data.get('status', '') in ['doing', 'review']));
+        && onlyKeys(['status', 'seen', 'log', 'workLinks', 'submittedAt', 'submittedBy', 'updatedAt'])
+        && request.resource.data.get('log', []).size() >= resource.data.get('log', []).size()
+        && ((request.resource.data.get('status', '') == resource.data.get('status', '')
+            && request.resource.data.get('submittedBy', '') == resource.data.get('submittedBy', ''))
+          || (resource.data.get('status', '') in ['new', 'doing', 'fix'] && request.resource.data.get('status', '') == 'doing'
+            && request.resource.data.get('submittedBy', '') == resource.data.get('submittedBy', ''))
+          || (resource.data.get('status', '') in ['new', 'doing', 'fix'] && request.resource.data.get('status', '') == 'review'
+            && request.resource.data.get('submittedBy', '') == myEmp()));
       allow delete: if ttMgr(resource.data);
     }
+    // ملفات المهمة: يشوفها ويرفقها اللي يشوف المهمة نفسها بس
     match /teamTaskFiles/{docId} {
-      allow create: if hasMod('team_tasks') && newMine('by');
+      allow read: if ttSees(ttTask(resource.data.taskId));
+      allow create: if hasMod('team_tasks') && newMine('by') && ttSees(ttTask(request.resource.data.get('taskId', '-')));
     }
 
     // التراخيص والطلبات: قسم ثابت لكل المشرفين (بدون حذف)
     match /branchLicenses/{docId} {
-      allow create, update: if isSupervisor();
+      allow create, update: if isFieldSup();
     }
     // طلبات الفروع: لكل المشرفين. «طلب لقسم» (toDept): رافعه، وموظفين القسم المستلم، ومدير القسمين بس
     match /requests/{docId} {
-      allow create: if isSupervisor() && (request.resource.data.get('toDept', '') == '' || newMine('requesterId'));
+      allow create: if (isFieldSup() && request.resource.data.get('toDept', '') == '')
+        || (isSupervisor() && request.resource.data.get('toDept', '') != '' && newMine('requesterId'));
       allow update: if isSupervisor() && request.resource.data.get('toDept', '') == resource.data.get('toDept', '')
-        && (resource.data.get('toDept', '') == ''
+        && ((isFieldSup() && resource.data.get('toDept', '') == '')
           || resource.data.get('requesterId', '') == myEmp()
           || myDept() == resource.data.toDept
           || (isDeptHead() && myDept() in [resource.data.get('fromDept', ''), resource.data.toDept]));
@@ -224,13 +246,13 @@ service cloud.firestore {
     match /subEmployees/{docId} {
       allow update: if isSupervisor() && keepMine('supervisorId');
       allow update: if isOpsMgr() && onlyKeys(['leaveStart', 'leaveEnd', 'leaves']);
-      allow update: if isSupervisor() && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
+      allow update: if isFieldSup() && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
     }
     // طلبات الإجازة: مدير التشغيل يرفعها ويعتمدها
     match /leaveRequests/{docId} {
-      allow create: if isSupervisor() && newMine('requestedBy') && request.resource.data.status == 'pending';
+      allow create: if isFieldSup() && newMine('requestedBy') && request.resource.data.status == 'pending';
       allow update, delete: if isOpsMgr();
-      allow delete: if isSupervisor() && resource.data.get('requestedBy', '') == myEmp() && resource.data.status == 'pending';
+      allow delete: if isFieldSup() && resource.data.get('requestedBy', '') == myEmp() && resource.data.status == 'pending';
     }
     // إجازات الحضور: مدير الموظف يوافق أو يرفض
     match /attLeaves/{docId} {
@@ -244,13 +266,24 @@ service cloud.firestore {
     }
     // آخر مشاهدة للإشعارات: له هو بس
     match /badgeSeen/{docId} {
+      allow read: if isSupervisor() && resource.data.get('userId', '') == myEmp();
       allow create: if isSupervisor() && newMine('userId');
       allow update: if isSupervisor() && keepMine('userId');
     }
 
-    // الباقي: القراءة للمدير ومدراء الأقسام. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
+    // بطاقات الموظفين للقسم الإداري: بطاقته هو وبطاقات قسمه بس (أسماء المسؤولين في مهام الفريق)
+    match /employees/{empId} {
+      allow read: if isAdmKind() && (empId == myEmp() || resource.data.get('userType', '') == myDept());
+    }
+
+    // الباقي: القراءة للمدير العام وحساب الربط ومشرفين الفروع. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
+    // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
+    // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg']) && hasRole() && role() in ['super', 'supervisor', 'integration'];
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles']) && hasRole()
+        && (role() in ['super', 'integration'] || isFieldSup());
+      allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
+      allow read: if collection in ['appConfig', 'reqConfig', 'requests', 'requestPhotos', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
       allow write: if !(collection in ['roles', 'imports', 'appLists']) && isSuper();
     }

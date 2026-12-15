@@ -100,6 +100,15 @@ async function doLogin(){
       await loadLists();go('pg-income');incInit();return;
     }
     if(r&&r.role==='supervisor'&&r.empId){
+      // البطاقة أول: القسم الإداري (تسويق، محاسب...) ما يقرا كل الموظفين، يقرا بطاقته وقسمه بس
+      var me=null;
+      try{me=await attDoc('employees',r.empId);}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
+      if(me&&isAdminKind(me)){
+        curRole='supervisor';curUser=me;
+        document.getElementById('sup-title').textContent='مرحباً، '+me.name;
+        go('pg-sup');loadAdminKindAll().then(function(){loadBadges();});
+        return;
+      }
       try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
       var emp=emps.find(function(e){return e.id===r.empId;});
       if(emp){
@@ -364,6 +373,18 @@ async function saveReportWa(){
   setTimeout(function(){btn.textContent='حفظ';},1500);
 }
 
+// القسم الإداري: بطاقات قسمه بس + القوائم والإعدادات، بدون بيانات الفروع (قواعد الأمان تمنعها عنه)
+function _isAdmUser(){return curRole==='supervisor'&&!!curUser&&isAdminKind(curUser);}
+async function loadAdminKindAll(){
+  loadAppCfg();await loadLists();
+  var dp=userTypeOf(curUser).id,mine=[];
+  try{mine=await opsQuery('employees',[['userType','EQUAL',dp]]);}catch(e){console.warn('dept emps',e);}
+  if(!mine.some(function(e){return e.id===curUser.id;}))mine.push(curUser);
+  emps=mine;subs=[];
+  var fresh=emps.find(function(e){return e.id===curUser.id;});if(fresh)curUser=fresh;
+  renderSupHome();
+  loadReqBadge();
+}
 async function loadAll(){
   loadAppCfg();await loadLists();
   var results=await Promise.all([
