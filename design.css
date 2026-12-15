@@ -572,3 +572,15 @@ html[data-theme="dark"] .ui-btn-ok{color:#06240F;}
 .ut-m{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--border);border-radius:999px;font-size:12px;color:var(--text-2);background:var(--surface);cursor:pointer;}
 .ut-m input{width:15px;height:15px;margin:0;}
 @media (max-width:520px){.ut-top{grid-template-columns:1fr 1fr;}.ut-top .le-act{grid-column:1/-1;justify-self:end;}}
+/* تقويم الشهر: الجديد اللي ما انفتح + تنبيه الرئيسية */
+.cal-c.unseen{border:2px solid #DC2626;background:#FEF2F2;}
+.cal-row.unseen{background:#FEF2F2;border-radius:10px;cursor:pointer;}
+.cal-new{display:inline-block;background:#DC2626;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:1px 7px;margin-inline-end:6px;}
+.cal-alert{background:#FEF2F2;border:1.5px solid #DC2626;color:#991B1B;border-radius:12px;padding:10px 13px;margin:0 0 12px;font-size:13px;line-height:1.7;cursor:pointer;}
+.cal-alert b{display:flex;align-items:center;gap:6px;font-size:14px;}
+html[data-theme=dark] .cal-c.unseen,html[data-theme=dark] .cal-row.unseen,html[data-theme=dark] .cal-alert{background:#3B0D0D;color:#FCA5A5;}
+.le-row.le-has-x{grid-template-columns:1fr auto;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.le-row.le-has-x .le-x{grid-column:1;}
+.le-row.le-en.le-has-x{grid-template-columns:1fr 1fr;}
+.le-row.le-en.le-has-x .le-x{grid-column:1;}
+.le-row.le-en.le-has-x .le-act{grid-column:2;justify-self:end;}

@@ -382,15 +382,22 @@ async function opsStopSched(id){
 function opsRenderLogins(){
   var el=document.getElementById('ops-tab'),auth=(_appCfg&&_appCfg.branchAuth)||{},sa=(_appCfg&&_appCfg.shiftAuth)||{},shifts=opsShifts();
   var ic=function(k,n){return window.rsIcon?rsIcon(k,n):'';};
-  var h='<div class="fs-12 c-text-2 mb-10 lh-1_7">كل شفت في كل فرع له يوزر مستقل (كلمة سر من 10 أرقام). الموظف يدخل بيوزر شفته ويشوف مهام فرعه وشفته بس، والتنفيذ ينحفظ باسم الشفت.</div>';
+  var h='<div class="fs-12 c-text-2 mb-10 lh-1_7">كل شفت في كل فرع له يوزر مستقل (كلمة سر من 5 أرقام أو 10). «إيقاف مؤقت» يمنع الدخول وترجعه بـ«تشغيل»، و«إلغاء» يحذف اليوزر نهائياً. الموظف يدخل بيوزر شفته ويشوف مهام فرعه وشفته بس، والتنفيذ ينحفظ باسم الشفت.</div>';
   h+='<div class="mb-12 card rs-in"><div class="d-flex jc-space-between ai-center gap-8"><b class="fs-14 d-inline-flex ai-center gap-6">'+ic('clock',18)+'الشفتات</b>'+
     '<button onclick="opsEditShifts()" class="p-7-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">تعديل</button></div>'+
     '<div class="d-flex wrap-wrap gap-6 mt-9">'+shifts.map(function(x){return '<span class="shift-tag">'+esc(x.name)+(x.nameEn?' · <span dir="ltr">'+esc(x.nameEn)+'</span>':'')+'</span>';}).join('')+'</div></div>';
+  var pz=(_appCfg&&_appCfg.opsPaused)||{};
   opsAllBranches().forEach(function(b){
-    var m=sa[b.id]||{},on=shifts.filter(function(x){return m[x.id];}).length;
-    h+='<div class="mb-8 card rs-in"><div class="mb-8 list-row"><span class="list-ico" style="'+(on||auth[b.id]?'background:#ECFDF5;color:#16A34A;':'')+'">'+ic(on||auth[b.id]?'lock':'key',20,1)+'</span><div class="flex-1"><b class="fs-14">'+b.name+'</b><div class="fs-12 mt-2 c-text-2">'+on+' من '+shifts.length+' شفت مفعّل</div></div></div>';
+    var m=sa[b.id]||{},on=shifts.filter(function(x){return m[x.id];}).length,pb=pz[b.id]||{};
+    var nPz=shifts.filter(function(x){return m[x.id]&&pb[x.id];}).length;
+    h+='<div class="mb-8 card rs-in"><div class="mb-8 list-row"><span class="list-ico" style="'+(on||auth[b.id]?'background:#ECFDF5;color:#16A34A;':'')+'">'+ic(on||auth[b.id]?'lock':'key',20,1)+'</span><div class="flex-1"><b class="fs-14">'+b.name+'</b><div class="fs-12 mt-2 c-text-2">'+on+' من '+shifts.length+' شفت مفعّل'+(nPz?' · <span class="c-warn">'+nPz+' موقوف</span>':'')+'</div></div></div>';
+    if(on)h+='<div class="d-flex gap-6 mb-8"><button data-id="'+esc(b.id)+'" data-p="'+(nPz===on?'0':'1')+'" onclick="opsPauseBranch(this)" class="flex-1 p-7-10 '+(nPz===on?'bg-ok-soft c-ok':'bg-warn-soft c-warn')+' bd-none r-8 fs-12 fw-700 cur-pointer">'+(nPz===on?'تشغيل الفرع':'إيقاف الفرع مؤقتاً')+'</button>'+
+      '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="opsCancelBranch(this)" class="flex-1 p-7-10 bg-bad-soft c-bad bd-none r-8 fs-12 fw-700 cur-pointer">إلغاء دخول الفرع</button></div>';
     shifts.forEach(function(x){
-      h+='<div class="cur-default ops-row"><span class="flex-1">'+esc(x.name)+'</span><span style="font-size:12px;color:'+(m[x.id]?'#16A34A':'#8E8E93')+';">'+(m[x.id]?'مفعّل':'بدون يوزر')+'</span>'+
+      var paused=m[x.id]&&pb[x.id];
+      h+='<div class="cur-default ops-row"><span class="flex-1">'+esc(x.name)+'</span><span style="font-size:12px;color:'+(paused?'#B45309':m[x.id]?'#16A34A':'#8E8E93')+';">'+(paused?'موقوف':m[x.id]?'مفعّل':'بدون يوزر')+'</span>'+
+        (m[x.id]?'<button data-id="'+esc(b.id)+'" data-shift="'+esc(x.id)+'" data-p="'+(paused?'0':'1')+'" onclick="opsPauseShift(this)" class="p-6-10 '+(paused?'bg-ok-soft c-ok':'bg-warn-soft c-warn')+' bd-none r-8 fs-12 fw-700 cur-pointer">'+(paused?'تشغيل':'إيقاف')+'</button>'+
+          '<button data-id="'+esc(b.id)+'" data-shift="'+esc(x.id)+'" onclick="opsCancelShift(this)" class="p-6-10 bg-bad-soft c-bad bd-none r-8 fs-12 fw-700 cur-pointer">إلغاء</button>':'')+
         '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" data-shift="'+esc(x.id)+'" onclick="opsBranchPin(this)" class="p-6-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">'+(m[x.id]?'تغيير':'تفعيل')+'</button></div>';
     });
     if(auth[b.id])h+='<div class="cur-default ops-row"><span class="flex-1">دخول عام قديم (كل الشفتات)</span><button data-id="'+esc(b.id)+'" onclick="opsStopLegacy(this.getAttribute(\'data-id\'))" class="p-6-12 bg-bad-soft c-bad bd-none r-8 fs-12 fw-700 cur-pointer">إيقاف</button></div>';
@@ -428,6 +435,50 @@ async function opsSaveShifts(){
     closeM();renderOpsAdmin();
   }catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;}
 }
+// ── إيقاف مؤقت / إلغاء نهائي ليوزرات الشفتات ──
+// المؤقت: roles/{uid}.paused = 'yes' (القواعد تمنعه) + appConfig/main.opsPaused {branchId:{shiftId:true}} للعرض
+async function _opsSetPaused(bid,sids,on){
+  var sa=(_appCfg&&_appCfg.shiftAuth)||{},m=sa[bid]||{};
+  var pz=JSON.parse(JSON.stringify((_appCfg&&_appCfg.opsPaused)||{})),pb=pz[bid]=pz[bid]||{};
+  for(var i=0;i<sids.length;i++){var sid=sids[i];if(!m[sid])continue;
+    await fbUp('roles',m[sid],{paused:on?'yes':''});
+    if(on)pb[sid]=true;else delete pb[sid];}
+  if(!Object.keys(pb).length)delete pz[bid];
+  await fbUp('appConfig','main',{opsPaused:pz});_appCfg.opsPaused=pz;
+}
+async function opsPauseShift(btn){
+  var on=btn.getAttribute('data-p')==='1';btn.disabled=true;
+  try{await _opsSetPaused(btn.getAttribute('data-id'),[btn.getAttribute('data-shift')],on);}catch(e){alert('تعذّر: '+(e&&e.message||''));}
+  renderOpsAdmin();
+}
+async function opsPauseBranch(btn){
+  var bid=btn.getAttribute('data-id'),on=btn.getAttribute('data-p')==='1',m=((_appCfg&&_appCfg.shiftAuth)||{})[bid]||{};
+  if(on&&!confirm('إيقاف كل شفتات الفرع مؤقتاً؟ ما أحد يقدر يدخل لين تضغط «تشغيل الفرع».'))return;
+  btn.disabled=true;
+  try{await _opsSetPaused(bid,Object.keys(m),on);}catch(e){alert('تعذّر: '+(e&&e.message||''));}
+  renderOpsAdmin();
+}
+async function _opsCancel(bid,sids){
+  var sa=JSON.parse(JSON.stringify((_appCfg&&_appCfg.shiftAuth)||{})),m=sa[bid]||{};
+  var pz=JSON.parse(JSON.stringify((_appCfg&&_appCfg.opsPaused)||{}));
+  for(var i=0;i<sids.length;i++){var sid=sids[i];if(m[sid]){try{await fbDel('roles',m[sid]);}catch(e){}}delete m[sid];if(pz[bid])delete pz[bid][sid];}
+  if(!Object.keys(m).length)delete sa[bid];
+  if(pz[bid]&&!Object.keys(pz[bid]).length)delete pz[bid];
+  await fbUp('appConfig','main',{shiftAuth:sa,opsPaused:pz});_appCfg.shiftAuth=sa;_appCfg.opsPaused=pz;
+}
+async function opsCancelShift(btn){
+  if(!confirm('إلغاء يوزر هذا الشفت نهائياً؟ كلمة السر تتوقف، ولو احتجته ترجع تفعّله بكلمة جديدة.'))return;
+  btn.disabled=true;
+  try{await _opsCancel(btn.getAttribute('data-id'),[btn.getAttribute('data-shift')]);}catch(e){alert('تعذّر: '+(e&&e.message||''));}
+  renderOpsAdmin();
+}
+async function opsCancelBranch(btn){
+  var bid=btn.getAttribute('data-id'),m=((_appCfg&&_appCfg.shiftAuth)||{})[bid]||{};
+  if(!confirm('إلغاء دخول كل شفتات «'+btn.getAttribute('data-n')+'» نهائياً؟ الفرع نفسه وسجلاته ما تنحذف.'))return;
+  btn.disabled=true;
+  try{await _opsCancel(bid,Object.keys(m));}catch(e){alert('تعذّر: '+(e&&e.message||''));}
+  renderOpsAdmin();
+}
 async function opsStopLegacy(bid){
   if(!confirm('إيقاف الدخول العام القديم لهذا الفرع؟ الموظفين يدخلون بيوزرات الشفتات بعدها.'))return;
   var auth=Object.assign({},(_appCfg&&_appCfg.branchAuth)||{}),old=auth[bid];
@@ -437,14 +488,14 @@ async function opsStopLegacy(bid){
 function opsBranchPin(btn){
   var sh=btn.getAttribute('data-shift')||'';
   window._opsPinB={id:btn.getAttribute('data-id'),name:btn.getAttribute('data-n'),shift:sh};
-  showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+(sh?' · شفت '+esc(opsShiftName(sh)):'')+'</div><input class="ff-monospace ls-3 fs-16 ta-center finp" id="ob-pin" inputmode="numeric" maxlength="10" placeholder="0000000000" autocomplete="off"/>'+
-    '<button onclick="document.getElementById(\'ob-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-12 c-brand cur-pointer d-inline-flex ai-center gap-6">'+(window.rsIcon?rsIcon('shuffle',15):'')+'توليد عشوائي</button>'+
-    '<div class="fs-11 c-text-3 mb-10">اكتبها في مكان آمن قبل الحفظ. الكلمة القديمة تتوقف. كل شفت كلمته مختلفة.</div>'+
+  showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+(sh?' · شفت '+esc(opsShiftName(sh)):'')+'</div><input class="ff-monospace ls-3 fs-16 ta-center finp" id="ob-pin" inputmode="numeric" maxlength="10" placeholder="00000" autocomplete="off"/>'+
+    '<button onclick="document.getElementById(\'ob-pin\').value=Array.from({length:5},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-12 c-brand cur-pointer d-inline-flex ai-center gap-6">'+(window.rsIcon?rsIcon('shuffle',15):'')+'توليد عشوائي</button>'+
+    '<div class="fs-11 c-text-3 mb-10">5 أرقام (أو 10). اكتبها في مكان آمن قبل الحفظ. الكلمة القديمة تتوقف. كل شفت كلمته مختلفة.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="opsSaveBranchPin()">حفظ</button></div>');
 }
 async function opsSaveBranchPin(){
   var pin=document.getElementById('ob-pin').value.trim(),b=window._opsPinB;
-  if(!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
+  if(!/^(\d{5}|\d{10})$/.test(pin)){alert('كلمة السر 5 أرقام أو 10');return;}
   var btn=document.getElementById('fok');btn.disabled=true;
   try{
     var uid=await authAccountFor(pin),owner=await authRoleOf(uid);
@@ -452,6 +503,7 @@ async function opsSaveBranchPin(){
     var shObj=opsShifts().find(function(x){return x.id===b.shift;})||{};
     var role={role:'branch',branchId:b.id,branchName:b.name};
     if(b.shift){role.shiftId=b.shift;role.shiftName=shObj.name||'';role.shiftNameEn=shObj.nameEn||'';}
+    if(b.shift&&(((_appCfg&&_appCfg.opsPaused)||{})[b.id]||{})[b.shift])role.paused='yes'; // تغيير الكلمة ما يشغّل الشفت الموقوف
     await fbUp('roles',uid,role);
     if(b.shift){
       var sa=JSON.parse(JSON.stringify((_appCfg&&_appCfg.shiftAuth)||{})),m=sa[b.id]=sa[b.id]||{},old=m[b.shift];
@@ -495,7 +547,7 @@ async function opsBranchInit(){
     if(window.incCloseForm)h+='<button class="inc-close-btn" onclick="incCloseForm()">'+(window.rsIcon?rsIcon('income',20):'🧾')+'<span>'+L('إقفال الشفت (الدخل)','Close shift (income)')+'</span></button>';
     if(window.calOpenBranch)h+='<button class="inc-close-btn cal-open-btn" onclick="calOpenBranch()">'+(window.rsIcon?rsIcon('calendar',20):'📅')+'<span>'+L('تقويم الشهر (الفعاليات والعروض)','Monthly calendar (events & offers)')+'</span></button>';
     h+='<button onclick="opsBranchInit()" class="w-100p p-10 bg-surface-2 bd-none r-10 fs-12 cur-pointer mt-6">↻ '+L('تحديث','Refresh')+'</button>';
-    body.innerHTML=h;
+    body.innerHTML=h;if(window.calHomeAlert)calHomeAlert();
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، اضغط تحديث','Could not load. Tap refresh')+'</div><button onclick="opsBranchInit()" class="w-100p p-10">↻ '+L('تحديث','Refresh')+'</button>';}
 }
 function _opsNames(){try{return JSON.parse(localStorage.getItem('opsNames_'+curBranch.id)||'[]');}catch(e){return [];}}

@@ -110,7 +110,7 @@ async function saveAdminReport(){
   var missing=[];
   platList().forEach(function(p){
     var sk='rpt-'+pltKey(p),pl=p.name;
-    if(!(document.getElementById(sk)||{value:'x'}).value.trim())missing.push(pl);
+    if(platReq(p)&&!(document.getElementById(sk)||{value:'x'}).value.trim())missing.push(pl);
   });
   if(missing.length){alert('يرجى تعبئة: '+missing.join(', '));return;}
   var btn=document.getElementById('save-rpt-btn');
@@ -200,13 +200,13 @@ async function loadAndRenderDaily(){
     brV.forEach(function(v){if(v.note)h+='<div class="fs-11 c-brand bg-brand-tint p-4-8 r-6 mt-5">'+(v.time==='morning'?'☀️':'🌙')+' '+v.note+'</div>';});
     h+='</div>';
   });
-  h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* إجبارية</span></div>';
+  h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* = إجباري</span></div>';
   h+='<div class="bg-surface r-12 bd-1-solid-border p-14 mb-13">';
   h+='<label class="flbl">ملاحظات عامة <span class="c-bad">*</span></label>';
   h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
   platList().forEach(function(p){
     var sk=pltKey(p),pl=esc(p.name);
-    h+='<label class="flbl">'+pl+' <span class="c-bad">*</span></label>';
+    h+='<label class="flbl">'+pl+(platReq(p)?' <span class="c-bad">*</span>':' <span class="c-text-3 fs-10">(اختياري)</span>')+'</label>';
     h+='<input class="mb-9 finp" id="rpt-'+sk+'" value="'+(existRpt[sk]||'')+'" placeholder="ملاحظة '+pl+'..."/>';
   });
   h+='</div>';
@@ -245,12 +245,12 @@ async function loadSupDailyContent(){
     brV.forEach(function(v){if(v.note)h+='<div class="fs-11 c-brand bg-brand-tint p-4-8 r-6 mt-5">'+(v.time==='morning'?'☀️':'🌙')+' '+v.note+'</div>';});
     h+='</div>';
   });
-  h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* إجبارية</span></div>';
+  h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* = إجباري</span></div>';
   h+='<div class="bg-surface r-12 bd-1-solid-border p-14 mb-13">';
   h+='<label class="flbl">ملاحظات عامة <span class="c-bad">*</span></label>';
   h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
   platList().forEach(function(p){var sk=pltKey(p),pl=esc(p.name);
-    h+='<label class="flbl">'+pl+' <span class="c-bad">*</span></label>';
+    h+='<label class="flbl">'+pl+(platReq(p)?' <span class="c-bad">*</span>':' <span class="c-text-3 fs-10">(اختياري)</span>')+'</label>';
     h+='<input class="mb-9 finp" id="rpt-'+sk+'" value="'+(existRpt[sk]||'')+'" placeholder="ملاحظة '+pl+'..."/>';
   });
   h+='</div>';
@@ -267,7 +267,7 @@ async function saveSupReport(){
   var general=(document.getElementById('rpt-general')||{value:''}).value.trim();
   if(!general){alert('الملاحظات العامة إجبارية');return;}
   var missing=[];
-  platList().forEach(function(p){var sk='rpt-'+pltKey(p),pl=p.name;if(!(document.getElementById(sk)||{value:'x'}).value.trim())missing.push(pl);});
+  platList().forEach(function(p){var sk='rpt-'+pltKey(p),pl=p.name;if(platReq(p)&&!(document.getElementById(sk)||{value:'x'}).value.trim())missing.push(pl);});
   if(missing.length){alert('يرجى تعبئة: '+missing.join(', '));return;}
   var btn=document.getElementById('save-rpt-btn');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   var data={empId:empId,date:date,generalNote:general,isReport:true,savedAt:new Date().toISOString()};

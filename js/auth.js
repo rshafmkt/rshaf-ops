@@ -17,6 +17,8 @@ async function _pinHash(pin){
   var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rshaf-system:'+pin));
   return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('').slice(0,40);
 }
+// كلمة السر القصيرة (5 أرقام ليوزرات الشفتات): Firebase يطلب 6 خانات على الأقل، فنضيف لها بادئة ثابتة
+function _pinPw(pin){return String(pin).length<6?'rshaf-pin-'+pin:String(pin);}
 async function pinEmail(pin){return 'u'+(await _pinHash(pin))+'@'+AUTH_DOMAIN;}
 
 async function _idt(path,body){
@@ -34,7 +36,7 @@ function _setTok(idToken,refresh,expiresIn,uid){
 }
 // دخول بكلمة السر: يغيّر الجلسة الحالية
 async function authSignIn(pin){
-  var j=await _idt('accounts:signInWithPassword',{email:await pinEmail(pin),password:pin,returnSecureToken:true});
+  var j=await _idt('accounts:signInWithPassword',{email:await pinEmail(pin),password:_pinPw(pin),returnSecureToken:true});
   _setTok(j.idToken,j.refreshToken,j.expiresIn,j.localId);
   return j.localId;
 }
@@ -68,11 +70,11 @@ async function authHeaders(h){
 async function authAccountFor(pin){
   var email=await pinEmail(pin);
   try{
-    var j=await _idt('accounts:signUp',{email:email,password:pin,returnSecureToken:true});
+    var j=await _idt('accounts:signUp',{email:email,password:_pinPw(pin),returnSecureToken:true});
     return j.localId;
   }catch(e){
     if(!/EMAIL_EXISTS/.test(e.code))throw e;
-    var s=await _idt('accounts:signInWithPassword',{email:email,password:pin,returnSecureToken:true});
+    var s=await _idt('accounts:signInWithPassword',{email:email,password:_pinPw(pin),returnSecureToken:true});
     return s.localId;
   }
 }

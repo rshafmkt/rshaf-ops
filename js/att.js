@@ -377,25 +377,42 @@ async function attMeLeaves(){
   try{
     var mine=await opsQuery('attLeaves',[['subId','EQUAL',s.subId]]);
     mine.sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});
-    box.innerHTML='<div class="sechd">'+L('إجازاتي','My leaves')+'</div>'+(mine.length?mine.slice(0,6).map(function(x){
+    window._attMine=mine;
+    var bals=listItems('leaveTypes').filter(function(x){return x.bal!=null&&x.bal!=='';});
+    box.innerHTML='<div class="sechd">'+L('إجازاتي','My leaves')+'</div>'+
+      (bals.length?'<div class="card mb-8">'+bals.map(function(x){var b=attLvBal(x.id);return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(x.name,x.nameEn||x.name))+'</span><span class="fs-12">'+attLvBalTxt(b)+'</span></div>';}).join('')+'</div>':'')+(mine.length?mine.slice(0,6).map(function(x){
       var st=x.status==='approved'?L('موافق عليها','Approved'):x.status==='rejected'?L('مرفوضة','Rejected'):L('تنتظر الموافقة','Pending');
       var c=x.status==='approved'?'#16A34A':x.status==='rejected'?'#DC2626':'#D97706';
       var t=['',listName('leaveTypes',x.type),listNameEn('leaveTypes',x.type)];
       return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(t[1],t[2]))+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
   }catch(e){box.innerHTML='';}
 }
+// رصيد الإجازة السنوي: الرصيد من «أنواع الإجازات»، والمستخدم = الموافق عليها من نفس النوع هالسنة
+function attLvBal(type){
+  var x=listItems('leaveTypes').find(function(i){return i.id===type;});if(!x||x.bal==null||x.bal==='')return null;
+  var y=opsNow().date.slice(0,4),used=0;
+  (window._attMine||[]).forEach(function(l){if(l.type!==type||l.status!=='approved')return;
+    var f=l.from>y+'-01-01'?l.from:y+'-01-01',t=l.to<y+'-12-31'?l.to:y+'-12-31';if(t>=f)used+=attDays(f,t);});
+  return {bal:+x.bal,used:used,left:Math.max(0,+x.bal-used)};
+}
+function attLvBalTxt(b){return b?L('الرصيد ','Balance ')+b.bal+' · '+L('المستخدم ','Used ')+b.used+' · <b>'+L('المتبقي ','Left ')+b.left+'</b>':'';}
+function attLvBalShow(){var el=document.getElementById('lv-bal'),b=attLvBal(document.getElementById('lv-type').value);if(el){el.innerHTML=b?attLvBalTxt(b)+' '+L('يوم','days'):'';el.style.display=b?'':'none';}}
 function attLeaveForm(){
   var t=opsNow().date;
   showM('<div class="shtitle">'+L('طلب إجازة','Leave request')+'</div>'+
-    '<label class="flbl">'+L('النوع','Type')+'</label><select class="finp" id="lv-type">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'">'+esc(L(x.name,x.nameEn||x.name))+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">'+L('النوع','Type')+'</label><select class="finp" id="lv-type" onchange="attLvBalShow()">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'">'+esc(L(x.name,x.nameEn||x.name))+'</option>';}).join('')+'</select>'+
+    '<div id="lv-bal" class="fs-12 c-brand bg-brand-tint p-6-10 r-8 mb-8"></div>'+
     '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">'+L('من','From')+'</label><input type="date" class="finp" id="lv-from" value="'+t+'"/></div><div><label class="flbl">'+L('إلى','To')+'</label><input type="date" class="finp" id="lv-to" value="'+t+'"/></div></div>'+
     '<label class="flbl">'+L('ملاحظة (اختياري)','Note (optional)')+'</label><textarea class="finp" id="lv-note" rows="2" maxlength="300"></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="attSendLeave()">'+L('إرسال','Send')+'</button></div>');
+  attLvBalShow();
 }
 async function attSendLeave(){
   var s=curStaff,f=document.getElementById('lv-from').value,t=document.getElementById('lv-to').value;
   if(!f||!t||t<f){alert(L('اختر تاريخ صحيح','Choose valid dates'));return;}
   var d=attDays(f,t);if(d>60){alert(L('أقصى طلب 60 يوم','Maximum 60 days'));return;}
+  var bl=attLvBal(document.getElementById('lv-type').value);
+  if(bl&&d>bl.left&&!confirm(L('الأيام ('+d+') أكثر من المتبقي ('+bl.left+'). ترسل الطلب؟','Days ('+d+') exceed your remaining balance ('+bl.left+'). Send anyway?')))return;
   document.getElementById('fok').disabled=true;
   try{
     await fbAdd('attLeaves',{subId:s.subId,name:s.name,supervisorId:s.supervisorId||'',branchName:s.branchName||'',type:document.getElementById('lv-type').value,from:f,to:t,days:d,

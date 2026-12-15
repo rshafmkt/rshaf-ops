@@ -1,6 +1,6 @@
 // ── HOME ──
 function modClick(id,n,ico){
-  if(id==='employees'){openSettings('sups');}
+  if(id==='employees'){openSettings('subs',true);}
   else if(id==='monthly_review'){initMonthSel();renderReview();go('pg-review');}
   else if(id==='visits'){go('pg-visits');initVisitsPage();}
   else if(id==='daily'){go('pg-daily');initDailyPage();}
@@ -316,6 +316,7 @@ function initMonthSel(){
 // ── SUPERVISOR HOME ──
 function renderSupHome(){
   var body=document.getElementById('sup-body');if(!body||!curUser)return;
+  if(window.calHomeAlert)setTimeout(calHomeAlert,300);
   var emp=curUser;
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}
   if(isAdminKind(emp)){_renderAdminKindHome(body,emp);return;}

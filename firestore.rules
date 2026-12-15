@@ -20,7 +20,8 @@ service cloud.firestore {
     function isStaff() { return hasRole() && role() in ['super', 'supervisor']; }
     function isSupervisor() { return hasRole() && role() == 'supervisor'; }
     function myEmp() { return get(roleDoc()).data.empId; }
-    function isBranch() { return hasRole() && role() == 'branch'; }
+    // يوزر الشفت الموقوف مؤقتاً (roles.paused = 'yes') ما يقرا ولا يكتب
+    function isBranch() { return hasRole() && role() == 'branch' && get(roleDoc()).data.get('paused', '') != 'yes'; }
     function myBranch() { return get(roleDoc()).data.branchId; }
     function isEmp() { return hasRole() && role() == 'staff'; }
     function mySub() { return get(roleDoc()).data.subId; }

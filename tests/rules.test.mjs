@@ -11,6 +11,7 @@ await env.withSecurityRulesDisabled(async c => {
   await S('roles/U_q', { role: 'supervisor', empId: 'Q' });       // مدير الجودة
   await S('roles/U_o', { role: 'supervisor', empId: 'O' });       // مدير التشغيل
   await S('roles/U_br', { role: 'branch', branchId: 'BR1' });
+  await S('roles/U_brP', { role: 'branch', branchId: 'BR1', paused: 'yes' }); // شفت موقوف مؤقتاً
   await S('roles/U_st', { role: 'staff', subId: 'S1', supervisorId: 'A' });
   await S('roles/U_stB', { role: 'staff', subId: 'S2', supervisorId: 'B' });
   await S('employees/A', { name: 'a', modules: ['emp_rating', 'housing'], supType: 'branch' });
@@ -46,7 +47,7 @@ await env.withSecurityRulesDisabled(async c => {
 });
 const db = u => env.authenticatedContext(u).firestore();
 const m = db('U_m'), acc = db('U_acc'), acch = db('U_acch'), mh = db('U_mh');
-const sup = db('U_super'), a = db('U_a'), b = db('U_b'), q = db('U_q'), o = db('U_o'), br = db('U_br'), anon = env.unauthenticatedContext().firestore();
+const brP = db('U_brP'), sup = db('U_super'), a = db('U_a'), b = db('U_b'), q = db('U_q'), o = db('U_o'), br = db('U_br'), anon = env.unauthenticatedContext().firestore();
 let pass = 0, fail = 0; const R = [];
 async function t(name, p, ok) { try { await (ok ? assertSucceeds(p) : assertFails(p)); pass++; R.push('✓ ' + name); } catch (e) { fail++; R.push('✗ ' + name + ' :: ' + (e.message || e).slice(0, 200)); } }
 const D = (x, p) => doc(x, p);
@@ -135,6 +136,11 @@ await t('A ما يفك ربط جوال موظف B', deleteDoc(D(a, 'attDevices/U
 await t('A يفك ربط جوال حساب انحذف', deleteDoc(D(a, 'attDevices/U_gone')), true);
 await t('A يضيف حساب حضور لموظفه (قاعدة قديمة)', setDoc(D(a, 'roles/U_new'), { role: 'staff', subId: 'S1', supervisorId: 'A' }), true);
 await t('A ما يضيف حساب مشرف', setDoc(D(a, 'roles/U_new2'), { role: 'supervisor', empId: 'A' }), false);
+// ── إيقاف شفت مؤقتاً ──
+await t('يوزر الشفت يقرا القوائم', getDoc(D(br, 'opsLists/L')), true);
+await t('يوزر الشفت الموقوف ما يقرا القوائم', getDoc(D(brP, 'opsLists/L')), false);
+await t('يوزر الشفت الموقوف ما يقرا التقويم', getDoc(D(brP, 'opsCalendar/C')), false);
+await t('يوزر الشفت الموقوف يقرا صلاحيته (عشان الرسالة)', getDoc(D(brP, 'roles/U_brP')), true);
 // ── القراءة ما تغيّرت ──
 await t('المشرف يقرا الإعدادات', getDoc(D(a, 'appConfig/main')), true);
 await t('المشرف يقرا الموظفين', getDoc(D(b, 'employees/A')), true);
