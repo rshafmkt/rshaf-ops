@@ -113,7 +113,7 @@ async function opsLoadDefs(fresh){
 function opsIndex(runs){var m={};runs.forEach(function(r){m[r.id]=r;});return m;}
 function opsAllBranches(){
   var seen={},out=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       var id=b.branchId||b.name;if(seen[id])return;seen[id]=1;out.push({id:id,name:b.name});
     });

@@ -11,7 +11,7 @@ async function initLicensesAdmin(){
   try{await _reqLoad();}catch(e){}
   var licMap={};(docs||[]).forEach(function(d){licMap[d.branchId]=d;});
   var h='';
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!_isLabBr(b)&&!_isOvCopy(b,emp);}).forEach(function(b){
       h+=buildLicenseCard(b,licMap[b.branchId||b.name]||{},emp.name);
     });
@@ -152,7 +152,7 @@ function exportBonusExcel(month,year){
   var monthName=_monthName(month);
   // جمع البيانات
   var allBranches=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       allBranches.push({emp:emp,branch:b,bid:b.branchId||''});
     });

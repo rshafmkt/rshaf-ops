@@ -38,7 +38,7 @@ function _sar(n){return (Math.round((n||0)*100)/100).toLocaleString('ar-SA',{min
 // الفروع الأساسية فقط (بدون نسخ «زيارات فقط» المكررة وبدون مدير الجودة)
 function _bonusBranchList(){
   var out=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     if(supType(emp)==='quality')return;
     (emp.branches||[]).forEach(function(b){if(b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp))out.push({emp:emp,branch:b,bid:b.branchId||''});});
   });
@@ -451,7 +451,7 @@ function openApifyPull(){
 
   // اجمع الفروع التي عندها placeId
   var withPlaceId=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       var s=_bonusSettings[b.branchId||b.name];
       if(s&&s.placeId)withPlaceId.push({branch:b,bid:b.branchId||'',placeId:s.placeId});
@@ -480,7 +480,7 @@ async function runApifyPull(month,year){
   var key=window._apifyKey||'';
 
   var branchList=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       var s=_bonusSettings[b.branchId||b.name];
       if(s&&s.placeId)branchList.push({branch:b,bid:b.branchId||b.name,placeId:s.placeId});
@@ -615,7 +615,7 @@ function handleBonusExcel(input,month,year){
         var br=branches[i];
         // طابق مع الفروع الموجودة
         var matched=null;
-        emps.forEach(function(emp){
+        supEmps().forEach(function(emp){
           (emp.branches||[]).forEach(function(b){
             if(b&&(b.name===br.name||br.name.includes(b.name)||b.name.includes(br.name)))matched={branch:b,bid:b.branchId||b.name};
           });
@@ -881,7 +881,7 @@ async function saveBonusStars(bid,bname,month,year){
 function openBonusDataEntry(month,year){
   // فروع حققت الهدف فقط
   var qualified=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       var res=calcBranchBonus(b,b.branchId||'',month,year);
       if(res.salesAchieved) qualified.push({branch:b,bid:b.branchId||b.name,emp:emp});

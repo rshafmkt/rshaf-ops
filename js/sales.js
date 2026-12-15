@@ -49,7 +49,7 @@ function renderSalesResults(){
   var q=_currentQuarter(month-1);
 
   var allBranches=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       allBranches.push({emp:emp,branch:b,branchId:b.branchId||''});
     });
@@ -187,7 +187,7 @@ function renderTargetForm(){
   var form=document.getElementById('tq-form');if(!form)return;
 
   var allBranches=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       allBranches.push({emp:emp,branch:b,branchId:b.branchId||''});
     });
@@ -276,7 +276,7 @@ function _matchExt(siteName,names){
 }
 function _allSiteBranches(){
   var out=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);}).forEach(function(b){
       out.push({branch:b,bid:b.branchId||'',emp:emp});
     });
@@ -472,7 +472,7 @@ function parseExcelRows(rows){
 
   // ── اقرأ البيانات من بعد header ──
   var allBranches=[];
-  emps.forEach(function(emp){
+  supEmps().forEach(function(emp){
     (emp.branches||[]).filter(function(b){return b&&b.name&&!_isOvCopy(b,emp);}).forEach(function(b){
       allBranches.push({branch:b,bid:b.branchId||'',emp:emp});
     });
