@@ -13,7 +13,7 @@ var LISTS={
     defaults:[{id:'commercial',name:'السجل التجاري'},{id:'municipal',name:'رخصة البلدية'},{id:'h24',name:'ترخيص 24 ساعة'},{id:'safety',name:'رخصة السلامة'},{id:'fireExt',name:'طفاية الحريق'}]},
   userTypes:{title:'أنواع المستخدمين',hint:'الأقسام والأدوار اللي يتضاف منها المستخدم (محاسب، تسويق، موارد بشرية...)، ولكل نوع أقسامه الافتراضية.',custom:true,
     defaults:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'branch_oversight',name:'مشرف فروع + مدير تشغيل',kind:'branch_oversight',mods:[]},{id:'quality',name:'مدير جودة',kind:'quality',mods:[]}]},
-  brands:{title:'البراندات',hint:'البراندات اللي تنسند لها مهام الفريق، ولكل براند لونه.',color:true,
+  brands:{title:'البراندات',hint:'البراندات اللي تنسند لها مهام الفريق وفعاليات التقويم، ولكل براند لونه.',color:true,
     defaults:[{id:'rshaf',name:'رشف',color:'#003B72'},{id:'rmima',name:'آرميما',color:'#B4536B'},{id:'perk',name:'بيرك',color:'#0F766E'},{id:'all',name:'عام',color:'#64748B'}]},
   jobTitles:{title:'المسميات الوظيفية',hint:'كل موظف يختار مسماه من هالقائمة. تعديل اسم المسمى يتطبّق على كل موظفينه. «الوصف» سطر مختصر، و«رابط الوصف الوظيفي» رابط الملف في درايف.',
     extra:[{k:'group',type:'select',label:'المجموعة',opts:['الفروع','المعمل','الإشراف والتشغيل','الإدارة']},{k:'desc',type:'text',label:'الوصف'},{k:'file',type:'text',label:'رابط الوصف الوظيفي'}],defaults:[]},

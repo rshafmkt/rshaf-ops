@@ -1,7 +1,14 @@
 // ══ تقويم الشهر: فعاليات التسوق والعروض ══
 // opsCalendar/{YYYY-MM} = {events:[{id, from, to, title, kind:'event'|'offer', desc}], notes, updatedAt}
 // المدير العام يضيف ويعدّل بداية كل شهر. المشرفين والفروع يشوفونه قراءة بس.
-var _cal={ym:'',doc:null,edit:false,el:null};
+var _cal={ym:'',doc:null,edit:false,el:null,brand:''};
+// البراند (القسم 8): كل فعالية لها براند اختياري من قائمة «البراندات» (فاضي = عام لكل البراندات).
+// لون البراند يطلع خط على جنب الفعالية، وفوق التقويم فلتر يعرض براند واحد (العام يظهر مع أي براند).
+function calBrand(id){if(!id||id==='all')return null;var x=_listAll('brands').find(function(i){return i.id===id;});
+  return x?{id:id,name:x.name,color:/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#64748B'}:null;}
+function calBrandOk(e){return !_cal.brand||!e.brand||e.brand==='all'||e.brand===_cal.brand;}
+function calBrandSet(v){_cal.brand=v;calRender();}
+function calBrandTag(e){var b=calBrand(e.brand);return b?'<span class="ui-chip" style="background:'+b.color+';color:#fff;margin-inline-start:6px;font-size:10px;padding:1px 7px">'+esc(b.name)+'</span>':'';}
 // أنواع التقويم تتدار من الإعدادات ← القوائم (js/lists.js). calKind يرجّع [الاسم، English، اللون] ويشمل المحذوف.
 function calKind(k){var all=_listAll('calKinds'),x=all.find(function(i){return i.id===k;})||all[0]||LISTS.calKinds.defaults[0];
   return [x.name,x.nameEn||x.name,/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#003B72'];}
@@ -28,26 +35,29 @@ function calIsNew(e){return !!(e&&e.at)&&_calSeen()[e.id]!==e.at;}
 function calMarkSeen(evs){var s=_calSeen(),ch=0;(evs||[]).forEach(function(e){if(e&&e.at&&s[e.id]!==e.at){s[e.id]=e.at;ch=1;}});if(ch)try{localStorage.setItem(_calSeenKey(),JSON.stringify(s));}catch(e){}return ch;}
 function calSeenRow(id){var e=(_cal.doc.events||[]).find(function(x){return x.id===id;});if(calMarkSeen([e])){calRender();calHomeAlert();}}
 function calMove(n){_cal.ym=calShift(_cal.ym,n);calLoad();}
-function calEventsOn(d){return (_cal.doc.events||[]).filter(function(e){return e.from<=d&&(e.to||e.from)>=d;});}
+function calEventsOn(d){return (_cal.doc.events||[]).filter(function(e){return e.from<=d&&(e.to||e.from)>=d&&calBrandOk(e);});}
 function calRender(){
   var ym=_cal.ym,y=+ym.slice(0,4),m=+ym.slice(5,7),first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),days=new Date(Date.UTC(y,m,0)).getUTCDate();
   var today=opsNow().date,en=(typeof rsEn==='function')&&rsEn();
   var h='<div class="cal-nav"><button onclick="calMove(-1)" aria-label="'+calL('الشهر السابق','Previous month')+'">›</button><b>'+(en?CAL_MONTHS_EN[m-1]:CAL_MONTHS[m-1])+' '+y+'</b><button onclick="calMove(1)" aria-label="'+calL('الشهر الجاي','Next month')+'">‹</button></div>';
+  var brs=listItems('brands').filter(function(b){return b.id!=='all';});
+  if(brs.length)h+='<select class="finp" style="margin:6px 0 4px" onchange="calBrandSet(this.value)" aria-label="'+calL('البراند','Brand')+'"><option value="">'+calL('كل البراندات','All brands')+'</option>'+
+    brs.map(function(b){return '<option value="'+UI.attr(b.id)+'"'+(_cal.brand===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>';
   h+='<div class="cal-legend">'+listItems('calKinds').map(function(x){var k=calKind(x.id);return '<span><i style="background:'+k[2]+'"></i>'+esc(en?k[1]:k[0])+'</span>';}).join('')+'</div>';
   h+='<div class="cal-grid">'+CAL_DAYS.map(function(d){return '<div class="cal-dh">'+(en?d[1]:d[0])+'</div>';}).join('');
   for(var i=0;i<first;i++)h+='<div class="cal-c empty"></div>';
   for(var d=1;d<=days;d++){
     var ds=ym+'-'+String(d).padStart(2,'0'),evs=calEventsOn(ds);
     h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length?' has':'')+(evs.some(calIsNew)?' unseen':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+
-      evs.slice(0,2).map(function(e){return '<span class="cal-ev" style="background:'+calKind(e.kind)[2]+'">'+esc(e.title)+'</span>';}).join('')+
+      evs.slice(0,2).map(function(e){var b=calBrand(e.brand);return '<span class="cal-ev" style="background:'+calKind(e.kind)[2]+(b?';border-inline-start:4px solid '+b.color:'')+'">'+esc(e.title)+'</span>';}).join('')+
       (evs.length>2?'<span class="cal-more">+'+(evs.length-2)+'</span>':'')+'</div>';
   }
   h+='</div>';
   // المكتوبات تحت الجدول
-  var list=(_cal.doc.events||[]).slice().sort(function(a,b){return a.from.localeCompare(b.from);});
+  var list=(_cal.doc.events||[]).filter(calBrandOk).sort(function(a,b){return a.from.localeCompare(b.from);});
   h+='<div class="mt-16 sechd">'+calL('فعاليات وعروض الشهر','This month\'s events and offers')+'</div>';
   h+=list.length?list.map(function(e){var k=calKind(e.kind);
-    return '<div class="cal-row'+(calIsNew(e)?' unseen':'')+'" data-id="'+esc(e.id)+'" onclick="calSeenRow(this.getAttribute(\'data-id\'))"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+(calIsNew(e)?'<span class="cal-new">'+calL('جديد','New')+'</span>':'')+esc(e.title)+'</b><div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
+    return '<div class="cal-row'+(calIsNew(e)?' unseen':'')+'" data-id="'+esc(e.id)+'" onclick="calSeenRow(this.getAttribute(\'data-id\'))"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+(calIsNew(e)?'<span class="cal-new">'+calL('جديد','New')+'</span>':'')+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('')
     :'<div class="p-14 empty-st">'+calL('ما فيه فعاليات أو عروض لهذا الشهر','No events or offers this month')+'</div>';
   if(_cal.edit||_cal.doc.notes)h+='<div class="sechd">'+calL('ملاحظات الشهر','Month notes')+'</div>';
@@ -65,16 +75,17 @@ function calDay(ds){
   if(!evs.length&&!_cal.edit)return;
   if(!evs.length){calEdit('',ds);return;}
   var h='<div class="shtitle">'+calFmt(ds)+'</div>'+evs.map(function(e){var k=calKind(e.kind);
-    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1"><b>'+esc(e.title)+'</b><div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
+    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1"><b>'+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('');
   h+='<div class="fbrow">'+(_cal.edit?'<button class="fcancel" data-d="'+ds+'" onclick="calEdit(\'\',this.getAttribute(\'data-d\'))">+ إضافة</button>':'')+'<button class="fok" onclick="closeM()">'+calL('إغلاق','Close')+'</button></div>';
   showM(h);
 }
 function calEdit(id,day){
   if(!_cal.edit)return;
-  var e=(_cal.doc.events||[]).find(function(x){return x.id===id;})||{from:day||_cal.ym+'-01',to:'',kind:'event',title:'',desc:''};
+  var e=(_cal.doc.events||[]).find(function(x){return x.id===id;})||{from:day||_cal.ym+'-01',to:'',kind:'event',title:'',desc:'',brand:_cal.brand||''};
   showM('<div class="shtitle">'+(id?'تعديل':'إضافة')+' فعالية أو عرض</div>'+
     '<label class="flbl">النوع</label><select class="finp" id="ce-k">'+listItemsFor('calKinds',function(x){return x.id===e.kind;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e.kind===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">البراند</label><select class="finp" id="ce-b"><option value="">عام (كل البراندات)</option>'+listItemsFor('brands',function(x){return x.id===e.brand;}).filter(function(x){return x.id!=='all';}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<label class="flbl">العنوان</label><input class="finp" id="ce-t" value="'+esc(e.title)+'" placeholder="مثال: الجمعة البيضاء"/>'+
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">من</label><input type="date" class="finp" id="ce-f" value="'+esc(e.from)+'"/></div><div><label class="flbl">إلى (اختياري)</label><input type="date" class="finp" id="ce-to" value="'+esc(e.to||'')+'"/></div></div>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ce-d" rows="3" placeholder="الخصم، الكود، المنتجات، الفروع">'+esc(e.desc||'')+'</textarea>'+
@@ -90,7 +101,7 @@ async function calSave(id){
   if(!t){alert('العنوان مطلوب');return;}if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){alert('حدّد تاريخ البداية');return;}
   if(to&&to<f){alert('تاريخ النهاية قبل البداية');return;}
   if(calYm(f)!==_cal.ym){alert('التاريخ لازم يكون في نفس الشهر المعروض. للشهر الثاني انتقل له وأضفها هناك.');return;}
-  var ev={id:id||('e'+Date.now().toString(36)),from:f,to:to&&to!==f?to:'',kind:document.getElementById('ce-k').value,title:t,desc:document.getElementById('ce-d').value.trim(),at:new Date().toISOString()};
+  var ev={id:id||('e'+Date.now().toString(36)),from:f,to:to&&to!==f?to:'',kind:document.getElementById('ce-k').value,title:t,brand:(document.getElementById('ce-b')||{}).value||'',desc:document.getElementById('ce-d').value.trim(),at:new Date().toISOString()};
   calMarkSeen([ev]); // اللي كتبها ما تطلع له جديدة
   var list=(_cal.doc.events||[]).filter(function(x){return x.id!==ev.id;});list.push(ev);
   document.getElementById('fok').disabled=true;
