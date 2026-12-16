@@ -75,6 +75,40 @@ service cloud.firestore {
       allow create: if isBranch() && request.resource.data.branchId == myBranch();
     }
 
+    // ── إضافات شاشة الفرع: بلاغ عطل، إثبات توصيل، إكسبير وتالف، طلب حلويات ──
+    // يوزر الشفت يضيف لفرعه بس (بدون تعديل ولا حذف، إلا طلب الحلويات قبل ما يبدأ المعمل).
+    // المشرف يحدّث الحالة بس، والمحاسب يقرا إثبات التوصيل وصوره. القراءة والباقي من القاعدة العامة تحت.
+    function bxNew() { return isBranch() && request.resource.data.branchId == myBranch() && dateOk(request.resource.data.date); }
+    match /faultReports/{docId} {
+      allow create: if bxNew() && request.resource.data.status == 'new';
+      allow update: if isFieldSup() && resource.data.status == 'new' && onlyKeys(['status', 'requestId', 'requestNo'])
+        && request.resource.data.status in ['converted', 'closed'];
+    }
+    match /deliveryProofs/{docId} {
+      allow create: if bxNew() && request.resource.data.orderLast4 is string && request.resource.data.orderLast4.matches('[0-9]{4}')
+        && request.resource.data.photoId is string && request.resource.data.photoId.size() > 0;
+      allow read: if isAcc();
+    }
+    match /waste/{docId} {
+      allow create: if bxNew() && request.resource.data.status == 'pending'
+        && request.resource.data.photoId is string && request.resource.data.photoId.size() > 0;
+      allow update: if isFieldSup() && resource.data.status == 'pending'
+        && onlyKeys(['status', 'registeredBy', 'registeredAt', 'systemRef', 'itemName', 'note'])
+        && request.resource.data.status in ['registered', 'rejected'];
+    }
+    match /sweetsOrders/{docId} {
+      allow get: if isBranch() && docId.matches(myBranch() + '_.*');
+      allow create: if bxNew() && docId == myBranch() + '_' + request.resource.data.date && request.resource.data.status == 'submitted';
+      allow update: if isBranch() && resource.data.branchId == myBranch() && resource.data.status == 'submitted'
+        && request.resource.data.branchId == myBranch() && request.resource.data.date == resource.data.date
+        && request.resource.data.status == 'submitted';
+      allow update: if isFieldSup() && onlyKeys(['status', 'labNote']) && request.resource.data.status in ['prepared', 'sent'];
+    }
+    match /branchPhotos/{docId} {
+      allow create: if bxNew() && request.resource.data.kind in ['fault', 'delivery', 'waste'];
+      allow get: if isAcc() && resource.data.kind == 'delivery';
+    }
+
     // ── التنبيهات الحمراء: السكربت يضيفها، والمدير يعلّمها «تم الاطلاع» (الكتابة العامة للمدير تحت) ──
     match /opsAlerts/{docId} {
       allow create: if isInteg() && request.resource.data.keys().hasOnly(['kind', 'title', 'text', 'date', 'at', 'seen'])

@@ -22,6 +22,7 @@ function modClick(id,n,ico){
   else if(id==='calendar'){go('pg-cal');calInit(document.getElementById('cal-body'),true);}
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='team_tasks'){go('pg-tt');ttInit(document.getElementById('tt-body'));}
+  else if(id==='branch_ops'){go('pg-bx');bxInit(document.getElementById('bx-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 

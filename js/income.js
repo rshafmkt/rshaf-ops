@@ -122,9 +122,9 @@ async function incInit(){
 }
 function incTab(t){_inc.tab=t;incRender();}
 function incRender(){
-  var tabs=[['shifts','الإقفالات'],['report','التقرير']];if(curRole==='super')tabs.push(['settings','الإعدادات']);if(_inc.tab==='settings'&&curRole!=='super')_inc.tab='shifts';
+  var tabs=[['shifts','الإقفالات'],['report','التقرير'],['delivery','إثبات التوصيل']];if(curRole==='super')tabs.push(['settings','الإعدادات']);if(_inc.tab==='settings'&&curRole!=='super')_inc.tab='shifts';
   document.getElementById('income-body').innerHTML='<div class="seg" role="tablist">'+tabs.map(function(t){return '<button role="tab" class="'+(_inc.tab===t[0]?'on':'')+'" onclick="incTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div><div id="inc-tab" class="rs-in"></div>';
-  ({shifts:incRenderList,report:incRenderReport,settings:incRenderSettings})[_inc.tab]();
+  ({shifts:incRenderList,report:incRenderReport,settings:incRenderSettings,delivery:function(){bxAccDelivery(document.getElementById('inc-tab'));}})[_inc.tab]();
 }
 async function incFetch(){
   var r=await opsQuery('incomeShifts',[['date','GREATER_THAN_OR_EQUAL',_inc.from],['date','LESS_THAN_OR_EQUAL',_inc.to]]);

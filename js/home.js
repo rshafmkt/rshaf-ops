@@ -1,6 +1,6 @@
 // ── HOME (SUPER) ──
 var MOD_GROUPS=[
-  ['التشغيل اليومي',['ops_tasks','income','calendar','daily','visits','tasks','requests','licenses']],
+  ['التشغيل اليومي',['ops_tasks','branch_ops','income','calendar','daily','visits','tasks','requests','licenses']],
   ['الفريق',['team_tasks','employees','attendance','issues','whatsapp','housing']],
   ['الفروع والجودة',['lab','warehouse']],
   ['المبيعات والمكافآت',['sales_target','bonus','monthly_review','pdf_records']]

@@ -30,6 +30,7 @@ var MODS=[
   {id:'income',        n:'الدخل اليومي (المحاسبة)', i:'🧾', pts:false},
   {id:'calendar',      n:'تقويم الشهر',          i:'📅', pts:false,always:true},
   {id:'team_tasks',    n:'مهام الفريق',          i:'🗂️', pts:false},
+  {id:'branch_ops',    n:'بلاغات الفروع',        i:'🧯', pts:false},
 ];
 
 var p='', emps=[], subs=[], curEmp=null, selM={}, editEmpId=null, curRole='super', curUser=null;
