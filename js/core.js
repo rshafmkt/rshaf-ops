@@ -30,6 +30,9 @@ var MODS=[
   {id:'income',        n:'الدخل اليومي (المحاسبة)', i:'🧾', pts:false},
   {id:'calendar',      n:'تقويم الشهر',          i:'📅', pts:false,always:true},
   {id:'team_tasks',    n:'مهام الفريق',          i:'🗂️', pts:false},
+  {id:'branch_ops',    n:'بلاغات الفروع',        i:'🧯', pts:false},
+  {id:'purchasing',    n:'المشتريات',            i:'🛒', pts:false,always:true},
+  {id:'purchasing_mgr',n:'إدارة المشتريات (عروض الأسعار والمتابعة)', i:'🧾', pts:false},
 ];
 
 var p='', emps=[], subs=[], curEmp=null, selM={}, editEmpId=null, curRole='super', curUser=null;
@@ -196,6 +199,8 @@ async function _fbFetch(url,opts){
     }
     var detail='';try{var j=await r.json();detail=j&&j.error&&j.error.message||'';}catch(_){}
     var msg=!r?'تعذّر الاتصال بالإنترنت':r.status===429?'تجاوز حد الاستخدام في Firebase (429)':'خطأ من الخادم ('+r.status+')';
+    // قفل الشهر: الكتابة في شهر مقفول ترجع 403 — نوضّح السبب بدل «خطأ من الخادم»
+    if(r&&r.status===403&&opts&&opts.method&&opts.method!=='GET'&&(window._rsLocks||[]).length)msg='ما ينفع الحفظ: يا إما الشهر مقفول بعد الإغلاق (اطلب فتحه من المدير) يا إما ما عندك صلاحية';
     var err=new Error(msg);err.fb=true;err.status=r?r.status:0;err.detail=detail;
     console.error('Firebase:',msg,detail,url);
     throw err;

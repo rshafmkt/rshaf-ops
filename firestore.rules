@@ -75,6 +75,40 @@ service cloud.firestore {
       allow create: if isBranch() && request.resource.data.branchId == myBranch();
     }
 
+    // ── إضافات شاشة الفرع: بلاغ عطل، إثبات توصيل، إكسبير وتالف، طلب حلويات ──
+    // يوزر الشفت يضيف لفرعه بس (بدون تعديل ولا حذف، إلا طلب الحلويات قبل ما يبدأ المعمل).
+    // المشرف يحدّث الحالة بس، والمحاسب يقرا إثبات التوصيل وصوره. القراءة والباقي من القاعدة العامة تحت.
+    function bxNew() { return isBranch() && request.resource.data.branchId == myBranch() && dateOk(request.resource.data.date); }
+    match /faultReports/{docId} {
+      allow create: if bxNew() && request.resource.data.status == 'new';
+      allow update: if isFieldSup() && resource.data.status == 'new' && onlyKeys(['status', 'requestId', 'requestNo'])
+        && request.resource.data.status in ['converted', 'closed'];
+    }
+    match /deliveryProofs/{docId} {
+      allow create: if bxNew() && request.resource.data.orderLast4 is string && request.resource.data.orderLast4.matches('[0-9]{4}')
+        && request.resource.data.photoId is string && request.resource.data.photoId.size() > 0;
+      allow read: if isAcc();
+    }
+    match /waste/{docId} {
+      allow create: if bxNew() && request.resource.data.status == 'pending'
+        && request.resource.data.photoId is string && request.resource.data.photoId.size() > 0;
+      allow update: if isFieldSup() && resource.data.status == 'pending'
+        && onlyKeys(['status', 'registeredBy', 'registeredAt', 'systemRef', 'itemName', 'note'])
+        && request.resource.data.status in ['registered', 'rejected'];
+    }
+    match /sweetsOrders/{docId} {
+      allow get: if isBranch() && docId.matches(myBranch() + '_.*');
+      allow create: if bxNew() && docId == myBranch() + '_' + request.resource.data.date && request.resource.data.status == 'submitted';
+      allow update: if isBranch() && resource.data.branchId == myBranch() && resource.data.status == 'submitted'
+        && request.resource.data.branchId == myBranch() && request.resource.data.date == resource.data.date
+        && request.resource.data.status == 'submitted';
+      allow update: if isFieldSup() && onlyKeys(['status', 'labNote']) && request.resource.data.status in ['prepared', 'sent'];
+    }
+    match /branchPhotos/{docId} {
+      allow create: if bxNew() && request.resource.data.kind in ['fault', 'delivery', 'waste'];
+      allow get: if isAcc() && resource.data.kind == 'delivery';
+    }
+
     // ── التنبيهات الحمراء: السكربت يضيفها، والمدير يعلّمها «تم الاطلاع» (الكتابة العامة للمدير تحت) ──
     match /opsAlerts/{docId} {
       allow create: if isInteg() && request.resource.data.keys().hasOnly(['kind', 'title', 'text', 'date', 'at', 'seen'])
@@ -141,14 +175,23 @@ service cloud.firestore {
     // ══ أقسام المشرفين: كل قسم بقاعدته (المدير العام يكتب في الكل من القاعدة العامة تحت) ══
 
     // الزيارات والتقرير اليومي: لكل مشرف، في سجلاته هو بس
+    // قفل الشهر (القسم 10): بعد إغلاق الشهر يقفله المدير العام في appConfig/monthLocks {months:['YYYY-MM']}.
+    // المشرف ما يضيف ولا يعدّل ولا يحذف شي تاريخه في شهر مقفول. المدير العام بس يعدّل أو يفتح الشهر.
+    function ymOf(d) { let p = string(d.get('date', '')).split('-'); return p.size() >= 2 ? p[0] + '-' + p[1] : ''; }
+    function monthOpen(d) {
+      return !exists(/databases/$(database)/documents/appConfig/monthLocks)
+        || !(ymOf(d) in get(/databases/$(database)/documents/appConfig/monthLocks).data.get('months', []));
+    }
+    function newOpen() { return monthOpen(request.resource.data); }
+    function oldOpen() { return monthOpen(resource.data); }
     match /visits2/{docId} {
-      allow create: if isFieldSup() && newMine('empId');
-      allow update: if isFieldSup() && keepMine('empId');
-      allow delete: if isFieldSup() && resource.data.get('empId', '') == myEmp();
+      allow create: if isFieldSup() && newMine('empId') && newOpen();
+      allow update: if isFieldSup() && keepMine('empId') && oldOpen() && newOpen();
+      allow delete: if isFieldSup() && resource.data.get('empId', '') == myEmp() && oldOpen();
     }
     match /dailyReports/{docId} {
-      allow create: if isFieldSup() && newMine('empId');
-      allow update: if isFieldSup() && keepMine('empId');
+      allow create: if isFieldSup() && newMine('empId') && newOpen();
+      allow update: if isFieldSup() && keepMine('empId') && oldOpen() && newOpen();
     }
     // طلب إعفاء من زيارات أسبوع: يرفعه لنفسه، والاعتماد للمدير العام
     match /exemptRequests/{docId} {
@@ -157,22 +200,22 @@ service cloud.firestore {
 
     // التقييمات: حسب القسم
     match /empEvals/{docId} {
-      allow create: if (hasMod('emp_rating') || hasMod('lab') || isQuality()) && newMine('supervisorId');
+      allow create: if (hasMod('emp_rating') || hasMod('lab') || isQuality()) && newMine('supervisorId') && newOpen();
     }
     match /branchEvals/{docId} {
-      allow create: if (hasMod('branch_rate') || hasMod('lab') || isQuality()) && newMine('supervisorId');
+      allow create: if (hasMod('branch_rate') || hasMod('lab') || isQuality()) && newMine('supervisorId') && newOpen();
       // حذف زيارة فيها تقييم فرع: يحذف تقييمه هو بس
-      allow delete: if isSupervisor() && resource.data.get('supervisorId', '') == myEmp();
+      allow delete: if isSupervisor() && resource.data.get('supervisorId', '') == myEmp() && oldOpen();
     }
     match /housingEvals/{docId} {
-      allow create: if hasMod('housing') && newMine('supervisorId');
+      allow create: if hasMod('housing') && newMine('supervisorId') && newOpen();
     }
     match /warehouseEvals/{docId} {
-      allow create: if hasMod('warehouse') && newMine('supervisorId');
+      allow create: if hasMod('warehouse') && newMine('supervisorId') && newOpen();
     }
     // النماذج الإضافية اللي يعبّيها المشرف
     match /customEvals/{docId} {
-      allow create: if isFieldSup() && newMine('supervisorId');
+      allow create: if isFieldSup() && newMine('supervisorId') && newOpen();
     }
     // نسخ PDF للتقييمات (أرشيف «السجلات المحفوظة»): إضافة بس
     match /branchEvalPDFs/{docId} { allow create: if isFieldSup(); }
@@ -188,6 +231,26 @@ service cloud.firestore {
     }
     match /taskFiles/{docId} {
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*');
+    }
+
+    // المشتريات (8.2): أي مشرف أو موظف إداري يرفع طلب شراء باسمه. «إدارة المشتريات» (purchasing_mgr) ترفق عروض الأسعار
+    // وتتابع الطلب بعد الاعتماد. الاعتماد والرفض للمدير العام بس. صاحب الطلب يلغيه قبل الاعتماد.
+    function purMgr() { return hasMod('purchasing_mgr'); }
+    match /purchaseRequests/{docId} {
+      allow read: if isSupervisor() && (resource.data.get('byId', '') == myEmp() || purMgr());
+      allow create: if isSupervisor() && newMine('byId') && request.resource.data.status == 'new'
+        && request.resource.data.get('quotes', []).size() == 0 && request.resource.data.items.size() > 0;
+      allow update: if purMgr() && onlyKeys(['quotes', 'status', 'log', 'updatedAt', 'poRef'])
+        && request.resource.data.byId == resource.data.byId
+        && ((resource.data.status in ['new', 'quoted'] && request.resource.data.status == 'quoted')
+          || (resource.data.status == 'approved' && request.resource.data.status in ['approved', 'ordered'])
+          || (resource.data.status == 'ordered' && request.resource.data.status in ['ordered', 'received']));
+      allow update: if isSupervisor() && keepMine('byId') && onlyKeys(['status', 'log', 'updatedAt'])
+        && resource.data.status in ['new', 'quoted'] && request.resource.data.status == 'cancelled';
+    }
+    match /purchaseFiles/{docId} {
+      allow read: if isSupervisor();
+      allow create: if purMgr() && request.resource.data.get('by', '') == myEmp();
     }
 
     // مهام الفريق (قسم «team_tasks»): مدير القسم يضيف ويعدّل ويراجع مهام قسمه.

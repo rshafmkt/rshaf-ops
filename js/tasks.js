@@ -39,6 +39,7 @@ async function initTasksAdminPage(){
     sel.innerHTML='<option value="">كل المشرفين</option>'+emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
     sel.onchange=function(){renderTasksAdmin(body);};
   }
+  await recGenerate();
   renderTasksAdmin(body);
 }
 
@@ -53,6 +54,7 @@ function renderTasksAdmin(body){
   h+='<div class="d-flex gap-8 mb-14">';
   h+='<button onclick="openAddTaskModal()" class="flex-1 p-12 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer">+ إضافة مهمة</button>';
   h+='<button onclick="openTasksMonthlySummary()" class="p-12-14 bg-surface-2 c-text bd-none r-11 fs-13 fw-600 cur-pointer">'+ic('chart')+'ملخص</button>';
+  h+='<button onclick="recOpen()" class="p-12-14 bg-surface-2 c-text bd-none r-11 fs-13 fw-600 cur-pointer">'+ic('calendar')+'شهرية ثابتة</button>';
   h+="</div>";
 
   // ── ملخص ──
@@ -551,3 +553,87 @@ async function loadWhatsappData(){
   window._waGroupsList=(window._waGroupsDoc&&window._waGroupsDoc.groups)||[];
   _waRecords=res[1]||[];
 }
+
+// ══════════════════════════════════════════════════════════════
+// المهام الشهرية الثابتة (القسم 7): قالب يتكرر كل شهر.
+// المدير العام يضيف القالب (المشرف، العنوان، يوم الفتح، المدة). كل ما يفتح الرئيسية أو صفحة المهام
+// وعدّى يوم الفتح، تنفتح مهمة الشهر تلقائي برقم ثابت rec_<القالب>_<الشهر> عشان ما تتكرر.
+// ══════════════════════════════════════════════════════════════
+var _rec={list:null,busy:false};
+async function _recLoad(force){if(!_rec.list||force){try{_rec.list=await fbGet('recurringTasks')||[];}catch(e){_rec.list=[];}}return _rec.list;}
+async function recGenerate(){
+  if(curRole!=='super'||_rec.busy)return 0;
+  _rec.busy=true;var made=0;
+  try{
+    var tpls=(await _recLoad()).filter(function(t){return t.active!==false&&t.empId&&t.title;});
+    if(!tpls.length)return 0;
+    var today=opsNow().date,ym=today.slice(0,7),dom=+today.slice(8,10);
+    for(var i=0;i<tpls.length;i++){
+      var t=tpls[i],day=Math.min(28,Math.max(1,+t.day||1));
+      if(t.lastYm===ym||dom<day)continue;
+      var id='rec_'+t.id+'_'+ym;
+      var data={empId:t.empId,title:t.title,description:t.description||'',links:t.links||[],
+        deadlineDays:+t.days||7,importance:+t.importance||0,status:'pending',
+        createdAt:new Date().toISOString(),date:ym+'-'+String(day).padStart(2,'0'),createdBy:'recurring',recurringId:t.id,month:ym};
+      await fbUp('tasks',id,data);
+      await fbUp('recurringTasks',t.id,{lastYm:ym});t.lastYm=ym;
+      if(window._tasks&&_tasksLoaded&&!_tasks.some(function(x){return x.id===id;})){data.id=id;_tasks.push(data);}
+      made++;
+    }
+  }catch(e){console.warn('recGenerate',e);}
+  finally{_rec.busy=false;}
+  if(made&&window.fbToast)fbToast('انفتحت '+made+' مهمة شهرية ثابتة');
+  return made;
+}
+async function recOpen(){
+  showM('<div class="shtitle">المهام الشهرية الثابتة</div><div id="rec-body"><div class="load-st">جاري التحميل...</div></div>');
+  if(!emps.length){try{emps=await fbGet('employees');}catch(e){}}
+  await _recLoad(true);_recRender();
+}
+function _recRender(){
+  var el=document.getElementById('rec-body');if(!el)return;
+  var h=UI.note('كل قالب يفتح مهمة للمشرف كل شهر في اليوم المحدد (من 1 لـ 28). المهمة تنفتح أول ما تفتح الرئيسية بعد اليوم ده، ومرة وحدة بس في الشهر.','info');
+  h+=UI.btn({label:'+ قالب شهري جديد',block:true,onclick:'recForm()'});
+  if(!_rec.list.length)h+=UI.empty('لا توجد مهام شهرية ثابتة بعد');
+  _rec.list.slice().sort(function(a,b){return (+a.day||0)-(+b.day||0);}).forEach(function(t){
+    var e=emps.find(function(x){return x.id===t.empId;});
+    h+='<div class="ui-card mt-8" style="padding:10px 12px"><div class="d-flex jc-between ai-center gap-8"><div><div class="fw-700 fs-13">'+esc(t.title)+'</div>'+
+      '<div class="fs-11 c-muted">'+esc(e?e.name:'مشرف غير موجود')+' · يوم '+(+t.day||1)+' كل شهر · مدة '+(+t.days||7)+' أيام'+(t.lastYm?' · آخر فتح '+esc(t.lastYm):'')+'</div></div>'+
+      UI.chip(t.active===false?'موقوف':'شغّال',t.active===false?'neutral':'ok')+'</div>'+
+      '<div class="d-flex gap-6 mt-8">'+UI.btn({label:'تعديل',variant:'soft',onclick:"recForm('"+t.id+"')"})+
+      UI.btn({label:t.active===false?'تشغيل':'إيقاف',variant:'soft',onclick:"recToggle('"+t.id+"')"})+
+      UI.btn({label:'حذف',variant:'soft',onclick:"recDel('"+t.id+"')"})+'</div></div>';
+  });
+  h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
+  el.innerHTML=h;
+}
+function recForm(id){
+  var t=id?_rec.list.find(function(x){return x.id===id;}):{};t=t||{};
+  var opts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===t.empId?' selected':'')+'>'+esc(e.name)+'</option>';}).join('');
+  var el=document.getElementById('rec-body');if(!el)return;
+  el.innerHTML='<label class="flbl">المشرف *</label><select class="finp" id="rc-emp"><option value="">— اختر —</option>'+opts+'</select>'+
+    '<label class="flbl">عنوان المهمة *</label><input class="finp" id="rc-title" value="'+esc(t.title||'')+'" placeholder="مثال: جرد المستودع الشهري"/>'+
+    '<label class="flbl">التفاصيل</label><textarea class="finp rsz-none h-50" id="rc-desc">'+esc(t.description||'')+'</textarea>'+
+    '<div class="d-grid cols-1fr-1fr gap-10"><div><label class="flbl">يوم الفتح في الشهر (1-28)</label><input class="finp" id="rc-day" type="number" min="1" max="28" value="'+(+t.day||1)+'"/></div>'+
+    '<div><label class="flbl">المدة (أيام)</label><input class="finp" id="rc-days" type="number" min="1" max="28" value="'+(+t.days||7)+'"/></div></div>'+
+    '<label class="flbl">قيمة الخصم (اختياري)</label><input class="finp" id="rc-imp" type="number" min="0" max="100" value="'+(+t.importance||0)+'"/>'+
+    '<div class="fbrow"><button class="fcancel" onclick="_recRender()">رجوع</button><button class="fok" id="rc-ok" onclick="recSave(\''+(id||'')+'\')">حفظ</button></div>';
+}
+async function recSave(id){
+  var v=function(k){return (document.getElementById(k).value||'').trim();};
+  var empId=v('rc-emp'),title=v('rc-title');
+  if(!empId){alert('اختر المشرف');return;}if(!title){alert('العنوان مطلوب');return;}
+  var data={empId:empId,title:title,description:v('rc-desc'),day:Math.min(28,Math.max(1,parseInt(v('rc-day'))||1)),
+    days:Math.max(1,parseInt(v('rc-days'))||7),importance:Math.max(0,parseInt(v('rc-imp'))||0),updatedAt:new Date().toISOString()};
+  var b=document.getElementById('rc-ok');if(b){b.disabled=true;b.textContent='جاري...';}
+  try{
+    if(id){await fbUp('recurringTasks',id,data);}
+    else{data.active=true;data.createdAt=data.updatedAt;await fbAdd('recurringTasks',data);}
+    await _recLoad(true);_recRender();
+    var n=await recGenerate();if(n&&document.getElementById('tasks-body'))renderTasksAdmin(document.getElementById('tasks-body'));
+  }catch(e){alert('تعذّر الحفظ: '+(e.message||''));if(b){b.disabled=false;b.textContent='حفظ';}}
+}
+async function recToggle(id){var t=_rec.list.find(function(x){return x.id===id;});if(!t)return;
+  await fbUp('recurringTasks',id,{active:t.active===false});t.active=(t.active===false);_recRender();}
+async function recDel(id){if(!confirm('حذف القالب؟ المهام اللي انفتحت قبل كده تفضل زي ما هي.'))return;
+  await fbDel('recurringTasks',id);_rec.list=_rec.list.filter(function(x){return x.id!==id;});_recRender();}

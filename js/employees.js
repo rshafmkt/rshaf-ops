@@ -22,6 +22,8 @@ function modClick(id,n,ico){
   else if(id==='calendar'){go('pg-cal');calInit(document.getElementById('cal-body'),true);}
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='team_tasks'){go('pg-tt');ttInit(document.getElementById('tt-body'));}
+  else if(id==='branch_ops'){go('pg-bx');bxInit(document.getElementById('bx-body'));}
+  else if(id==='purchasing'||id==='purchasing_mgr'){go('pg-pur');purInit(document.getElementById('pur-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 
@@ -106,7 +108,7 @@ function empForm(e){
   h+='<label class="flbl">النوع</label><select class="finp" id="m-utype" onchange="_empTypeChange(this)">'+userTypeOptions(e)+'</select>';
   h+='<div class="ui-hint mb-11">الأنواع (محاسب، تسويق، موارد بشرية...) تنضاف من الإعدادات ← القوائم ← أنواع المستخدمين.</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="m-name" value="'+(e?e.name||'':'')+'" placeholder="مثال: خالد العتيبي"/>';
-  h+='<label class="flbl">الدور</label><input class="finp" id="m-role" value="'+(e?e.role||'':'')+'" placeholder="مثال: مشرف فرع"/>';
+  h+='<label class="flbl">الدور</label>'+jtField('m-role',e?e.role||'':'','مثال: مشرف فرع')+'';
   h+='<label class="flbl">الجوال</label><input class="finp" id="m-phone" type="tel" value="'+(e?e.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
@@ -223,7 +225,7 @@ function subForm(s){
   var supOpts=emps.map(function(e){return'<option value="'+e.id+'"'+(s&&e.id===s.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var h='<div class="shtitle">'+(s?'تعديل '+s.name:'إضافة موظف فرعي')+'</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="sn" value="'+(s?s.name||'':'')+'" placeholder="مثال: محمد العمري"/>';
-  h+='<label class="flbl">الدور</label><input class="finp" id="sr" value="'+(s?s.role||'':'')+'" placeholder="مثال: موظف كاشير"/>';
+  h+='<label class="flbl">الدور</label>'+jtField('sr',s?s.role||'':'','مثال: موظف كاشير')+'';
   h+='<label class="flbl">الجوال</label><input class="finp" id="sph" type="tel" value="'+(s?s.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s?s.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s?s.healthCertExpiry||'':'')+'"/></div></div>';
@@ -317,6 +319,7 @@ function initMonthSel(){
 function renderSupHome(){
   var body=document.getElementById('sup-body');if(!body||!curUser)return;
   if(window.calHomeAlert)setTimeout(calHomeAlert,300);
+  if(window.mlLoad)setTimeout(mlLoad,400);
   if(window.ttHomeAlert)setTimeout(ttHomeAlert,350);
   var emp=curUser;
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}
@@ -324,7 +327,7 @@ function renderSupHome(){
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=emp.modules||[];
-  var showMods=MODS.filter(function(m){return m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet);});
+  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
   var extraIds=['visits','daily','tasks','monthly_review','sales_target'];
   extraIds.forEach(function(eid){if(!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+

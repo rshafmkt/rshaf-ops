@@ -168,7 +168,7 @@ function adminAddSub(){
   var html='<div class="shtitle">+ إضافة موظف فرعي</div>';
   html+='<label class="flbl">المشرف</label><select class="finp" id="as-sup">'+supOpts+'</select>';
   html+='<label class="flbl">الاسم</label><input class="finp" id="as-name" placeholder="الاسم الكامل"/>';
-  html+='<label class="flbl">المسمى</label><input class="finp" id="as-role" value="موظف فرعي"/>';
+  html+='<label class="flbl">المسمى</label>'+jtField('as-role','موظف فرعي')+'';
   html+='<label class="flbl">تقييمات/شهر</label><input class="finp" id="as-count" type="number" min="0" max="10" value="2"/>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveNewSub()">حفظ</button></div>';
   showM(html);
@@ -219,7 +219,7 @@ function adminOpenEvalSettings(el){
   var supOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===sub.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var html='<div class="shtitle">'+ic('settings')+'تعديل — '+sub.name+'</div>';
   html+='<label class="flbl">الاسم</label><input class="finp" id="aes-name" value="'+sub.name+'"/>';
-  html+='<label class="flbl">المسمى</label><input class="finp" id="aes-role" value="'+(sub.role||'موظف فرعي')+'"/>';
+  html+='<label class="flbl">المسمى</label>'+jtField('aes-role',sub.role||'موظف فرعي')+'';
   html+='<label class="flbl">المشرف</label><select class="finp" id="aes-sup">'+supOpts+'</select>';
   html+='<label class="flbl">تقييمات مطلوبة/شهر</label><input class="finp" id="aes-count" type="number" min="0" max="10" value="'+(sub.evalCount||2)+'"/>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveEvalSettingsFn()">حفظ</button></div>';

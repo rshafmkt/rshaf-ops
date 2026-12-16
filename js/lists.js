@@ -13,8 +13,18 @@ var LISTS={
     defaults:[{id:'commercial',name:'السجل التجاري'},{id:'municipal',name:'رخصة البلدية'},{id:'h24',name:'ترخيص 24 ساعة'},{id:'safety',name:'رخصة السلامة'},{id:'fireExt',name:'طفاية الحريق'}]},
   userTypes:{title:'أنواع المستخدمين',hint:'الأقسام والأدوار اللي يتضاف منها المستخدم (محاسب، تسويق، موارد بشرية...)، ولكل نوع أقسامه الافتراضية.',custom:true,
     defaults:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'branch_oversight',name:'مشرف فروع + مدير تشغيل',kind:'branch_oversight',mods:[]},{id:'quality',name:'مدير جودة',kind:'quality',mods:[]}]},
-  brands:{title:'البراندات',hint:'البراندات اللي تنسند لها مهام الفريق، ولكل براند لونه.',color:true,
+  brands:{title:'البراندات',hint:'البراندات اللي تنسند لها مهام الفريق وفعاليات التقويم، ولكل براند لونه.',color:true,
     defaults:[{id:'rshaf',name:'رشف',color:'#003B72'},{id:'rmima',name:'آرميما',color:'#B4536B'},{id:'perk',name:'بيرك',color:'#0F766E'},{id:'all',name:'عام',color:'#64748B'}]},
+  jobTitles:{title:'المسميات الوظيفية',hint:'كل موظف يختار مسماه من هالقائمة. تعديل اسم المسمى يتطبّق على كل موظفينه. «الوصف» سطر مختصر، و«رابط الوصف الوظيفي» رابط الملف في درايف.',
+    extra:[{k:'group',type:'select',label:'المجموعة',opts:['الفروع','المعمل','الإشراف والتشغيل','الإدارة']},{k:'desc',type:'text',label:'الوصف'},{k:'file',type:'text',label:'رابط الوصف الوظيفي'}],defaults:[]},
+  inventoryItems:{title:'مواد المخزون (للمشتريات)',hint:'المواد اللي تطلع في طلب الشراء. تتعبّى يدوي لين ما يتربط مخزون فودكس، وبعدها تنسحب تلقائي.',
+    extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'category',type:'text',label:'التصنيف'}],defaults:[]},
+  deliveryPlatforms:{title:'منصات التوصيل',hint:'المنصات اللي يختار منها الموظف في «إثبات طلب توصيل» من شاشة الفرع.',en:true,
+    defaults:[{id:'keeta',name:'كيتا',nameEn:'Keeta'},{id:'ninja',name:'نينجا',nameEn:'Ninja'},{id:'jahez',name:'جاهز',nameEn:'Jahez'},{id:'hunger',name:'هنقرستيشن',nameEn:'HungerStation'}]},
+  wasteReasons:{title:'أسباب الإكسبير والتالف',hint:'الأسباب اللي يختار منها الموظف لما يرفع منتج منتهي أو تالف.',en:true,
+    defaults:[{id:'expired',name:'منتهي الصلاحية',nameEn:'Expired'},{id:'damaged',name:'تالف',nameEn:'Damaged'},{id:'spoiled',name:'فاسد / تغيّر طعمه',nameEn:'Spoiled'},{id:'dropped',name:'طاح / انكسر',nameEn:'Dropped / broken'},{id:'other',name:'أخرى',nameEn:'Other'}]},
+  labProducts:{title:'منتجات المعمل',hint:'المنتجات اللي يطلبها الفرع من المعمل في يوم طلب الحلويات. «الوحدة» مثل: حبة، علبة، صينية.',en:true,
+    extra:[{k:'unit',type:'text',label:'الوحدة'}],defaults:[]},
   calKinds:{title:'أنواع التقويم',hint:'أنواع المناسبات في تقويم الشهر، ولكل نوع لونه.',en:true,color:true,
     defaults:[{id:'event',name:'فعالية تسوق',nameEn:'Shopping event',color:'#003B72'},{id:'offer',name:'عرض',nameEn:'Offer',color:'#D97706'}]}
 };
@@ -48,6 +58,8 @@ function _leRow(x,isNew){
 function _leExtraHtml(x){
   return (LISTS[_le.key].extra||[]).map(function(f){var v=x[f.k];if(v===undefined)v=f.def;
     if(f.type==='check')return '<label class="le-x d-flex ai-center gap-6 fs-12 fw-600"><input type="checkbox" class="le-x-'+f.k+'"'+(v!==false?' checked':'')+'/>'+esc(f.label)+'</label>';
+    if(f.type==='select')return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<select class="m-0 finp le-x-'+f.k+'">'+f.opts.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select></label>';
+    if(f.type==='text')return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<input class="m-0 finp w-80 le-x-'+f.k+'" value="'+(v==null?'':UI.attr(v))+'"/></label>';
     return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<input type="number" min="0" max="365" class="m-0 finp w-80 le-x-'+f.k+'" value="'+(v==null||v===''?'':UI.attr(v))+'"/></label>';}).join('');
 }
 function _leGoneHtml(){
@@ -63,7 +75,7 @@ function openListEditor(key){
 function _leAdd(){document.getElementById('le-rows').insertAdjacentHTML('beforeend',_leRow({},true));var i=document.querySelector('#le-rows .le-row:last-child .le-n');if(i)i.focus();}
 function _leMove(btn,d){var r=btn.closest('.le-row'),o=d<0?r.previousElementSibling:r.nextElementSibling;if(!o)return;if(d<0)r.parentNode.insertBefore(r,o);else r.parentNode.insertBefore(o,r);}
 function _leRead(r){var e=r.querySelector('.le-e'),x={id:r.dataset.id,name:r.querySelector('.le-n').value.trim()};if(e)x.nameEn=e.value.trim();var c=r.querySelector('.le-c');if(c)x.color=c.value;
-  (LISTS[_le.key].extra||[]).forEach(function(f){var i=r.querySelector('.le-x-'+f.k);if(!i)return;if(f.type==='check')x[f.k]=i.checked;else{var n=parseInt(i.value,10);x[f.k]=isNaN(n)?null:n;}});return x;}
+  (LISTS[_le.key].extra||[]).forEach(function(f){var i=r.querySelector('.le-x-'+f.k);if(!i)return;if(f.type==='check')x[f.k]=i.checked;else if(f.type==='text'||f.type==='select')x[f.k]=i.value.trim();else{var n=parseInt(i.value,10);x[f.k]=isNaN(n)?null:n;}});return x;}
 function _leDel(btn){
   var r=btn.closest('.le-row'),x=_leRead(r);
   if(!r.dataset.new){if(!confirm('حذف «'+x.name+'»؟ ينطبق بعد «حفظ».'))return;x.deleted=true;_le.gone.push(x);document.getElementById('le-gone').innerHTML=_leGoneHtml();}
@@ -77,15 +89,18 @@ async function saveListEditor(){
   if(bad){alert(bad);return;}
   out=out.concat(_le.gone.map(function(x){return Object.assign({},x,{deleted:true});}));
   var b=document.getElementById('le-save');b.disabled=true;
-  try{var patch={};patch[_le.key]=out;await fbUp('appLists','main',patch);_lists[_le.key]=out;closeM();if(window.renderSettings)renderSettings();}
+  var before=_listAll(_le.key);
+  try{var patch={};patch[_le.key]=out;await fbUp('appLists','main',patch);_lists[_le.key]=out;
+    if(_le.key==='jobTitles')await jtRenamed(before,out);
+    closeM();if(window.renderSettings)renderSettings();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
 }
 // تبويب «القوائم» في الإعدادات
 function _setListsHtml(){
   return '<div class="ui-hint">القوائم اللي تتغيّر مع الشغل. تضيف وتحذف وترتّب بدون تعديل في البرنامج.</div>'+
-    Object.keys(LISTS).map(function(k,i){var n=listItems(k);
+    Object.keys(LISTS).filter(function(k){return k!=='jobTitles';}).map(function(k,i){var n=listItems(k);
       return UI.card(UI.head(esc(LISTS[k].title),n.map(function(x){return esc(x.name);}).join('، '),UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:LISTS[k].custom?"openUserTypeEditor()":"openListEditor('"+k+"')"})),{i:i});}).join('')+
-    _setAmountsCard(8)+
+    _setJobTitlesCard(7)+_setAmountsCard(8)+
     UI.card(UI.head('طرق الدفع','تتعدّل من «الدخل اليومي» ← الإعدادات',''),{i:9});
 }
 // منصات التقرير اليومي: مفتاح الحقل في التقرير المحفوظ
@@ -208,3 +223,43 @@ async function saveUserTypes(){
 
 // منصة التقرير إجبارية؟ (القديم بدون الحقل = إجباري زي قبل)
 function platReq(p){return !p||p.req!==false;}
+
+// ══ المسميات الوظيفية ══
+// الحقل في النماذج: قائمة منسدلة من المسميات (لو القائمة فاضية يبقى حقل نص زي قبل)
+function jtField(id,cur,ph){
+  var items=listItems('jobTitles');
+  if(!items.length)return '<input class="finp" id="'+id+'" value="'+UI.attr(cur||'')+'"'+(ph?' placeholder="'+UI.attr(ph)+'"':'')+'/>';
+  var has=items.some(function(x){return x.name===cur;});
+  return '<select class="finp" id="'+id+'">'+(cur&&!has?'<option selected>'+esc(cur)+'</option>':(cur?'':'<option value="">— اختر المسمى —</option>'))+
+    items.map(function(x){return '<option'+(x.name===cur?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>';
+}
+// عدد الموظفين على كل مسمى (المشرفين + موظفين الفروع)
+function jtCounts(){var m={};(emps||[]).concat(subs||[]).forEach(function(e){if(e.role)m[e.role]=(m[e.role]||0)+1;});return m;}
+// تعديل اسم مسمى: يتطبّق على كل موظفينه
+async function jtRenamed(before,after){
+  var ren=[];after.forEach(function(x){var o=before.find(function(b){return b.id===x.id;});if(o&&o.name!==x.name)ren.push([o.name,x.name]);});
+  for(var i=0;i<ren.length;i++){var r=ren[i];
+    var es=(emps||[]).filter(function(e){return e.role===r[0];}),ss=(subs||[]).filter(function(e){return e.role===r[0];});
+    for(var j=0;j<es.length;j++){try{await fbUp('employees',es[j].id,{role:r[1]});es[j].role=r[1];}catch(e){}}
+    for(var k=0;k<ss.length;k++){try{await fbUp('subEmployees',ss[k].id,{role:r[1]});ss[k].role=r[1];}catch(e){}}
+  }
+}
+// أول مرة: نبدأ القائمة من المسميات المكتوبة حالياً في بطاقات الموظفين (بدون اختراع)
+async function jtImportCurrent(){
+  var c=jtCounts(),names=Object.keys(c).filter(function(n){return !listItems('jobTitles').some(function(x){return x.name===n;});});
+  if(!names.length){alert('كل المسميات المكتوبة موجودة في القائمة');return;}
+  if(!confirm('إضافة '+names.length+' مسمى من المكتوب حالياً في بطاقات الموظفين؟\n'+names.join('، ')))return;
+  var out=_listAll('jobTitles').concat(names.map(function(n){return {id:_leNewId(),name:n,group:/مشرف|مدير تشغيل/.test(n)?'الإشراف والتشغيل':/معمل/.test(n)?'المعمل':'الفروع',desc:'',file:''};}));
+  try{await fbUp('appLists','main',{jobTitles:out});_lists.jobTitles=out;if(window.renderSettings)renderSettings();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+}
+function _setJobTitlesCard(i){
+  var c=jtCounts(),items=listItems('jobTitles'),groups={};
+  items.forEach(function(x){(groups[x.group||'بدون مجموعة']=groups[x.group||'بدون مجموعة']||[]).push(x);});
+  var body=items.length?Object.keys(groups).map(function(g){return '<div class="fs-12 fw-700 mt-8 mb-4">'+esc(g)+'</div>'+groups[g].map(function(x){
+      return '<div class="d-flex jc-space-between gap-8 fs-13 mb-4"><span>'+esc(x.name)+(x.desc?' <span class="c-text-3 fs-12">· '+esc(x.desc)+'</span>':'')+(x.file?' <a href="'+UI.attr(x.file)+'" target="_blank" rel="noopener" class="fs-12">الوصف الوظيفي</a>':'')+'</span><b>'+(c[x.name]||0)+' موظف</b></div>';}).join('');}).join('')
+    :'<div class="fs-13 c-text-3">القائمة فاضية. ابدأها من المسميات المكتوبة حالياً.</div>';
+  var unl=Object.keys(c).filter(function(n){return items.length&&!items.some(function(x){return x.name===n;});});
+  return UI.card(UI.head('المسميات الوظيفية وعدد الموظفين','',UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:"openListEditor('jobTitles')"}))+body+
+    (unl.length?UI.note('مسميات مكتوبة في بطاقات موظفين وما هي في القائمة: '+unl.map(esc).join('، '),'warn'):'')+
+    UI.btn({label:'إضافة المسميات المكتوبة حالياً للقائمة',icon:'plus',variant:'ghost',small:true,onclick:'jtImportCurrent()'}),{i:i});
+}
