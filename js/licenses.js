@@ -4,9 +4,18 @@ function licFields(){return listItems('licenses').map(function(x){return {key:x.
 // يشمل المحذوف، عشان الطلبات القديمة تبقى باسم الترخيص
 function licField(key){var x=_listAll('licenses').find(function(i){return i.id===key;});return x?{key:x.id,label:x.name}:null;}
 
+// تبويبات «التراخيص والوثائق» للمدير العام: الفروع / الشركة / الموظفون
+var _licTab='branches';
+function licTab(t){_licTab=t;initLicensesAdmin();}
 async function initLicensesAdmin(){
   var body=document.getElementById('licenses-body');if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  var tabs=UI.tabs([['branches','رخص الفروع'],['company','وثائق الشركة'],['staff','شهادات الموظفين']],_licTab,'licTab');
+  if(_licTab==='company'){body.innerHTML=tabs+'<div id="lic-tab"></div>';return licRenderCompany();}
+  if(_licTab==='staff'){body.innerHTML=tabs+'<div id="lic-tab"></div>';return licRenderStaff();}
+  return _initLicBranches(body,tabs);
+}
+async function _initLicBranches(body,tabs){
+  body.innerHTML=tabs+'<div class="load-st">جاري التحميل...</div>';
   var docs=await fbGet('branchLicenses');
   try{await _reqLoad();}catch(e){}
   var licMap={};(docs||[]).forEach(function(d){licMap[d.branchId]=d;});
@@ -16,7 +25,7 @@ async function initLicensesAdmin(){
       h+=buildLicenseCard(b,licMap[b.branchId||b.name]||{},emp.name);
     });
   });
-  body.innerHTML=h||'<div class="empty-st"><div class="fs-36">'+ic('list',0,1)+'</div><div>لا توجد فروع</div></div>';
+  body.innerHTML=tabs+(h||'<div class="empty-st"><div class="fs-36">'+ic('list',0,1)+'</div><div>لا توجد فروع</div></div>');
 }
 
 async function initSupLicenses(body){
@@ -214,4 +223,51 @@ function exportBonusExcel(month,year){
   ];
   XLSX.utils.book_append_sheet(wb,ws,'بونص '+monthName);
   XLSX.writeFile(wb,'بونص_'+monthName+'_'+year+'.xlsx');
+}
+
+// ══ وثائق الشركة (السجلات التجارية، شهادة الضريبة، العنوان الوطني...) ══
+// companyDocs/{id} = {brandId, name, number, expiry 'YYYY-MM-DD', link, note}
+function licDaysLeft(d){if(!d)return null;var n=new Date(bizDate()+'T12:00:00Z'),x=new Date(d+'T12:00:00Z');return Math.round((x-n)/864e5);}
+function licStateChip(d){var l=licDaysLeft(d);if(l==null)return UI.chip('بدون تاريخ','neutral');if(l<0)return UI.chip('منتهية','bad');if(l<=30)return UI.chip('تنتهي خلال '+l+' يوم','warn');return UI.chip('سارية · '+l+' يوم','ok');}
+function licStats(dates){var v=0,s=0,e=0;dates.forEach(function(d){var l=licDaysLeft(d);if(l==null)return;if(l<0)e++;else if(l<=30)s++;else v++;});
+  return UI.stats([{label:'سارية',value:v,tone:'ok'},{label:'تنتهي خلال 30 يوم',value:s,tone:'warn'},{label:'منتهية',value:e,tone:'bad'}]);}
+var _licCo=[];
+async function licRenderCompany(){
+  var el=document.getElementById('lic-tab');el.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{_licCo=await fbGet('companyDocs',{fresh:true});}catch(e){el.innerHTML=UI.empty('licenses','تعذّر التحميل');return;}
+  var list=_licCo.slice().sort(function(a,b){return (a.expiry||'9').localeCompare(b.expiry||'9');});
+  el.innerHTML=licStats(list.map(function(x){return x.expiry;}))+
+    (curRole==='super'?UI.btn({label:'إضافة وثيقة',icon:'plus',variant:'soft',block:true,onclick:"licCoForm('')"}):'')+
+    (list.length?list.map(function(x,i){return UI.card(UI.head(esc(x.name),esc(listName('brands',x.brandId)||'')+(x.number?' · '+esc(x.number):''),licStateChip(x.expiry))+
+      UI.meta('تنتهي: <span class="dir-ltr">'+esc(x.expiry||'—')+'</span>'+(x.note?' · '+esc(x.note):''))+
+      UI.row((x.link?'<a class="ui-btn ui-btn-ghost ui-sm" href="'+UI.attr(x.link)+'" target="_blank" rel="noopener"><span>الملف</span></a>':'')+
+        (curRole==='super'?UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:"licCoForm('"+x.id+"')"}):'')),{i:i});}).join(''):UI.empty('licenses','ما فيه وثائق مسجّلة'));
+}
+function licCoForm(id){
+  var x=_licCo.find(function(d){return d.id===id;})||{};
+  showM('<div class="shtitle">'+(id?'تعديل وثيقة':'وثيقة جديدة')+'</div>'+
+    '<label class="flbl">الشركة / البراند</label><select id="lc-b" class="finp">'+listItems('brands').map(function(b){return '<option value="'+UI.attr(b.id)+'"'+(x.brandId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">اسم الوثيقة *</label><input id="lc-n" class="finp" value="'+UI.attr(x.name||'')+'" placeholder="مثال: السجل التجاري"/>'+
+    '<label class="flbl">الرقم</label><input id="lc-no" class="finp dir-ltr" value="'+UI.attr(x.number||'')+'"/>'+
+    '<label class="flbl">تاريخ الانتهاء</label><input id="lc-e" type="date" class="finp" value="'+UI.attr(x.expiry||'')+'"/>'+
+    '<label class="flbl">رابط الملف (درايف)</label><input id="lc-l" class="finp dir-ltr" value="'+UI.attr(x.link||'')+'"/>'+
+    '<label class="flbl">ملاحظة</label><input id="lc-note" class="finp" value="'+UI.attr(x.note||'')+'"/>'+
+    '<div class="fbrow">'+(id?'<button class="fcancel c-bad" onclick="licCoDel(\''+id+'\')">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+'<button class="fok" onclick="licCoSave(\''+id+'\')">حفظ</button></div>');
+}
+async function licCoSave(id){
+  var d={brandId:document.getElementById('lc-b').value,name:document.getElementById('lc-n').value.trim(),number:document.getElementById('lc-no').value.trim(),
+    expiry:document.getElementById('lc-e').value,link:document.getElementById('lc-l').value.trim(),note:document.getElementById('lc-note').value.trim()};
+  if(!d.name){alert('اكتب اسم الوثيقة');return;}
+  try{if(id)await fbUp('companyDocs',id,d);else await fbAdd('companyDocs',d);closeM();licRenderCompany();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+}
+async function licCoDel(id){if(!confirm('حذف الوثيقة؟'))return;try{await fbDel('companyDocs',id);closeM();licRenderCompany();}catch(e){alert('تعذّر الحذف');}}
+// شهادات الموظفين (الشهادة الصحية والتثقيف) في مكان واحد، الأقرب انتهاءً أول
+function licRenderStaff(){
+  var el=document.getElementById('lic-tab'),rows=[];
+  (emps||[]).concat(subs||[]).forEach(function(p){[['healthCertExpiry','الشهادة الصحية'],['healthEduExpiry','التثقيف الصحي']].forEach(function(f){if(p[f[0]])rows.push({name:p.name,label:f[1],d:p[f[0]],sup:p.supervisorId?_empName(p.supervisorId):''});});});
+  rows.sort(function(a,b){return a.d.localeCompare(b.d);});
+  var soon=rows.filter(function(r){var l=licDaysLeft(r.d);return l!=null&&l<=30;});
+  el.innerHTML=licStats(rows.map(function(r){return r.d;}))+
+    (soon.length?soon.map(function(r,i){return UI.card(UI.head(esc(r.name),esc(r.label)+(r.sup?' · المشرف: '+esc(r.sup):''),licStateChip(r.d))+UI.meta('تنتهي: <span class="dir-ltr">'+esc(r.d)+'</span>'),{i:i});}).join(''):UI.empty('licenses','ما فيه شهادات منتهية أو تنتهي خلال 30 يوم'))+
+    UI.note('التجديد يصير من «الطلبات» بنوع «رخص ووثائق»، وتاريخ الشهادة يتحدّث لما الطلب يخلص.','info');
 }
