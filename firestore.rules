@@ -233,6 +233,26 @@ service cloud.firestore {
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*');
     }
 
+    // المشتريات (8.2): أي مشرف أو موظف إداري يرفع طلب شراء باسمه. «إدارة المشتريات» (purchasing_mgr) ترفق عروض الأسعار
+    // وتتابع الطلب بعد الاعتماد. الاعتماد والرفض للمدير العام بس. صاحب الطلب يلغيه قبل الاعتماد.
+    function purMgr() { return hasMod('purchasing_mgr'); }
+    match /purchaseRequests/{docId} {
+      allow read: if isSupervisor() && (resource.data.get('byId', '') == myEmp() || purMgr());
+      allow create: if isSupervisor() && newMine('byId') && request.resource.data.status == 'new'
+        && request.resource.data.get('quotes', []).size() == 0 && request.resource.data.items.size() > 0;
+      allow update: if purMgr() && onlyKeys(['quotes', 'status', 'log', 'updatedAt', 'poRef'])
+        && request.resource.data.byId == resource.data.byId
+        && ((resource.data.status in ['new', 'quoted'] && request.resource.data.status == 'quoted')
+          || (resource.data.status == 'approved' && request.resource.data.status in ['approved', 'ordered'])
+          || (resource.data.status == 'ordered' && request.resource.data.status in ['ordered', 'received']));
+      allow update: if isSupervisor() && keepMine('byId') && onlyKeys(['status', 'log', 'updatedAt'])
+        && resource.data.status in ['new', 'quoted'] && request.resource.data.status == 'cancelled';
+    }
+    match /purchaseFiles/{docId} {
+      allow read: if isSupervisor();
+      allow create: if purMgr() && request.resource.data.get('by', '') == myEmp();
+    }
+
     // مهام الفريق (قسم «team_tasks»): مدير القسم يضيف ويعدّل ويراجع مهام قسمه.
     // المسؤول عن المهمة يبدأها ويرسلها للمراجعة ويعلّمها مقروءة بس، وما يعتمدها لنفسه.
     // القراءة: المدير العام، ومدير القسم مهام قسمه، والمسؤول مهامه هو بس (مو كل المشرفين).

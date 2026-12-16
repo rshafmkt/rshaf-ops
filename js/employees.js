@@ -23,6 +23,7 @@ function modClick(id,n,ico){
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='team_tasks'){go('pg-tt');ttInit(document.getElementById('tt-body'));}
   else if(id==='branch_ops'){go('pg-bx');bxInit(document.getElementById('bx-body'));}
+  else if(id==='purchasing'||id==='purchasing_mgr'){go('pg-pur');purInit(document.getElementById('pur-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 
@@ -326,7 +327,7 @@ function renderSupHome(){
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=emp.modules||[];
-  var showMods=MODS.filter(function(m){return m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet);});
+  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
   var extraIds=['visits','daily','tasks','monthly_review','sales_target'];
   extraIds.forEach(function(eid){if(!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+

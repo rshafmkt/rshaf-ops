@@ -17,6 +17,8 @@ var LISTS={
     defaults:[{id:'rshaf',name:'رشف',color:'#003B72'},{id:'rmima',name:'آرميما',color:'#B4536B'},{id:'perk',name:'بيرك',color:'#0F766E'},{id:'all',name:'عام',color:'#64748B'}]},
   jobTitles:{title:'المسميات الوظيفية',hint:'كل موظف يختار مسماه من هالقائمة. تعديل اسم المسمى يتطبّق على كل موظفينه. «الوصف» سطر مختصر، و«رابط الوصف الوظيفي» رابط الملف في درايف.',
     extra:[{k:'group',type:'select',label:'المجموعة',opts:['الفروع','المعمل','الإشراف والتشغيل','الإدارة']},{k:'desc',type:'text',label:'الوصف'},{k:'file',type:'text',label:'رابط الوصف الوظيفي'}],defaults:[]},
+  inventoryItems:{title:'مواد المخزون (للمشتريات)',hint:'المواد اللي تطلع في طلب الشراء. تتعبّى يدوي لين ما يتربط مخزون فودكس، وبعدها تنسحب تلقائي.',
+    extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'category',type:'text',label:'التصنيف'}],defaults:[]},
   deliveryPlatforms:{title:'منصات التوصيل',hint:'المنصات اللي يختار منها الموظف في «إثبات طلب توصيل» من شاشة الفرع.',en:true,
     defaults:[{id:'keeta',name:'كيتا',nameEn:'Keeta'},{id:'ninja',name:'نينجا',nameEn:'Ninja'},{id:'jahez',name:'جاهز',nameEn:'Jahez'},{id:'hunger',name:'هنقرستيشن',nameEn:'HungerStation'}]},
   wasteReasons:{title:'أسباب الإكسبير والتالف',hint:'الأسباب اللي يختار منها الموظف لما يرفع منتج منتهي أو تالف.',en:true,

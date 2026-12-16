@@ -302,5 +302,30 @@ await t('بعد القفل: A يضيف زيارة في ديسمبر عادي', a
 await t('بعد القفل: المدير العام يعدّل زيارة نوفمبر', updateDoc(D(sup, 'visits2/VLOCK'), { note: 'by super' }), true);
 await t('المدير العام يفتح نوفمبر', setDoc(D(sup, 'appConfig/monthLocks'), { months: [] }), true);
 await t('بعد الفتح: A يعدّل زيارة نوفمبر', updateDoc(D(a, 'visits2/VLOCK'), { note: 'ok' }), true);
+// ── المشتريات ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await updateDoc(doc(f, 'employees/B'), { modules: ['purchasing_mgr'] });
+  await setDoc(doc(f, 'purchaseRequests/PA'), { byId: 'A', status: 'new', items: [{ itemId: 'x', qty: 2 }], quotes: [] });
+  await setDoc(doc(f, 'purchaseRequests/PAP'), { byId: 'A', status: 'approved', items: [{ itemId: 'x', qty: 2 }], quotes: [] });
+});
+const PI = { items: [{ itemId: 'x', name: 'سكر', qty: 3 }], quotes: [] };
+await t('مشرف يرفع طلب شراء باسمه', addDoc(collection(a, 'purchaseRequests'), { ...PI, byId: 'A', status: 'new' }), true);
+await t('ما يرفع طلب باسم غيره', addDoc(collection(a, 'purchaseRequests'), { ...PI, byId: 'B', status: 'new' }), false);
+await t('ما يرفع طلب معتمد من البداية', addDoc(collection(a, 'purchaseRequests'), { ...PI, byId: 'A', status: 'approved' }), false);
+await t('ما يرفع طلب فاضي', addDoc(collection(a, 'purchaseRequests'), { items: [], quotes: [], byId: 'A', status: 'new' }), false);
+await t('القسم الإداري يرفع طلب شراء', addDoc(collection(m, 'purchaseRequests'), { ...PI, byId: 'M', status: 'new' }), true);
+await t('إدارة المشتريات ترفق عرض سعر', updateDoc(D(b, 'purchaseRequests/PA'), { quotes: [{ supplier: 'س', total: 10 }], status: 'quoted' }), true);
+await t('صاحب الطلب ما يرفق عرض سعر', updateDoc(D(a, 'purchaseRequests/PA'), { quotes: [], status: 'quoted' }), false);
+await t('إدارة المشتريات ما تعتمد', updateDoc(D(b, 'purchaseRequests/PA'), { status: 'approved' }), false);
+await t('صاحب الطلب ما يعتمد طلبه', updateDoc(D(a, 'purchaseRequests/PA'), { status: 'approved' }), false);
+await t('صاحب الطلب يلغيه قبل الاعتماد', updateDoc(D(a, 'purchaseRequests/PA'), { status: 'cancelled' }), true);
+await t('صاحب الطلب ما يلغي بعد الاعتماد', updateDoc(D(a, 'purchaseRequests/PAP'), { status: 'cancelled' }), false);
+await t('إدارة المشتريات: اتطلب من المورد بعد الاعتماد', updateDoc(D(b, 'purchaseRequests/PAP'), { status: 'ordered' }), true);
+await t('المدير العام يعتمد', updateDoc(D(sup, 'purchaseRequests/PA'), { status: 'approved' }), true);
+await t('إدارة المشتريات ترفع ملف عرض', addDoc(collection(b, 'purchaseFiles'), { reqId: 'PA', by: 'B', data: 'x' }), true);
+await t('مشرف عادي ما يرفع ملف عرض', addDoc(collection(a, 'purchaseFiles'), { reqId: 'PA', by: 'A', data: 'x' }), false);
+await t('القسم الإداري يقرا طلبه', getDocs(query(collection(m, 'purchaseRequests'), where('byId', '==', 'M'))), true);
+await t('القسم الإداري ما يقرا كل الطلبات', getDocs(collection(m, 'purchaseRequests')), false);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

@@ -1,6 +1,6 @@
 // ── HOME (SUPER) ──
 var MOD_GROUPS=[
-  ['التشغيل اليومي',['ops_tasks','branch_ops','income','calendar','daily','visits','tasks','requests','licenses']],
+  ['التشغيل اليومي',['ops_tasks','branch_ops','income','calendar','daily','visits','tasks','requests','purchasing','licenses']],
   ['الفريق',['team_tasks','employees','attendance','issues','whatsapp','housing']],
   ['الفروع والجودة',['lab','warehouse']],
   ['المبيعات والمكافآت',['sales_target','bonus','monthly_review','pdf_records']]
@@ -16,7 +16,7 @@ function buildHome(){
     h+='<section class="mgroup"><div class="mgroup-h">'+g[0]+'</div><div class="mgrid">'+ms.map(function(m){used[m.id]=1;return _modCard(m,k++);}).join('')+'</div></section>';
   });
   // تقييمات الموظفين والفروع انتقلت للإعدادات ← الفريق
-  var rest=MODS.filter(function(m){return !used[m.id]&&m.id!=='emp_rating'&&m.id!=='branch_rate';});
+  var rest=MODS.filter(function(m){return !used[m.id]&&m.id!=='emp_rating'&&m.id!=='branch_rate'&&m.id!=='purchasing_mgr';});
   h+='<section class="mgroup"><div class="mgroup-h">الإدارة</div><div class="mgrid">'+rest.map(function(m){return _modCard(m,k++);}).join('')+
     '<div class="mcard rs-in" style="--i:'+(k++)+'" data-sec="leaves" onclick="initLeavesAdmin()"><div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">إجازات الموظفين</div></div>'+
     '<div class="mcard rs-in" style="--i:'+(k++)+'" onclick="go(\'pg-supnotes\');initSupNotesPage();"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات المشرف</div></div>'+
