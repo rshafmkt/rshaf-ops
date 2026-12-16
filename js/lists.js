@@ -18,7 +18,7 @@ var LISTS={
   jobTitles:{title:'المسميات الوظيفية',hint:'كل موظف يختار مسماه من هالقائمة. تعديل اسم المسمى يتطبّق على كل موظفينه. «الوصف» سطر مختصر، و«رابط الوصف الوظيفي» رابط الملف في درايف.',
     extra:[{k:'group',type:'select',label:'المجموعة',opts:['الفروع','المعمل','الإشراف والتشغيل','الإدارة']},{k:'desc',type:'text',label:'الوصف'},{k:'file',type:'text',label:'رابط الوصف الوظيفي'}],defaults:[]},
   inventoryItems:{title:'مواد المخزون (للمشتريات)',hint:'المواد اللي تطلع في طلب الشراء. تتعبّى يدوي لين ما يتربط مخزون فودكس، وبعدها تنسحب تلقائي.',
-    extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'category',type:'text',label:'التصنيف'}],defaults:[]},
+    extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'sku',type:'text',label:'SKU'},{k:'category',type:'text',label:'التصنيف'}],defaults:[]},
   deliveryPlatforms:{title:'منصات التوصيل',hint:'المنصات اللي يختار منها الموظف في «إثبات طلب توصيل» من شاشة الفرع.',en:true,
     defaults:[{id:'keeta',name:'كيتا',nameEn:'Keeta'},{id:'ninja',name:'نينجا',nameEn:'Ninja'},{id:'jahez',name:'جاهز',nameEn:'Jahez'},{id:'hunger',name:'هنقرستيشن',nameEn:'HungerStation'}]},
   wasteReasons:{title:'أسباب الإكسبير والتالف',hint:'الأسباب اللي يختار منها الموظف لما يرفع منتج منتهي أو تالف.',en:true,
@@ -69,7 +69,9 @@ function openListEditor(key){
   var def=LISTS[key],all=_listAll(key);_le={key:key,gone:all.filter(function(x){return x.deleted;})};
   showM('<div class="shtitle">'+esc(def.title)+'</div><div class="ui-hint">'+esc(def.hint)+' العنصر المحذوف يختفي من النماذج الجديدة، والبيانات القديمة تبقى باسمه.</div>'+
     '<div id="le-rows">'+all.filter(function(x){return !x.deleted;}).map(function(x){return _leRow(x);}).join('')+'</div>'+
-    UI.btn({label:'إضافة',icon:'plus',variant:'soft',block:true,onclick:'_leAdd()'})+'<div id="le-gone">'+_leGoneHtml()+'</div>'+
+    UI.btn({label:'إضافة',icon:'plus',variant:'soft',block:true,onclick:'_leAdd()'})+
+    (key==='inventoryItems'?'<label class="flbl mt-10">استيراد من فودكس: صدّر تقرير «حركة المخزون» (Excel أو CSV) وارفعه هنا</label><input type="file" class="finp" accept=".xlsx,.xls,.csv" onchange="invImport(this)"/><div id="inv-imp" class="fs-11 c-text-3"></div>':'')+
+    '<div id="le-gone">'+_leGoneHtml()+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="le-save" onclick="saveListEditor()">حفظ</button></div>');
 }
 function _leAdd(){document.getElementById('le-rows').insertAdjacentHTML('beforeend',_leRow({},true));var i=document.querySelector('#le-rows .le-row:last-child .le-n');if(i)i.focus();}
@@ -262,4 +264,55 @@ function _setJobTitlesCard(i){
   return UI.card(UI.head('المسميات الوظيفية وعدد الموظفين','',UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:"openListEditor('jobTitles')"}))+body+
     (unl.length?UI.note('مسميات مكتوبة في بطاقات موظفين وما هي في القائمة: '+unl.map(esc).join('، '),'warn'):'')+
     UI.btn({label:'إضافة المسميات المكتوبة حالياً للقائمة',icon:'plus',variant:'ghost',small:true,onclick:'jtImportCurrent()'}),{i:i});
+}
+
+// ── استيراد مواد المخزون من ملف فودكس (تقرير «حركة المخزون» أو أي تقرير مخزون فيه الاسم وSKU) ──
+// يضيف المواد الجديدة ويحدّث الوحدة والتصنيف للموجود (بالـSKU ثم بالاسم). ما يحذف شي. الأسعار غير متوفرة في الملف.
+function _invRows(file){return new Promise(function(res,rej){var fr=new FileReader();
+  fr.onload=function(){try{var wb;if(/\.csv$/i.test(file.name)){var t=new TextDecoder('utf-8').decode(new Uint8Array(fr.result)).replace(/^\ufeff/,'');wb=XLSX.read(t,{type:'string'});}
+    else wb=XLSX.read(new Uint8Array(fr.result),{type:'array'});
+    res(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false}));}catch(e){rej(e);}};
+  fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsArrayBuffer(file);});}
+function invParse(rows){
+  var norm=function(v){return String(v==null?'':v).trim();},hi=-1,c={};
+  for(var i=0;i<Math.min(rows.length,30)&&hi<0;i++){var r=rows[i].map(norm),n=-1,s=-1;
+    r.forEach(function(v,j){if(n<0&&/^(الاسم|اسم المادة|المادة|name|item name)$/i.test(v))n=j;if(s<0&&/^sku$/i.test(v))s=j;});
+    if(n>=0&&s>=0){hi=i;c.n=n;c.s=s;
+      r.forEach(function(v,j){if(c.u==null&&/وحدة التخزين|storage unit/i.test(v))c.u=j;});
+      if(c.u==null)r.forEach(function(v,j){if(c.u==null&&/^(الوحدة|وحدة|unit)$/i.test(v))c.u=j;});
+      r.forEach(function(v,j){if(c.c==null&&/^(التصنيف|category)$/i.test(v))c.c=j;});}}
+  if(hi<0)return null;
+  var out=[],seen=Object.create(null);
+  rows.slice(hi+1).forEach(function(r){var name=norm(r[c.n]),sku=norm(r[c.s]);if(!name||/^(الإجمالي|المجموع|total)$/i.test(name))return;
+    var k=sku||('n:'+name);if(seen[k])return;seen[k]=1;
+    out.push({name:name,sku:sku,unit:c.u!=null?norm(r[c.u]):'',category:c.c!=null?norm(r[c.c]):''});});
+  return out;
+}
+function invMerge(cur,items){
+  var out=(cur||[]).map(function(x){return Object.assign({},x);}),add=0,upd=0;
+  items.forEach(function(it){
+    var ex=out.find(function(x){return it.sku&&x.sku===it.sku;})||out.find(function(x){return x.name===it.name&&(!x.sku||!it.sku);});
+    if(ex){var ch=false;['unit','category','sku'].forEach(function(k){if(it[k]&&ex[k]!==it[k]){ex[k]=it[k];ch=true;}});if(ex.name!==it.name&&ex.name!==it.name+' ('+it.sku+')'&&it.sku&&ex.sku===it.sku){ex.name=it.name;ch=true;}if(ch)upd++;return;}
+    var id='f_'+(it.sku||it.name).replace(/[^A-Za-z0-9_\-\u0600-\u06FF]/g,'_').slice(0,60),base=id,n=2;
+    while(out.some(function(x){return x.id===id;}))id=base+'_'+(n++);
+    out.push({id:id,name:it.name,sku:it.sku,unit:it.unit,category:it.category});add++;});
+  // الاسم لازم ما يتكرر (شرط القوائم): لو مادتين بنفس الاسم وSKU مختلف نضيف الـSKU للاسم
+  var cnt=Object.create(null);out.forEach(function(x){if(!x.deleted)cnt[x.name]=(cnt[x.name]||0)+1;});
+  out.forEach(function(x){if(!x.deleted&&cnt[x.name]>1&&x.sku)x.name=x.name+' ('+x.sku+')';});
+  return {out:out,add:add,upd:upd};
+}
+async function invImport(input){
+  var f=input.files&&input.files[0],msg=document.getElementById('inv-imp');if(!f)return;
+  if(typeof XLSX==='undefined'){alert('مكتبة Excel ما تحمّلت. حدّث الصفحة وجرّب.');return;}
+  msg.textContent='جاري قراءة الملف...';
+  try{
+    var items=invParse(await _invRows(f));
+    if(!items){msg.textContent='';alert('ما لقيت عمود «الاسم» و«SKU» في الملف. صدّر تقرير «حركة المخزون» من فودكس وجرّب.');input.value='';return;}
+    if(!items.length){msg.textContent='الملف ما فيه مواد.';input.value='';return;}
+    var m=invMerge(_listAll('inventoryItems'),items);
+    if(!confirm('في الملف '+items.length+' مادة: '+m.add+' جديدة و'+m.upd+' تتحدّث. ما ينحذف شي. نحفظ؟')){msg.textContent='';input.value='';return;}
+    await fbUp('appLists','main',{inventoryItems:m.out});_lists.inventoryItems=m.out;
+    closeM();if(window.renderSettings)renderSettings();if(window.fbToast)fbToast('انضافت '+m.add+' مادة وتحدّثت '+m.upd);
+  }catch(e){msg.textContent='';alert('تعذّر الاستيراد: '+(e&&e.message||''));}
+  input.value='';
 }
