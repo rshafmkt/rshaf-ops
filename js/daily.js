@@ -369,7 +369,7 @@ function editSubFromSup(id){
   window._editSubId=id;
   showM('<div class="shtitle">تعديل '+s.name+'</div>'+
     '<label class="flbl">الاسم</label><input class="finp" id="sn" value="'+(s.name||'')+'"/>'+
-    '<label class="flbl">الدور</label><input class="finp" id="sr" value="'+(s.role||'')+'"/>'+
+    '<label class="flbl">الدور</label>'+jtField('sr',s.role||'')+''+
     '<label class="flbl">الجوال</label><input class="finp" id="sph" type="tel" value="'+(s.phone||'')+'"/>'+
     '<div class="fgrid">'+
     '<div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s.healthEduExpiry||'')+'"/></div>'+

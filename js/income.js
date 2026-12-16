@@ -141,6 +141,7 @@ async function incRenderList(){
   var f=_inc.status,show=f?list.filter(function(s){return incState(s)===f;}):list;
   var h='<div class="inc-filter">'+[['','الكل',list.length],['diff','فيه فرق',t.diff],['new','جديد',t.new],['read','انقرا',t.read],['needs_fix','يحتاج تعديل',t.needs_fix],['approved','معتمد',t.approved]].map(function(x){
     return '<button class="'+(f===x[0]?'on':'')+'" onclick="_inc.status=\''+x[0]+'\';incRenderList()">'+x[1]+' '+x[2]+'</button>';}).join('')+'</div>';
+  if(t.read)h+=UI.btn({label:'اعتماد الكل للمطابق ('+t.read+')',icon:'check',variant:'soft',block:true,onclick:'incApproveMatched(this)'});
   if(!show.length)h+='<div class="empty-st">ما فيه إقفالات في هذي الفترة</div>';
   show.forEach(function(s){
     h+='<div class="mb-8 cur-pointer card rs-in list-row" data-id="'+esc(s.id)+'" onclick="incOpen(this.getAttribute(\'data-id\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+(s.isSurprise?' <span class="shift-tag">جرد مفاجئ</span>':'')+'</b>'+
@@ -177,6 +178,20 @@ async function incDecide(id,st){
   var rv={payments:pay,note:(document.getElementById('inc-rnote')||{}).value||'',by:who,at:attNowIso()};
   try{await fbUp('incomeShifts',id,{status:st,review:rv});s.status=st;s.review=rv;closeM();incRenderList();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+}
+// «اعتماد الكل»: الإقفالات اللي انقرت ومطابقة لفودكس والصور (الحالة «انقرا») بدون أي فرق، بأرقامها المكتوبة نفسها
+async function incApproveMatched(btn){
+  var ok=(_inc.list||[]).filter(function(s){return incState(s)==='read';});
+  if(!ok.length)return;
+  if(!confirm('اعتماد '+ok.length+' إقفال مطابق لفودكس والصور بدون أي فرق؟'))return;
+  if(btn)btn.disabled=true;
+  var who=curRole==='super'?'المدير':(curAcc&&curAcc.name)||(curUser&&curUser.name)||'المحاسب',n=0;
+  for(var i=0;i<ok.length;i++){var s=ok[i],p=s.review&&s.review.payments||s.payments||{},pay={};
+    Object.keys(p).forEach(function(k){if(Number(p[k]))pay[k]=incR2(p[k]);});
+    var rv={payments:pay,note:'اعتماد جماعي (مطابق)',by:who,at:attNowIso()};
+    try{await fbUp('incomeShifts',s.id,{status:'approved',review:rv});s.status='approved';s.review=rv;n++;}catch(e){}}
+  if(typeof fbToast==='function')fbToast('انعتمد '+n+' من '+ok.length,'ok');
+  incRenderList();
 }
 // ── التقرير ──
 async function incRenderReport(){

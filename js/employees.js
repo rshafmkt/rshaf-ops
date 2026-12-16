@@ -107,7 +107,7 @@ function empForm(e){
   h+='<label class="flbl">النوع</label><select class="finp" id="m-utype" onchange="_empTypeChange(this)">'+userTypeOptions(e)+'</select>';
   h+='<div class="ui-hint mb-11">الأنواع (محاسب، تسويق، موارد بشرية...) تنضاف من الإعدادات ← القوائم ← أنواع المستخدمين.</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="m-name" value="'+(e?e.name||'':'')+'" placeholder="مثال: خالد العتيبي"/>';
-  h+='<label class="flbl">الدور</label><input class="finp" id="m-role" value="'+(e?e.role||'':'')+'" placeholder="مثال: مشرف فرع"/>';
+  h+='<label class="flbl">الدور</label>'+jtField('m-role',e?e.role||'':'','مثال: مشرف فرع')+'';
   h+='<label class="flbl">الجوال</label><input class="finp" id="m-phone" type="tel" value="'+(e?e.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
@@ -224,7 +224,7 @@ function subForm(s){
   var supOpts=emps.map(function(e){return'<option value="'+e.id+'"'+(s&&e.id===s.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var h='<div class="shtitle">'+(s?'تعديل '+s.name:'إضافة موظف فرعي')+'</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="sn" value="'+(s?s.name||'':'')+'" placeholder="مثال: محمد العمري"/>';
-  h+='<label class="flbl">الدور</label><input class="finp" id="sr" value="'+(s?s.role||'':'')+'" placeholder="مثال: موظف كاشير"/>';
+  h+='<label class="flbl">الدور</label>'+jtField('sr',s?s.role||'':'','مثال: موظف كاشير')+'';
   h+='<label class="flbl">الجوال</label><input class="finp" id="sph" type="tel" value="'+(s?s.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s?s.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s?s.healthCertExpiry||'':'')+'"/></div></div>';
