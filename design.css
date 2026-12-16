@@ -608,3 +608,19 @@ html[data-theme=dark] .tt-brand{color:color-mix(in srgb,var(--c) 55%,#fff);}
 .tt-th{background:var(--surface-2);font-weight:700;font-size:11.5px;color:var(--text-2);}
 .tt-tr span:not(:first-child){text-align:center;}
 .tt-scope .seg button,#tt-body .seg button{font-size:12px;padding-inline:6px;min-width:0;}
+
+/* ── الميزانية ── */
+.bud-months{margin:8px 0 10px;overflow-x:auto;}
+.bud-months .seg button{font-size:12px;padding-inline:8px;white-space:nowrap;}
+.bud-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);}
+.bud-t{width:100%;border-collapse:collapse;font-size:12.5px;min-width:520px;}
+.bud-t th{background:var(--surface-2);color:var(--text-2);font-weight:700;font-size:11.5px;padding:8px 6px;text-align:right;}
+.bud-t td{padding:6px;border-top:1px solid var(--border);vertical-align:middle;}
+.bud-t tfoot td{font-weight:800;background:var(--surface-2);}
+.bud-t .bud-in{margin:0;padding:6px 8px;font-size:12.5px;min-width:0;width:100%;}
+.bud-t .bud-num{text-align:center;max-width:110px;}
+.bud-n,.bud-auto{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.bud-over td{background:var(--bad-soft);}
+.bud-t .bud-over .bud-rem,.bud-t .bud-rem.bud-neg{color:var(--bad);font-weight:800;}
+.bud-chip{font-size:10px;padding:1px 6px;}
+.bud-log{padding:6px 0;border-bottom:1px solid var(--border);}

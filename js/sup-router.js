@@ -15,6 +15,7 @@ function onSupModClick(id,name,ico){
   else if(id==='team_tasks'){body.classList.add('tt-scope');ttInit(body);}
   else if(id==='branch_ops'){bxInit(body);}
   else if(id==='purchasing'||id==='purchasing_mgr'){purInit(body);}
+  else if(id==='budget'){budInit(body);}
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='visit_notes'){initSupVisitNotes(body);setTimeout(function(){markSeen('visit_notes');},500);}
   else if(id==='employees'){renderSupEmployees(body);}
