@@ -24,13 +24,6 @@ function _setSupsHtml(){
   return h;
 }
 function setOpenDet(el){window._detFromSettings=true;openDet(el.getAttribute('data-id'));go('pg-emp-det');}
-async function setSupType(el){
-  var id=el.getAttribute('data-id'),ut=_listAll('userTypes').find(function(x){return x.id===el.value;});if(!ut)return;el.disabled=true;
-  var up={supType:ut.kind,userType:ut.id};
-  await fbUp('employees',id,up);
-  var e=emps.find(function(x){return x.id===id;});if(e)Object.assign(e,up);
-  renderSettings();
-}
 
 // ── الموظفون (المكان الوحيد لإدارتهم) ──
 function _setSubsHtml(){

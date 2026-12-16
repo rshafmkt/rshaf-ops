@@ -244,21 +244,7 @@ async function saveEvalSettings(sid){
   alert('✓ تم الحفظ');
 }
 
-function adminDelSub(el){
-  var sid=el.getAttribute('data-sid');
-  var sname=el.getAttribute('data-sname')||'هذا الموظف';
-  if(!confirm('هل تريد حذف '+sname+'؟ لن تُحذف تقييماته السابقة.'))return;
-  doAdminDelSub(sid,sname);
-}
 
-async function doAdminDelSub(sid,sname){
-  await fbDel('subEmployees',sid);
-  var idx=subs.findIndex(function(s){return s.id===sid;});
-  if(idx>-1)subs.splice(idx,1);
-  var body=document.getElementById('emp-rating-body');
-  if(body)renderAdminEmpRating(body);
-  alert('✓ تم حذف '+sname);
-}
 
 // ── ملخص تقييمات الفروع ──
 function openBranchEvalSummary(){

@@ -1284,19 +1284,6 @@ async function reqDelete(){
   closeM();_reqAfterChange();
 }
 
-// ══ زر «طلب تجديد» في بطاقة التراخيص ══
-function _reqLicBtn(branchId,branchName,key,label){
-  var open=(window._reqList||[]).find(function(r){return r.branchId===branchId&&r.licenseKey===key&&REQ_ST[r.status]&&(REQ_ST[r.status].open||r.status==='done');});
-  if(open)return '<button onclick="event.stopPropagation();_reqOpenFromLic(\''+open.id+'\')" class="p-5-9 bg-brand-tint c-2563eb bd-none r-7 fs-10 fw-700 cur-pointer me-5">طلب #'+open.no+'</button>';
-  return '<button data-bid="'+esc(branchId)+'" data-fk="'+esc(key)+'" data-fl="'+esc(label)+'" onclick="event.stopPropagation();_reqNewFromLic(this)" class="p-5-9 bg-warn-soft c-warn bd-none r-7 fs-10 fw-700 cur-pointer me-5">'+ic('requests')+'طلب تجديد</button>';
-}
-async function _reqNewFromLic(el){
-  if(!_reqCfg)await _reqLoad();
-  var lt=_reqCfg.types.find(function(t){return t.license;});
-  openNewRequest({typeId:lt?lt.id:'',branchId:el.getAttribute('data-bid'),licenseKey:el.getAttribute('data-fk'),title:'تجديد '+el.getAttribute('data-fl'),priority:'high'});
-}
-async function _reqOpenFromLic(id){if(!_reqList.length)await _reqLoad();openRequest(id);}
-
 // ══ إعدادات الطلبات (تبويب في الإعدادات) ══
 function _setReqsHtml(){
   if(!_reqCfg){_reqLoadCfg().then(function(){renderSettings();});return '<div class="load-st">جاري التحميل...</div>';}

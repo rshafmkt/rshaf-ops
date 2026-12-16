@@ -51,25 +51,6 @@ async function gdriveUpload(name,html,folderId){
   return res;
 }
 
-// ── HTML base ──
-function reportHTML(title,supName,month,year,body){
-  return '<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>'+
-    'body{font-family:Arial,sans-serif;padding:20px;direction:rtl;color:#1C1C1E}'+
-    'h1{font-size:18px;color:#1A4A7A}h2{font-size:14px;color:#003B72;margin-top:16px}'+
-    '.sub{font-size:12px;color:#8E8E93;margin-bottom:16px}'+
-    'table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}'+
-    'th{background:#1A4A7A;color:#fff;padding:7px;text-align:right}'+
-    'td{padding:6px;border-bottom:1px solid #E5E5EA}'+
-    '.ok{color:#16A34A;font-weight:700}.fail{color:#DC2626;font-weight:700}'+
-    '.footer{margin-top:24px;font-size:10px;color:#8E8E93;border-top:1px solid #E5E5EA;padding-top:8px;text-align:center}'+
-    '</style></head><body>'+
-    '<h1>'+title+'</h1>'+
-    '<div class="sub">'+supName+' · '+_monthName(month)+' '+year+'</div>'+
-    body+
-    '<div class="footer">نظام رشف · '+new Date().toLocaleDateString('ar-SA')+'</div>'+
-    '</body></html>';
-}
-
 // ── محتوى كل تقرير ──
 function rptEmpEvals(emp,month,year){
   var mk=year+'-'+String(month).padStart(2,'0');
@@ -332,22 +313,3 @@ async function startArchive(){
   if(btn){btn.disabled=false;btn.textContent='🚀 إغلاق الشهر ورفع التقارير';}
 }
 
-// ── تنبيه نهاية الشهر ──
-function checkMonthEndAlert(){
-  var now=new Date();
-  var lastDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  var today=now.getDate();
-  var daysLeft=lastDay-today;
-  if(daysLeft<=2){
-    var key='monthAlert_'+now.getFullYear()+'_'+(now.getMonth()+1);
-    if(!localStorage.getItem(key)){
-      localStorage.setItem(key,'shown');
-      setTimeout(function(){
-        if(confirm('🔔 تنبيه: باقي '+daysLeft+' يوم على نهاية الشهر.\nهل تريد رفع تقارير الشهر الآن؟')){
-          go('pg-pdf-records');
-          initPDFRecordsAdmin();
-        }
-      },2000);
-    }
-  }
-}

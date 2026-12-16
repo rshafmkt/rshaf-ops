@@ -165,9 +165,6 @@ function exportAdminReport(){
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);
 }
 
-
-
-
 // ── DAILY REPORT FUNCTIONS ──
 async function loadAndRenderDaily(){
   var empSel=document.getElementById('dr-emp');
@@ -364,7 +361,6 @@ function printMonthlyReview(empId,monthStr){
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
 
-
 function supEditSub(el){editSubFromSup(el.getAttribute('data-sid'));}
 
 function editSubFromSup(id){
@@ -425,8 +421,6 @@ function initSupReview(body){
     renderSupReview(body);
   });
 }
-
-
 
 // ── حساب أقسام التقييم لمشرف ──
 function _calcSupSections(emp,year,month){
@@ -700,28 +694,9 @@ function renderSupReview(body){
   body.innerHTML=h;
 }
 
-
 // ══════════════════════════════════════════
 // تقييم التقارير اليومية
 // ══════════════════════════════════════════
-
-// هل اليوم يوم عمل (ليس جمعة)
-function isWorkDayForReports(dateStr){
-  return new Date(dateStr).getDay() !== 5;
-}
-
-// احسب أيام العمل في شهر معين (بدون الجمع)
-function getWorkDaysInMonth(year, month){
-  var days = [];
-  var d = new Date(year, month, 1);
-  while(d.getMonth() === month){
-    if(d.getDay() !== 5){
-      days.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
-    }
-    d.setDate(d.getDate()+1);
-  }
-  return days;
-}
 
 // ══ قواعد التقرير اليومي ══
 // • آخر موعد لتقرير يوم D: الساعة 4 فجراً (بتوقيت الرياض) من اليوم التالي. بعدها «متأخر» ولا يُحتسب.
@@ -743,18 +718,6 @@ function isReportOnTime(reportDate, savedAt){
   if(!savedAt||!reportDate) return false;
   var t=new Date(savedAt);if(isNaN(t)) return false;
   return t<reportDeadline(reportDate);
-}
-// الأسابيع (سبت→جمعة) المحسوبة لشهر معيّن: التي يقع 4 أيام منها أو أكثر داخل الشهر
-function getMonthFullWeeks(year,month){
-  var weeks=[],cur=_satOf(new Date(year,month,1));
-  cur.setDate(cur.getDate()-7);
-  for(var i=0;i<7;i++){
-    var days=[],inMonth=0;
-    for(var k=0;k<7;k++){var d=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+k);days.push(_fmt(d));if(d.getMonth()===month&&d.getFullYear()===year)inMonth++;}
-    if(inMonth>=4)weeks.push({wkKey:days[0],days:days});
-    cur.setDate(cur.getDate()+7);
-  }
-  return weeks;
 }
 // تفصيل أسبوعي: الأيام بدون تقرير، والتقارير المتأخرة (بالتاريخ واليوم)
 function dailyMissingHtml(de){
