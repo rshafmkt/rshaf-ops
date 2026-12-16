@@ -99,7 +99,6 @@ async function xSaveModal(empId,wk){
 // ── نافذة طلب إعفاء المشرف ──
 
 
-function xSubmitFromModal(){xSubmitRequest(window._xrEmpId,window._xrWk);}
 
 // موافقة الطلب
 async function xApproveRequest(docId){
@@ -127,13 +126,6 @@ async function xRejectRequest(docId){
 }
 
 // ══ طلبات الإعفاء ══
-async function loadExemptRequests(){
-  var docs=await fbGet('exemptRequests');
-  window._exemptRequests=(docs||[]).map(function(d){
-    if(!d._docId&&d.id)d._docId=d.id;
-    return d;
-  });
-}
 
 function openExemptRequestFn(){
   var eid=window._supEmpId||(curUser&&curUser.id);
@@ -176,31 +168,7 @@ async function xSubmitRequest(empId,wk){
   alert('✓ تم إرسال الطلب — في انتظار موافقة صالح');
 }
 
-async function approveExemptRequest(docId){
-  if(!docId){alert('خطأ: معرف الطلب غير موجود');return;}
-  var req=(window._exemptRequests||[]).find(function(r){return (r._docId||r.id)===docId;});
-  if(!req){alert('خطأ: الطلب غير موجود');return;}
-  var btn=event&&event.target;if(btn){btn.disabled=true;btn.textContent='جاري...';}
-  await fbUp('exemptRequests',docId,{status:'approved'});
-  req.status='approved';
-  var existing=xGetDays(req.empId,req.weekKey);
-  if(existing.indexOf(req.date)===-1){
-    await xSave(req.empId,req.weekKey,existing.concat(req.date));
-  }
-  await loadExemptions();
-  renderVisits();
-  alert('✓ تمت الموافقة وتم تطبيق الإعفاء ليوم '+req.date);
-}
 
-async function rejectExemptRequest(docId){
-  if(!docId){alert('خطأ: معرف الطلب غير موجود');return;}
-  var req=(window._exemptRequests||[]).find(function(r){return (r._docId||r.id)===docId;});
-  if(!req){alert('خطأ: الطلب غير موجود');return;}
-  await fbUp('exemptRequests',docId,{status:'rejected'});
-  req.status='rejected';
-  renderVisits();
-  alert('تم الرفض');
-}
 
 
 function xApproveById(el){

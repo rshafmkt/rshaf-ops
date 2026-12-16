@@ -91,7 +91,6 @@ function openDet(id){
     '<button class="dbtn" onclick="delEmp(\''+e.id+'\',\''+e.name+'\')">حذف '+e.name+'</button>';
   go('pg-emp-det');
 }
-function irow(ico,lbl,val,badge){return'<div class="inforow"><span class="infoico">'+ico+'</span><div class="infotxt"><div class="infolvl">'+lbl+'</div><div class="infoval">'+val+'</div></div>'+(badge?badge:'')+'</div>';}
 function expBadge(ds){if(!ds)return'';var d=new Date(ds),n=new Date();n.setHours(0,0,0,0);var df=Math.ceil((d-n)/864e5);var c=df<0?'#DC2626':df<=30?'#D97706':'#16A34A';var bg=df<0?'#FEF2F2':df<=30?'#FFFBEB':'#ECFDF5';var t=df<0?'منتهية':df===0?'اليوم':df<=30?df+' يوم':'سارية';return'<span class="expbadge" style="color:'+c+';background:'+bg+';">'+t+'</span>';}
 async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=emps.find(function(x){return x.id===id;});if(de&&de.authUid){try{await fbDel('roles',de.authUid);}catch(e){}}await fbDel('employees',id);emps=emps.filter(function(x){return x.id!==id;});renderEmps();openSettings('sups');}
 

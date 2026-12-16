@@ -654,25 +654,6 @@ function evalLabRating(emp, year, month){
   return{done:done,required:required,pct:pct,noData:false};
 }
 
-function evalLabEmpRating(emp, year, month){
-  var monthKey=year+'-'+String(month+1).padStart(2,'0');
-  var settings=window._labSettings||{};
-  var labSup=getLabSup();
-  if(!labSup||labSup.id!==emp.id)return{noData:true};
-  var labEmps=subs.filter(function(s){return s.isLabEmp===true;});
-  if(!labEmps.length)return{noData:true};
-  var empEvalReq=settings.empEvalCount||1;
-  var totalReq=labEmps.length*empEvalReq;
-  var totalDone=0;
-  labEmps.forEach(function(sub){
-    var done=(window._empEvals||[]).filter(function(e){
-      return e.subId===sub.id&&e.evaluatorRole!=='quality'&&(e.date||'').startsWith(monthKey);
-    }).length;
-    totalDone+=Math.min(done,empEvalReq);
-  });
-  var pct=totalReq>0?Math.min(100,Math.round(totalDone/totalReq*100)):0;
-  return{done:totalDone,required:totalReq,pct:pct,labEmps:labEmps.length,noData:false};
-}
 
 async function initAdminEmpRating(){
   var body=document.getElementById('emp-rating-body');

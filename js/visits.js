@@ -120,17 +120,6 @@ async function delVisit(id){
   renderVisits();
 }
 
-function renderDailyPage(){
-  var body=document.getElementById('daily-body');if(!body)return;
-  fbGet('dailyReports').then(function(dr){
-    dailyReports={};
-    dr.forEach(function(d){
-      var k=d.empId+'_'+d.date+'_'+(d.isReport?'rpt':(d.branchIdx!==undefined?d.branchIdx:'x'));
-      dailyReports[k]=d;
-    });
-    renderAdminDailyHome(body);
-  });
-}
 
 function toggleAcc(id){
   var el=document.getElementById(id);
@@ -299,49 +288,9 @@ function renderReview(){
 }
 
 
-// ── BRANCH DATA ──
-var RAMI_BRANCHES=[
-  {name:'رياض الخبراء',  region:'القصيم', targetMorning:2, targetEvening:2, weeklyTarget:4, monthlyTarget:0},
-  {name:'الرس روسيل',    region:'الرس',   targetMorning:2, targetEvening:2, weeklyTarget:4, monthlyTarget:0},
-  {name:'الرس سلتي',     region:'الرس',   targetMorning:2, targetEvening:2, weeklyTarget:4, monthlyTarget:0},
-  {name:'البدائع',        region:'القصيم', targetMorning:2, targetEvening:2, weeklyTarget:4, monthlyTarget:0},
-  {name:'عنيزة الفاخرية',region:'عنيزة',  targetMorning:2, targetEvening:2, weeklyTarget:4, monthlyTarget:0},
-  {name:'بريدة قرطبة',   region:'بريدة',  targetMorning:1, targetEvening:1, weeklyTarget:2, monthlyTarget:0},
-  {name:'بريدة البساتين',region:'بريدة',  targetMorning:1, targetEvening:1, weeklyTarget:2, monthlyTarget:0},
-  {name:'بريدة الملك خالد',region:'بريدة',targetMorning:1, targetEvening:1, weeklyTarget:2, monthlyTarget:0},
-  {name:'بريدة الملك سلمان',region:'بريدة',targetMorning:1,targetEvening:1, weeklyTarget:2, monthlyTarget:0},
-  {name:'بريدة علي',     region:'بريدة',  targetMorning:1, targetEvening:1, weeklyTarget:2, monthlyTarget:0},
-  {name:'معمل حلا',      region:'',       targetMorning:0, targetEvening:2, weeklyTarget:2, monthlyTarget:0},
-];
-var HAITHAM_BRANCHES=[
-  {name:'بريدة قرطبة',   region:'بريدة',  targetMorning:3, targetEvening:3, weeklyTarget:6, monthlyTarget:0},
-  {name:'بريدة البساتين',region:'بريدة',  targetMorning:3, targetEvening:3, weeklyTarget:6, monthlyTarget:0},
-  {name:'بريدة الملك خالد',region:'بريدة',targetMorning:3, targetEvening:3, weeklyTarget:6, monthlyTarget:0},
-  {name:'بريدة الملك سلمان',region:'بريدة',targetMorning:3,targetEvening:3, weeklyTarget:6, monthlyTarget:0},
-  {name:'بريدة علي',     region:'بريدة',  targetMorning:3, targetEvening:3, weeklyTarget:6, monthlyTarget:0},
-];
-
+// بعد التحميل: المشرف ياخذ نسخته المحدّثة من بطاقات المشرفين.
+// (تعبئة فروع «رامي» و«هيثم» المكتوبة في الكود انحذفت 16/12 — الفروع تنضاف من الإعدادات بس)
 async function initBranchData(){
-  var rami=emps.find(function(e){return e.name&&e.name.includes('رامي');});
-  var haitham=emps.find(function(e){return e.name&&e.name.includes('هيثم');});
-  function needsUpdate(emp){
-    if(!emp)return false;
-    var br=emp.branches||[];
-    if(!br.length)return true;
-    return br.some(function(b){return !b||typeof b!=='object'||!b.name;});
-  }
-  // تعبئة الفروع الأولى تكتب في بطاقات المشرفين: للمدير العام بس (قواعد الأمان تمنع المشرف)
-  if(curRole!=='super')rami=haitham=null;
-  if(rami&&needsUpdate(rami)){
-    await fbUp('employees',rami.id,{branches:RAMI_BRANCHES,weeklyVisits:34,weeklyVisitsMorning:16,weeklyVisitsEvening:18});
-    var ri=emps.findIndex(function(x){return x.id===rami.id;});
-    if(ri!==-1){emps[ri].branches=RAMI_BRANCHES;emps[ri].weeklyVisits=34;emps[ri].weeklyVisitsMorning=16;emps[ri].weeklyVisitsEvening=18;}
-  }
-  if(haitham&&needsUpdate(haitham)){
-    await fbUp('employees',haitham.id,{branches:HAITHAM_BRANCHES,weeklyVisits:30,weeklyVisitsMorning:15,weeklyVisitsEvening:15});
-    var hi=emps.findIndex(function(x){return x.id===haitham.id;});
-    if(hi!==-1){emps[hi].branches=HAITHAM_BRANCHES;emps[hi].weeklyVisits=30;emps[hi].weeklyVisitsMorning=15;emps[hi].weeklyVisitsEvening=15;}
-  }
   if(curRole==='supervisor'&&curUser){
     var fresh=emps.find(function(e){return e.id===curUser.id;});
     if(fresh)curUser=fresh;
@@ -449,8 +398,6 @@ function initDailyPage(){
 }
 
 // ── EVAL VISITS ──
-function isWorkDay(date){return new Date(date).getDay()!==5;}
-function countWorkDaysInRange(start,end){var count=0,cur=new Date(start);cur.setHours(0,0,0,0);var e=new Date(end);e.setHours(0,0,0,0);while(cur<=e){if(isWorkDay(cur))count++;cur.setDate(cur.getDate()+1);}return count;}
 function prevSaturday(date){var d=new Date(date);d.setHours(0,0,0,0);var day=d.getDay();var diff=day===6?0:(day+1);d.setDate(d.getDate()-diff);return d;}
 function getMonthWeeks(year,month){
   var firstDay=new Date(year,month,1),lastDay=new Date(year,month+1,0),weeks=[],cur=prevSaturday(firstDay);
@@ -981,12 +928,6 @@ function bizDate(t){var ms=t==null?Date.now():(t instanceof Date?t.getTime():new
 function _ymd(ds){var p=String(ds||'').split('-');if(p.length<3)return new Date(NaN);return new Date(+p[0],+p[1]-1,+p[2]);}
 function getWeekKey(){return _fmt(_satOf(_ymd(bizDate())));}
 function getWeekKeyForDate(ds){var d=/^\d{4}-\d{2}-\d{2}$/.test(ds||'')?_ymd(ds):new Date(ds);return _fmt(_satOf(d));}
-function getWeekLabel(){
-  var sat=_satOf(_ymd(bizDate()));
-  var fri=new Date(sat);fri.setDate(sat.getDate()+6);
-  var opts={day:'numeric',month:'long'};
-  return sat.toLocaleDateString('ar-SA',opts)+' — '+fri.toLocaleDateString('ar-SA',opts);
-}
 function getWeekLabelForKey(wk){
   if(!wk)return '';
   var parts=wk.split('-');

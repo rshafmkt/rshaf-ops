@@ -123,22 +123,6 @@ function doLeaveAction(el, setLeave){
   else cancelLeaveAndRefresh(id);
 }
 
-function setLeaveAndRefresh(id,name){
-  window._leaveId=id;
-  showM('<div class="shtitle">إجازة '+name+'</div>'+
-    '<label class="flbl">بداية</label><input class="finp" id="ls" type="date" value="'+bizDate()+'"/>'+
-    '<label class="flbl">نهاية</label><input class="finp" id="le" type="date" value="'+bizDate()+'"/>'+
-    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
-    '<button class="fok" id="fok" onclick="saveLeaveRefresh(window._leaveId)">تأكيد</button></div>');
-}
-async function saveLeaveRefresh(id){
-  var s=document.getElementById('ls').value,e=document.getElementById('le').value;
-  if(!s||!e){alert('حدد التاريخين');return;}
-  document.getElementById('fok').disabled=true;
-  if(e<s){alert('نهاية الإجازة قبل بدايتها');document.getElementById('fok').disabled=false;return;}
-  await _saveSubLeave(id,s,e);
-  closeM();renderSupLeavesList(document.getElementById('sup-mod-body'));
-}
 async function cancelLeaveAndRefresh(id){
   await _cancelSubLeave(id);
   renderSupLeavesList(document.getElementById('sup-mod-body'));
