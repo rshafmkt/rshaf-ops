@@ -3,6 +3,7 @@ var MOD_GROUPS=[
   ['التشغيل اليومي',['ops_tasks','branch_ops','income','calendar','daily','visits','tasks','requests','purchasing','licenses']],
   ['الفريق',['team_tasks','employees','attendance','issues','whatsapp','housing']],
   ['الفروع والجودة',['lab','warehouse']],
+  ['التسويق',['budget']],
   ['المبيعات والمكافآت',['sales_target','bonus','monthly_review','pdf_records']]
 ];
 function modIco(id,fallback){return (window.rsIcon&&RS_ICONS[id])?rsIcon(id,22):(fallback||'');}

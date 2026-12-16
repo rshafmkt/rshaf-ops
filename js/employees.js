@@ -24,6 +24,7 @@ function modClick(id,n,ico){
   else if(id==='team_tasks'){go('pg-tt');ttInit(document.getElementById('tt-body'));}
   else if(id==='branch_ops'){go('pg-bx');bxInit(document.getElementById('bx-body'));}
   else if(id==='purchasing'||id==='purchasing_mgr'){go('pg-pur');purInit(document.getElementById('pur-body'));}
+  else if(id==='budget'){go('pg-bud');budInit(document.getElementById('bud-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 

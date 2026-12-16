@@ -286,6 +286,17 @@ service cloud.firestore {
       allow create: if hasMod('team_tasks') && newMine('by') && ttSees(ttTask(request.resource.data.get('taskId', '-')));
     }
 
+    // الميزانية التسويقية: المدير العام بس يعدّل. اللي عنده قسم «budget» يقرا بس، وحساب الربط يقرا للنسخة الاحتياطية.
+    // سجل التعديلات يزيد بس: المدير العام يضيف، وما أحد يعدّل أو يحذف.
+    function budReader() { return isSuper() || (hasRole() && role() == 'integration') || hasMod('budget'); }
+    match /budgets/{docId} {
+      allow read: if budReader();
+    }
+    match /budgetLog/{docId} {
+      allow read: if budReader();
+      allow create: if isSuper() && request.resource.data.get('by', '') == 'super';
+    }
+
     // التراخيص والطلبات: قسم ثابت لكل المشرفين (بدون حذف)
     match /branchLicenses/{docId} {
       allow create, update: if isFieldSup();
@@ -343,12 +354,12 @@ service cloud.firestore {
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles']) && hasRole()
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog']) && hasRole()
         && (role() in ['super', 'integration'] || isFieldSup());
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'requests', 'requestPhotos', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
-      allow write: if !(collection in ['roles', 'imports', 'appLists']) && isSuper();
+      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog']) && isSuper();
     }
   }
 }

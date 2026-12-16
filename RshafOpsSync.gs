@@ -29,6 +29,11 @@ var OPS = {
   MONTHLY_DATA_ID: '1gwRAY6DIk7VCbbZcliyydhMx9aUFGTKtU_ZKsxak5a4',   // Rshaf Monthly Data (تبويب لكل شهر yyyy-MM)
   REVIEWS_ID: '1DuaYMV-C6gjAO-O4pOOgsTrcAf05fan0yCF81k3cK0o',        // متابعة آراء العملاء - رشف
   REVIEWS_TAB: 'Google Reviews',
+  // الميزانية (قراءة بس): صرف المنصات اليومي، والمعتمد لكل بند
+  ADSPEND_ID: '17pgbLBrQJQAMA3zJ1QxoXLVSHccooi0S3dcwUTKMk58',       // ميزانية التسويق التلقائية
+  ADSPEND_TAB: 'الإنفاق الإعلاني',                                    // التاريخ|الشهر|البراند|المنصة|الإنفاق (ر.س)|...
+  BUDGET_PLAN_ID: '15PK1f0dJKbz7iFJLXOTAr-gfWZ48EpalTIHDTcuwS5M',   // الميزانية والإنفاق التسويقي
+  BUDGET_PLAN_TAB: 'الميزانية',                                       // الشهر|البراند|البند|المعتمد (ر.س)|نوع البند
   TZ: 'Asia/Riyadh',
   BACKUP_FOLDER: 'نسخ احتياطية — نظام رشف',
   BACKUP_KEEP: 8,
@@ -37,7 +42,7 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -63,7 +68,53 @@ function syncOps() {
     writeImport_(token, 'reviews_' + p.y + '_' + p.m, { type: 'reviews', year: p.y, month: p.m, source: 'شيت تعليقات قوقل ماب', rows: rows });
     log.push('reviews ' + k + ': ' + rows.length + ' فرع');
   });
+  // الميزانية: صرف المنصات والمعتمد للشهر اللي فات والحالي (لو فشلت ما توقف المبيعات والتعليقات)
+  [prev, cur].forEach(function (p) {
+    var ym = p.y + '-' + (p.m < 10 ? '0' : '') + p.m, key = p.y + '_' + (p.m < 10 ? '0' : '') + p.m;
+    try {
+      var sp = readAdSpend_(ym);
+      writeImport_(token, 'adspend_' + key, { type: 'adspend', month: ym, source: 'ميزانية التسويق التلقائية ← ' + OPS.ADSPEND_TAB, rows: sp });
+      log.push('adspend ' + ym + ': ' + sp.length + ' براند×منصة');
+    } catch (e) { log.push('adspend ' + ym + ': فشل ' + e.message); }
+    try {
+      var pl = readBudgetPlan_(ym);
+      writeImport_(token, 'budgetplan_' + key, { type: 'budgetplan', month: ym, source: 'الميزانية والإنفاق التسويقي ← ' + OPS.BUDGET_PLAN_TAB, rows: pl });
+      log.push('budgetplan ' + ym + ': ' + pl.length + ' بند');
+    } catch (e) { log.push('budgetplan ' + ym + ': فشل ' + e.message); }
+  });
   Logger.log(log.join('\n'));
+}
+
+// صرف كل براند على كل منصة في الشهر (بالريال من عمود «الإنفاق (ر.س)»).
+// لو نفس اليوم والبراند والمنصة انكتب أكثر من مرة، ناخذ آخر صف بس عشان ما ينحسب مرتين.
+function readAdSpend_(ym) {
+  var sh = SpreadsheetApp.openById(OPS.ADSPEND_ID).getSheetByName(OPS.ADSPEND_TAB);
+  if (!sh) throw new Error('ما لقيت تبويب ' + OPS.ADSPEND_TAB);
+  var v = sh.getDataRange().getDisplayValues(), day = {};
+  for (var i = 1; i < v.length; i++) {
+    var date = String(v[i][0]).trim(), month = String(v[i][1]).trim() || date.slice(0, 7);
+    if (month !== ym || !v[i][2] || !v[i][3]) continue;
+    var brand = String(v[i][2]).trim(), plat = String(v[i][3]).trim();
+    day[brand + '|' + plat + '|' + date] = { brand: brand, platform: plat, date: date, spend: num_(v[i][4]) };
+  }
+  var by = {};
+  Object.keys(day).forEach(function (k) {
+    var d = day[k], g = by[d.brand + '|' + d.platform] = by[d.brand + '|' + d.platform] || { brand: d.brand, platform: d.platform, spend: 0, days: 0, last: '' };
+    g.spend = Math.round((g.spend + d.spend) * 100) / 100; g.days++; if (d.date > g.last) g.last = d.date;
+  });
+  return Object.keys(by).map(function (k) { return by[k]; });
+}
+
+// المعتمد لكل بند لكل براند في الشهر (للاستيراد بضغطة من صفحة الميزانية، ما يكتب فوق شي لحاله)
+function readBudgetPlan_(ym) {
+  var sh = SpreadsheetApp.openById(OPS.BUDGET_PLAN_ID).getSheetByName(OPS.BUDGET_PLAN_TAB);
+  if (!sh) throw new Error('ما لقيت تبويب ' + OPS.BUDGET_PLAN_TAB);
+  var v = sh.getDataRange().getDisplayValues(), out = [];
+  for (var i = 1; i < v.length; i++) {
+    if (String(v[i][0]).trim() !== ym || !String(v[i][2]).trim()) continue;
+    out.push({ brand: String(v[i][1]).trim(), item: String(v[i][2]).trim(), alloc: num_(v[i][3]), kind: String(v[i][4]).trim() });
+  }
+  return out;
 }
 
 function installTrigger() {

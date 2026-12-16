@@ -327,5 +327,32 @@ await t('إدارة المشتريات ترفع ملف عرض', addDoc(collectio
 await t('مشرف عادي ما يرفع ملف عرض', addDoc(collection(a, 'purchaseFiles'), { reqId: 'PA', by: 'A', data: 'x' }), false);
 await t('القسم الإداري يقرا طلبه', getDocs(query(collection(m, 'purchaseRequests'), where('byId', '==', 'M'))), true);
 await t('القسم الإداري ما يقرا كل الطلبات', getDocs(collection(m, 'purchaseRequests')), false);
+// ── الميزانية ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await S2(f, 'roles/U_int', { role: 'integration' });
+  await S2(f, 'roles/U_mb', { role: 'supervisor', empId: 'MB' });
+  await S2(f, 'employees/MB', { name: 'mb', modules: ['budget'], supType: 'admin', userType: 'mkt' });
+  await S2(f, 'budgets/rshaf_2026-12', { brand: 'rshaf', month: '2026-12', items: [{ id: 'i1', name: 'Google Ads', kind: 'ad', platform: 'google', alloc: 4800 }] });
+  await S2(f, 'budgetLog/L1', { budgetId: 'rshaf_2026-12', field: 'المخصص', before: '4000', after: '4800', by: 'super' });
+});
+function S2(f, p, v) { return setDoc(doc(f, p), v); }
+const mb = db('U_mb'), integ = db('U_int');
+await t('المدير العام يعدّل الميزانية', setDoc(D(sup, 'budgets/rshaf_2026-12'), { brand: 'rshaf', month: '2026-12', items: [] }), true);
+await t('المدير العام يضيف سطر في السجل', addDoc(collection(sup, 'budgetLog'), { budgetId: 'rshaf_2026-12', field: 'x', by: 'super' }), true);
+await t('ما أحد يعدّل السجل (حتى المدير العام)', updateDoc(D(sup, 'budgetLog/L1'), { after: '1' }), false);
+await t('ما أحد يحذف من السجل', deleteDoc(D(sup, 'budgetLog/L1')), false);
+await t('عنده قسم الميزانية يقرا', getDoc(D(mb, 'budgets/rshaf_2026-12')), true);
+await t('عنده قسم الميزانية يقرا السجل', getDocs(query(collection(mb, 'budgetLog'), where('budgetId', '==', 'rshaf_2026-12'))), true);
+await t('عنده قسم الميزانية ما يعدّل', setDoc(D(mb, 'budgets/rshaf_2026-12'), { items: [] }, { merge: true }), false);
+await t('عنده قسم الميزانية ما يكتب في السجل', addDoc(collection(mb, 'budgetLog'), { budgetId: 'rshaf_2026-12', by: 'super' }), false);
+await t('عنده قسم الميزانية يقرا صرف المنصات (imports)', getDoc(D(mb, 'imports/adspend_2026_12')), true);
+await t('مشرف فروع بدون القسم ما يقرا الميزانية', getDoc(D(a, 'budgets/rshaf_2026-12')), false);
+await t('تسويق بدون القسم ما يقرا الميزانية', getDoc(D(m, 'budgets/rshaf_2026-12')), false);
+await t('الفرع ما يقرا الميزانية', getDoc(D(br, 'budgets/rshaf_2026-12')), false);
+await t('حساب الربط يقرا الميزانية (النسخة الاحتياطية)', getDoc(D(integ, 'budgets/rshaf_2026-12')), true);
+await t('حساب الربط ما يعدّل الميزانية', setDoc(D(integ, 'budgets/rshaf_2026-12'), { items: [] }), false);
+await t('حساب الربط يكتب صرف المنصات في imports', setDoc(D(integ, 'imports/adspend_2026_12'), { rows: [] }), true);
+await t('ما فيه دخول بدون حساب', getDoc(D(anon, 'budgets/rshaf_2026-12')), false);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
