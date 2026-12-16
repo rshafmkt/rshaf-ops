@@ -53,7 +53,7 @@ function refreshAdminDailyList(){
       '<div class="d-grid cols-1fr-1fr gap-8">'+
       '<button onclick="openExistingAdminReport(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-brand-tint c-brand bd-none r-8 fs-12 fw-600 cur-pointer">عرض/تعديل</button>'+
       '<button onclick="exportAdminReportByDate(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-surface-2 c-text bd-none r-8 fs-12 fw-600 cur-pointer">'+ic('printer')+'PDF</button>'+
-      '</div></div>';
+      '</div>'+(platList(r).some(function(p){return (r[pltKey(p)]||'').trim();})?'<button onclick="drPlatTasks(\''+r.empId+'\',\''+r.date+'\')" class="w-100p mt-8 p-9 bg-surface-2 c-text bd-none r-8 fs-12 fw-600 cur-pointer">'+ic('tasks')+'ملاحظات المنصات ← مهمة</button>':'')+'</div>';
   });
   // Update only the reports section (after the button)
   var newBtn=body.querySelector('[onclick="openNewAdminReport()"]');
@@ -886,3 +886,29 @@ var FORM_LAB=[
     'لا يصدر منه رائحة كريهة',
   ]},
 ];
+
+// ── القسم 9: ملاحظة منصة من التقرير اليومي تتحوّل لمهمة بضغطة ──
+// المهمة تنفتح لنفس المشرف برقم ثابت plat_<التقرير>_<المنصة> عشان الضغطة الثانية ما تكررها.
+async function drPlatTasks(empId,date){
+  var r=dailyReports[empId+'_'+date+'_rpt'];if(!r)return;
+  await loadTasks();
+  var rows=platList(r).filter(function(p){return (r[pltKey(p)]||'').trim();});
+  var h='<div class="shtitle">ملاحظات المنصات ← مهمة</div><div class="fs-11 c-text-3 mb-8">'+esc(date)+' · كل ملاحظة تقدر تحوّلها مهمة للمشرف بضغطة، وتتابعها من «المهام».</div>';
+  rows.forEach(function(p){var k=pltKey(p),id='plat_'+r.id+'_'+k,done=_tasks.some(function(t){return t.id===id;});
+    h+='<div class="ui-card mb-8" style="padding:10px 12px"><div class="fw-700 fs-13">'+esc(p.name)+'</div><div class="fs-12 lh-1_8 mb-6">'+esc(r[k])+'</div>'+
+      (done?UI.chip('تحوّلت مهمة','ok'):'<label class="flbl">المدة (أيام)</label><input class="finp" type="number" min="1" max="30" value="3" id="dpt-d-'+k+'"/>'+UI.btn({label:'حوّلها مهمة',block:true,onclick:"drPlatToTask('"+empId+"','"+date+"','"+k+"',this)"}))+'</div>';});
+  h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
+  showM(h);
+}
+async function drPlatToTask(empId,date,k,btn){
+  var r=dailyReports[empId+'_'+date+'_rpt'];if(!r)return;
+  var p=platList(r).find(function(x){return pltKey(x)===k;});if(!p)return;
+  var days=Math.max(1,parseInt((document.getElementById('dpt-d-'+k)||{}).value)||3);
+  if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var id='plat_'+r.id+'_'+k;
+  var data={empId:empId,title:'متابعة ملاحظة '+p.name,description:(r[k]||'').trim()+'\n(من التقرير اليومي '+date+')',links:[],
+    deadlineDays:days,importance:0,status:'pending',createdAt:new Date().toISOString(),date:bizDate(),createdBy:'admin',source:'dailyReport',reportId:r.id,platform:k};
+  try{await fbUp('tasks',id,data);data.id=id;if(!_tasks.some(function(t){return t.id===id;}))_tasks.push(data);
+    if(window.fbToast)fbToast('انفتحت مهمة للمشرف');drPlatTasks(empId,date);}
+  catch(e){alert('تعذّر: '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='حوّلها مهمة';}}
+}
