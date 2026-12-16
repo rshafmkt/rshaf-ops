@@ -175,14 +175,23 @@ service cloud.firestore {
     // ══ أقسام المشرفين: كل قسم بقاعدته (المدير العام يكتب في الكل من القاعدة العامة تحت) ══
 
     // الزيارات والتقرير اليومي: لكل مشرف، في سجلاته هو بس
+    // قفل الشهر (القسم 10): بعد إغلاق الشهر يقفله المدير العام في appConfig/monthLocks {months:['YYYY-MM']}.
+    // المشرف ما يضيف ولا يعدّل ولا يحذف شي تاريخه في شهر مقفول. المدير العام بس يعدّل أو يفتح الشهر.
+    function ymOf(d) { let p = string(d.get('date', '')).split('-'); return p.size() >= 2 ? p[0] + '-' + p[1] : ''; }
+    function monthOpen(d) {
+      return !exists(/databases/$(database)/documents/appConfig/monthLocks)
+        || !(ymOf(d) in get(/databases/$(database)/documents/appConfig/monthLocks).data.get('months', []));
+    }
+    function newOpen() { return monthOpen(request.resource.data); }
+    function oldOpen() { return monthOpen(resource.data); }
     match /visits2/{docId} {
-      allow create: if isFieldSup() && newMine('empId');
-      allow update: if isFieldSup() && keepMine('empId');
-      allow delete: if isFieldSup() && resource.data.get('empId', '') == myEmp();
+      allow create: if isFieldSup() && newMine('empId') && newOpen();
+      allow update: if isFieldSup() && keepMine('empId') && oldOpen() && newOpen();
+      allow delete: if isFieldSup() && resource.data.get('empId', '') == myEmp() && oldOpen();
     }
     match /dailyReports/{docId} {
-      allow create: if isFieldSup() && newMine('empId');
-      allow update: if isFieldSup() && keepMine('empId');
+      allow create: if isFieldSup() && newMine('empId') && newOpen();
+      allow update: if isFieldSup() && keepMine('empId') && oldOpen() && newOpen();
     }
     // طلب إعفاء من زيارات أسبوع: يرفعه لنفسه، والاعتماد للمدير العام
     match /exemptRequests/{docId} {
@@ -191,22 +200,22 @@ service cloud.firestore {
 
     // التقييمات: حسب القسم
     match /empEvals/{docId} {
-      allow create: if (hasMod('emp_rating') || hasMod('lab') || isQuality()) && newMine('supervisorId');
+      allow create: if (hasMod('emp_rating') || hasMod('lab') || isQuality()) && newMine('supervisorId') && newOpen();
     }
     match /branchEvals/{docId} {
-      allow create: if (hasMod('branch_rate') || hasMod('lab') || isQuality()) && newMine('supervisorId');
+      allow create: if (hasMod('branch_rate') || hasMod('lab') || isQuality()) && newMine('supervisorId') && newOpen();
       // حذف زيارة فيها تقييم فرع: يحذف تقييمه هو بس
-      allow delete: if isSupervisor() && resource.data.get('supervisorId', '') == myEmp();
+      allow delete: if isSupervisor() && resource.data.get('supervisorId', '') == myEmp() && oldOpen();
     }
     match /housingEvals/{docId} {
-      allow create: if hasMod('housing') && newMine('supervisorId');
+      allow create: if hasMod('housing') && newMine('supervisorId') && newOpen();
     }
     match /warehouseEvals/{docId} {
-      allow create: if hasMod('warehouse') && newMine('supervisorId');
+      allow create: if hasMod('warehouse') && newMine('supervisorId') && newOpen();
     }
     // النماذج الإضافية اللي يعبّيها المشرف
     match /customEvals/{docId} {
-      allow create: if isFieldSup() && newMine('supervisorId');
+      allow create: if isFieldSup() && newMine('supervisorId') && newOpen();
     }
     // نسخ PDF للتقييمات (أرشيف «السجلات المحفوظة»): إضافة بس
     match /branchEvalPDFs/{docId} { allow create: if isFieldSup(); }

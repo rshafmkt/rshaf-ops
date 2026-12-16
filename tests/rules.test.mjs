@@ -284,5 +284,23 @@ await t('الفرع يرفع صورة لفرعه', addDoc(collection(br, 'branch
 await t('الفرع ما يقرا صور الفروع', getDoc(D(br, 'branchPhotos/PD')), false);
 await t('المشرف يقرا بلاغات الفروع', getDocs(collection(a, 'faultReports')), true);
 await t('القسم الإداري (تسويق) ما يقرا بلاغات الفروع', getDocs(collection(m, 'waste')), false);
+// ── قفل الشهر (القسم 10) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'visits2/VLOCK'), { empId: 'A', date: '2026-11-20' });
+  await setDoc(doc(f, 'dailyReports/RLOCK'), { empId: 'A', date: '2026-11-20' });
+});
+await t('قبل القفل: A يضيف زيارة في نوفمبر', addDoc(collection(a, 'visits2'), { empId: 'A', date: '2026-11-21' }), true);
+await t('المشرف ما يقفل الشهر', setDoc(D(a, 'appConfig/monthLocks'), { months: ['2026-11'] }), false);
+await t('المدير العام يقفل نوفمبر', setDoc(D(sup, 'appConfig/monthLocks'), { months: ['2026-11'] }), true);
+await t('بعد القفل: A ما يضيف زيارة في نوفمبر', addDoc(collection(a, 'visits2'), { empId: 'A', date: '2026-11-22' }), false);
+await t('بعد القفل: A ما يعدّل زيارة نوفمبر', updateDoc(D(a, 'visits2/VLOCK'), { note: 'x' }), false);
+await t('بعد القفل: A ما ينقل زيارة نوفمبر لديسمبر', updateDoc(D(a, 'visits2/VLOCK'), { date: '2026-12-01' }), false);
+await t('بعد القفل: A ما يحذف زيارة نوفمبر', deleteDoc(D(a, 'visits2/VLOCK')), false);
+await t('بعد القفل: A ما يعدّل تقرير نوفمبر', updateDoc(D(a, 'dailyReports/RLOCK'), { generalNote: 'x' }), false);
+await t('بعد القفل: A يضيف زيارة في ديسمبر عادي', addDoc(collection(a, 'visits2'), { empId: 'A', date: '2026-12-15' }), true);
+await t('بعد القفل: المدير العام يعدّل زيارة نوفمبر', updateDoc(D(sup, 'visits2/VLOCK'), { note: 'by super' }), true);
+await t('المدير العام يفتح نوفمبر', setDoc(D(sup, 'appConfig/monthLocks'), { months: [] }), true);
+await t('بعد الفتح: A يعدّل زيارة نوفمبر', updateDoc(D(a, 'visits2/VLOCK'), { note: 'ok' }), true);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

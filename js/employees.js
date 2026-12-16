@@ -318,6 +318,7 @@ function initMonthSel(){
 function renderSupHome(){
   var body=document.getElementById('sup-body');if(!body||!curUser)return;
   if(window.calHomeAlert)setTimeout(calHomeAlert,300);
+  if(window.mlLoad)setTimeout(mlLoad,400);
   if(window.ttHomeAlert)setTimeout(ttHomeAlert,350);
   var emp=curUser;
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}

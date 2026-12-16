@@ -22,7 +22,7 @@ function buildHome(){
     '<div class="mcard rs-in" style="--i:'+(k++)+'" onclick="go(\'pg-supnotes\');initSupNotesPage();"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات المشرف</div></div>'+
     '<div class="mcard mcard-set rs-in" style="--i:'+(k++)+'" onclick="openSettings()"><div class="mico">'+modIco('settings','⚙️')+'</div><div class="mname">الإعدادات</div></div></div></section>';
   var el=document.getElementById('mgrid');el.innerHTML=h;el.style.display='block';
-  setTimeout(function(){if(typeof _lvAdminBadge==='function')_lvAdminBadge();if(window.calHomeAlert)calHomeAlert();if(window.ttHomeAlert)ttHomeAlert();if(window.recGenerate)recGenerate();},300);
+  setTimeout(function(){if(typeof _lvAdminBadge==='function')_lvAdminBadge();if(window.calHomeAlert)calHomeAlert();if(window.ttHomeAlert)ttHomeAlert();if(window.recGenerate)recGenerate();if(window.mlLoad)mlLoad();},300);
   var d=document.getElementById('home-date');
   if(d){try{d.textContent=new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Riyadh'});}catch(e){}}
 }
