@@ -184,9 +184,20 @@ function _reqLevelForCost(levelId,cost){
 function _reqCurrentWho(r){
   if(r.status==='pending'){var s=(r.chain||[])[r.step||0];return s?s.who:'';}
   if(r.status==='in_progress')return r.executor&&r.executor.who||'';
-  if(r.status==='needs_info'||r.status==='done')return r.requesterId;
+  if(r.status==='done')return r.confirmBy||r.requesterId;
+  if(r.status==='needs_info')return r.requesterId;
   return '';
 }
+// الإضافة 8: مين يأكد إغلاق بلاغ الصيانة = مشرف الفرع (ولو هو اللي نفّذ، المدير العام)
+function _reqIsMaint(r){return r.typeId==='maint'&&!!r.branchId;}
+function _reqConfirmerFor(r){
+  if(!_reqIsMaint(r))return '';
+  var br=_reqBranchInfo(r.branchId),own=br&&br.owner;
+  if(!own)return '';
+  return own===(r.executor&&r.executor.who)?'admin':own;
+}
+// يأكد الإغلاق أو يرجّعه: مشرف الفرع لبلاغ الصيانة، وإلا رافع الطلب (والمدير العام دايماً)
+function _reqIsConfirmer(r,me){me=me||_reqMe();return r.confirmBy?r.confirmBy===me:r.requesterId===me;}
 function _reqNeedsMe(r,me){me=me||_reqMe();if(me==='admin'&&r.status==='done')return false; // بانتظاري للمدير: التنفيذ والاعتماد فقط
   if(r.status==='in_progress'&&r.certSubId&&r.taskId)return false; // رُفع الطلب وينتظر إتمام مهمة المشرف
   return !!me&&_reqIsMe(_reqCurrentWho(r),me);}
@@ -550,6 +561,8 @@ async function _reqCreate(o){
     actualCost:0,doneNote:'',doneAt:'',closedAt:'',
     fromDept:_reqMyDept(),toDept:t.dept?o.toDept:'',links:t.dept?(o.links||[]):[],fileCount:(o.files||[]).length
   };
+  // الإضافة 8: بلاغ الصيانة ما يقفل إلا لما مشرف الفرع يأكد إنه تصلّح (لو هو المنفّذ نفسه، التأكيد للمدير العام)
+  var cb=_reqConfirmerFor(r);if(cb)r.confirmBy=cb;
   r.log=[{at:now,by:_reqMe(),byName:_reqMeName(),act:'إنشاء الطلب'+(o.quick?' (رفع سريع)':''),note:rt.chain.length?('بانتظار موافقة '+rt.chain[0].name):('أُرسل مباشرة إلى '+rt.executor.name)}];
   var res=await fbAdd('requests',r);
   r.id=res&&res.name?res.name.split('/').pop():'';
@@ -990,6 +1003,8 @@ function renderCmtBanner(){
   });
 }
 async function _reqOpenFromBanner(id){if(!_reqList.length||!_reqCfg)await _reqLoad();openRequest(id);}
+// فتح طلب من تنبيه (التصعيد): يحمّل الطلبات لو ما انحمّلت
+async function openRequestById(id){try{await _reqLoad(true);}catch(e){}if(_reqList.some(function(x){return x.id===id;}))return openRequest(id);alert('الطلب غير موجود');}
 async function openRequest(id){
   var r=_reqList.find(function(x){return x.id===id;});if(!r)return;
   window._reqOpenId=id;
@@ -1081,10 +1096,10 @@ function _reqActionsHtml(r,me,admin){
     else b.push(_reqBtn('✅ تم التنفيذ'+onBehalf,'reqAct(\'done\')','#0D9488'));
     b.push(_reqBtn('❓ طلب توضيح','reqAct(\'info\')','#7C3AED'));
   }
-  if(r.status==='done'&&(isReq||admin)){
-    b.push(_reqBtn('👍 تأكيد وإغلاق','reqAct(\'close\')','#16A34A'));
-    b.push(_reqBtn('↩️ لم تنحل — إعادة فتح','reqAct(\'reopen\')','#F2F2F7','#DC2626'));
-  }
+  if(r.status==='done'&&(_reqIsConfirmer(r,me)||admin)){
+    b.push(_reqBtn(_reqIsMaint(r)?'👍 تصلّح — إغلاق':'👍 تأكيد وإغلاق','reqAct(\'close\')','#16A34A'));
+    b.push(_reqBtn(_reqIsMaint(r)?'↩️ ما تصلّح — إعادة فتح':'↩️ لم تنحل — إعادة فتح','reqAct(\'reopen\')','#F2F2F7','#DC2626'));
+  } else if(r.status==='done'&&r.confirmBy)b.push('<div class="w-100p fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center">بانتظار تأكيد '+esc(r.confirmBy==='admin'?'المدير العام':_reqWhoName(r.confirmBy))+' إنه تصلّح</div>');
   if((r.status==='pending'||r.status==='needs_info')&&(isReq||admin))b.push(_reqBtn('إلغاء الطلب','reqAct(\'cancel\')','#F2F2F7','#636366'));
   var h='';
   if(b.length)h+='<div class="d-flex wrap-wrap gap-7 mb-10">'+b.join('')+'</div>';
@@ -1207,7 +1222,10 @@ async function reqActSave(act){
       if(certD&&r.certSubId&&r.certField){var cu={};cu[r.certField]=certD;await fbUp('subEmployees',r.certSubId,cu);var cs=(subs||[]).find(function(x){return x.id===r.certSubId;});if(cs)cs[r.certField]=certD;upd.newCertDate=certD;licD=licD||certD;}
       if(_reqActPhotos.length)upd.afterPhotoCount=(parseInt(r.afterPhotoCount)||0)+_reqActPhotos.length;
       upd.log=_reqLog(r,'تم التنفيذ'+behalf,note+(upd.actualCost?(note?'\n':'')+'التكلفة: '+upd.actualCost+' ر.س':'')+(licD?'\nتاريخ الرخصة الجديد: '+licD:''));
-      next=r.requesterId;msg='✓ تم التنفيذ — بانتظار تأكيد رافع الطلب';
+      if(!r.confirmBy){var cb2=_reqConfirmerFor(r);if(cb2)upd.confirmBy=cb2;}
+      var conf=upd.confirmBy||r.confirmBy;
+      next=conf&&conf!=='admin'?conf:conf==='admin'?'':r.requesterId;
+      msg=conf?'✓ تم الإصلاح — بانتظار تأكيد '+(conf==='admin'?'المدير العام':'مشرف الفرع'):'✓ تم التنفيذ — بانتظار تأكيد رافع الطلب';
     } else if(act==='close'){
       upd.status='closed';upd.closedAt=now;upd.log=_reqLog(r,'تأكيد وإغلاق',note);msg='✓ تم إغلاق الطلب';
     } else if(act==='reopen'){

@@ -19,8 +19,9 @@ function _taskDueTxt(due){
 }
 function autoUpdateTaskStatus(tasks){
   return tasks.map(function(t){
-    if(t.status==='done'||t.status==='not_done')return t;
-    if(_taskDue(t).left<0&&t.status!=='late'){
+    // الحالات الجديدة (قيد التنفيذ، متوقفة، بانتظار الاعتماد...) تبقى زي ما هي، والتأخير يطلع كشارة (_taskOverdue)
+    if(t.status!=='pending')return t;
+    if(_taskDue(t).left<0){
       return Object.assign({},t,{status:'late'});
     }
     return t;
@@ -61,17 +62,18 @@ function renderTasksAdmin(body){
   var filtered=filterEmpId?tasks.filter(function(t){return t.empId===filterEmpId;}):tasks;
   var total=filtered.length;
   var done=filtered.filter(function(t){return t.status==='done';}).length;
-  var late=filtered.filter(function(t){return t.status==='late';}).length;
-  var pending=filtered.filter(function(t){return t.status==='pending';}).length;
-  var notDone=filtered.filter(function(t){return t.status==='not_done';}).length;
+  var late=filtered.filter(function(t){return t.status==='late'||_taskOverdue(t);}).length;
+  var pending=filtered.filter(function(t){return !_taskClosed(t)&&t.status!=='late'&&!_taskOverdue(t);}).length;
+  var waitAp=filtered.filter(function(t){return t.status==='pending_approval';}).length;
 
   if(total>0){
     h+='<div class="d-grid cols-repeat-4-1fr gap-8 mb-14">';
     h+=_taskStatBox(total,'الكل','#636366');
     h+=_taskStatBox(done,'✓ منجز','#16A34A');
     h+=_taskStatBox(late,'⚠ متأخر','#DC2626');
-    h+=_taskStatBox(pending,'⏳ معلق','#D97706');
+    h+=_taskStatBox(pending,'⏳ مفتوحة','#D97706');
     h+='</div>';
+    if(waitAp)h+='<div class="fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center mb-12">'+ic('hourglass')+waitAp+' مهمة بانتظار اعتمادك</div>';
   }
 
   // ── قائمة المهام حسب المشرف ──
@@ -105,8 +107,7 @@ function _taskStatBox(n,label,color){
 }
 
 function _renderTaskCard(t,isAdmin){
-  var statusColors={done:'#16A34A',late:'#DC2626',not_done:'#6B7280',pending:'#D97706'};
-  var statusLabels={done:'✓ تم التنفيذ',late:'⚠ متأخر',not_done:'✗ لم ينفذ',pending:'⏳ معلق'};
+  var statusColors={},statusLabels={};Object.keys(TASK_ST).forEach(function(k){statusColors[k]=TASK_ST[k].c;statusLabels[k]=TASK_ST[k].n;});
   var imp=parseInt(t.importance)||0;
   var importanceLabel=imp>0?'−'+imp+' نقطة':'بدون خصم';
   var importanceColor=imp>=10?'#DC2626':imp>=5?'#D97706':'#8E8E93';
@@ -128,10 +129,12 @@ function _renderTaskCard(t,isAdmin){
   h+='</div>';
   if(t.hasFile)h+='<button onclick="openTaskFile(\''+t.id+'\')" class="mt-7 p-6-11 bg-brand-tint c-2563eb bd-none r-7 fs-11 fw-700 cur-pointer">'+ic('paperclip')+'فتح المستند'+(t.fileName?' — '+esc(t.fileName):'')+'</button>';
   h+=_taskAttHtml(t);
-  if(t.completedNote)h+='<div class="fs-11 c-brand mt-5">'+ic('edit')+t.completedNote+'</div>';
+  if(t.completedNote)h+='<div class="fs-11 c-brand mt-5">'+ic('edit')+esc(t.completedNote)+'</div>';
+  h+=tfReasonHtml(t);
   h+='</div>';
   h+='<div class="ta-center shrink-0">';
-  h+='<div style="font-size:11px;font-weight:700;color:'+sc+';background:'+(t.status==='done'?'#DCFCE7':t.status==='late'?'#FEE2E2':t.status==='not_done'?'#F3F4F6':'#FEF3C7')+';padding:4px 9px;border-radius:6px;white-space:nowrap;">'+sl+'</div>';
+  h+='<div style="font-size:11px;font-weight:700;color:'+sc+';background:'+((TASK_ST[t.status]||{}).bg||'#FEF3C7')+';padding:4px 9px;border-radius:6px;white-space:nowrap;">'+sl+'</div>';
+  h+=tfBadgesHtml(t);
   h+='</div></div>';
 
   // ── أزرار التحكم ──
@@ -143,11 +146,10 @@ function _renderTaskCard(t,isAdmin){
     h+='<button onclick="openTaskAttachModal(\''+t.id+'\')" title="إضافة مرفقات أو روابط" class="p-7-10 bg-brand-tint c-2563eb bd-none r-7 fs-11 cur-pointer">'+ic('paperclip',0,1)+'</button>';
     h+='<button onclick="deleteTask(\''+t.id+'\')" class="p-7-10 bg-bad-soft c-bad bd-none r-7 fs-11 cur-pointer">'+ic('trash',0,1)+'</button>';
     h+='</div>';
+    h+=tfActionsHtml(t,true);
   } else {
-    // المشرف — يقدر يؤكد فقط
-    if(t.status==='pending'||t.status==='late'){
-      h+='<button onclick="supConfirmTask(\''+t.id+'\')" class="w-100p mt-8 p-9 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">✓ تأكيد التنفيذ</button>';
-    }
+    // المشرف: يمشّي مهمته بالمسار (ابدأ، أوقف بسبب، أرسل للاعتماد)، ومراجع الإجراء التصحيحي يعتمد أو يرجّع
+    h+=tfActionsHtml(t,false);
   }
   h+='</div>';
   return h;
@@ -299,8 +301,10 @@ async function saveNewTask(){
 async function changeTaskStatus(taskId,newStatus){
   var t=_tasks.find(function(x){return x.id===taskId;});if(!t)return;
   if(newStatus==='done'&&t.status!=='done'&&t.reqId&&t.certSubId)return certTaskConfirm(taskId); // مهمة شهادة صحية: لازم بيانات الشهادة الجديدة
-  await fbUp('tasks',taskId,{status:newStatus,updatedAt:new Date().toISOString()});
-  t.status=newStatus;
+  var _cu={status:newStatus,updatedAt:new Date().toISOString(),log:tfLogAdd(t,newStatus,'')};
+  if(newStatus==='done'&&!t.completedAt)_cu.completedAt=_cu.updatedAt;
+  await fbUp('tasks',taskId,_cu);
+  Object.assign(t,_cu);
   var body=document.getElementById('tasks-body');
   if(body)renderTasksAdmin(body);
   else{
@@ -328,17 +332,12 @@ async function initSupTasksPage(body){
 
 function renderSupTasksPage(body){
   if(!curUser)return;
-  var tasks=autoUpdateTaskStatus(_tasks.filter(function(t){return t.empId===curUser.id;}));
-  tasks.sort(function(a,b){
-    var order={late:0,pending:1,not_done:2,done:3};
-    return (order[a.status]||1)-(order[b.status]||1);
-  });
-
+  var tasks=autoUpdateTaskStatus(_tasks.filter(function(t){return t.empId===curUser.id&&t.status!=='cancelled';}));
   var done=tasks.filter(function(t){return t.status==='done';}).length;
-  var late=tasks.filter(function(t){return t.status==='late';}).length;
-  var pending=tasks.filter(function(t){return t.status==='pending';}).length;
+  var late=tasks.filter(function(t){return t.status==='late'||_taskOverdue(t);}).length;
+  var pending=tasks.filter(function(t){return !_taskClosed(t)&&t.status!=='late'&&!_taskOverdue(t);}).length;
 
-  var h='';
+  var h=tfReviewSectionHtml();
 
   // ملخص
   if(tasks.length){
@@ -355,11 +354,12 @@ function renderSupTasksPage(body){
   }
 
   // المتأخرة أولاً
+  var isLate=function(t){return t.status==='late'||_taskOverdue(t);};
   if(late>0){h+='<div class="c-bad sechd">⚠ متأخرة ('+late+')</div>';}
-  tasks.filter(function(t){return t.status==='late';}).forEach(function(t){h+=_renderTaskCard(t,false);});
+  tasks.filter(isLate).forEach(function(t){h+=_renderTaskCard(t,false);});
 
-  if(pending>0){h+='<div class="sechd">'+ic('hourglass')+'معلقة ('+pending+')</div>';}
-  tasks.filter(function(t){return t.status==='pending';}).forEach(function(t){h+=_renderTaskCard(t,false);});
+  if(pending>0){h+='<div class="sechd">'+ic('hourglass')+'مفتوحة ('+pending+')</div>';}
+  tasks.filter(function(t){return !_taskClosed(t)&&!isLate(t);}).forEach(function(t){h+=_renderTaskCard(t,false);});
 
   if(done>0){h+='<div class="c-ok sechd">✓ منجزة ('+done+')</div>';}
   tasks.filter(function(t){return t.status==='done';}).forEach(function(t){h+=_renderTaskCard(t,false);});
@@ -371,7 +371,7 @@ function renderSupTasksPage(body){
 function supConfirmTask(taskId){
   var ct=(_tasks||[]).find(function(x){return x.id===taskId;});
   if(ct&&ct.reqId&&ct.certSubId)return certTaskConfirm(taskId);
-  showM('<div class="shtitle">تأكيد التنفيذ</div>'+
+  showM('<div class="shtitle">تأكيد التنفيذ وإرساله للاعتماد</div>'+
     '<label class="flbl">ملاحظة التنفيذ <span class="c-bad">*</span> إجبارية</label>'+
     '<textarea class="rsz-none h-80 finp" id="task-note" rows="3" placeholder="اكتب ما تم تنفيذه..."></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
@@ -382,13 +382,14 @@ async function supSaveTaskDone(taskId){
   var note=(document.getElementById('task-note').value||'').trim();
   if(!note){alert('الملاحظة إجبارية — اكتب ما تم تنفيذه');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
-  var update={status:'done',completedNote:note,completedAt:new Date().toISOString()};
-  await fbUp('tasks',taskId,update);
   var t=_tasks.find(function(x){return x.id===taskId;});
+  // الإضافة 4: تأكيد المشرف يرسلها «بانتظار الاعتماد»، والمدير يعتمدها أو يرجّعها
+  var now=new Date().toISOString();
+  var update={status:'pending_approval',completedNote:note,submittedAt:now,updatedAt:now,log:tfLogAdd(t,'pending_approval',note)};
+  try{await fbUp('tasks',taskId,update);}catch(e){alert('ما انحفظت — '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}return;}
   if(t)Object.assign(t,update);
   closeM();
-  var body=document.getElementById('sup-mod-body');
-  if(body)renderSupTasksPage(body);
+  tfRerender();
 }
 
 // ── تقييم المهام في التقييم الشهري ──
