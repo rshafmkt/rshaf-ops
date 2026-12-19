@@ -119,7 +119,10 @@ var AMOUNTS={
   noteDeduct:{d:10,label:'خصم كل ملاحظة على المشرف',unit:'ريال',min:0,max:10000},
   dailyPerWeek:{d:6,label:'التقارير اليومية المطلوبة في الأسبوع',unit:'تقرير',min:1,max:7,int:true},
   incTol:{d:1,label:'فرق الدخل اللي يطلع عليه تنبيه',unit:'ريال',min:0.01,max:1000},
-  opsKeepDays:{d:14,label:'أيام حفظ ملفات المهام قبل الحذف',unit:'يوم',min:14,max:90,int:true}
+  opsKeepDays:{d:14,label:'أيام حفظ ملفات المهام قبل الحذف',unit:'يوم',min:14,max:90,int:true},
+  escGraceH:{d:24,label:'مدة السماح بعد موعد المهمة أو الطلب قبل التصعيد لمدير المسؤول',unit:'ساعة',min:0,max:720,int:true},
+  corrDays:{d:1,label:'مهلة مهمة الإجراء التصحيحي من تقييم الفرع',unit:'يوم',min:1,max:30,int:true},
+  circRemindDays:{d:2,label:'تذكير اللي ما قرأوا التعميم بعد',unit:'يوم',min:1,max:30,int:true}
 };
 function _ym(y,m){return y+'-'+String(m).padStart(2,'0');}
 function _amtLog(){var a=_lists.amountsLog;return Array.isArray(a)?a.slice().sort(function(x,y){return String(x.from).localeCompare(String(y.from));}):[];}

@@ -15,6 +15,10 @@
  *  4. تنبيهات الواتساب للمدير: شغّل setupWaBridge مرة، ثم Deploy ← New deployment ← Web app
  *     (Execute as: Me، Who has access: Anyone). رابط الـ Web app والمفتاح يتحطّون في إعدادات جهاز المكتب فقط.
  *     جهاز المكتب يسحب الرسائل كل 10 دقائق ويرسلها لرقم المدير، ولو ما أكّد خلال 40 دقيقة تنرسل بالإيميل (OPS_ALERT_EMAILS).
+ *  4ب. التصعيد التلقائي وتذكير التعاميم (الإضافة 3 و10): شغّل installEscalationTrigger مرة.
+ *     كل ساعة: أي مهمة أو طلب أو مهمة فريق فات موعدها + مدة السماح (الإعدادات ← القوائم ← المبالغ والنِّسب)
+ *     ينرسل تنبيه داخل الموقع لمدير المسؤول (notifications)، مرة وحدة بس لكل مهمة أو طلب.
+ *     والتعميم اللي ما انقرأ بعد عدد أيام التذكير ينرسل لمستهدفينه تذكير داخل الموقع مرة وحدة.
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
  *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
@@ -42,7 +46,7 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -647,4 +651,103 @@ function aiRefMatch_(token, t0) {
     if (bad.length) aiNotify_('📷 صورة ما تطابق المرجع — ' + run.branchName,
       '📷 صورة ما تطابق الصور المرجعية\n' + run.branchName + ' · ' + (run.listName || list.name || '') + ' · ' + run.date + '\n\n' + bad.join('\n') + '\n\nالصورة في نظام رشف ← مهام الفروع اليومية.', run.date);
   });
+}
+
+
+// ══ الإضافة 3: التصعيد التلقائي + الإضافة 10: تذكير التعاميم ══
+// يقرا بس (المهام، الطلبات، مهام الفريق، الموظفين، الإعدادات) ويكتب: تنبيه في notifications برقم ثابت (ما يتكرر)،
+// وعلامة escalatedAt/escalatedTo على المتأخر. ما يرسل واتساب ولا إيميل (التنبيهات الخارجية موقوفة بقرار فاطمة).
+function installEscalationTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'escalateOverdue') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('escalateOverdue').timeBased().everyHours(1).create();
+}
+// قيمة من «المبالغ والنِّسب» في الإعدادات (appLists/main.amountsLog): آخر قيمة سارية للشهر الحالي
+function amtNow_(lists, key, def) {
+  var ym = Utilities.formatDate(new Date(), OPS.TZ, 'yyyy-MM'), v;
+  ((lists && lists.amountsLog) || []).slice().sort(function (a, b) { return String(a.from).localeCompare(String(b.from)); })
+    .forEach(function (e) { if (String(e.from) <= ym && e.v && typeof e.v[key] === 'number') v = e.v[key]; });
+  return v === undefined ? def : v;
+}
+// مدير المسؤول: المدير المباشر من بطاقته (managerId)، وإلا مدير قسمه (للأقسام الإدارية)، وإلا المدير العام
+function managerOf_(emps, empId) {
+  var e = emps.filter(function (x) { return x.id === empId; })[0];
+  if (!e) return 'admin';
+  if (e.managerId && e.managerId !== empId) return e.managerId;
+  if (e.supType === 'admin' && e.deptHead !== true) {
+    var dept = e.userType || e.supType;
+    var head = emps.filter(function (x) { return x.deptHead === true && (x.userType || x.supType) === dept && x.id !== empId; })[0];
+    if (head) return head.id;
+  }
+  return 'admin';
+}
+function deptHeadOf_(emps, dept) {
+  var head = emps.filter(function (x) { return x.deptHead === true && (x.userType || x.supType) === dept; })[0];
+  return head ? head.id : 'admin';
+}
+// تنبيه برقم ثابت: لو موجود من قبل (409) ما يتكرر
+function notify_(token, id, data) {
+  data.at = new Date().toISOString(); data.seen = false;
+  var fields = {}; Object.keys(data).forEach(function (k) { fields[k] = fsVal_(data[k]); });
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/notifications?documentId=' + encodeURIComponent(id), {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
+  var c = r.getResponseCode();
+  if (c !== 200 && c !== 409) throw new Error('فشل التنبيه ' + id + ': ' + c + ' ' + r.getContentText().slice(0, 200));
+  return c === 200;
+}
+// موعد teamTasks محفوظ «YYYY-MM-DDTHH:MM» بتوقيت الرياض
+function riyadhMs_(s) { var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(s || '')); if (!m) return NaN;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 23) - 3, +(m[5] || 59)); }
+function escalateOverdue() {
+  var token = opsSignIn_(), now = Date.now(), made = 0;
+  var lists = getDoc_(token, 'appLists', 'main') || {};
+  var graceMs = amtNow_(lists, 'escGraceH', 24) * 36e5;
+  var emps = plainDocs_(listCollection_(token, 'employees'));
+  var nameOf = function (id) { if (id === 'admin') return 'المدير العام'; var e = emps.filter(function (x) { return x.id === id; })[0]; return e ? e.name : ''; };
+  var esc = function (col, id, to, title, text) {
+    if (!to) return;
+    notify_(token, 'esc_' + col + '_' + id, { toId: to, kind: 'escalation', title: title, text: text, ref: { col: col, id: id } });
+    patchDoc_(token, col, id, { escalatedAt: new Date().toISOString(), escalatedTo: to });
+    made++;
+  };
+  // 1) المهام: الموعد = وقت الإضافة + عدد الأيام
+  plainDocs_(listCollection_(token, 'tasks')).forEach(function (t) {
+    if (t.escalatedAt || ['done', 'not_done', 'cancelled', 'pending_approval'].indexOf(t.status) >= 0 || !t.empId) return;
+    var c = Date.parse(t.createdAt || '') || Date.parse((t.date || '') + 'T00:00:00+03:00');
+    if (isNaN(c)) return;
+    var due = c + (parseInt(t.deadlineDays, 10) || 7) * 864e5;
+    if (now - due < graceMs) return;
+    esc('tasks', t.id, managerOf_(emps, t.empId), '⏰ مهمة متأخرة: ' + (t.title || ''),
+      'المسؤول: ' + nameOf(t.empId) + ' — فات موعدها ' + Utilities.formatDate(new Date(due), OPS.TZ, 'yyyy-MM-dd HH:mm') + (t.branchName ? ' — ' + t.branchName : ''));
+  });
+  // 2) الطلبات المفتوحة: المهلة حسب الأولوية من إعدادات الطلبات (بالساعات)
+  var cfg = getDoc_(token, 'reqConfig', 'main') || {};
+  var sla = { urgent: 24, high: 72, normal: 168 }; Object.keys(cfg.sla || {}).forEach(function (k) { sla[k] = Number(cfg.sla[k]) || sla[k]; });
+  plainDocs_(listCollection_(token, 'requests')).forEach(function (r) {
+    if (r.escalatedAt || ['pending', 'needs_info', 'in_progress'].indexOf(r.status) < 0) return;
+    var c = Date.parse(r.createdAt || ''); if (isNaN(c)) return;
+    if (now - (c + (sla[r.priority] || 168) * 36e5) < graceMs) return;
+    var who = r.status === 'pending' ? ((r.chain || [])[r.step || 0] || {}).who : r.status === 'in_progress' ? (r.executor || {}).who : r.requesterId;
+    if (!who || who === 'admin') return;   // عند المدير العام نفسه: ما فيه أعلى منه
+    var to = who.indexOf('dept:') === 0 ? deptHeadOf_(emps, who.slice(5)) : managerOf_(emps, who);
+    esc('requests', r.id, to, '⏰ طلب متأخر #' + (r.no || '') + ': ' + (r.title || ''),
+      'عند: ' + (who.indexOf('dept:') === 0 ? 'قسم ' + who.slice(5) : nameOf(who)) + (r.branchName ? ' — ' + r.branchName : ''));
+  });
+  // 3) مهام الفريق
+  plainDocs_(listCollection_(token, 'teamTasks')).forEach(function (t) {
+    if (t.escalatedAt || ['new', 'doing', 'fix'].indexOf(t.status) < 0 || !t.assigneeId) return;
+    var due = riyadhMs_(t.due); if (isNaN(due) || now - due < graceMs) return;
+    esc('teamTasks', t.id, managerOf_(emps, t.assigneeId), '⏰ مهمة فريق متأخرة: ' + (t.title || ''), 'المسؤول: ' + (t.assigneeName || nameOf(t.assigneeId)));
+  });
+  // 4) تذكير التعاميم: بعد عدد الأيام، للمستهدفين اللي ما قرأوا (الموظفين بحسابات؛ يوزرات الشفت يشوفونه في شاشتهم لين يقرون)
+  var remindMs = amtNow_(lists, 'circRemindDays', 2) * 864e5;
+  plainDocs_(listCollection_(token, 'circulars')).forEach(function (ci) {
+    var at = Date.parse(ci.at || ''); if (isNaN(at) || now - at < remindMs || ci.archived === true) return;
+    var read = {}; plainDocs_(listCollection_(token, 'circulars/' + ci.id + '/reads')).forEach(function (r) { if (r.empId) read[r.empId] = 1; });
+    emps.filter(function (e) { return e.authUid && !read[e.id] && (ci.audAll === true || (ci.deptIds || []).indexOf(e.userType || e.supType || 'branch') >= 0); })
+      .forEach(function (e) {
+        if (notify_(token, 'circ_' + ci.id + '_' + e.id, { toId: e.id, kind: 'circular', title: '📢 تذكير: تعميم ما قرأته', text: ci.title || '', ref: { col: 'circulars', id: ci.id } })) made++;
+      });
+  });
+  Logger.log('التصعيد والتذكير: ' + made);
+  return made;
 }

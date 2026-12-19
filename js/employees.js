@@ -25,6 +25,7 @@ function modClick(id,n,ico){
   else if(id==='branch_ops'){go('pg-bx');bxInit(document.getElementById('bx-body'));}
   else if(id==='purchasing'||id==='purchasing_mgr'){go('pg-pur');purInit(document.getElementById('pur-body'));}
   else if(id==='budget'){go('pg-bud');budInit(document.getElementById('bud-body'));}
+  else if(id==='circulars'){go('pg-ci');ciInit(document.getElementById('ci-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 
@@ -119,6 +120,9 @@ function empForm(e){
   h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'مدير الجودة تظهر له دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. اختر أدناه أي أقسام إضافية تظهر له. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
   h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يشوف كل طلبات موظفي قسمه ومراسلاتهم)</label>';
+  // الإضافة 3: المدير المباشر (يوصله تنبيه التصعيد). فاضي = مدير القسم للأقسام الإدارية، وإلا المدير العام
+  h+='<label class="flbl">المدير المباشر (يوصله تنبيه التأخير)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو المدير العام)</option>'+
+    (emps||[]).filter(function(x){return !e||x.id!==e.id;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e&&e.managerId===x.id?' selected':'')+'>'+esc(x.name||'')+'</option>';}).join('')+'</select>';
   h+='<div id="m-supmods">';
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
   h+='<div id="m-ptwrap" style="display:'+(st==='admin'?'none':'')+'"><div class="sechd">النقاط</div><div id="pt-grid">'+buildPT(pts)+'</div></div>';
@@ -168,6 +172,7 @@ async function saveEmp(){
     points:Object.assign({},prev.points||{},pts), // لا تُحذف نقاط «نقاط الأقسام» (الجودة والنماذج)
     supType:ut?ut.kind:supType(prev),userType:ut?ut.id:(prev.userType||supType(prev)),bonusSet:true};
   var dhEl=document.getElementById('m-depthead');if(dhEl)data.deptHead=!!dhEl.checked;
+  var mgEl=document.getElementById('m-mgr');if(mgEl)data.managerId=mgEl.value||'';
   var omEl=document.getElementById('m-opsmgr');
   if(omEl){
     data.opsMgr=!!omEl.checked;
@@ -322,6 +327,9 @@ function renderSupHome(){
   if(window.calHomeAlert)setTimeout(calHomeAlert,300);
   if(window.mlLoad)setTimeout(mlLoad,400);
   if(window.ttHomeAlert)setTimeout(ttHomeAlert,350);
+  if(window.nfHomeAlert)setTimeout(nfHomeAlert,380);
+  if(window.tkHomeAlert)setTimeout(tkHomeAlert,420);
+  if(window.ciHomeAlert)setTimeout(ciHomeAlert,460);
   var emp=curUser;
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}
   if(isAdminKind(emp)){_renderAdminKindHome(body,emp);return;}

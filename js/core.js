@@ -34,6 +34,7 @@ var MODS=[
   {id:'purchasing',    n:'المشتريات',            i:'🛒', pts:false,always:true},
   {id:'purchasing_mgr',n:'إدارة المشتريات (عروض الأسعار والمتابعة)', i:'🧾', pts:false},
   {id:'budget',        n:'الميزانية',            i:'💰', pts:false},
+  {id:'circulars',     n:'التعاميم',             i:'📢', pts:false},
 ];
 
 var p='', emps=[], subs=[], curEmp=null, selM={}, editEmpId=null, curRole='super', curUser=null;
