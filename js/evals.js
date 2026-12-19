@@ -1039,16 +1039,19 @@ async function saveBranchEvalForm(){
   if(isQualityUser()&&data.branchId){
     var vd={empId:curUser.id,branchIdx:-1,branchId:data.branchId,time:data.shift,note:'تقييم الفرع: '+yes+'/'+total+' ('+grade+')'+(notes?' — '+notes:''),
       date:evDate,weekKey:getWeekKeyForDate(evDate),createdAt:new Date().toISOString(),evalId:newId};
-    try{var vr=await fbAdd('visits2',vd);visitsList.push(Object.assign({id:vr&&vr.name?vr.name.split('/').pop():'v'+Date.now()},vd));}
+    try{var vr=await fbAdd('visits2',vd);var vid=vr&&vr.name?vr.name.split('/').pop():'';if(vid)data.visitId=vid;visitsList.push(Object.assign({id:vid||'v'+Date.now()},vd));}
     catch(e){alert('تم حفظ التقييم لكن تعذّر تسجيل الزيارة: '+(e.message||''));}
   }
+  // الإضافة 2: كل بند ما نجح يفتح مهمة تصحيح لمشرف الفرع
+  var corN=0;if(newId&&typeof corCreateFromEval==='function'){try{corN=await corCreateFromEval(data);}catch(e){console.warn('corrective',e);}}
   // ── حفظ PDF ──
   var pdfData=buildBranchEvalPDF(data);
   await savePDFRecord('branchEvalPDFs',pdfData);
   closeM();
   var body=document.getElementById('sup-mod-body');
   if(body){if(isQualityUser()){if(window._beFromVisit)renderSupVisitsPage(body,window._supPeriodKey);else renderQBranchPage(body);}else renderBranchEvalsList(body);}
-  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')');
+  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')'+(corN?'\nانفتحت '+corN+' مهمة تصحيح لمشرف الفرع (ما تقفل إلا بصورة إثبات)':''));
+  if(corN&&typeof tkHomeAlert==='function')tkHomeAlert();
 }
 
 // ══════════════════════════════════════════════════════════

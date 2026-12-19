@@ -223,14 +223,76 @@ service cloud.firestore {
     match /warehouseEvalPDFs/{docId} { allow create: if isFieldSup(); }
     match /housingEvalPDFs/{docId} { allow create: if isFieldSup(); }
 
-    // المهام: المدير يضيفها، والمشرف يحدّث مهامه هو (تنفيذ / ملاحظة)
+    // المهام (الإضافة 4): المدير يضيفها. المسؤول (empId) يمشّي حالتها بالمسار بس:
+    // جديدة أو مرجّعة ← قيد التنفيذ ⇄ متوقفة (بسبب) ← بانتظار الاعتماد. الاعتماد والإرجاع والإلغاء للمدير العام
+    // (من الكتابة العامة تحت) أو لمراجع الإجراء التصحيحي (reviewerId). سجل المهمة (log) يزيد بس، ما ينمسح.
+    function tkLogOk() { return request.resource.data.get('log', []).size() >= resource.data.get('log', []).size(); }
+    function tkFrom() { return resource.data.get('status', ''); }
+    function tkTo() { return request.resource.data.get('status', ''); }
     match /tasks/{docId} {
-      allow update: if isFieldSup() && keepMine('empId');
+      allow update: if isFieldSup() && keepMine('empId') && tkLogOk()
+        && onlyKeys(['status', 'log', 'holdReason', 'completedNote', 'submittedAt', 'startedAt', 'updatedAt', 'proofFid'])
+        && (tkTo() == tkFrom()
+          || (tkFrom() in ['pending', 'late', 'returned'] && tkTo() in ['in_progress', 'pending_approval'])
+          || (tkFrom() == 'in_progress' && tkTo() in ['on_hold', 'pending_approval'])
+          || (tkFrom() == 'on_hold' && tkTo() == 'in_progress'))
+        // مهمة تحتاج صورة إثبات (الإجراء التصحيحي) ما تنرسل للاعتماد بدون صورة
+        && (tkTo() != 'pending_approval' || resource.data.get('needsProof', false) != true || request.resource.data.get('proofFid', '') != '');
+      // مراجع الإجراء التصحيحي (اللي قيّم الفرع): يعتمد أو يرجّع المهمة اللي بانتظاره، وما يراجع مهمة مسندة له هو
+      allow update: if isFieldSup() && resource.data.get('reviewerId', '') == myEmp() && resource.data.get('empId', '') != myEmp() && tkLogOk()
+        && onlyKeys(['status', 'log', 'returnReason', 'completedAt', 'updatedAt', 'approvedBy'])
+        && tkFrom() == 'pending_approval' && tkTo() in ['done', 'returned'];
+      // الإجراء التصحيحي (الإضافة 2): اللي قيّم الفرع يفتح مهمة لكل بند ما نجح، برقم ثابت cor_<التقييم>_<البند>،
+      // مربوطة بتقييمه هو، وبدون خصم نقاط، والمراجع هو نفسه أو المدير العام
+      allow create: if isFieldSup() && docId.matches('cor_.*') && request.resource.data.get('createdBy', '') == myEmp()
+        && request.resource.data.get('status', '') == 'pending' && request.resource.data.get('needsProof', false) == true
+        && request.resource.data.get('importance', 0) == 0 && request.resource.data.source.type == 'visit'
+        && docId == 'cor_' + request.resource.data.source.evalId + '_' + string(request.resource.data.source.itemIdx)
+        && get(/databases/$(database)/documents/branchEvals/$(request.resource.data.source.evalId)).data.get('supervisorId', '') == myEmp()
+        && request.resource.data.get('reviewerId', '') in [myEmp(), 'admin'];
+      // التصعيد التلقائي (الإضافة 3): السكربت يعلّم المتأخرة «تصعّدت» بس
+      allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']);
       // مهمة «تجديد شهادة» اللي ينشئها نظام الطلبات لمشرف الموظف
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*') && request.resource.data.createdBy == 'system';
     }
     match /taskFiles/{docId} {
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*');
+      // صورة إثبات التصحيح: المسؤول عن المهمة بس يرفعها لمهمته (رقم ثابت proof_<المهمة>_<الوقت>)
+      allow create: if isFieldSup() && docId.matches('proof_.*') && request.resource.data.get('kind', '') == 'proof'
+        && docId.matches('proof_' + request.resource.data.taskId + '_[0-9]+')
+        && get(/databases/$(database)/documents/tasks/$(request.resource.data.taskId)).data.get('empId', '') == myEmp();
+    }
+
+    // التنبيهات (الإضافة 3 و10): لكل شخص، toId = رقم بطاقته أو 'admin' للمدير العام.
+    // السكربت (حساب الربط) يضيف التصعيد وتذكير التعاميم برقم ثابت (ما يتكرر). المدير العام يضيف من الكتابة العامة.
+    // المستلم بس يقرا تنبيهاته ويعلّمها مقروءة.
+    function nfMine(d) { return (isSuper() && d.get('toId', '') == 'admin') || (isSupervisor() && d.get('toId', '') == myEmp()); }
+    match /notifications/{docId} {
+      allow read: if nfMine(resource.data) || isInteg();
+      allow create: if isInteg() && request.resource.data.keys().hasOnly(['toId', 'kind', 'title', 'text', 'ref', 'at', 'seen'])
+        && request.resource.data.seen == false && request.resource.data.toId is string;
+      allow update: if nfMine(resource.data) && onlyKeys(['seen', 'seenAt']) && request.resource.data.seen == true;
+    }
+
+    // التعاميم (الإضافة 10): ينشرها المدير العام أو اللي عنده قسم «التعاميم» (circulars).
+    // يقراها المستهدف بس: الكل (audAll)، أو قسمه (deptIds = نوع المستخدم)، أو فرعه (branchIds، يوزر الشفت).
+    // كل واحد يسجّل «قرأت» باسمه هو بس (reads/{uid})، وما يتعدّل ولا ينمسح.
+    function ciPub() { return isSuper() || hasMod('circulars'); }
+    function ciFor(d) {
+      return (isSupervisor() && (d.get('audAll', false) == true || myDept() in d.get('deptIds', [])))
+        || (isBranch() && (d.get('audAll', false) == true || myBranch() in d.get('branchIds', [])));
+    }
+    match /circulars/{cid} {
+      allow read: if ciPub() || isInteg() || ciFor(resource.data);
+      allow create: if hasMod('circulars') && request.resource.data.get('publishedBy', '') == myEmp();
+      allow update: if hasMod('circulars') && resource.data.get('publishedBy', '') == myEmp() && request.resource.data.get('publishedBy', '') == myEmp();
+      allow delete: if hasMod('circulars') && resource.data.get('publishedBy', '') == myEmp();
+      match /reads/{uid} {
+        allow read: if ciPub() || isInteg() || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && ciFor(get(/databases/$(database)/documents/circulars/$(cid)).data)
+          && request.resource.data.keys().hasOnly(['at', 'name', 'empId', 'branchId']);
+      }
     }
 
     // المشتريات (8.2): أي مشرف أو موظف إداري يرفع طلب شراء باسمه. «إدارة المشتريات» (purchasing_mgr) ترفق عروض الأسعار
@@ -306,6 +368,10 @@ service cloud.firestore {
       allow create: if (isFieldSup() && request.resource.data.get('toDept', '') == '')
         || (isSupervisor() && request.resource.data.get('toDept', '') != '' && newMine('requesterId'));
       allow update: if isSupervisor() && request.resource.data.get('toDept', '') == resource.data.get('toDept', '')
+        // الإضافة 8: بلاغ الصيانة بعد «تم الإصلاح» ما يقفل ولا يرجع إلا من مشرف الفرع (confirmBy)
+        && (resource.data.get('status', '') != 'done' || request.resource.data.get('status', '') == 'done'
+          || resource.data.get('confirmBy', '') in ['', myEmp()])
+        && request.resource.data.get('confirmBy', '') == resource.data.get('confirmBy', request.resource.data.get('confirmBy', ''))
         && ((isFieldSup() && resource.data.get('toDept', '') == '')
           || resource.data.get('requesterId', '') == myEmp()
           || myDept() == resource.data.toDept
@@ -314,6 +380,9 @@ service cloud.firestore {
     match /requestPhotos/{docId} {
       allow create: if isSupervisor();
     }
+    // التصعيد التلقائي (الإضافة 3) للطلبات ومهام الفريق: السكربت يعلّم المتأخر بس
+    match /requests/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
+    match /teamTasks/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
 
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
     // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات
@@ -348,13 +417,15 @@ service cloud.firestore {
     // بطاقات الموظفين للقسم الإداري: بطاقته هو وبطاقات قسمه بس (أسماء المسؤولين في مهام الفريق)
     match /employees/{empId} {
       allow read: if isAdmKind() && (empId == myEmp() || resource.data.get('userType', '') == myDept());
+      // ناشر التعاميم (الموارد البشرية): يقرا البطاقات عشان يحدد المستهدفين ويشوف مين قرأ (بدون تعديل)
+      allow read: if hasMod('circulars');
     }
 
     // الباقي: القراءة للمدير العام وحساب الربط ومشرفين الفروع. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog']) && hasRole()
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'notifications', 'circulars']) && hasRole()
         && (role() in ['super', 'integration'] || isFieldSup());
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'requests', 'requestPhotos', 'opsCalendar'] && isAdmKind();

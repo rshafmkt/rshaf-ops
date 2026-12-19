@@ -3,6 +3,7 @@ function onSupModClick(id,name,ico){
   document.getElementById('sup-mod-title').textContent=name;
   var body=document.getElementById('sup-mod-body');
   body.classList.remove('tt-scope');
+  window._supModId=id;
   go('pg-sup-mod');
   if(id==='q_emp'){renderQEmpPage(body);}
   else if(id==='q_branch'){renderQBranchPage(body);}
@@ -16,6 +17,7 @@ function onSupModClick(id,name,ico){
   else if(id==='branch_ops'){bxInit(body);}
   else if(id==='purchasing'||id==='purchasing_mgr'){purInit(body);}
   else if(id==='budget'){budInit(body);}
+  else if(id==='circulars'){ciInit(body);}
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='visit_notes'){initSupVisitNotes(body);setTimeout(function(){markSeen('visit_notes');},500);}
   else if(id==='employees'){renderSupEmployees(body);}
