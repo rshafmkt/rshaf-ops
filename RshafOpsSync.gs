@@ -15,7 +15,7 @@
  *  4. تنبيهات الواتساب للمدير: شغّل setupWaBridge مرة، ثم Deploy ← New deployment ← Web app
  *     (Execute as: Me، Who has access: Anyone). رابط الـ Web app والمفتاح يتحطّون في إعدادات جهاز المكتب فقط.
  *     جهاز المكتب يسحب الرسائل كل 10 دقائق ويرسلها لرقم المدير، ولو ما أكّد خلال 40 دقيقة تنرسل بالإيميل (OPS_ALERT_EMAILS).
- *  4ب. التصعيد التلقائي وتذكير التعاميم (الإضافة 3 و10): شغّل installEscalationTrigger مرة.
+ *  4ب. التصعيد التلقائي وتذكير التعاميم (الإضافة 3 و10) والصيانة الوقائية (7): شغّل installEscalationTrigger مرة.
  *     كل ساعة: أي مهمة أو طلب أو مهمة فريق فات موعدها + مدة السماح (الإعدادات ← القوائم ← المبالغ والنِّسب)
  *     ينرسل تنبيه داخل الموقع لمدير المسؤول (notifications)، مرة وحدة بس لكل مهمة أو طلب.
  *     والتعميم اللي ما انقرأ بعد عدد أيام التذكير ينرسل لمستهدفينه تذكير داخل الموقع مرة وحدة.
@@ -46,7 +46,7 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -687,12 +687,44 @@ function deptHeadOf_(emps, dept) {
 // تنبيه برقم ثابت: لو موجود من قبل (409) ما يتكرر
 function notify_(token, id, data) {
   data.at = new Date().toISOString(); data.seen = false;
+  return createOnce_(token, 'notifications', id, data);
+}
+// إضافة مستند برقم ثابت: لو موجود (409) ما يتكرر ولا ينكتب فوقه
+function createOnce_(token, col, id, data) {
   var fields = {}; Object.keys(data).forEach(function (k) { fields[k] = fsVal_(data[k]); });
-  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/notifications?documentId=' + encodeURIComponent(id), {
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col + '?documentId=' + encodeURIComponent(id), {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
   var c = r.getResponseCode();
-  if (c !== 200 && c !== 409) throw new Error('فشل التنبيه ' + id + ': ' + c + ' ' + r.getContentText().slice(0, 200));
+  if (c !== 200 && c !== 409) throw new Error('فشل إضافة ' + col + '/' + id + ': ' + c + ' ' + r.getContentText().slice(0, 200));
   return c === 200;
+}
+// الإضافة 12: لو المدير مفوّض اعتماداته لبديل (delegations/{id} ساري الحين) التنبيه يروح للبديل
+function delegateOf_(delegs, id, now) {
+  var d = delegs.filter(function (x) { return x.id === id; })[0];
+  return d && d.toId && Number(d.startMs) <= now && now <= Number(d.endMs) ? d.toId : '';
+}
+// الإضافة 7: الصيانة الوقائية. لكل جهاز نوعه له دورية (الإعدادات ← القوائم ← أنواع المعدات ← «الصيانة الوقائية كل»):
+// الموعد = آخر صيانة وقائية (أو تاريخ الشراء، أو تاريخ الإضافة) + الدورية. لما يحين، مهمة لمشرف الفرع برقم ثابت prev_<الجهاز>_<الموعد>.
+// المشرف لما يرسلها «تم التنفيذ» تنسجل صيانة وقائية على الجهاز، والموعد الجاي يبدأ من يومها.
+function preventiveTasks_(token, lists) {
+  var types = {}; ((lists && lists.equipmentTypes) || []).forEach(function (t) { if (!t.deleted && Number(t.everyDays) > 0) types[t.id] = Number(t.everyDays); });
+  if (!Object.keys(types).length) return 0;
+  var today = Utilities.formatDate(new Date(), OPS.TZ, 'yyyy-MM-dd'), made = 0;
+  plainDocs_(listCollection_(token, 'equipment')).forEach(function (e) {
+    var every = types[e.typeId]; if (!every || e.status === 'retired' || !e.ownerId || e.ownerId === 'admin') return;
+    var last = (e.maint || []).filter(function (m) { return m.kind === 'preventive' && m.date; }).map(function (m) { return m.date; }).sort().pop()
+      || e.purchaseDate || String(e.createdAt || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(last)) return;
+    var d = new Date(last + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + every);
+    var due = d.toISOString().slice(0, 10); if (due > today) return;
+    var now = new Date().toISOString();
+    if (createOnce_(token, 'tasks', 'prev_' + e.id + '_' + due.replace(/-/g, ''), {
+      empId: e.ownerId, title: 'صيانة وقائية: ' + (e.name || '') + (e.branchName ? ' — ' + e.branchName : ''),
+      description: 'موعد الصيانة الوقائية الدورية (كل ' + every + ' يوم) كان ' + due + '. لما تخلص اضغط «تم التنفيذ» وتنسجل على الجهاز.',
+      links: [], deadlineDays: 2, importance: 0, status: 'pending', createdAt: now, date: today, createdBy: 'system', createdByName: 'النظام',
+      branchId: e.branchId || '', branchName: e.branchName || '', source: { type: 'preventive', eqId: e.id, due: due }, log: [] })) made++;
+  });
+  return made;
 }
 // موعد teamTasks محفوظ «YYYY-MM-DDTHH:MM» بتوقيت الرياض
 function riyadhMs_(s) { var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(s || '')); if (!m) return NaN;
@@ -703,8 +735,11 @@ function escalateOverdue() {
   var graceMs = amtNow_(lists, 'escGraceH', 24) * 36e5;
   var emps = plainDocs_(listCollection_(token, 'employees'));
   var nameOf = function (id) { if (id === 'admin') return 'المدير العام'; var e = emps.filter(function (x) { return x.id === id; })[0]; return e ? e.name : ''; };
+  var delegs = []; try { delegs = plainDocs_(listCollection_(token, 'delegations')); } catch (e) {}
+  try { made += preventiveTasks_(token, lists); } catch (e) { Logger.log('الصيانة الوقائية: ' + e.message); }
   var esc = function (col, id, to, title, text) {
     if (!to) return;
+    var dg = delegateOf_(delegs, to, now); if (dg) { text += ' — (أنت بديل ' + nameOf(to) + ')'; to = dg; }
     notify_(token, 'esc_' + col + '_' + id, { toId: to, kind: 'escalation', title: title, text: text, ref: { col: col, id: id } });
     patchDoc_(token, col, id, { escalatedAt: new Date().toISOString(), escalatedTo: to });
     made++;

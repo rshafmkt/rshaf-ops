@@ -36,8 +36,12 @@ function _tfReviewerName(t){return t.reviewerId&&t.reviewerId!=='admin'?_tfWho(t
 function _tfCanReview(t){
   if(t.status!=='pending_approval')return false;
   if(curRole==='super')return true;
-  return !!curUser&&t.reviewerId===curUser.id&&t.empId!==curUser.id;
+  if(!curUser||t.empId===curUser.id)return false;
+  // الإضافة 12: بديل المراجع (أو بديل المدير العام للمهام اللي يعتمدها هو) خلال فترة التفويض
+  return t.reviewerId===curUser.id||(typeof dgIsFor==='function'&&dgIsFor(t.reviewerId||'admin'));
 }
+function _tfMyReview(t){return !!curUser&&t.status==='pending_approval'&&_tfCanReview(t);}
+function _tfOnBehalf(t){if(curRole==='super'||!curUser)return '';var r=t.reviewerId||'admin';return r!==curUser.id&&typeof dgIsFor==='function'&&dgIsFor(r)?r:'';}
 function tfBadgesHtml(t){
   var h='';
   if(t.status!=='late'&&_taskOverdue(t))h+='<div class="fs-10 fw-700 c-bad mt-4">متأخرة</div>';
@@ -90,8 +94,11 @@ async function tfSet(id,to,note,extra){
   if(to==='returned')upd.returnReason=note||'';
   if(to==='cancelled')upd.cancelReason=note||'';
   if(to==='done'){upd.completedAt=now;upd.approvedBy=_tfMe();}
+  var ob=(to==='done'||to==='returned')?_tfOnBehalf(t):'';
+  if(ob){var obn=ob==='admin'?'المدير العام':(dgFromName(ob)||_tfWho(ob));upd.onBehalfOf=ob;upd.log[upd.log.length-1].note=((note||'')+' (نيابة عن '+obn+')').trim();}
   try{await fbUp('tasks',id,upd);}catch(e){alert('ما انحفظت — '+(e.message||''));return false;}
   Object.assign(t,upd);
+  if(to==='pending_approval'&&typeof eqPrevDone==='function')eqPrevDone(t);
   tfRerender();
   return true;
 }
@@ -171,7 +178,7 @@ function tfRerender(){
 // بانتظار مراجعتي (مراجع الإجراء التصحيحي)
 function tfReviewSectionHtml(){
   if(!curUser)return '';
-  var rv=(_tasks||[]).filter(function(t){return t.reviewerId===curUser.id&&t.empId!==curUser.id&&t.status==='pending_approval';});
+  var rv=(_tasks||[]).filter(_tfMyReview);
   if(!rv.length)return '';
   return '<div class="sechd c-0d9488">بانتظار مراجعتك ('+rv.length+')</div>'+rv.map(function(t){return _renderTaskCard(t,false);}).join('');
 }
@@ -183,7 +190,8 @@ async function tkHomeAlert(){
   try{if(!_tasksLoaded){_tasks=await fbGet('tasks');_tasksLoaded=true;}}catch(e){return;}
   var me=curUser.id;
   var cor=(_tasks||[]).filter(function(t){return t.empId===me&&t.needsProof&&!_taskClosed(t)&&t.status!=='pending_approval';});
-  var rv=(_tasks||[]).filter(function(t){return t.reviewerId===me&&t.empId!==me&&t.status==='pending_approval';});
+  if(typeof dgLoad==='function')await dgLoad();
+  var rv=(_tasks||[]).filter(_tfMyReview);
   var old=document.getElementById('tk-alert');
   if(!cor.length&&!rv.length){if(old)old.remove();return;}
   var el=old||document.createElement('div');el.id='tk-alert';el.className='cal-alert';el.setAttribute('role','button');el.onclick=function(){tfOpenMine();};
@@ -195,7 +203,7 @@ async function tkHomeAlert(){
 function tfOpenMine(keep){
   var me=curUser&&curUser.id;if(!me)return;
   var cor=(_tasks||[]).filter(function(t){return t.empId===me&&t.needsProof&&!_taskClosed(t);});
-  var rv=(_tasks||[]).filter(function(t){return t.reviewerId===me&&t.empId!==me&&t.status==='pending_approval';});
+  var rv=(_tasks||[]).filter(_tfMyReview);
   window._tfListOpen=true;
   var h='<div class="shtitle">الإجراءات التصحيحية</div>';
   if(rv.length)h+='<div class="sechd c-0d9488">بانتظار مراجعتك ('+rv.length+')</div>'+rv.map(function(t){return _renderTaskCard(t,false);}).join('');

@@ -8,19 +8,23 @@
 var PUR={tab:'mine',list:[],items:[],busy:false,body:null};
 var PUR_ST={new:['جديد','info'],quoted:['فيه عروض أسعار','warn'],approved:['معتمد','ok'],rejected:['مرفوض','bad'],ordered:['اتطلب من المورد','info'],received:['وصل','ok'],cancelled:['ملغي','neutral']};
 function purIsMgr(){return curRole==='super'||(!!curUser&&(curUser.modules||[]).indexOf('purchasing_mgr')>=0);}
+// الإضافة 12: بديل المدير العام (تفويض) يعتمد ويرفض طلبات الشراء نيابة عنه
+function purCanApprove(){return curRole==='super'||(typeof dgIsFor==='function'&&dgIsFor('admin'));}
 function purMe(){return curRole==='super'?'super':(curUser&&curUser.id)||'';}
 function purMeName(){return curRole==='super'?'الإدارة':(curUser&&curUser.name)||'';}
 async function purInit(body){
   PUR.body=body||document.getElementById('pur-body');
   if(!PUR.tab||(PUR.tab!=='mine'&&!purIsMgr()))PUR.tab='mine';
   if(purIsMgr()&&PUR.tab==='mine'&&curRole==='super')PUR.tab='all';
+  if(typeof dgLoad==='function')await dgLoad();
+  if(PUR.tab==='approve'&&!purCanApprove())PUR.tab='mine';
   await loadLists();
   await purLoad();
 }
 async function purLoad(){
   PUR.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{
-    PUR.list=purIsMgr()&&PUR.tab!=='mine'?await fbGet('purchaseRequests'):await opsQuery('purchaseRequests',[['byId','EQUAL',purMe()]]);
+    PUR.list=(purIsMgr()&&PUR.tab!=='mine')||PUR.tab==='approve'?await fbGet('purchaseRequests',{fresh:true}):await opsQuery('purchaseRequests',[['byId','EQUAL',purMe()]]);
   }catch(e){PUR.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   PUR.list=(PUR.list||[]).sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
   purRender();
@@ -29,9 +33,12 @@ function purTab(t){PUR.tab=t;purLoad();}
 function purRender(){
   var tabs=[];
   if(curRole!=='super')tabs.push(['mine','طلباتي']);
-  if(purIsMgr())tabs.push(['all','كل الطلبات'],['prices','تقرير الأسعار']);
+  if(purIsMgr())tabs.push(['all','كل الطلبات'],['prices','تقرير الأسعار'],['suppliers','الموردين']);
+  else if(purCanApprove())tabs.push(['approve','بانتظار الاعتماد (نيابة)']);
   var h=(tabs.length>1?UI.tabs(tabs,PUR.tab,'purTab'):'');
   if(PUR.tab==='prices'){PUR.body.innerHTML=h+'<div id="pur-tab"></div>';purPrices();return;}
+  if(PUR.tab==='suppliers'){PUR.body.innerHTML=h+'<div id="pur-tab"></div>';suplRender(document.getElementById('pur-tab'));return;}
+  if(PUR.tab==='approve'){PUR.list=PUR.list.filter(function(r){return ['new','quoted'].indexOf(r.status)>=0;});}
   h+=UI.btn({label:'+ طلب شراء جديد',block:true,onclick:'purForm()'});
   var L=PUR.list,cnt=function(s){return L.filter(function(x){return s.indexOf(x.status)>=0;}).length;};
   if(L.length)h+=UI.stats([{value:cnt(['new','quoted']),label:'تحت الإجراء',tone:'warn'},{value:cnt(['approved','ordered']),label:'معتمد / اتطلب',tone:'brand'},{value:cnt(['received']),label:'وصل',tone:'ok'},{value:cnt(['rejected','cancelled']),label:'مرفوض / ملغي',tone:'bad'}]);
@@ -92,9 +99,9 @@ function purOpen(id){
     :'<div class="fs-12 c-text-3">ما انرفق عرض سعر لسه</div>';
   if(mgr&&['new','quoted'].indexOf(r.status)>=0)h+=UI.btn({label:'+ إرفاق عرض سعر',variant:'soft',block:true,onclick:"purQuoteForm('"+r.id+"')"});
   var acts='';
-  if(curRole==='super'&&['new','quoted'].indexOf(r.status)>=0)acts+=UI.btn({label:'اعتماد',onclick:"purSet('"+r.id+"','approved')"})+UI.btn({label:'رفض',variant:'soft',onclick:"purSet('"+r.id+"','rejected')"});
+  if(purCanApprove()&&['new','quoted'].indexOf(r.status)>=0)acts+=UI.btn({label:'اعتماد',onclick:"purSet('"+r.id+"','approved')"})+UI.btn({label:'رفض',variant:'soft',onclick:"purSet('"+r.id+"','rejected')"});
   if(mgr&&r.status==='approved')acts+=UI.btn({label:'اتطلب من المورد',onclick:"purSet('"+r.id+"','ordered')"});
-  if(mgr&&r.status==='ordered')acts+=UI.btn({label:'وصل واستلمناه',onclick:"purSet('"+r.id+"','received')"});
+  if(mgr&&r.status==='ordered')acts+=UI.btn({label:'وصل واستلمناه',onclick:"purRecvForm('"+r.id+"')"});
   if(mine&&['new','quoted'].indexOf(r.status)>=0)acts+=UI.btn({label:'إلغاء الطلب',variant:'soft',onclick:"purSet('"+r.id+"','cancelled')"});
   if(acts)h+='<div class="d-flex gap-8 mt-10" style="flex-wrap:wrap">'+acts+'</div>';
   if((r.log||[]).length)h+='<div class="sechd">السجل</div>'+(r.log||[]).map(function(l){return '<div class="fs-11 c-text-3">'+esc((l.at||'').slice(0,16).replace('T',' '))+' · '+esc(l.byName||'')+' · '+esc(l.act||'')+(l.note?' ('+esc(l.note)+')':'')+'</div>';}).join('');
@@ -102,16 +109,36 @@ function purOpen(id){
   showM(h);
 }
 var PUR_ACT={approved:'اعتمد الطلب',rejected:'رفض الطلب',ordered:'طلبه من المورد',received:'استلم الطلب',cancelled:'ألغى الطلب',quoted:'أرفق عرض سعر'};
-async function purSet(id,st){
+async function purSet(id,st,extra){
   var r=purGet(id);if(!r)return;
   var note='';if(st==='rejected'||st==='cancelled'){note=prompt(st==='rejected'?'سبب الرفض (اختياري)':'سبب الإلغاء (اختياري)','');if(note===null)return;}
   if(st==='approved'&&!(r.quotes||[]).length&&!confirm('ما فيه عرض سعر مرفق. تعتمد الطلب كده؟'))return;
-  var log=(r.log||[]).concat([{at:new Date().toISOString(),by:purMe(),byName:purMeName(),act:PUR_ACT[st]||st,note:note}]);
-  try{await fbUp('purchaseRequests',id,{status:st,log:log,updatedAt:new Date().toISOString()});r.status=st;r.log=log;fbToast('اتحدّث الطلب');purOpen(id);purRender();}
+  var ob=curRole!=='super'&&(st==='approved'||st==='rejected')&&purCanApprove()?'نيابة عن المدير العام':'';
+  var log=(r.log||[]).concat([{at:new Date().toISOString(),by:purMe(),byName:purMeName(),act:(PUR_ACT[st]||st)+(ob?' ('+ob+')':''),note:note}]);
+  var u=Object.assign({status:st,log:log,updatedAt:new Date().toISOString()},extra||{});
+  try{await fbUp('purchaseRequests',id,u);Object.assign(r,u);fbToast('اتحدّث الطلب');purOpen(id);purRender();}
   catch(e){alert('تعذّر: '+(e.message||''));}
 }
-function purQuoteForm(id){
-  showM('<div class="shtitle">إرفاق عرض سعر</div><label class="flbl">المورد *</label><input class="finp" id="pq-s"/>'+
+// الإضافة 9: عند الاستلام، مين ورّد وهل التزم بالموعد (تقييم التوريد)
+async function purRecvForm(id){
+  var r=purGet(id);if(!r)return;await suplLoad();
+  var qs=(r.quotes||[]).slice().sort(function(a,b){return (+a.total||0)-(+b.total||0);}),def=qs[0]||{};
+  var opts=SUPL.list.filter(function(s){return s.active!==false;});
+  showM('<div class="shtitle">استلام طلب #'+esc(r.no||'')+'</div>'+
+    '<label class="flbl">المورد اللي ورّد</label><select class="finp" id="pr-s"><option value="">— غير مسجّل في دليل الموردين —</option>'+opts.map(function(s){return '<option value="'+UI.attr(s.id)+'"'+(s.id===def.supplierId?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select>'+
+    '<div class="fs-11 c-text-3 mb-8">'+(def.supplier?'أقل عرض: '+esc(def.supplier):'')+'</div>'+
+    '<div class="d-flex gap-8">'+UI.btn({label:'وصل في موعده',grow:true,onclick:"purRecv('"+id+"',true)"})+UI.btn({label:'وصل متأخر',variant:'soft',grow:true,onclick:"purRecv('"+id+"',false)"})+'</div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="purOpen(\''+id+'\')">رجوع</button></div>');
+}
+function purRecv(id,onTime){
+  var sid=document.getElementById('pr-s').value;
+  purSet(id,'received',{delivery:{supplierId:sid,supplierName:sid?suplName(sid):'',onTime:!!onTime,at:new Date().toISOString()}});
+}
+async function purQuoteForm(id){
+  await suplLoad();var opts=SUPL.list.filter(function(s){return s.active!==false;});
+  showM('<div class="shtitle">إرفاق عرض سعر</div><label class="flbl">المورد *</label>'+
+    (opts.length?'<select class="finp" id="pq-sid" onchange="document.getElementById(\'pq-s\').style.display=this.value?\'none\':\'\'"><option value="">مورد مو في الدليل (اكتب اسمه)</option>'+opts.map(function(s){return '<option value="'+UI.attr(s.id)+'">'+esc(s.name)+'</option>';}).join('')+'</select>':'')+
+    '<input class="finp" id="pq-s" placeholder="اسم المورد"/>'+
     '<label class="flbl">الإجمالي (ر.س) *</label><input class="finp" id="pq-t" type="number" min="0" step="any" inputmode="decimal"/>'+
     '<label class="flbl">ملاحظة</label><input class="finp" id="pq-n" placeholder="مدة التوريد، الضمان، سعر الوحدة"/>'+
     '<label class="flbl">ملف العرض (صورة أو PDF، اختياري، أقل من 700 كيلو)</label><input class="finp" id="pq-f" type="file" accept="image/*,application/pdf"/>'+
@@ -119,14 +146,15 @@ function purQuoteForm(id){
 }
 async function purQuoteSave(id){
   var r=purGet(id);if(!r)return;
-  var s=(document.getElementById('pq-s').value||'').trim(),t=parseFloat(document.getElementById('pq-t').value),f=(document.getElementById('pq-f').files||[])[0];
+  var sid=(document.getElementById('pq-sid')||{}).value||'';
+  var s=sid?suplName(sid):(document.getElementById('pq-s').value||'').trim(),t=parseFloat(document.getElementById('pq-t').value),f=(document.getElementById('pq-f').files||[])[0];
   if(!s){alert('اكتب اسم المورد');return;}if(!(t>=0)){alert('اكتب الإجمالي');return;}
   if(f&&f.size>700*1024){alert('الملف أكبر من 700 كيلو');return;}
   var b=document.getElementById('pq-ok');b.disabled=true;b.textContent='جاري...';
   try{
     var fileId='';
     if(f){var data=await _fileToDataUrl(f);var res=await fbAdd('purchaseFiles',{reqId:id,name:f.name,type:f.type,data:data,at:new Date().toISOString(),by:purMe()});fileId=res&&res.name?res.name.split('/').pop():'';}
-    var q={supplier:s,total:t,note:(document.getElementById('pq-n').value||'').trim(),fileId:fileId,at:new Date().toISOString(),by:purMeName()};
+    var q={supplier:s,supplierId:sid,total:t,note:(document.getElementById('pq-n').value||'').trim(),fileId:fileId,at:new Date().toISOString(),by:purMeName()};
     var quotes=(r.quotes||[]).concat([q]),log=(r.log||[]).concat([{at:q.at,by:purMe(),byName:purMeName(),act:'أرفق عرض سعر',note:s+' '+t}]);
     await fbUp('purchaseRequests',id,{quotes:quotes,status:'quoted',log:log,updatedAt:q.at});
     r.quotes=quotes;r.status='quoted';r.log=log;purOpen(id);purRender();

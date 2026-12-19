@@ -388,6 +388,7 @@ async function supSaveTaskDone(taskId){
   var update={status:'pending_approval',completedNote:note,submittedAt:now,updatedAt:now,log:tfLogAdd(t,'pending_approval',note)};
   try{await fbUp('tasks',taskId,update);}catch(e){alert('ما انحفظت — '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}return;}
   if(t)Object.assign(t,update);
+  if(t&&typeof eqPrevDone==='function')eqPrevDone(t);
   closeM();
   tfRerender();
 }

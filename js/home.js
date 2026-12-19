@@ -1,9 +1,9 @@
 // ── HOME (SUPER) ──
 var MOD_GROUPS=[
-  ['التشغيل اليومي',['ops_tasks','branch_ops','income','calendar','daily','visits','tasks','requests','purchasing','licenses']],
-  ['الفريق',['team_tasks','circulars','employees','attendance','issues','whatsapp','housing']],
+  ['التشغيل اليومي',['ops_tasks','branch_ops','income','calendar','daily','visits','tasks','requests','purchasing','equipment','ops_kpi','licenses']],
+  ['الفريق',['team_tasks','circulars','emp_board','employees','attendance','issues','whatsapp','housing']],
   ['الفروع والجودة',['lab','warehouse']],
-  ['التسويق',['budget']],
+  ['التسويق',['budget','complaints']],
   ['المبيعات والمكافآت',['sales_target','bonus','monthly_review','pdf_records']]
 ];
 function modIco(id,fallback){return (window.rsIcon&&RS_ICONS[id])?rsIcon(id,22):(fallback||'');}
