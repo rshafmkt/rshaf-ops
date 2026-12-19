@@ -18,6 +18,10 @@ function onSupModClick(id,name,ico){
   else if(id==='purchasing'||id==='purchasing_mgr'){purInit(body);}
   else if(id==='budget'){budInit(body);}
   else if(id==='circulars'){ciInit(body);}
+  else if(id==='equipment'){eqInit(body);}
+  else if(id==='ops_kpi'){kpiInit(body);}
+  else if(id==='complaints'){cmInit(body);}
+  else if(id==='emp_board'){ebInit(body);}
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='visit_notes'){initSupVisitNotes(body);setTimeout(function(){markSeen('visit_notes');},500);}
   else if(id==='employees'){renderSupEmployees(body);}

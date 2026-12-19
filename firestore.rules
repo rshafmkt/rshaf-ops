@@ -93,7 +93,7 @@ service cloud.firestore {
       allow create: if bxNew() && request.resource.data.status == 'pending'
         && request.resource.data.photoId is string && request.resource.data.photoId.size() > 0;
       allow update: if isFieldSup() && resource.data.status == 'pending'
-        && onlyKeys(['status', 'registeredBy', 'registeredAt', 'systemRef', 'itemName', 'note'])
+        && onlyKeys(['status', 'registeredBy', 'registeredAt', 'systemRef', 'itemName', 'itemId', 'note'])
         && request.resource.data.status in ['registered', 'rejected'];
     }
     match /sweetsOrders/{docId} {
@@ -226,6 +226,14 @@ service cloud.firestore {
     // المهام (الإضافة 4): المدير يضيفها. المسؤول (empId) يمشّي حالتها بالمسار بس:
     // جديدة أو مرجّعة ← قيد التنفيذ ⇄ متوقفة (بسبب) ← بانتظار الاعتماد. الاعتماد والإرجاع والإلغاء للمدير العام
     // (من الكتابة العامة تحت) أو لمراجع الإجراء التصحيحي (reviewerId). سجل المهمة (log) يزيد بس، ما ينمسح.
+    // التفويض (الإضافة 12): delegations/{المفوِّض} = {toId, startMs, endMs}. أنا بديل x الحين؟
+    function dgDoc(x) { return /databases/$(database)/documents/delegations/$(x); }
+    function dgFor(x) { return isSupervisor() && x is string && x != '' && exists(dgDoc(x)) && get(dgDoc(x)).data.get('toId', '') == myEmp()
+      && request.time.toMillis() >= get(dgDoc(x)).data.startMs && request.time.toMillis() <= get(dgDoc(x)).data.endMs; }
+    // مدير الموظف: مديره المباشر (managerId) أو مدير قسمه
+    function empCard(x) { return get(/databases/$(database)/documents/employees/$(x)).data; }
+    function empMgr(x) { return x is string && x != '' && exists(/databases/$(database)/documents/employees/$(x))
+      && (empCard(x).get('managerId', '') == myEmp() || (isDeptHead() && empCard(x).get('userType', '') == myDept())); }
     function tkLogOk() { return request.resource.data.get('log', []).size() >= resource.data.get('log', []).size(); }
     function tkFrom() { return resource.data.get('status', ''); }
     function tkTo() { return request.resource.data.get('status', ''); }
@@ -250,8 +258,21 @@ service cloud.firestore {
         && docId == 'cor_' + request.resource.data.source.evalId + '_' + string(request.resource.data.source.itemIdx)
         && get(/databases/$(database)/documents/branchEvals/$(request.resource.data.source.evalId)).data.get('supervisorId', '') == myEmp()
         && request.resource.data.get('reviewerId', '') in [myEmp(), 'admin'];
+      // تفويض الاعتماد (الإضافة 12): بديل المراجع (أو بديل المدير العام للمهام اللي يعتمدها هو) خلال الفترة،
+      // وينحفظ «نيابة عن» (onBehalfOf). ما يعتمد مهمة مسندة له هو.
+      allow update: if dgFor(resource.data.get('reviewerId', 'admin')) && resource.data.get('empId', '') != myEmp() && tkLogOk()
+        && onlyKeys(['status', 'log', 'returnReason', 'completedAt', 'updatedAt', 'approvedBy', 'onBehalfOf'])
+        && request.resource.data.get('onBehalfOf', '') == resource.data.get('reviewerId', 'admin')
+        && tkFrom() == 'pending_approval' && tkTo() in ['done', 'returned'];
+      // لوحة الأداء (الإضافة 5): الموظف الإداري يقرا مهامه، ومديره المباشر أو مدير قسمه يقراها
+      allow read: if isSupervisor() && (resource.data.get('empId', '') == myEmp() || empMgr(resource.data.get('empId', '')));
       // التصعيد التلقائي (الإضافة 3): السكربت يعلّم المتأخرة «تصعّدت» بس
       allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']);
+      // الصيانة الوقائية (الإضافة 7): السكربت يفتح مهمة برقم ثابت prev_<الجهاز>_<الموعد> لمشرف الفرع
+      allow create: if isInteg() && docId.matches('prev_.*') && request.resource.data.get('createdBy', '') == 'system'
+        && request.resource.data.get('status', '') == 'pending' && request.resource.data.get('importance', 0) == 0
+        && request.resource.data.source.type == 'preventive'
+        && docId.matches('prev_' + request.resource.data.source.eqId + '_[0-9]{8}');
       // مهمة «تجديد شهادة» اللي ينشئها نظام الطلبات لمشرف الموظف
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*') && request.resource.data.createdBy == 'system';
     }
@@ -302,13 +323,22 @@ service cloud.firestore {
       allow read: if isSupervisor() && (resource.data.get('byId', '') == myEmp() || purMgr());
       allow create: if isSupervisor() && newMine('byId') && request.resource.data.status == 'new'
         && request.resource.data.get('quotes', []).size() == 0 && request.resource.data.items.size() > 0;
-      allow update: if purMgr() && onlyKeys(['quotes', 'status', 'log', 'updatedAt', 'poRef'])
+      allow update: if purMgr() && onlyKeys(['quotes', 'status', 'log', 'updatedAt', 'poRef', 'delivery'])
         && request.resource.data.byId == resource.data.byId
         && ((resource.data.status in ['new', 'quoted'] && request.resource.data.status == 'quoted')
           || (resource.data.status == 'approved' && request.resource.data.status in ['approved', 'ordered'])
           || (resource.data.status == 'ordered' && request.resource.data.status in ['ordered', 'received']));
       allow update: if isSupervisor() && keepMine('byId') && onlyKeys(['status', 'log', 'updatedAt'])
         && resource.data.status in ['new', 'quoted'] && request.resource.data.status == 'cancelled';
+      // بديل المدير العام (تفويض، الإضافة 12): يشوف الطلبات ويعتمد أو يرفض نيابة عنه
+      allow read: if dgFor('admin');
+      allow update: if dgFor('admin') && onlyKeys(['status', 'log', 'updatedAt'])
+        && resource.data.status in ['new', 'quoted'] && request.resource.data.status in ['approved', 'rejected'];
+    }
+    // دليل الموردين (الإضافة 9): «إدارة المشتريات» تضيف وتعدّل، والمدير العام من الكتابة العامة. ما ينحذف (يتوقف بس).
+    match /suppliers/{docId} {
+      allow read: if purMgr();
+      allow create, update: if purMgr() && request.resource.data.name is string && request.resource.data.name.size() > 0;
     }
     match /purchaseFiles/{docId} {
       allow read: if isSupervisor();
@@ -382,6 +412,16 @@ service cloud.firestore {
     }
     // التصعيد التلقائي (الإضافة 3) للطلبات ومهام الفريق: السكربت يعلّم المتأخر بس
     match /requests/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
+    // تفويض الاعتماد (الإضافة 12): البديل يتصرف في الطلب اللي ينتظر المفوِّض الحين (خطوة الموافقة، أو التنفيذ، أو تأكيد الإغلاق)
+    match /requests/{docId} {
+      allow update: if isSupervisor()
+        && request.resource.data.get('toDept', '') == resource.data.get('toDept', '')
+        && request.resource.data.get('confirmBy', '') == resource.data.get('confirmBy', '')
+        && request.resource.data.get('requesterId', '') == resource.data.get('requesterId', '')
+        && ((resource.data.status == 'pending' && dgFor(resource.data.chain[resource.data.get('step', 0)].who))
+          || (resource.data.status == 'in_progress' && dgFor(resource.data.executor.who))
+          || (resource.data.status == 'done' && dgFor(resource.data.get('confirmBy', '') != '' ? resource.data.confirmBy : resource.data.get('requesterId', ''))));
+    }
     match /teamTasks/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
 
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
@@ -421,11 +461,55 @@ service cloud.firestore {
       allow read: if hasMod('circulars');
     }
 
+    // لوحة الأداء: مدير الموظف يقرا مهام الفريق المسندة له (والمسؤول يقرا مهامه هو)
+    match /teamTasks/{docId} {
+      allow read: if isSupervisor() && (resource.data.get('assigneeId', '') == myEmp() || empMgr(resource.data.get('assigneeId', '')));
+    }
+    // المدير المباشر يقرا بطاقات اللي تحته (لوحة الأداء والتفويض)
+    match /employees/{empId} {
+      allow read: if isSupervisor() && resource.data.get('managerId', '') == myEmp();
+    }
+    // تفويض الاعتماد (الإضافة 12): كل واحد يفوّض اعتماداته هو بس (المستند برقمه)، لبديل غيره، بفترة. المدير العام من الكتابة العامة.
+    match /delegations/{fromId} {
+      allow read: if isSupervisor();
+      allow create, update: if isSupervisor() && fromId == myEmp() && request.resource.data.get('fromId', '') == myEmp()
+        && request.resource.data.toId is string && request.resource.data.toId != myEmp() && request.resource.data.toId != ''
+        && request.resource.data.startMs is int && request.resource.data.endMs is int && request.resource.data.endMs >= request.resource.data.startMs;
+      allow delete: if isSupervisor() && fromId == myEmp();
+    }
+    // المعدات (الإضافة 6): مشرف الفرع يضيف ويعدّل وينقل معدات فروعه (ownerId). النقل يحوّلها لمشرف الفرع الثاني مع سطر في التنقلات.
+    // سجل التنقلات والصيانة يزيد بس. المالية والمدير يقرون الكل (قسم «المعدات» للقسم الإداري). الحذف للمدير العام.
+    function eqOk() { return request.resource.data.name is string && request.resource.data.name.size() > 0
+      && request.resource.data.branchId is string && request.resource.data.ownerId is string
+      && (request.resource.data.get('estValue', null) == null || (request.resource.data.estValue is number && request.resource.data.estValue >= 0))
+      && request.resource.data.get('moves', []) is list && request.resource.data.get('maint', []) is list; }
+    match /equipment/{docId} {
+      allow read: if hasMod('equipment');
+      allow create: if isFieldSup() && newMine('ownerId') && eqOk()
+        && request.resource.data.get('moves', []).size() == 0;
+      allow update: if isFieldSup() && resource.data.get('ownerId', '') == myEmp() && eqOk()
+        && request.resource.data.get('moves', []).size() >= resource.data.get('moves', []).size()
+        && request.resource.data.get('maint', []).size() >= resource.data.get('maint', []).size()
+        && (request.resource.data.ownerId == myEmp()
+          || request.resource.data.get('moves', []).size() == resource.data.get('moves', []).size() + 1);
+    }
+    // شكاوى العملاء (الإضافة 11): التسويق (قسم complaints) يسجّل ويسند ويتابع. المشرف المسند له يشوف شكاويه ويمشّي حالتها بس.
+    match /complaints/{docId} {
+      allow read: if isSuper() || hasMod('complaints') || isInteg() || (isSupervisor() && resource.data.get('assigneeId', '') == myEmp());
+      allow create: if hasMod('complaints') && newMine('byId') && request.resource.data.get('status', '') == 'new'
+        && request.resource.data.assigneeId is string && request.resource.data.desc is string;
+      allow update: if hasMod('complaints') && request.resource.data.get('log', []).size() >= resource.data.get('log', []).size();
+      allow update: if isSupervisor() && resource.data.get('assigneeId', '') == myEmp()
+        && onlyKeys(['status', 'resolution', 'resolvedAt', 'log', 'updatedAt'])
+        && request.resource.data.get('log', []).size() > resource.data.get('log', []).size()
+        && request.resource.data.status in ['in_progress', 'resolved'];
+    }
+
     // الباقي: القراءة للمدير العام وحساب الربط ومشرفين الفروع. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'notifications', 'circulars']) && hasRole()
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'notifications', 'circulars', 'complaints']) && hasRole()
         && (role() in ['super', 'integration'] || isFieldSup());
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'requests', 'requestPhotos', 'opsCalendar'] && isAdmKind();

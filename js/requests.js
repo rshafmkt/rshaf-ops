@@ -73,6 +73,7 @@ function _reqDeptOf(empId){var e=(emps||[]).find(function(x){return x.id===empId
 function _reqDeptName(id){var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
 // «أنا» تشمل القسم: طلب منفّذه «قسم المحاسبة» ينتظر أي موظف في المحاسبة
 function _reqIsMe(who,me){me=me||_reqMe();if(!who||!me)return false;if(who===me)return true;
+  if(me===_reqMe()&&typeof dgIsFor==='function'&&dgIsFor(who))return true; // الإضافة 12: بديل خلال التفويض
   return me!=='admin'&&who.indexOf('dept:')===0&&who.slice(5)===_reqMyDept();}
 function _reqWhoName(who){
   if(!who)return '—';
@@ -197,7 +198,7 @@ function _reqConfirmerFor(r){
   return own===(r.executor&&r.executor.who)?'admin':own;
 }
 // يأكد الإغلاق أو يرجّعه: مشرف الفرع لبلاغ الصيانة، وإلا رافع الطلب (والمدير العام دايماً)
-function _reqIsConfirmer(r,me){me=me||_reqMe();return r.confirmBy?r.confirmBy===me:r.requesterId===me;}
+function _reqIsConfirmer(r,me){me=me||_reqMe();var c=r.confirmBy||r.requesterId;return c===me||(me===_reqMe()&&typeof dgIsFor==='function'&&dgIsFor(c));}
 function _reqNeedsMe(r,me){me=me||_reqMe();if(me==='admin'&&r.status==='done')return false; // بانتظاري للمدير: التنفيذ والاعتماد فقط
   if(r.status==='in_progress'&&r.certSubId&&r.taskId)return false; // رُفع الطلب وينتظر إتمام مهمة المشرف
   return !!me&&_reqIsMe(_reqCurrentWho(r),me);}
@@ -215,6 +216,7 @@ function _reqVisible(r){
   var dp=_reqMyDept();
   if(dp&&_reqIsDeptHead()&&(r.fromDept===dp||r.toDept===dp||_reqDeptOf(r.requesterId)===dp||(r.executor&&_reqDeptOf(r.executor.who)===dp)))return true;
   if((r.chain||[]).some(function(c){return c.who===me;}))return true;
+  if(typeof dgIsFor==='function'&&(dgIsFor(_reqCurrentWho(r))||(r.status==='done'&&dgIsFor(r.confirmBy||r.requesterId))))return true;
   // يرى طلبات فروعه حتى لو رفعها غيره
   return _reqMyBranches().some(function(b){return b.id===r.branchId;});
 }
@@ -231,7 +233,8 @@ function _reqFmtDT(iso){
 }
 function _reqLog(r,act,note){
   var log=Array.isArray(r.log)?r.log.slice():[];
-  log.push({at:new Date().toISOString(),by:_reqMe(),byName:_reqMeName(),act:act,note:note||''});
+  var who=_reqCurrentWho(r),ob=who&&who!==_reqMe()&&who.indexOf('dept:')!==0&&typeof dgIsFor==='function'&&dgIsFor(who)?(dgFromName(who)||_reqWhoName(who)):'';
+  log.push({at:new Date().toISOString(),by:_reqMe(),byName:_reqMeName(),act:act+(ob?' (نيابة عن '+ob+')':''),note:note||''});
   return log;
 }
 
@@ -256,6 +259,7 @@ function _reqBody(){
   return t&&t.textContent==='الطلبات'?document.getElementById('sup-mod-body'):null;
 }
 async function renderRequests(body){
+  if(typeof dgLoad==='function')await dgLoad();
   body=body||_reqBody();if(!body)return;
   if(!_reqList.length||!_reqCfg)body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{await _reqLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}

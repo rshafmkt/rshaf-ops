@@ -249,13 +249,16 @@ function bxWasteRegForm(id){
   showM('<div class="shtitle">تسجيل الهدر على النظام</div><div class="ui-hint">'+esc(x.itemNameText)+' · '+esc(x.branchName)+'. سجّله في فودكس أو رتم، وبعدها اكتب رقم المرجع.</div>'+
     '<label class="flbl">رقم المرجع في النظام</label><input id="bx-ref" class="finp dir-ltr"/>'+
     '<label class="flbl">اسم المادة في المخزون (اختياري، يوحّد التقرير)</label><input id="bx-iname" class="finp" value="'+UI.attr(x.itemNameText)+'"/>'+
+    (listItems('inventoryItems').length?'<label class="flbl">المادة من قائمة المخزون (لحساب تكلفة الهدر)</label><select id="bx-iid" class="finp"><option value="">— ما انربطت —</option>'+
+      listItems('inventoryItems').map(function(it){return '<option value="'+UI.attr(it.id)+'"'+(it.name===x.itemNameText?' selected':'')+'>'+esc(it.name)+(it.unit?' ('+esc(it.unit)+')':'')+'</option>';}).join('')+'</select>':'')+
     UI.btn({label:'حفظ',block:true,onclick:"bxWasteReg('"+id+"',this)"}));
 }
 async function bxWasteReg(id,btn){
-  var ref=document.getElementById('bx-ref').value.trim(),nm=document.getElementById('bx-iname').value.trim();
+  var ref=document.getElementById('bx-ref').value.trim(),nm=document.getElementById('bx-iname').value.trim(),iid=(document.getElementById('bx-iid')||{}).value||'';
+  if(iid&&!nm)nm=listName('inventoryItems',iid);
   bxBusy(btn,true);
   try{
-    var u={status:'registered',registeredBy:bxMe(),registeredAt:new Date().toISOString(),systemRef:ref,itemName:nm};
+    var u={status:'registered',registeredBy:bxMe(),registeredAt:new Date().toISOString(),systemRef:ref,itemName:nm,itemId:iid};
     await fbUp('waste',id,u);var x=BX.list.find(function(w){return w.id===id;});if(x)Object.assign(x,u);closeM();bxRenderWaste(true);
   }catch(e){bxBusy(btn,false);alert('ما انحفظ — '+(e&&e.message||''));}
 }
