@@ -453,5 +453,104 @@ await t('10: ناشر التعاميم يقرا بطاقات الموظفين (�
 await t('10: ناشر التعاميم ما يعدّل بطاقة موظف', updateDoc(D(hr, 'employees/A'), { name: 'x' }), false);
 await t('10: التسويق بدون قسم التعاميم ما يقرا بطاقة مشرف فروع', getDoc(D(m, 'employees/A')), false);
 await t('10: حساب الربط يقرا التعاميم (التذكير التلقائي)', getDocs(collection(integ, 'circulars')), true);
+// ══ الإضافات الجديدة — المرحلة الثانية: 6 المعدات، 7 الصيانة الوقائية، 9 الموردين، 11 الشكاوى، 12 التفويض، 5 لوحة الأداء، 13 تكلفة الهدر ══
+{
+const NOW = Date.now();
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  for (const [r, e, card] of [['U_pm2', 'PM2', { name: 'pm', modules: ['purchasing_mgr'], supType: 'admin', userType: 'pur' }],
+    ['U_cmk', 'CMK', { name: 'cmk', modules: ['complaints'], supType: 'admin', userType: 'mkt' }],
+    ['U_fin', 'FIN', { name: 'fin', modules: ['equipment'], supType: 'admin', userType: 'acc' }],
+    ['U_m2', 'M2', { name: 'm2', modules: [], supType: 'admin', userType: 'mkt', managerId: 'C' }]]) {
+    await S2(f, 'roles/' + r, { role: 'supervisor', empId: e }); await S2(f, 'employees/' + e, card);
+  }
+  await S2(f, 'equipment/EQA', { name: 'x', branchId: 'BR1', ownerId: 'A', estValue: 1000, moves: [], maint: [{ date: '2026-12-01', cost: 5 }] });
+  await S2(f, 'equipment/EQA2', { name: 'x', branchId: 'BR1', ownerId: 'A', moves: [], maint: [] });
+  await S2(f, 'delegations/Q', { fromId: 'Q', toId: 'MH', startMs: NOW - 3600e3, endMs: NOW + 864e5 });
+  await S2(f, 'delegations/admin', { fromId: 'admin', toId: 'M', startMs: NOW - 3600e3, endMs: NOW + 864e5 });
+  await S2(f, 'delegations/O', { fromId: 'O', toId: 'B', startMs: NOW - 3 * 864e5, endMs: NOW - 864e5 });
+  await S2(f, 'tasks/DQ', { empId: 'A', reviewerId: 'Q', status: 'pending_approval', log: [] });
+  await S2(f, 'tasks/DQ2', { empId: 'MH', reviewerId: 'Q', status: 'pending_approval', log: [] });
+  await S2(f, 'tasks/DAD', { empId: 'A', status: 'pending_approval', log: [] });
+  await S2(f, 'tasks/DO', { empId: 'A', reviewerId: 'O', status: 'pending_approval', log: [] });
+  await S2(f, 'tasks/TM2', { empId: 'M2', title: 'x', status: 'pending' });
+  await S2(f, 'teamTasks/TTM2', { assigneeId: 'M2', dept: 'mkt', status: 'new' });
+  await S2(f, 'requests/DR', { status: 'pending', chain: [{ who: 'Q' }], step: 0, requesterId: 'A' });
+  await S2(f, 'requests/DR2', { status: 'pending', chain: [{ who: 'A' }], step: 0, requesterId: 'B' });
+  await S2(f, 'requests/DR3', { status: 'done', typeId: 'maint', branchId: 'BR1', requesterId: 'O', confirmBy: 'Q', executor: { who: 'B' } });
+  await S2(f, 'purchaseRequests/PD', { status: 'new', byId: 'A', items: [{ name: 'x', qty: 1 }], quotes: [] });
+  await S2(f, 'purchaseRequests/PO', { status: 'ordered', byId: 'A', items: [{ name: 'x', qty: 1 }], quotes: [] });
+  await S2(f, 'complaints/CP1', { status: 'new', assigneeId: 'A', desc: 'x', log: [{ act: 'x' }], byId: 'CMK' });
+  await S2(f, 'waste/W9', { status: 'pending', branchId: 'BR1', qty: 2 });
+});
+const pm2 = db('U_pm2'), cmk = db('U_cmk'), fin = db('U_fin'), m2 = db('U_m2');
+// 6) المعدات
+await t('6: مشرف الفرع يضيف جهاز لفرعه', setDoc(D(a, 'equipment/EQ_N'), { name: 'n', branchId: 'BR1', ownerId: 'A', estValue: 500, moves: [], maint: [] }), true);
+await t('6: ما يضيف جهاز باسم مشرف ثاني', setDoc(D(b, 'equipment/EQ_N2'), { name: 'n', branchId: 'BR1', ownerId: 'A', moves: [], maint: [] }), false);
+await t('6: القيمة ما تكون سالبة', setDoc(D(a, 'equipment/EQ_N3'), { name: 'n', branchId: 'BR1', ownerId: 'A', estValue: -1, moves: [], maint: [] }), false);
+await t('6: مشرف الفرع يعدّل جهازه', updateDoc(D(a, 'equipment/EQA'), { name: 'y' }), true);
+await t('6: مشرف ثاني ما يعدّل جهاز غيره', updateDoc(D(b, 'equipment/EQA'), { name: 'y' }), false);
+await t('6: سجل الصيانة ما ينمسح', updateDoc(D(a, 'equipment/EQA'), { maint: [] }), false);
+await t('6: ما يحوّل الجهاز لغيره بدون سطر نقل', updateDoc(D(a, 'equipment/EQA2'), { ownerId: 'B', branchId: 'BR2' }), false);
+await t('6: النقل لفرع ثاني مع سطر في التنقلات', updateDoc(D(a, 'equipment/EQA2'), { ownerId: 'B', branchId: 'BR2', moves: [{ from: 'BR1', to: 'BR2' }] }), true);
+await t('6: بعد النقل المشرف القديم ما يعدّله', updateDoc(D(a, 'equipment/EQA2'), { name: 'z' }), false);
+await t('6: المالية (قسم المعدات) تقرا', getDoc(D(fin, 'equipment/EQA')), true);
+await t('6: المالية ما تعدّل', updateDoc(D(fin, 'equipment/EQA'), { name: 'f' }), false);
+await t('6: التسويق ما يقرا المعدات', getDoc(D(m, 'equipment/EQA')), false);
+await t('6: المشرف ما يحذف جهاز', deleteDoc(D(a, 'equipment/EQA')), false);
+// 7) الصيانة الوقائية
+const prev = { empId: 'A', title: 'p', createdBy: 'system', status: 'pending', importance: 0, source: { type: 'preventive', eqId: 'EQA' } };
+await t('7: السكربت يفتح مهمة صيانة وقائية', setDoc(D(integ, 'tasks/prev_EQA_20261220'), prev), true);
+await t('7: رقم المهمة لازم يطابق الجهاز', setDoc(D(integ, 'tasks/prev_X_20261220'), prev), false);
+await t('7: المشرف ما يفتح مهمة وقائية بنفسه', setDoc(D(a, 'tasks/prev_EQA_20261221'), prev), false);
+// 12) التفويض
+await t('12: المشرف يفوّض اعتماداته لبديل', setDoc(D(a, 'delegations/A'), { fromId: 'A', toId: 'B', startMs: NOW, endMs: NOW + 864e5 }), true);
+await t('12: ما يفوّض باسم غيره', setDoc(D(a, 'delegations/B'), { fromId: 'B', toId: 'A', startMs: NOW, endMs: NOW + 864e5 }), false);
+await t('12: ما يفوّض لنفسه', setDoc(D(b, 'delegations/B'), { fromId: 'B', toId: 'B', startMs: NOW, endMs: NOW + 864e5 }), false);
+await t('12: النهاية ما تكون قبل البداية', setDoc(D(b, 'delegations/B'), { fromId: 'B', toId: 'A', startMs: NOW, endMs: NOW - 1 }), false);
+await t('12: يلغي تفويضه', deleteDoc(D(a, 'delegations/A')), true);
+await t('12: ما يلغي تفويض غيره', deleteDoc(D(a, 'delegations/Q')), false);
+await t('12: البديل يشوف التفويضات له', getDocs(query(collection(mh, 'delegations'), where('toId', '==', 'MH'))), true);
+await t('12: البديل يعتمد مهمة المراجع نيابة عنه', updateDoc(D(mh, 'tasks/DQ'), { status: 'done', onBehalfOf: 'Q', log: [{ st: 'done' }] }), true);
+await t('12: البديل ما يعتمد مهمة مسندة له هو', updateDoc(D(mh, 'tasks/DQ2'), { status: 'done', onBehalfOf: 'Q', log: [{ st: 'done' }] }), false);
+await t('12: الاعتماد نيابة لازم يسجّل عن مين', updateDoc(D(m, 'tasks/DAD'), { status: 'done', log: [{ st: 'done' }] }), false);
+await t('12: بديل المدير العام يعتمد مهمة المدير العام', updateDoc(D(m, 'tasks/DAD'), { status: 'done', onBehalfOf: 'admin', log: [{ st: 'done' }] }), true);
+await t('12: التفويض المنتهي ما يعطي صلاحية', updateDoc(D(b, 'tasks/DO'), { status: 'done', onBehalfOf: 'O', log: [{ st: 'done' }] }), false);
+await t('12: البديل يوافق على خطوة الطلب اللي تنتظر المفوِّض', updateDoc(D(mh, 'requests/DR'), { step: 1, status: 'in_progress' }), true);
+await t('12: البديل ما يتصرف في طلب ينتظر غير المفوِّض', updateDoc(D(mh, 'requests/DR2'), { step: 1 }), false);
+await t('12: بديل مشرف الفرع يأكد إغلاق الصيانة', updateDoc(D(mh, 'requests/DR3'), { status: 'closed' }), true);
+await t('12: بديل المدير العام يشوف طلبات الشراء', getDocs(collection(m, 'purchaseRequests')), true);
+await t('12: بديل المدير العام يعتمد طلب شراء', updateDoc(D(m, 'purchaseRequests/PD'), { status: 'approved', log: [{ act: 'x' }] }), true);
+await t('12: البديل ما يعلّم «اتطلب»', updateDoc(D(m, 'purchaseRequests/PO'), { status: 'received' }), false);
+await t('12: غير البديل ما يعتمد طلب شراء', updateDoc(D(mh, 'purchaseRequests/PD'), { status: 'rejected' }), false);
+// 9) الموردين وتقييم التوريد
+await t('9: إدارة المشتريات تضيف مورد', setDoc(D(pm2, 'suppliers/SP1'), { name: 'مورد', items: [], active: true }), true);
+await t('9: مشرف ما يضيف مورد', setDoc(D(a, 'suppliers/SP2'), { name: 'x' }), false);
+await t('9: التسويق ما يقرا الموردين', getDoc(D(m, 'suppliers/SP1')), false);
+await t('9: إدارة المشتريات تسجّل الاستلام والتزام المورد', updateDoc(D(pm2, 'purchaseRequests/PO'), { status: 'received', delivery: { supplierId: 'SP1', onTime: true } }), true);
+// 11) الشكاوى
+await t('11: التسويق (قسم الشكاوى) يسجّل شكوى', setDoc(D(cmk, 'complaints/CP2'), { status: 'new', assigneeId: 'A', desc: 'x', byId: 'CMK', log: [] }), true);
+await t('11: التسويق بدون القسم ما يسجّل', setDoc(D(m, 'complaints/CP3'), { status: 'new', assigneeId: 'A', desc: 'x', byId: 'M', log: [] }), false);
+await t('11: المدير العام يقرا كل الشكاوى', getDocs(collection(sup, 'complaints')), true);
+await t('11: المشرف المسند له يقرا شكواه', getDoc(D(a, 'complaints/CP1')), true);
+await t('11: مشرف ثاني ما يقرا شكوى مو له', getDoc(D(b, 'complaints/CP1')), false);
+await t('11: قائمة شكاويي', getDocs(query(collection(a, 'complaints'), where('assigneeId', '==', 'A'))), true);
+await t('11: المشرف ما يقرا كل الشكاوى', getDocs(collection(b, 'complaints')), false);
+await t('11: المسند له يحلّها مع سطر في السجل', updateDoc(D(a, 'complaints/CP1'), { status: 'resolved', resolution: 'r', log: [{ act: 'x' }, { act: 'y' }] }), true);
+await t('11: المسند له ما يغيّر الإسناد', updateDoc(D(a, 'complaints/CP1'), { assigneeId: 'B', log: [{ act: 'x' }, { act: 'y' }, { act: 'z' }] }), false);
+await t('11: التسويق يعيد إسنادها', updateDoc(D(cmk, 'complaints/CP1'), { assigneeId: 'B', log: [{ act: 'x' }, { act: 'y' }, { act: 'z' }] }), true);
+// 5) لوحة الأداء
+await t('5: الموظف الإداري يقرا مهامه', getDocs(query(collection(m2, 'tasks'), where('empId', '==', 'M2'))), true);
+await t('5: ما يقرا مهام غيره', getDocs(query(collection(m2, 'tasks'), where('empId', '==', 'A'))), false);
+await t('5: المدير المباشر يقرا مهام اللي تحته', getDocs(query(collection(acc, 'tasks'), where('empId', '==', 'M2'))), true);
+await t('5: مدير القسم يقرا مهام قسمه', getDoc(D(mh, 'tasks/TM2')), true);
+await t('5: مدير قسم ثاني ما يقرا', getDoc(D(acch, 'tasks/TM2')), false);
+await t('5: المدير المباشر يقرا بطاقة اللي تحته', getDoc(D(acc, 'employees/M2')), true);
+await t('5: المسؤول يقرا مهام الفريق حقته (بدون القسم)', getDocs(query(collection(m2, 'teamTasks'), where('assigneeId', '==', 'M2'))), true);
+await t('5: المدير المباشر يقرا مهام الفريق للي تحته', getDocs(query(collection(acc, 'teamTasks'), where('assigneeId', '==', 'M2'))), true);
+await t('5: غيرهم ما يقرا مهام الفريق', getDocs(query(collection(acch, 'teamTasks'), where('assigneeId', '==', 'M2'))), false);
+// 13) ربط الهدر بمادة المخزون (للتكلفة)
+await t('13: تسجيل الهدر مع ربطه بمادة المخزون', updateDoc(D(a, 'waste/W9'), { status: 'registered', itemId: 'I1', itemName: 'x' }), true);
+}
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

@@ -18,7 +18,10 @@ var LISTS={
   jobTitles:{title:'المسميات الوظيفية',hint:'كل موظف يختار مسماه من هالقائمة. تعديل اسم المسمى يتطبّق على كل موظفينه. «الوصف» سطر مختصر، و«رابط الوصف الوظيفي» رابط الملف في درايف.',
     extra:[{k:'group',type:'select',label:'المجموعة',opts:['الفروع','المعمل','الإشراف والتشغيل','الإدارة']},{k:'desc',type:'text',label:'الوصف'},{k:'file',type:'text',label:'رابط الوصف الوظيفي'}],defaults:[]},
   inventoryItems:{title:'مواد المخزون (للمشتريات)',hint:'المواد اللي تطلع في طلب الشراء. تتعبّى يدوي لين ما يتربط مخزون فودكس، وبعدها تنسحب تلقائي.',
-    extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'sku',type:'text',label:'SKU'},{k:'category',type:'text',label:'التصنيف'}],defaults:[]},
+    extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'sku',type:'text',label:'SKU'},{k:'category',type:'text',label:'التصنيف'},{k:'cost',type:'num',label:'تكلفة الوحدة (ر.س)'}],defaults:[]},
+  equipmentTypes:{title:'أنواع المعدات',hint:'أنواع أجهزة الفروع. «العمر الافتراضي» بالسنوات لحساب الإهلاك، و«الصيانة الوقائية كل» بالأيام (فاضي = بدون صيانة وقائية). الفاضي يطلع «غير متوفر».',
+    extra:[{k:'lifeYears',type:'num',label:'العمر الافتراضي (سنة)'},{k:'everyDays',type:'num',label:'الصيانة الوقائية كل (يوم)'}],
+    defaults:['ماكينة قهوة','مطحنة','ثلاجة','فريزر','فرن','جهاز كاشير','مكيّف'].map(function(n){return {id:n,name:n};})},
   deliveryPlatforms:{title:'منصات التوصيل',hint:'المنصات اللي يختار منها الموظف في «إثبات طلب توصيل» من شاشة الفرع.',en:true,
     defaults:[{id:'keeta',name:'كيتا',nameEn:'Keeta'},{id:'ninja',name:'نينجا',nameEn:'Ninja'},{id:'jahez',name:'جاهز',nameEn:'Jahez'},{id:'hunger',name:'هنقرستيشن',nameEn:'HungerStation'}]},
   wasteReasons:{title:'أسباب الإكسبير والتالف',hint:'الأسباب اللي يختار منها الموظف لما يرفع منتج منتهي أو تالف.',en:true,
@@ -60,7 +63,7 @@ function _leExtraHtml(x){
     if(f.type==='check')return '<label class="le-x d-flex ai-center gap-6 fs-12 fw-600"><input type="checkbox" class="le-x-'+f.k+'"'+(v!==false?' checked':'')+'/>'+esc(f.label)+'</label>';
     if(f.type==='select')return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<select class="m-0 finp le-x-'+f.k+'">'+f.opts.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select></label>';
     if(f.type==='text')return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<input class="m-0 finp w-80 le-x-'+f.k+'" value="'+(v==null?'':UI.attr(v))+'"/></label>';
-    return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<input type="number" min="0" max="365" class="m-0 finp w-80 le-x-'+f.k+'" value="'+(v==null||v===''?'':UI.attr(v))+'"/></label>';}).join('');
+    return '<label class="le-x d-flex ai-center gap-6 fs-12">'+esc(f.label)+'<input type="number" min="0" step="any" class="m-0 finp w-80 le-x-'+f.k+'" value="'+(v==null||v===''?'':UI.attr(v))+'"/></label>';}).join('');
 }
 function _leGoneHtml(){
   return _le.gone.map(function(x,i){return '<div class="inc-gone"><span>'+esc(x.name)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:'_leRestore('+i+')'})+'</div>';}).join('');
@@ -77,7 +80,7 @@ function openListEditor(key){
 function _leAdd(){document.getElementById('le-rows').insertAdjacentHTML('beforeend',_leRow({},true));var i=document.querySelector('#le-rows .le-row:last-child .le-n');if(i)i.focus();}
 function _leMove(btn,d){var r=btn.closest('.le-row'),o=d<0?r.previousElementSibling:r.nextElementSibling;if(!o)return;if(d<0)r.parentNode.insertBefore(r,o);else r.parentNode.insertBefore(o,r);}
 function _leRead(r){var e=r.querySelector('.le-e'),x={id:r.dataset.id,name:r.querySelector('.le-n').value.trim()};if(e)x.nameEn=e.value.trim();var c=r.querySelector('.le-c');if(c)x.color=c.value;
-  (LISTS[_le.key].extra||[]).forEach(function(f){var i=r.querySelector('.le-x-'+f.k);if(!i)return;if(f.type==='check')x[f.k]=i.checked;else if(f.type==='text'||f.type==='select')x[f.k]=i.value.trim();else{var n=parseInt(i.value,10);x[f.k]=isNaN(n)?null:n;}});return x;}
+  (LISTS[_le.key].extra||[]).forEach(function(f){var i=r.querySelector('.le-x-'+f.k);if(!i)return;if(f.type==='check')x[f.k]=i.checked;else if(f.type==='text'||f.type==='select')x[f.k]=i.value.trim();else{var n=parseFloat(i.value);x[f.k]=isNaN(n)?null:n;}});return x;}
 function _leDel(btn){
   var r=btn.closest('.le-row'),x=_leRead(r);
   if(!r.dataset.new){if(!confirm('حذف «'+x.name+'»؟ ينطبق بعد «حفظ».'))return;x.deleted=true;_le.gone.push(x);document.getElementById('le-gone').innerHTML=_leGoneHtml();}

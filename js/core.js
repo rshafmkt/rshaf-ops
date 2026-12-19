@@ -35,6 +35,10 @@ var MODS=[
   {id:'purchasing_mgr',n:'إدارة المشتريات (عروض الأسعار والمتابعة)', i:'🧾', pts:false},
   {id:'budget',        n:'الميزانية',            i:'💰', pts:false},
   {id:'circulars',     n:'التعاميم',             i:'📢', pts:false},
+  {id:'equipment',     n:'المعدات',              i:'🔧', pts:false},
+  {id:'ops_kpi',       n:'مؤشرات التشغيل',       i:'📈', pts:false,adminOnly:true},
+  {id:'complaints',    n:'شكاوى العملاء',        i:'🗣️', pts:false},
+  {id:'emp_board',     n:'لوحة الأداء والتفويض', i:'📊', pts:false,always:true},
 ];
 
 var p='', emps=[], subs=[], curEmp=null, selM={}, editEmpId=null, curRole='super', curUser=null;

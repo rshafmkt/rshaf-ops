@@ -26,6 +26,10 @@ function modClick(id,n,ico){
   else if(id==='purchasing'||id==='purchasing_mgr'){go('pg-pur');purInit(document.getElementById('pur-body'));}
   else if(id==='budget'){go('pg-bud');budInit(document.getElementById('bud-body'));}
   else if(id==='circulars'){go('pg-ci');ciInit(document.getElementById('ci-body'));}
+  else if(id==='equipment'){go('pg-eq');eqInit(document.getElementById('eq-body'));}
+  else if(id==='ops_kpi'){go('pg-kpi');kpiInit(document.getElementById('kpi-body'));}
+  else if(id==='complaints'){go('pg-cm');cmInit(document.getElementById('cm-body'));}
+  else if(id==='emp_board'){go('pg-eb');ebInit(document.getElementById('eb-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 
@@ -330,6 +334,8 @@ function renderSupHome(){
   if(window.nfHomeAlert)setTimeout(nfHomeAlert,380);
   if(window.tkHomeAlert)setTimeout(tkHomeAlert,420);
   if(window.ciHomeAlert)setTimeout(ciHomeAlert,460);
+  if(window.cmHomeAlert)setTimeout(cmHomeAlert,500);
+  if(window.dgLoad)dgLoad(true).then(function(){if(window.renderBadges)renderBadges();});
   var emp=curUser;
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}
   if(isAdminKind(emp)){_renderAdminKindHome(body,emp);return;}
@@ -337,7 +343,7 @@ function renderSupHome(){
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=emp.modules||[];
   var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
-  var extraIds=['visits','daily','tasks','monthly_review','sales_target'];
+  var extraIds=['visits','daily','tasks','monthly_review','sales_target','equipment'];
   extraIds.forEach(function(eid){if(!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+
     '<div class="gsub">'+mySubs.length+' موظف فرعي'+(onLeaveCnt?' · '+onLeaveCnt+' بإجازة':'')+'</div></div>';
@@ -360,7 +366,7 @@ function renderSupHome(){
 // قسم إداري (محاسب، تسويق، موارد بشرية...): أقسامه المختارة + الطلبات والتقويم، بدون زيارات ولا تقرير يومي
 function _renderAdminKindHome(body,emp){
   var mods=emp.modules||[];
-  var show=MODS.filter(function(m){return mods.indexOf(m.id)!==-1||m.id==='requests'||m.id==='calendar';});
+  var show=MODS.filter(function(m){return mods.indexOf(m.id)!==-1||m.id==='requests'||m.id==='calendar'||m.id==='emp_board';});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">'+esc(userTypeName(emp))+'</div></div><div class="mgrid">';
   show.forEach(function(m){h+='<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';});
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
