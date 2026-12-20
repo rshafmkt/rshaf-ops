@@ -92,66 +92,158 @@ function budSpentOf(it,seen){
 }
 
 // ── العرض ──
+var BUD_PCOL={meta:'#1877F2',snap:'#F7C600',tiktok:'#EE1D52',google:'#34A853',x:'#64748B'};
+var BUD_KIND_IC={ad:'chart',inf:'star',other:'coins'};
+function _budBrandColor(id){var b=_listAll('brands').find(function(x){return x.id===id;});return (b&&b.color)||'#003B72';}
+// نسبة الأيام اللي مرّت من الشهر (للمقارنة مع نسبة الصرف). الشهر اللي فات = 100%، الجاي = 0
+function _budPace(){
+  var t=opsNow().date,ym=t.slice(0,7);
+  if(_bud.month<ym)return {pct:100,day:0,days:0};
+  if(_bud.month>ym)return {pct:0,day:0,days:0};
+  var p=ym.split('-'),days=new Date(Date.UTC(+p[0],+p[1],0)).getUTCDate(),day=+t.slice(8,10);
+  return {pct:Math.round(day/days*100),day:day,days:days};
+}
+function _budRing(pct,over){
+  var r=46,c=2*Math.PI*r,v=Math.max(0,Math.min(pct,100));
+  return '<svg class="bud-ring'+(over?' is-over':'')+'" viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="'+r+'"/>'+
+    '<circle class="val" cx="60" cy="60" r="'+r+'" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+c.toFixed(1)+'" data-off="'+(c*(1-v/100)).toFixed(1)+'"/></svg>';
+}
+function _budN(n,cls){return '<b class="bud-cnt '+(cls||'')+'" data-n="'+(n===null?'':n)+'">'+(n===null?'غير متوفر':'0')+'</b>';}
+var BUD_LOGO={rshaf:'img/brands/rshaf.png',rmima:'img/brands/rmima.png',perk:'img/brands/perk.png'};
 function budRender(){
   var ed=budCanEdit(),items=_bud.doc.items,h='';
-  // البراند
   var br=_budBrands();
   if(!br.length){_bud.el.innerHTML=UI.empty('alert','قائمة البراندات فاضية (الإعدادات ← القوائم ← البراندات)');return;}
-  h+=UI.tabs(br.map(function(b){return [b.id,esc(b.name)];}),_bud.brand,'budBrand');
-  // الشهور: من ديسمبر 2026 لين الشهر الجاي
   var cur=opsNow().date.slice(0,7),last=_budAddM(cur<BUD_START?BUD_START:cur,1),ms=[];
-  for(var m=BUD_START;m<=last;m=_budAddM(m,1))ms.push([m,_budMonthName(m)]);
+  for(var m=BUD_START;m<=last;m=_budAddM(m,1))ms.push(m);
   if(ms.length>6)ms=ms.slice(-6);
-  if(!ms.some(function(x){return x[0]===_bud.month;}))ms.unshift([_bud.month,_budMonthName(_bud.month)]);
-  h+='<div class="bud-months">'+UI.tabs(ms,_bud.month,'budMonth')+'</div>';
+  if(ms.indexOf(_bud.month)<0)ms.unshift(_bud.month);
 
-  // الحسابات
-  var seen={},rows=items.map(function(it){return {it:it,sp:budSpentOf(it,seen)};});
+  var seen={},rows=items.map(function(it,i){return {i:i,it:it,a:_budNum(it.alloc),sp:budSpentOf(it,seen)};});
   var tA=0,tS=0,miss=0;
-  rows.forEach(function(r){tA+=_budNum(r.it.alloc)||0;if(r.sp.v===null)miss++;else tS+=r.sp.v;});
-  var tR=tA-tS;
-  h+=UI.stats([{value:budMoney(tA),label:'إجمالي الميزانية',tone:'brand'},{value:budMoney(tS),label:'إجمالي المصروف'+(miss?' (ناقص '+miss+')':''),tone:'warn'},{value:budMoney(tR),label:'المتبقي',tone:tR<0?'bad':'ok'}]);
-  if(miss)h+=UI.note(miss+' بند صرفه «غير متوفر»، فالمصروف والمتبقي فوق محسوبين من غيرهم.','warn','alert');
+  rows.forEach(function(r){tA+=r.a||0;if(r.sp.v===null)miss++;else tS+=r.sp.v;});
+  tS=Math.round(tS*100)/100;
+  var tR=Math.round((tA-tS)*100)/100,used=tA?Math.round(tS/tA*100):0,pace=_budPace();
+  var left=pace.days?pace.days-pace.day+1:0;
+
+  // ── الهيدر: البراند + الشهر + الرقم الأساسي ──
+  h+='<header class="bud-hd">';
+  h+='<div class="bud-brands" role="tablist">'+br.map(function(b){
+    var on=b.id===_bud.brand,lg=BUD_LOGO[b.id];
+    return '<button type="button" role="tab" aria-selected="'+on+'" class="bud-bc'+(on?' on':'')+'" onclick="budBrand(\''+b.id+'\')" title="'+UI.attr(b.name)+'">'+
+      (lg?'<img src="'+lg+'" alt="'+UI.attr(b.name)+'"/>':'<b>'+esc(b.name)+'</b>')+(on?'<i>'+UI.icon('check',12)+'</i>':'')+'</button>';}).join('')+'</div>';
+  h+='<div class="bud-ms">'+ms.map(function(m){return '<button type="button" class="'+(m===_bud.month?'on':'')+'" onclick="budMonth(\''+m+'\')">'+_budMonthName(m)+'</button>';}).join('')+'</div>';
+  if(items.length){
+    h+='<div class="bud-big"><span>'+(tR<0?'زايد عن الميزانية':'المتبقي من ميزانية '+esc(_budBrandName(_bud.brand)))+'</span>'+
+      '<b class="bud-cnt'+(tR<0?' is-bad':'')+'" data-n="'+Math.abs(tR)+'">0</b><small>ريال من '+budMoney(tA)+'</small></div>';
+    // شريط: المصروف مقابل الأيام اللي مرّت
+    h+='<div class="bud-hbar"><div class="bud-hbar-t"><i class="'+(tS>tA?'is-bad':'')+'" style="--w:'+Math.min(used,100)+'%"></i>'+(pace.days?'<u style="--p:'+pace.pct+'%"><em>اليوم '+pace.day+'</em></u>':'')+'</div>'+
+      '<div class="bud-hbar-l"><span>اتصرف '+used+'%</span>'+(pace.days?'<span>مرّ من الشهر '+pace.pct+'%</span>':'')+'</div></div>';
+    h+='<div class="bud-kp">'+
+      '<div><span>المصروف</span>'+_budN(tS)+(miss?'<em>ناقص '+miss+' بند</em>':'')+'</div>';
+    if(pace.days&&pace.day>0){
+      var fc=Math.round(tS/pace.day*pace.days);
+      h+='<div><span>آخر الشهر بنفس المعدل</span>'+_budN(fc,fc>tA?'is-bad':'')+'<em>تقديري</em></div>'+
+        '<div><span>المتاح في اليوم</span>'+(tR>0?_budN(Math.round(tR/left)):'<b>0</b>')+'<em>لباقي '+left+' يوم</em></div>';
+    }else h+='<div><span>إجمالي الميزانية</span>'+_budN(tA)+'</div>';
+    h+='</div>';
+  }
+  h+='</header>';
 
   if(!items.length){
     h+=UI.empty('coins','ما فيه بنود لـ'+esc(_budBrandName(_bud.brand))+' في '+_budMonthName(_bud.month));
-  }else{
-    h+='<div class="bud-wrap"><table class="bud-t"><thead><tr><th>البند</th><th>النوع</th><th>المخصص</th><th>المصروف</th><th>المتبقي</th>'+(ed?'<th></th>':'')+'</tr></thead><tbody>';
-    rows.forEach(function(r,i){
-      var it=r.it,a=_budNum(it.alloc),sp=r.sp,rem=(a!==null&&sp.v!==null)?Math.round((a-sp.v)*100)/100:null,over=rem!==null&&rem<0;
-      h+='<tr class="'+(over?'bud-over':'')+'">';
-      if(ed){
-        h+='<td><input class="finp bud-in" value="'+UI.attr(it.name||'')+'" onchange="budSet('+i+',\'name\',this.value)" aria-label="البند"/></td>';
-        h+='<td><select class="finp bud-in" onchange="budSet('+i+',\'kind\',this.value)" aria-label="النوع">'+Object.keys(BUD_KINDS).map(function(k){return '<option value="'+k+'"'+(it.kind===k?' selected':'')+'>'+BUD_KINDS[k]+'</option>';}).join('')+'</select>'+
-          (it.kind==='ad'?'<select class="finp bud-in mt-4" onchange="budSet('+i+',\'platform\',this.value)" aria-label="المنصة"><option value="">— المنصة —</option>'+Object.keys(BUD_PLAT).map(function(k){return '<option value="'+k+'"'+(it.platform===k?' selected':'')+'>'+BUD_PLAT[k]+'</option>';}).join('')+'</select>':'')+'</td>';
-        h+='<td><input class="finp bud-in bud-num" inputmode="decimal" value="'+UI.attr(a===null?'':a)+'" onchange="budSet('+i+',\'alloc\',this.value)" aria-label="المخصص"/></td>';
-        h+=it.kind==='ad'?'<td class="bud-auto" title="'+UI.attr(sp.why)+'">'+_budCell(sp)+'</td>'
-          :'<td><input class="finp bud-in bud-num" inputmode="decimal" placeholder="غير متوفر" value="'+UI.attr(sp.v===null?'':sp.v)+'" onchange="budSet('+i+',\'spent\',this.value)" aria-label="المصروف"/></td>';
-      }else{
-        h+='<td><b>'+esc(it.name||'—')+'</b></td><td class="fs-11">'+(BUD_KINDS[it.kind]||'')+(it.kind==='ad'&&it.platform?'<br>'+BUD_PLAT[it.platform]:'')+'</td>';
-        h+='<td class="bud-n">'+budMoney(a)+'</td><td class="bud-n" title="'+UI.attr(sp.why)+'">'+_budCell(sp)+'</td>';
-      }
-      h+='<td class="bud-n bud-rem">'+(rem===null?'<span class="c-text-3">غير متوفر</span>':budMoney(rem))+'</td>';
-      if(ed)h+='<td>'+UI.btn({icon:'trash',variant:'ghost',small:true,title:'حذف البند',onclick:'budDel('+i+')'})+'</td>';
-      h+='</tr>';
-    });
-    h+='</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td class="bud-n">'+budMoney(tA)+'</td><td class="bud-n">'+budMoney(tS)+'</td><td class="bud-n bud-rem'+(tR<0?' bud-neg':'')+'">'+budMoney(tR)+'</td>'+(ed?'<td></td>':'')+'</tr></tfoot></table></div>';
   }
-  // المصدر
-  h+='<div class="fs-11 c-text-3 mt-8 lh-1_8">صرف بنود الإعلانات: '+BUD_SRC_AD+(_bud.spend&&_bud.spend.updatedAt?' · آخر سحب '+esc(String(_bud.spend.updatedAt).slice(0,16).replace('T',' ')):' · ما وصل لهالشهر لسه')+'. باقي البنود: المصروف يدوي.</div>';
-  // الأزرار
-  if(ed){
-    h+='<div class="d-flex gap-8 mt-10" style="flex-wrap:wrap">'+UI.btn({label:'+ بند',onclick:'budAdd()'})+
-      UI.btn({label:'نسخ ميزانية الشهر اللي فات',variant:'soft',onclick:'budCopyPrev()'})+
-      (_bud.plan&&Array.isArray(_bud.plan.rows)?UI.btn({label:'استيراد المخصص من الملف',variant:'soft',onclick:'budImportPlan()'}):'')+
-      UI.btn({label:'سجل التعديلات',variant:'ghost',icon:'clock',onclick:'budLog()'})+'</div>';
-  }else{
-    h+=UI.row(UI.btn({label:'سجل التعديلات',variant:'ghost',icon:'clock',onclick:'budLog()'}));
-  }
-  _bud.el.innerHTML=h;
-}
-function _budCell(sp){return sp.v===null?'<span class="c-text-3">غير متوفر</span>':budMoney(sp.v)+(sp.auto?' <span class="ui-chip ui-info bud-chip">تلقائي</span>':'');}
+  // ── تنبيهات ──
+  var al=[];
+  rows.forEach(function(r){
+    if(r.sp.v===null||!r.a)return;var pct=Math.round(r.sp.v/r.a*100);
+    if(pct>100)al.push(['bad','«'+esc(r.it.name)+'» زاد عن المخصص بـ'+budMoney(Math.round((r.sp.v-r.a)*100)/100)+' ريال']);
+    else if(pace.days&&pct>=pace.pct+20)al.push(['warn','«'+esc(r.it.name)+'» صرف '+pct+'% والشهر لسه '+pace.pct+'%']);
+  });
+  if(miss)al.push(['na',miss+' بند صرفه «غير متوفر»، والأرقام فوق محسوبة من غيرهم']);
+  if(al.length)h+='<div class="bud-al">'+al.map(function(x,j){return '<div class="is-'+x[0]+'" style="--i:'+j+'">'+UI.icon(x[0]==='na'?'info':'alert',15)+'<span>'+x[1]+'</span></div>';}).join('')+'</div>';
 
+  // ── البنود ──
+  var k=1;
+  ['ad','inf','other'].forEach(function(kind){
+    var g=rows.filter(function(r){return (r.it.kind||'other')===kind;});if(!g.length)return;
+    var gA=0,gS=0;g.forEach(function(r){gA+=r.a||0;if(r.sp.v!==null)gS+=r.sp.v;});
+    h+='<section class="bud-sec"><div class="bud-sec-h"><b>'+(kind==='ad'?'إعلانات المنصات':kind==='inf'?'المؤثرين':'بنود أخرى')+'</b><span>'+budMoney(Math.round(gS*100)/100)+' / '+budMoney(gA)+'</span></div><div class="bud-cards">';
+    g.forEach(function(r){
+      var it=r.it,a=r.a,sp=r.sp,known=sp.v!==null&&a!==null&&a>0,pct=known?Math.round(sp.v/a*100):0;
+      var rem=(a!==null&&sp.v!==null)?Math.round((a-sp.v)*100)/100:null;
+      var tone=!known?'na':pct>100?'bad':(pace.days&&pct>=pace.pct+20)?'warn':'ok';
+      var pc=it.kind==='ad'&&it.platform?BUD_PCOL[it.platform]:'var(--bc)';
+      var ab=it.kind==='ad'&&it.platform?BUD_PLAT[it.platform]:(kind==='inf'?'مؤثرين':'أخرى');
+      var tag=ed?'button type="button" onclick="budEdit('+r.i+')"':'div';
+      h+='<'+tag+' class="bud-c is-'+tone+'" style="--i:'+(k++)+';--pc:'+pc+'">'+
+        '<div class="bud-c-h"><span class="bud-dot"></span><div><b>'+esc(it.name||'—')+'</b><small>'+ab+(sp.auto?' · تلقائي':(sp.v!==null&&it.kind!=='ad'?' · يدوي':''))+'</small></div>'+
+        (known?'<span class="bud-pct">'+pct+'%</span>':'')+'</div>'+
+        '<div class="bud-c-v">'+(sp.v===null?'<b class="na">غير متوفر</b>':'<b>'+budMoney(sp.v)+'</b>')+'<span>من '+budMoney(a)+'</span></div>'+
+        '<div class="bud-bar'+(known?'':' is-na')+'"><i style="--w:'+Math.min(pct,100)+'%"></i>'+(pace.days&&known?'<u style="--p:'+pace.pct+'%"></u>':'')+'</div>'+
+        '<div class="bud-c-f">'+(rem===null?'<span class="why">'+esc(sp.why)+'</span>':(rem<0?'<span class="bad">زايد '+budMoney(-rem)+'</span>':'<span>باقي '+budMoney(rem)+'</span>'))+'</div>'+
+      '</'+(ed?'button':'div')+'>';
+    });
+    h+='</div></section>';
+  });
+
+  h+='<div class="bud-src">'+UI.icon('info',13)+'<span>صرف الإعلانات: '+BUD_SRC_AD+(_bud.spend&&_bud.spend.updatedAt?' · آخر سحب '+esc(String(_bud.spend.updatedAt).slice(0,16).replace('T',' ')):' · ما وصل لهالشهر لسه')+'. باقي البنود: المصروف يدوي.'+(ed?' اضغط على أي بند عشان تعدّله.':'')+'</span></div>';
+  var acts=ed?UI.btn({label:'بند جديد',icon:'plus',onclick:'budAdd()'})+UI.btn({label:'نسخ الشهر اللي فات',icon:'refresh',variant:'soft',onclick:'budCopyPrev()'})+
+      (_bud.plan&&Array.isArray(_bud.plan.rows)?UI.btn({label:'استيراد المخصص من الملف',icon:'download',variant:'soft',onclick:'budImportPlan()'}):''):'';
+  h+='<div class="bud-acts">'+acts+UI.btn({label:'سجل التعديلات',icon:'clock',variant:'ghost',onclick:'budLog()'})+'</div>';
+  _bud.el.innerHTML='<div class="bud" style="--bc:'+UI.attr(_budBrandColor(_bud.brand))+'">'+h+'</div>';
+  _budAnimate(_bud.el);
+}
+// حركة: العدّاد يطلع من صفر، والحلقة والشرايط تتعبّى
+function _budAnimate(root){
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.querySelectorAll('.bud-cnt').forEach(function(el){
+    var raw=el.getAttribute('data-n');if(raw==='')return;var n=+raw,suf=el.getAttribute('data-suf')||'';
+    var fmt=function(v){return suf?Math.round(v)+suf:budMoney(Math.round(v*100)/100);};
+    if(reduce||!n){el.textContent=fmt(n);return;}
+    var t0=null,d=650;function st(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/d,1),e=1-Math.pow(1-p,3);el.textContent=fmt(n*e);if(p<1)requestAnimationFrame(st);else el.textContent=fmt(n);}
+    requestAnimationFrame(st);
+  });
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    root.querySelectorAll('.bud-ring .val').forEach(function(c){c.style.strokeDashoffset=c.getAttribute('data-off');});
+    root.querySelectorAll('.bud-bar i,.bud-hbar-t i').forEach(function(i){i.classList.add('on');});
+  });});
+}
+// تعديل بند: نافذة فيها كل خانات البند، والحفظ يسجّل كل تغيير في السجل
+function budEdit(i){
+  var it=_bud.doc.items[i];if(!it||!budCanEdit())return;
+  var kOpts=Object.keys(BUD_KINDS).map(function(k){return '<option value="'+k+'"'+(it.kind===k?' selected':'')+'>'+BUD_KINDS[k]+'</option>';}).join('');
+  var pOpts='<option value="">— المنصة —</option>'+Object.keys(BUD_PLAT).map(function(k){return '<option value="'+k+'"'+(it.platform===k?' selected':'')+'>'+BUD_PLAT[k]+'</option>';}).join('');
+  var a=_budNum(it.alloc),sp=_budNum(it.spent);
+  showM('<div class="shtitle">تعديل البند</div>'+
+    '<label class="flbl">البند</label><input class="finp" id="be-name" value="'+UI.attr(it.name||'')+'"/>'+
+    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">النوع</label><select class="finp" id="be-kind" onchange="document.getElementById(\'be-pw\').style.display=this.value===\'ad\'?\'\':\'none\';document.getElementById(\'be-sw\').style.display=this.value===\'ad\'?\'none\':\'\'">'+kOpts+'</select></div>'+
+    '<div id="be-pw"'+(it.kind==='ad'?'':' style="display:none"')+'><label class="flbl">المنصة</label><select class="finp" id="be-plat">'+pOpts+'</select></div></div>'+
+    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">المخصص (ر.س)</label><input class="finp" id="be-alloc" inputmode="decimal" value="'+UI.attr(a===null?'':a)+'"/></div>'+
+    '<div id="be-sw"'+(it.kind==='ad'?' style="display:none"':'')+'><label class="flbl">المصروف (ر.س)</label><input class="finp" id="be-spent" inputmode="decimal" placeholder="غير متوفر" value="'+UI.attr(sp===null?'':sp)+'"/></div></div>'+
+    (it.kind==='ad'?'<div class="fs-11 c-text-3 mt-6">صرف المنصة ينقرا تلقائي، ما ينكتب هنا.</div>':'')+
+    '<div class="fbrow"><button class="fcancel" onclick="budDel('+i+')">حذف البند</button><button class="fok" id="be-ok" onclick="budEditSave('+i+')">حفظ</button></div>');
+}
+async function budEditSave(i){
+  var it=_bud.doc.items[i];if(!it)return;
+  var v={name:document.getElementById('be-name').value.trim(),kind:document.getElementById('be-kind').value,
+    platform:document.getElementById('be-plat').value,alloc:document.getElementById('be-alloc').value.trim(),spent:document.getElementById('be-spent').value.trim()};
+  if(!v.name){alert('اسم البند ما يكون فاضي');return;}
+  var na=_budNum(v.alloc),ns=_budNum(v.spent);
+  if((v.alloc&&na===null)||(v.spent&&v.kind!=='ad'&&ns===null)){alert('اكتب رقم بس');return;}
+  if((na!==null&&na<0)||(ns!==null&&ns<0)){alert('الرقم لازم يكون صفر أو أكثر');return;}
+  if(v.kind==='ad'&&!v.platform)v.platform=budGuessPlat(v.name);
+  var nv={name:v.name,kind:v.kind,platform:v.kind==='ad'?v.platform:'',alloc:na,spent:v.kind==='ad'?null:ns},ch=[],label=function(f,x){return f==='kind'?BUD_KINDS[x]:f==='platform'?BUD_PLAT[x]:x;};
+  ['name','kind','platform','alloc','spent'].forEach(function(f){
+    var b=it[f]==null?'':String(f==='alloc'||f==='spent'?_budNum(it[f])===null?'':_budNum(it[f]):it[f]),a=nv[f]==null?'':String(nv[f]);
+    if(f==='spent'&&v.kind==='ad')return;
+    if(b!==a)ch.push({item:nv.name,field:BUD_FIELDS[f],before:label(f,it[f])==null?'':label(f,it[f]),after:label(f,nv[f])==null?'':label(f,nv[f])});
+  });
+  if(!ch.length){closeM();return;}
+  var btn=document.getElementById('be-ok');btn.disabled=true;btn.textContent='جاري...';
+  Object.keys(nv).forEach(function(f){it[f]=nv[f];});
+  var ok=await _budSave(ch);closeM();if(ok)budRender();
+}
 // ── الحفظ (كل تعديل يتحفظ على طول ويتسجّل) ──
 function _budClean(items){return items.map(function(it){var o={id:it.id,name:String(it.name||''),kind:it.kind||'other',platform:it.kind==='ad'?(it.platform||''):'',alloc:_budNum(it.alloc)};if(it.kind!=='ad')o.spent=_budNum(it.spent);return o;});}
 async function _budSave(changes){
@@ -192,7 +284,7 @@ async function budAdd(){
 async function budDel(i){
   var it=_bud.doc.items[i];if(!it)return;
   if(!confirm('تحذف بند «'+it.name+'» من '+_budMonthName(_bud.month)+'؟'))return;
-  _bud.doc.items.splice(i,1);
+  _bud.doc.items.splice(i,1);closeM();
   await _budSave([{item:it.name,field:'حذف بند',before:'المخصص '+budMoney(_budNum(it.alloc)),after:''}]);budRender();
 }
 async function budCopyPrev(){
