@@ -19,6 +19,10 @@
  *     كل ساعة: أي مهمة أو طلب أو مهمة فريق فات موعدها + مدة السماح (الإعدادات ← القوائم ← المبالغ والنِّسب)
  *     ينرسل تنبيه داخل الموقع لمدير المسؤول (notifications)، مرة وحدة بس لكل مهمة أو طلب.
  *     والتعميم اللي ما انقرأ بعد عدد أيام التذكير ينرسل لمستهدفينه تذكير داخل الموقع مرة وحدة.
+ *  4ج. فحص المنتجات في تطبيق رشف (نفدت الكمية أو مخفية، المنتجات والإضافات): شغّل installStockTrigger مرة.
+ *     كل 4 ساعات يقرا منيو رشف العام (rshaf.com، نفس اللي يشوفه العميل، بدون أي دخول) لكل فرع،
+ *     ويكتب الحالة في appStock/<فرع أوردر>، وينرسل تنبيه داخل الموقع لمشرف الفرع (ولمن تختارهم في الصفحة)،
+ *     وشاشة الفرع تطلع لها بطاقة حمرا لين يرجع المنتج. قراءة بس من أوردر، ما يغيّر شي في التطبيق.
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
  *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
@@ -46,7 +50,7 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -785,4 +789,131 @@ function escalateOverdue() {
   });
   Logger.log('التصعيد والتذكير: ' + made);
   return made;
+}
+
+
+// ══ فحص المنتجات في تطبيق رشف (نفدت الكمية / مخفية) — المنتجات الرئيسية والإضافات ══
+// المصدر: واجهة منيو رشف العامة (نفس اللي يفتحها العميل في rshaf.com/menu)، قراءة بس، بدون دخول.
+//  • «نفد»: المنتج أو الإضافة عليه out_off_stock في الفرع (أو مجموعته، أو can_order=false).
+//  • «مخفي»: الإضافة عليها is_hidden، أو المنتج/الإضافة ظاهر في فرع ثاني على نفس المنيو وغايب هنا،
+//    أو كان ظاهر خلال آخر STOCK.REF_DAYS أيام (عشان لو انخفى من كل الفروع نعرف).
+// الإعدادات (من صفحة «توفر منتجات التطبيق» للمدير العام): appStock/_cfg = {map:{فرع أوردر: فرع النظام}, ignore:[مفاتيح], extra:[موظفين]}
+var STOCK = { BASE: 'https://rshaf.com/api/requests/api/v1', REF_DAYS: 7, BATCH: 25 };
+function installStockTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'checkAppStock') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('checkAppStock').timeBased().everyHours(4).create();
+  checkAppStock();
+}
+function stockGetAll_(paths) {
+  var out = [];
+  for (var i = 0; i < paths.length; i += STOCK.BATCH) {
+    var rs = UrlFetchApp.fetchAll(paths.slice(i, i + STOCK.BATCH).map(function (p) {
+      return { url: STOCK.BASE + p, muteHttpExceptions: true, headers: { Accept: 'application/json' } }; }));
+    rs.forEach(function (r) {
+      if (r.getResponseCode() !== 200) throw new Error('منيو رشف رجّع ' + r.getResponseCode());
+      var j = JSON.parse(r.getContentText()); out.push(j && j.data !== undefined ? j.data : j);
+    });
+  }
+  return out;
+}
+// يقرا منيو فرع واحد: {keys:{مفتاح:{kind,item,group,option}}, issues:{مفتاح:'oos'|'hidden'}}
+function stockReadBranch_(b) {
+  var q = 'branch_id=' + encodeURIComponent(b.id);
+  var groups = stockGetAll_(['/menu/frontend/groups-items?page=1&per_page=100&type=pickup&menu_id=' + encodeURIComponent(b.menu_id) + '&' + q])[0] || [];
+  var lists = stockGetAll_(groups.map(function (g) { return '/menu/frontend/menus-items?page=1&per_page=200&group_id=' + encodeURIComponent(g.id) + '&' + q; }));
+  var items = [];
+  groups.forEach(function (g, gi) { (lists[gi] || []).forEach(function (it) { items.push({ g: g, it: it }); }); });
+  var details = stockGetAll_(items.map(function (x) { return '/menu/frontend/items/' + encodeURIComponent(x.it.id) + '?type=pickup&' + q; }));
+  var keys = {}, issues = {};
+  items.forEach(function (x, i) {
+    var d = details[i] || {}, name = x.it.name || d.name || '';
+    var ik = 'i:' + (d.pos_id || name);
+    keys[ik] = { kind: 'item', item: name, group: x.g.name || '' };
+    if (x.it.out_off_stock || d.out_off_stock || x.g.out_off_stock || d.can_order === false) { issues[ik] = 'oos'; return; }
+    (d.option_groups || []).forEach(function (og) {
+      (og.options || []).forEach(function (op) {
+        var ok = 'o:' + (d.pos_id || name) + '|' + (og.name || '') + '|' + (op.name || '');
+        keys[ok] = { kind: 'option', item: name, group: og.name || '', option: op.name || '' };
+        if (og.is_hidden || op.is_hidden) issues[ok] = 'hidden';
+        else if (og.out_off_stock || op.out_off_stock) issues[ok] = 'oos';
+      });
+    });
+  });
+  return { keys: keys, issues: issues, nItems: items.length };
+}
+// فرع النظام المقابل لفرع أوردر: من الإعدادات، وإلا بالاسم (بعد حذف «فرع» والمسافات والشرطات)
+function stockNorm_(s) { return String(s || '').replace(/فرع/g, '').replace(/[\s\-–_.،,]+/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
+function stockOpsBranches_(emps) {
+  var out = [], seen = {};
+  emps.forEach(function (e) {
+    if (e.deleted || e.supType === 'quality') return;
+    (e.branches || []).forEach(function (b) {
+      if (!b || !b.name || b.visitsOnly === true || b.isLabBranch) return;
+      var id = b.branchId || b.name; if (seen[id]) return; seen[id] = 1;
+      out.push({ id: id, name: b.name, owner: e.id });
+    });
+  });
+  return out;
+}
+function checkAppStock() {
+  var token = opsSignIn_(), nowIso = new Date().toISOString(), nowMs = Date.now();
+  var stamp = Utilities.formatDate(new Date(), OPS.TZ, 'yyyyMMddHH');
+  var cfg = getDoc_(token, 'appStock', '_cfg') || {}, map = cfg.map || {}, ignore = {};
+  (cfg.ignore || []).forEach(function (k) { ignore[k] = 1; });
+  var emps = plainDocs_(listCollection_(token, 'employees'));
+  var opsBr = stockOpsBranches_(emps);
+  var brs = stockGetAll_(['/branch/frontend/branches-pickup'])[0] || [];
+  var reads = {}, errors = [];
+  brs.forEach(function (b) { try { reads[b.id] = stockReadBranch_(b); } catch (e) { errors.push(b.name + ': ' + e.message); } });
+  // المرجع لكل منيو: كل مفتاح انشاف، وآخر مرة انشاف
+  var refs = {};
+  brs.forEach(function (b) {
+    if (!reads[b.id]) return;
+    var ref = refs[b.menu_id] = refs[b.menu_id] || (getDoc_(token, 'appStock', '_ref_' + b.menu_id) || {}).keys || {};
+    Object.keys(reads[b.id].keys).forEach(function (k) { ref[k] = Object.assign({}, reads[b.id].keys[k], { last: nowIso }); });
+  });
+  var made = 0, sent = 0;
+  brs.forEach(function (b) {
+    var r = reads[b.id]; if (!r) return;
+    var ref = refs[b.menu_id] || {}, issues = {};
+    Object.keys(r.issues).forEach(function (k) { issues[k] = r.issues[k]; });
+    Object.keys(ref).forEach(function (k) {
+      if (r.keys[k] || issues[k]) return;
+      // الإضافة تحت منتج مخفي أو نافد: يكفي المنتج نفسه
+      if (ref[k].kind === 'option' && (issues['i:' + k.slice(2).split('|')[0]] || !r.keys['i:' + k.slice(2).split('|')[0]])) return;
+      if (nowMs - Date.parse(ref[k].last || 0) <= STOCK.REF_DAYS * 864e5) issues[k] = 'hidden';
+    });
+    var prev = getDoc_(token, 'appStock', b.id) || {}, since = {};
+    (prev.issues || []).forEach(function (x) { since[x.k] = x.since; });
+    var list = Object.keys(issues).filter(function (k) { return !ignore[k]; }).map(function (k) {
+      var m = r.keys[k] || ref[k] || {};
+      return { k: k, kind: m.kind || (k[0] === 'o' ? 'option' : 'item'), state: issues[k], item: m.item || '', group: m.group || '', option: m.option || '', since: since[k] || nowIso, isNew: !since[k] };
+    }).sort(function (a, c) { return (a.kind === c.kind ? 0 : a.kind === 'item' ? -1 : 1) || a.item.localeCompare(c.item); });
+    var ob = null, how = '';
+    if (map[b.id]) { ob = opsBr.filter(function (x) { return x.id === map[b.id]; })[0] || null; how = 'manual'; }
+    if (!ob) { var n = stockNorm_(b.name); ob = opsBr.filter(function (x) { var m = stockNorm_(x.name); return m && n && (m === n || m.indexOf(n) >= 0 || n.indexOf(m) >= 0); })[0] || null; how = ob ? 'auto' : ''; }
+    var doc = { name: b.name, menuId: b.menu_id, opsBranchId: ob ? ob.id : '', opsBranchName: ob ? ob.name : '', ownerId: ob ? ob.owner : '', match: how,
+      at: nowIso, nItems: r.nItems, issues: list.map(function (x) { var y = Object.assign({}, x); delete y.isNew; return y; }) };
+    setDoc_(token, 'appStock', b.id, doc); made++;
+    if (!list.length) return;
+    // تنبيه: لمشرف الفرع (أو المدير العام لو الفرع مو مربوط) + اللي مختارين في الإعدادات
+    var lbl = function (x) { return (x.isNew ? '🆕 ' : '') + (x.kind === 'item' ? x.item : x.option + ' (إضافة في ' + x.item + ')') + ' — ' + (x.state === 'oos' ? 'نفدت' : 'مخفي'); };
+    var text = list.slice(0, 10).map(lbl).join('\n') + (list.length > 10 ? '\n… و' + (list.length - 10) + ' غيرها' : '');
+    var title = '🛑 ' + list.length + ' منتج/إضافة متوقفة في تطبيق رشف — ' + (ob ? ob.name : b.name);
+    var to = {}; to[ob && ob.owner ? ob.owner : 'admin'] = 1; (cfg.extra || []).forEach(function (id) { to[id] = 1; });
+    Object.keys(to).forEach(function (id) {
+      if (notify_(token, 'stk_' + b.id.slice(0, 8) + '_' + stamp + '_' + id, { toId: id, kind: 'stock', title: title, text: text, ref: { col: 'appStock', id: b.id } })) sent++;
+    });
+  });
+  Object.keys(refs).forEach(function (m) { setDoc_(token, 'appStock', '_ref_' + m, { keys: refs[m], at: nowIso }); });
+  setDoc_(token, 'appStock', '_run', { at: nowIso, branches: brs.length, ok: made, errors: errors });
+  Logger.log('فحص منتجات التطبيق: ' + made + ' فرع، ' + sent + ' تنبيه' + (errors.length ? '، أخطاء: ' + errors.join(' | ') : ''));
+  return { branches: made, sent: sent, errors: errors };
+}
+// كتابة مستند كامل (إنشاء أو استبدال)
+function setDoc_(token, col, id, data) {
+  var fields = {}; Object.keys(data).forEach(function (k) { fields[k] = fsVal_(data[k]); });
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col + '/' + encodeURIComponent(id), {
+    method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
+  if (r.getResponseCode() !== 200) throw new Error('فشل الكتابة ' + col + '/' + id + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
 }

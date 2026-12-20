@@ -30,6 +30,7 @@ function modClick(id,n,ico){
   else if(id==='ops_kpi'){go('pg-kpi');kpiInit(document.getElementById('kpi-body'));}
   else if(id==='complaints'){go('pg-cm');cmInit(document.getElementById('cm-body'));}
   else if(id==='emp_board'){go('pg-eb');ebInit(document.getElementById('eb-body'));}
+  else if(id==='app_stock'){go('pg-stk');stkInit(document.getElementById('stk-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }
 

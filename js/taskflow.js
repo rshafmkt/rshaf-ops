@@ -268,6 +268,7 @@ async function nfOpen(id){
   closeM();nfHomeAlert();
   var ref=n.ref||{};
   if(ref.col==='circulars'&&window.ciOpenOne)return ciOpenOne(ref.id);
+  if(ref.col==='appStock'&&window.stkInit&&(curRole==='super'||(curUser&&!isAdminKind(curUser)))){if(curRole==='super')return modClick('app_stock','توفر منتجات التطبيق','🛑');return supModById('app_stock');}
   if(ref.col==='requests'&&window.openRequestById)return openRequestById(ref.id);
   if(ref.col==='tasks'){
     try{_tasks=await fbGet('tasks',{fresh:true});_tasksLoaded=true;}catch(e){}
