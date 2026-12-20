@@ -1,0 +1,103 @@
+// ══════════════════════════════════════════════════════════════
+// توفر منتجات تطبيق رشف: المنتجات والإضافات اللي نفدت كميتها أو مخفية، لكل فرع
+// - السكربت checkAppStock (RshafOpsSync.gs) يفحص منيو رشف العام كل 4 ساعات ويكتب appStock/<فرع أوردر>،
+//   ويرسل تنبيه داخل الموقع لمشرف الفرع (notifications) ولمن يختارهم المدير العام هنا.
+// - شاشة الفرع: بطاقة حمرا فيها المتوقف الحين لين يرجع (تقرا حالة فرعها بس).
+// - المدير العام: ربط فروع التطبيق بفروع النظام، وتجاهل منتج مقصود إخفاؤه، ومستلمين إضافيين — appStock/_cfg.
+// ══════════════════════════════════════════════════════════════
+var STK={list:[],cfg:{},run:null,body:null,br:''};
+var STK_ST={oos:['نفدت الكمية','danger'],hidden:['مخفي','warn']};
+function _stkTime(s){if(!s)return '—';try{return new Date(s).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return String(s).slice(0,16).replace('T',' ');}}
+function _stkAge(s){var m=(Date.now()-Date.parse(s||''))/6e4;if(isNaN(m))return '';if(m<60)return 'من '+Math.max(1,Math.round(m))+' دقيقة';if(m<2880)return 'من '+Math.round(m/60)+' ساعة';return 'من '+Math.round(m/1440)+' يوم';}
+function _stkMyBranchIds(){
+  if(curRole==='super')return null;
+  var ids={};(curUser&&curUser.branches||[]).forEach(function(b){if(b&&b.name)ids[b.branchId||b.name]=1;});return ids;
+}
+async function stkInit(body){
+  STK.body=body;body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{
+    var all=await fbGet('appStock',{fresh:true});
+    STK.cfg=all.find(function(d){return d.id==='_cfg';})||{};
+    STK.run=all.find(function(d){return d.id==='_run';})||null;
+    var mine=_stkMyBranchIds();
+    STK.list=all.filter(function(d){return d.id.charAt(0)!=='_'&&(!mine||mine[d.opsBranchId]);})
+      .sort(function(a,b){return (b.issues||[]).length-(a.issues||[]).length||String(a.opsBranchName||a.name).localeCompare(String(b.opsBranchName||b.name));});
+  }catch(e){body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
+  stkRender();
+}
+function stkRender(){
+  var L=STK.list,h='';
+  var nIt=0,nOp=0;L.forEach(function(d){(d.issues||[]).forEach(function(x){if(x.kind==='item')nIt++;else nOp++;});});
+  h+=UI.note('الفحص تلقائي كل 4 ساعات من منيو رشف (نفس اللي يشوفه العميل). آخر فحص: <b>'+_stkTime(STK.run&&STK.run.at)+'</b>'+
+    (STK.run&&(STK.run.errors||[]).length?' · <span class="c-danger">تعذّر '+STK.run.errors.length+' فرع</span>':''),'info','info');
+  h+=UI.stats([{value:L.filter(function(d){return (d.issues||[]).length;}).length,label:'فروع فيها توقف',tone:'warn'},{value:nIt,label:'منتجات',tone:'danger'},{value:nOp,label:'إضافات',tone:'danger'}]);
+  if(!L.length)h+=UI.empty('list',curRole==='super'?'ما فيه فحص لسه. يبدأ بعد تشغيل السكربت (installStockTrigger)':'ما فيه فروع مربوطة لك');
+  L.forEach(function(d,i){
+    var iss=d.issues||[],nm=d.opsBranchName||d.name;
+    var sub='في التطبيق: '+esc(d.name)+(d.opsBranchName?'':' · <span class="c-danger">مو مربوط بفرع في النظام</span>')+' · '+_stkTime(d.at);
+    var inner=UI.head(esc(nm),sub,iss.length?UI.chip(iss.length+' متوقف','danger'):UI.chip('كله متوفر','ok'));
+    iss.forEach(function(x){var st=STK_ST[x.state]||[x.state,'neutral'];
+      inner+='<div class="ops-row"><span class="flex-1"><b class="fs-13">'+esc(x.kind==='item'?x.item:x.option)+'</b>'+
+        '<div class="fs-11 c-text-3">'+(x.kind==='item'?'منتج · '+esc(x.group||''):'إضافة في «'+esc(x.item)+'» · '+esc(x.group||''))+' · '+_stkAge(x.since)+'</div></span>'+
+        UI.chip(st[0],st[1])+(curRole==='super'?' <button class="fcancel fs-11" style="padding:4px 8px" title="منتج مقصود إخفاؤه: ما يطلع في الفحص" onclick="stkIgnore(\''+UI.attr(x.k).replace(/'/g,"\\'")+'\',true)">تجاهل</button>':'')+'</div>';
+    });
+    h+=UI.card(inner,{i:i,tone:iss.length?'danger':''});
+  });
+  if(curRole==='super')h+='<div class="d-flex gap-8 mt-10" style="flex-wrap:wrap">'+UI.btn({label:'ربط الفروع',variant:'soft',onclick:'stkMapForm()'})+UI.btn({label:'المتجاهل ('+(STK.cfg.ignore||[]).length+')',variant:'soft',onclick:'stkIgnoredList()'})+UI.btn({label:'مستلمين إضافيين للتنبيه',variant:'soft',onclick:'stkExtraForm()'})+'</div>';
+  h+='<button onclick="stkInit(STK.body)" class="w-100p p-10 bg-surface-2 bd-none r-10 fs-12 cur-pointer mt-6">↻ تحديث</button>';
+  STK.body.innerHTML=h;
+}
+async function stkSaveCfg(u){Object.assign(STK.cfg,u);await fbUp('appStock','_cfg',u);}
+async function stkIgnore(k,on){
+  if(on&&!confirm('تجاهل هالمنتج في الفحص؟ (مثلاً منتج موسمي مقصود إخفاؤه). تقدر ترجّعه من «المتجاهل».'))return;
+  var ig=(STK.cfg.ignore||[]).filter(function(x){return x!==k;});if(on)ig.push(k);
+  try{await stkSaveCfg({ignore:ig});
+    if(on)STK.list.forEach(function(d){d.issues=(d.issues||[]).filter(function(x){return x.k!==k;});});
+    closeM();stkRender();fbToast(on?'انضاف للمتجاهل، يطبّق من الفحص الجاي':'رجع للفحص من الفحص الجاي');}
+  catch(e){alert('تعذّر الحفظ: '+(e.message||''));}
+}
+function stkIgnoredList(){
+  var ig=STK.cfg.ignore||[];
+  var lbl=function(k){var p=k.slice(2).split('|');return k.charAt(0)==='i'?'منتج: '+(STK.cfg.labels&&STK.cfg.labels[k]||p[0]):'إضافة: '+(p[2]||'')+' في '+(p[1]||'');};
+  showM('<div class="shtitle">المتجاهل في الفحص</div>'+(ig.length?ig.map(function(k){return '<div class="ops-row"><span class="flex-1 fs-12">'+esc(lbl(k))+'</span><button class="fcancel fs-11" onclick="stkIgnore(\''+UI.attr(k).replace(/'/g,"\\'")+'\',false)">رجّعه</button></div>';}).join(''):UI.empty('list','ما فيه شي متجاهل'))+
+    '<div class="fbrow"><button class="fok" onclick="closeM()">تم</button></div>');
+}
+function stkMapForm(){
+  var brs=[];try{brs=opsAllBranches();}catch(e){}
+  var map=STK.cfg.map||{};
+  showM('<div class="shtitle">ربط فروع التطبيق بفروع النظام</div><div class="ui-hint">السكربت يربط بالاسم تلقائياً. غيّر هنا لو الربط غلط، والتنبيه يروح لمشرف الفرع المختار.</div>'+
+    STK.list.map(function(d){var cur=map[d.id]||d.opsBranchId||'';
+      return '<label class="flbl">'+esc(d.name)+(d.match==='auto'?' <span class="fs-10 c-text-3">(تلقائي)</span>':'')+'</label><select class="finp stk-map" data-id="'+UI.attr(d.id)+'"><option value="">— مو مربوط —</option>'+
+        brs.map(function(b){return '<option value="'+UI.attr(b.id)+'"'+(b.id===cur?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>';}).join('')+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" onclick="stkMapSave()">حفظ</button></div>');
+}
+async function stkMapSave(){
+  var map={};Array.prototype.forEach.call(document.querySelectorAll('.stk-map'),function(s){if(s.value)map[s.getAttribute('data-id')]=s.value;});
+  try{await stkSaveCfg({map:map});closeM();fbToast('انحفظ، يطبّق من الفحص الجاي');}catch(e){alert('تعذّر الحفظ: '+(e.message||''));}
+}
+function stkExtraForm(){
+  var ex=STK.cfg.extra||[],ppl=(emps||[]).filter(function(e){return !e.deleted&&e.authUid;});
+  showM('<div class="shtitle">مستلمين إضافيين</div><div class="ui-hint">غير مشرف الفرع: مين يوصله تنبيه كل الفروع (مثلاً خدمة العملاء أو التسويق).</div>'+
+    ppl.map(function(e){return '<label class="d-flex ai-center gap-8 fs-13 mb-6"><input type="checkbox" class="stk-ex" value="'+UI.attr(e.id)+'"'+(ex.indexOf(e.id)!==-1?' checked':'')+'/> '+esc(e.name)+'</label>';}).join('')+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" onclick="stkExtraSave()">حفظ</button></div>');
+}
+async function stkExtraSave(){
+  var ex=Array.prototype.map.call(document.querySelectorAll('.stk-ex:checked'),function(c){return c.value;});
+  try{await stkSaveCfg({extra:ex});closeM();fbToast('انحفظ');}catch(e){alert('تعذّر الحفظ: '+(e.message||''));}
+}
+// شاشة الفرع: بطاقة حمرا بالمتوقف الحين في التطبيق (يقرا حالة فرعه بس)
+async function stkBranchAlert(){
+  if(curRole!=='branch'||!curBranch)return;
+  var host=document.getElementById('br-body');if(!host||!host.parentNode)return;
+  var docs;try{docs=await opsQuery('appStock',[['opsBranchId','EQUAL',curBranch.id]]);}catch(e){return;}
+  var iss=[];(docs||[]).forEach(function(d){iss=iss.concat(d.issues||[]);});
+  var old=document.getElementById('stk-alert');
+  if(!iss.length){if(old)old.remove();return;}
+  var el=old||document.createElement('div');el.id='stk-alert';el.className='alert-red';el.setAttribute('role','alert');
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('alert',17):'')+L_('متوقف في تطبيق رشف الحين: '+iss.length,'Unavailable in the Rshaf app now: '+iss.length)+'</div>'+
+    iss.slice(0,8).map(function(x){return '<div class="ar-i"><span class="ar-dot"></span><div><b>'+esc(x.kind==='item'?x.item:x.option+' ← '+x.item)+'</b><small>'+(x.state==='oos'?L_('نفدت الكمية','Out of stock'):L_('مخفي','Hidden'))+' · '+_stkAge(x.since)+'</small></div></div>';}).join('')+
+    (iss.length>8?'<div class="ar-i"><span class="bg-transparent ar-dot"></span><small>+'+(iss.length-8)+'</small></div>':'')+
+    '<div class="fs-11 mt-6">'+L_('لو توفّر، رجّعه في الكاشير/أوردر. الفحص كل 4 ساعات.','If it is back, re-enable it in the POS/Order. Checked every 4 hours.')+'</div>';
+  if(!old)host.parentNode.insertBefore(el,host);
+}
+function L_(ar,en){return typeof L==='function'?L(ar,en):ar;}

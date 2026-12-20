@@ -552,5 +552,29 @@ await t('5: غيرهم ما يقرا مهام الفريق', getDocs(query(colle
 // 13) ربط الهدر بمادة المخزون (للتكلفة)
 await t('13: تسجيل الهدر مع ربطه بمادة المخزون', updateDoc(D(a, 'waste/W9'), { status: 'registered', itemId: 'I1', itemName: 'x' }), true);
 }
+// ── فحص منتجات تطبيق رشف (appStock) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'appStock/OB1'), { name: 'فرع 1', opsBranchId: 'BR1', ownerId: 'A', issues: [{ k: 'i:x', kind: 'item', state: 'oos' }] });
+  await setDoc(doc(f, 'appStock/OB2'), { name: 'فرع 2', opsBranchId: 'BR2', ownerId: 'B', issues: [] });
+});
+await t('stk: السكربت يكتب حالة فرع', setDoc(D(integ, 'appStock/OB3'), { name: 'x', opsBranchId: 'BR1', issues: [] }), true);
+await t('stk: السكربت يكتب المرجع وآخر تشغيل', setDoc(D(integ, 'appStock/_run'), { at: 'x' }), true);
+await t('stk: السكربت ما يكتب الإعدادات', setDoc(D(integ, 'appStock/_cfg'), { map: {} }), false);
+await t('stk: السكربت ما يكتب برا appStock', setDoc(D(integ, 'appConfig/main'), { z: 1 }, { merge: true }), false);
+await t('stk: المدير العام يكتب الإعدادات', setDoc(D(sup, 'appStock/_cfg'), { map: { OB1: 'BR1' }, ignore: [], extra: [] }), true);
+await t('stk: المشرف ما يكتب الإعدادات', setDoc(D(a, 'appStock/_cfg'), { extra: ['A'] }), false);
+await t('stk: المشرف ما يغيّر حالة فرع', updateDoc(D(a, 'appStock/OB1'), { issues: [] }), false);
+await t('stk: المشرف يقرا', getDocs(collection(a, 'appStock')), true);
+await t('stk: شاشة الفرع تقرا حالة فرعها', getDocs(query(collection(br, 'appStock'), where('opsBranchId', '==', 'BR1'))), true);
+await t('stk: شاشة الفرع ما تقرا فرع ثاني', getDoc(D(br, 'appStock/OB2')), false);
+await t('stk: شاشة الفرع ما تقرا الكل', getDocs(collection(br, 'appStock')), false);
+await t('stk: شاشة الفرع ما تكتب', updateDoc(D(br, 'appStock/OB1'), { issues: [] }), false);
+await t('stk: الشفت الموقوف ما يقرا', getDoc(D(brP, 'appStock/OB1')), false);
+await t('stk: التسويق (قسم إداري) ما يقرا', getDoc(D(m, 'appStock/OB1')), false);
+await t('stk: السكربت يرسل تنبيه نفاد للمشرف', setDoc(D(integ, 'notifications/stk_OB1_2026122012_A'), { toId: 'A', kind: 'stock', title: 't', text: 'x', ref: { col: 'appStock', id: 'OB1' }, at: 'x', seen: false }), true);
+await t('stk: المشرف يقرا تنبيهه', getDoc(D(a, 'notifications/stk_OB1_2026122012_A')), true);
+await t('stk: مشرف ثاني ما يقرا التنبيه', getDoc(D(b, 'notifications/stk_OB1_2026122012_A')), false);
+await t('stk: anon ما يقرا', getDoc(D(anon, 'appStock/OB1')), false);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
