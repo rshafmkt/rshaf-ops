@@ -76,9 +76,10 @@ function syncOps() {
     writeImport_(token, 'reviews_' + p.y + '_' + p.m, { type: 'reviews', year: p.y, month: p.m, source: 'شيت تعليقات قوقل ماب', rows: rows });
     log.push('reviews ' + k + ': ' + rows.length + ' فرع');
   });
-  // الميزانية: صرف المنصات والمعتمد للشهر اللي فات والحالي (لو فشلت ما توقف المبيعات والتعليقات)
+  // الميزانية: صرف المنصات والمعتمد للشهر اللي فات والحالي — لين ديسمبر 2026 بس، من يناير 2027 الميزانية في «نظام إدارة الميزانية التسويقية» (لو فشلت ما توقف المبيعات والتعليقات)
   [prev, cur].forEach(function (p) {
     var ym = p.y + '-' + (p.m < 10 ? '0' : '') + p.m, key = p.y + '_' + (p.m < 10 ? '0' : '') + p.m;
+    if (ym > '2026-12') { log.push('budget ' + ym + ': في النظام الجديد، ما ينسحب هنا'); return; }
     try {
       var sp = readAdSpend_(ym);
       writeImport_(token, 'adspend_' + key, { type: 'adspend', month: ym, source: 'ميزانية التسويق التلقائية ← ' + OPS.ADSPEND_TAB, rows: sp });
