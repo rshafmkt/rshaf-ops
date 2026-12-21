@@ -7,6 +7,9 @@
 // imports/budgetplan_YYYY_MM = المعتمد من تبويب «الميزانية» في ملف «الميزانية والإنفاق التسويقي» (للاستيراد بضغطة).
 // الصلاحيات: المدير العام يعدّل. أي مستخدم عنده قسم «budget» يقرا بس.
 var BUD_START='2026-12';
+// من يناير 2027 الميزانية في «نظام إدارة الميزانية التسويقية» (مصدر واحد، والصرف يدخله تلقائي كل يوم). هنا يبقى ديسمبر 2026 بس.
+var BUD_END='2026-12';
+var BUD_NEW_URL='https://claude.ai/artifact/3ycGBjzvVL17Lfe9bFkXBJ';
 var BUD_KINDS={ad:'منصة إعلانية',inf:'مؤثرين',other:'أخرى'};
 var BUD_PLAT={meta:'ميتا',snap:'سناب',tiktok:'تيك توك',google:'قوقل أدز',x:'إكس'};
 var BUD_SRC_AD='تبويب «الإنفاق الإعلاني» في شيت الميزانية التلقائية';
@@ -48,7 +51,7 @@ async function budInit(el){
   await loadLists();
   var br=_budBrands();
   if(!_bud.brand||!br.some(function(b){return b.id===_bud.brand;}))_bud.brand=(br[0]||{}).id||'';
-  if(!_bud.month){var cur=opsNow().date.slice(0,7);_bud.month=cur<BUD_START?BUD_START:cur;}
+  if(!_bud.month){var cur=opsNow().date.slice(0,7);_bud.month=cur<BUD_START?BUD_START:cur>BUD_END?BUD_END:cur;}
   await budLoad();
 }
 async function budLoad(){
@@ -114,7 +117,7 @@ function budRender(){
   var ed=budCanEdit(),items=_bud.doc.items,h='';
   var br=_budBrands();
   if(!br.length){_bud.el.innerHTML=UI.empty('alert','قائمة البراندات فاضية (الإعدادات ← القوائم ← البراندات)');return;}
-  var cur=opsNow().date.slice(0,7),last=_budAddM(cur<BUD_START?BUD_START:cur,1),ms=[];
+  var cur=opsNow().date.slice(0,7),last=BUD_END,ms=[];
   for(var m=BUD_START;m<=last;m=_budAddM(m,1))ms.push(m);
   if(ms.length>6)ms=ms.slice(-6);
   if(ms.indexOf(_bud.month)<0)ms.unshift(_bud.month);
@@ -126,6 +129,8 @@ function budRender(){
   var tR=Math.round((tA-tS)*100)/100,used=tA?Math.round(tS/tA*100):0,pace=_budPace();
   var left=pace.days?pace.days-pace.day+1:0;
 
+  // تنبيه الانتقال: الشهور الجاية في النظام الجديد
+  var moved='<a class="bud-moved" href="'+BUD_NEW_URL+'" target="_blank" rel="noopener">'+UI.icon('coins',16)+'<span>من يناير 2027 الميزانية والصرف في <b>«نظام إدارة الميزانية التسويقية»</b>. هنا يبقى ديسمبر 2026 بس.</span></a>';
   // ── الهيدر: البراند + الشهر + الرقم الأساسي ──
   h+='<header class="bud-hd">';
   h+='<div class="bud-brands" role="tablist">'+br.map(function(b){
@@ -148,7 +153,7 @@ function budRender(){
     }else h+='<div><span>إجمالي الميزانية</span>'+_budN(tA)+'</div>';
     h+='</div>';
   }
-  h+='</header>';
+  h+='</header>'+moved;
 
   if(!items.length){
     h+=UI.empty('coins','ما فيه بنود لـ'+esc(_budBrandName(_bud.brand))+' في '+_budMonthName(_bud.month));
