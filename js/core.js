@@ -40,6 +40,7 @@ var MODS=[
   {id:'complaints',    n:'شكاوى العملاء',        i:'🗣️', pts:false},
   {id:'emp_board',     n:'لوحة الأداء والتفويض', i:'📊', pts:false,always:true},
   {id:'advertisers',   n:'معلنين تيك توك',       i:'🎬', pts:false},
+  {id:'mkt_dash',      n:'تحليل التسويق',        i:'📊', pts:false},
   {id:'app_stock',     n:'توفر منتجات التطبيق',  i:'🛑', pts:false,always:true},
 ];
 

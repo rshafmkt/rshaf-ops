@@ -576,5 +576,26 @@ await t('stk: السكربت يرسل تنبيه نفاد للمشرف', setDoc(
 await t('stk: المشرف يقرا تنبيهه', getDoc(D(a, 'notifications/stk_OB1_2026122012_A')), true);
 await t('stk: مشرف ثاني ما يقرا التنبيه', getDoc(D(b, 'notifications/stk_OB1_2026122012_A')), false);
 await t('stk: anon ما يقرا', getDoc(D(anon, 'appStock/OB1')), false);
+// ── تحليل التسويق (mktDaily / mktSales) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'employees/MK'), { name: 'mk', modules: ['mkt_dash'], supType: 'admin', userType: 'mkt' });
+  await setDoc(doc(f, 'roles/U_mk'), { role: 'supervisor', empId: 'MK' });
+  await setDoc(doc(f, 'mktDaily/2026-12-21'), { data: '{}' });
+  await setDoc(doc(f, 'mktSales/2026-12-21'), { data: '{}' });
+});
+const mk = db('U_mk');
+await t('mk: عنده القسم يقرا التحليل', getDoc(D(mk, 'mktDaily/2026-12-21')), true);
+await t('mk: عنده القسم ما يقرا مبيعات الفروع', getDoc(D(mk, 'mktSales/2026-12-21')), false);
+await t('mk: عنده القسم ما يكتب', setDoc(D(mk, 'mktDaily/2026-12-21'), { data: 'x' }), false);
+for (const [n, x] of [['تسويق بدون القسم', m], ['مشرف فروع', a], ['شاشة الفرع', br], ['بدون دخول', anon]]) {
+  await t('mk: ' + n + ' ما يقرا التحليل', getDoc(D(x, 'mktDaily/2026-12-21')), false);
+  await t('mk: ' + n + ' ما يقرا المبيعات', getDoc(D(x, 'mktSales/2026-12-21')), false);
+}
+await t('mk: المدير العام يقرا التحليل', getDoc(D(sup, 'mktDaily/2026-12-21')), true);
+await t('mk: المدير العام يقرا المبيعات', getDoc(D(sup, 'mktSales/2026-12-21')), true);
+await t('mk: المدير العام ما يعدّل رقم', setDoc(D(sup, 'mktDaily/2026-12-21'), { data: 'x' }), false);
+await t('mk: السكربت يكتب التحليل', setDoc(D(integ, 'mktDaily/2026-12-22'), { data: '{}' }), true);
+await t('mk: السكربت يكتب المبيعات', setDoc(D(integ, 'mktSales/2026-12-22'), { data: '{}' }), true);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
