@@ -42,7 +42,7 @@ function advCard(p,i,k){
   else h+=UI.meta('أول مشاركة','list');
   if(p.arrived)h+=UI.meta('وصل '+esc(p.arrived)+' · على بعد '+esc(p.distance)+' متر · الصورة: '+esc(p.check),'pin');
   if(p.coded&&p.step!=='done')h+=UI.meta('مهلة الفيديو '+esc(p.deadline),'clock');
-  if(/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(p.video))h+=UI.meta('<a href="'+UI.attr(p.video)+'" target="_blank" rel="noopener">افتح الفيديو</a>','link');
+  if(/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(p.video))h+=UI.meta('<a href="'+UI.attr(p.video)+'" target="_blank" rel="noopener">افتح الفيديو</a>'+(p.videoCheck?' · '+esc(p.videoCheck):''),'link');
   if(p.notes)h+=UI.note(esc(p.notes),'warn','info');
   if(p.step==='pending'||p.step==='rejected')a('اعتماد','accept','ok');
   if(p.step==='pending')a('رفض','reject','danger-soft');

@@ -15,10 +15,10 @@ var ADS = { TZ: 'Asia/Riyadh', RADIUS: 150, HOURS: 48, MAX_PEOPLE: 300, MAX_PHOT
   PLEDGE: 'أتعهد أنا المعلن/ة بالالتزام باستخدام الكود الإعلاني المخصص لي في التطبيق، مقابل تصوير فيديو إعلاني حسب الاتفاق ونشره عبر حسابي الشخصي، وأتحمل كامل المسؤولية القانونية عن أي إخلال بما تم الاتفاق عليه' };
 
 var TABS = {
-  camp: ['الحملات', ['رقم الحملة', 'الاسم', 'الحالة', 'آخر يوم', 'مهلة الفيديو بالساعات', 'واتساب رشف', 'نص التعهد', 'اعتماد تلقائي للملتزمين']],
+  camp: ['الحملات', ['رقم الحملة', 'الاسم', 'الحالة', 'آخر يوم', 'مهلة الفيديو بالساعات', 'واتساب رشف', 'نص التعهد', 'اعتماد تلقائي للملتزمين', 'اعتماد الفيديو تلقائي']],
   branch: ['الفروع', ['الفرع', 'خط العرض', 'خط الطول', 'النطاق بالمتر', 'مشارك']],
   people: ['المعلنين', ['رقم الحملة', 'الاسم', 'الجوال', 'اليوزر', 'الفرع', 'رخصة موثوق', 'الاعتماد', 'وقت التسجيل', 'وقت التعهد', 'وقت الوصول',
-    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح', 'نص التعهد']],
+    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح', 'نص التعهد', 'فحص الفيديو']],
   codes: ['الأكواد', ['الكود', 'القيمة', 'تاريخ الانتهاء', 'الحالة', 'الجوال', 'رقم الحملة', 'وقت الصرف']],
   log: ['سجل المعلنين', ['الجوال', 'اليوزر', 'الاسم', 'آخر فرع', 'رخصة موثوق', 'حملات سجل فيها', 'أكواد أخذها', 'فيديو معتمد', 'ما نزّل الفيديو', 'نسبة الالتزام', 'آخر مشاركة', 'آخر فيديو', 'مقيد']],
   banned: ['المقيدين', ['الجوال', 'اليوزر', 'السبب', 'التاريخ']],
@@ -46,6 +46,7 @@ function setup() {
   drop_('people', 'تجاوز فحص الصورة', ['نعم', 'لا']);
   drop_('camp', 'الحالة', [ST.ON, 'متوقفة']);
   drop_('camp', 'اعتماد تلقائي للملتزمين', ['نعم', 'لا']);
+  drop_('camp', 'اعتماد الفيديو تلقائي', ['نعم', 'لا']);
   drop_('branch', 'مشارك', ['نعم', 'لا']);
   if (!props.getProperty('PHOTO_FOLDER')) props.setProperty('PHOTO_FOLDER', DriveApp.createFolder('إثبات وصول المعلنين — رشف (خاص)').getId());
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'hourly') ScriptApp.deleteTrigger(t); });
@@ -255,18 +256,31 @@ function claim_(d) {
 function video_(d) {
   var p = mine_(d.token).p;
   hit_('video_' + p['المفتاح'], 10);
-  var v = videoLink_(d.url);
-  if (v.handle && v.handle !== p['اليوزر']) throw new Error('الفيديو من يوزر ثاني غير المسجل');
+  var v = videoLink_(d.url), seen = videoCheck_(v.url);
+  if (seen.handle && !v.handle) v = { handle: seen.handle, url: seen.url || v.url };
+  if ((seen.handle || v.handle) && (seen.handle || v.handle) !== p['اليوزر']) throw new Error('الفيديو من يوزر ثاني غير المسجل');
   return locked_(function () {
-    var q = mine_(d.token).p;
+    var again = mine_(d.token), q = again.p;
     if (view_(q).step !== 'code') throw new Error('ما نقدر نستلم الرابط الحين. كلّم فريق رشف.');
     if (rows_('people').some(function (x) { return x._row !== q._row && x['رابط الفيديو'] === v.url; })) throw new Error('هذا الفيديو مسجل من قبل');
-    var set = { 'رابط الفيديو': v.url, 'وقت الفيديو': now_(), 'اعتماد الفيديو': ST.WAIT };
+    var set = { 'رابط الفيديو': v.url, 'وقت الفيديو': now_(), 'اعتماد الفيديو': again.c['اعتماد الفيديو تلقائي'] === 'نعم' && seen.ok && seen.handle === q['اليوزر'] ? ST.OK : ST.WAIT, 'فحص الفيديو': seen.note };
     if (!v.handle) set['ملاحظات'] = [q['ملاحظات'], 'تأكدوا من يوزر الفيديو'].filter(String).join(' · ');
     put_('people', q._row, set);
     Object.keys(set).forEach(function (k) { q[k] = set[k]; });
     return view_(q);
   });
+}
+// بيانات الفيديو العامة من تيك توك (oEmbed، مجاني وبدون مفتاح): موجود؟ لمين؟ ووصفه يذكر رشف؟
+// أي رد غير متوقع يروح لمراجعة الفريق وما يرفض المعلن، لأن المنع ينبني عليه
+function videoCheck_(url) {
+  try {
+    var r = UrlFetchApp.fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return { note: 'ما انفتح للعامة، راجعوه' };
+    var j = JSON.parse(r.getContentText()), who = handle_(j.author_unique_id || j.author_url), id = String(j.embed_product_id || '');
+    if (!who) return { note: 'ما انعرف صاحب الفيديو، راجعوه' };
+    var ok = /رشف|rshaf/i.test(String(j.title || ''));
+    return { ok: ok, handle: who, url: /^\d+$/.test(id) ? 'https://www.tiktok.com/@' + who + '/video/' + id : '', note: 'منشور ومن حساب @' + who + (ok ? '، والوصف يذكر رشف' : '، والوصف ما يذكر رشف') };
+  } catch (e) { return { note: 'ما انفحص (عطل)، راجعوه' }; }
 }
 function videoLink_(url) {
   var u = String(url || '').trim(), full = /^https:\/\/(?:www\.|m\.)?tiktok\.com\/@([\w.]+)\/(?:video|photo)\/(\d+)/i, short = /^https:\/\/(?:(?:vt|vm)\.tiktok\.com\/\w+|(?:www\.)?tiktok\.com\/t\/\w+)\/?(?:\?.*)?$/i;
@@ -311,7 +325,7 @@ function teamList_(d) {
 }
 function person_(p, banned) {
   return { phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: view_(p, banned).step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
-    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: p['ملاحظات'] };
+    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: p['ملاحظات'] };
 }
 function teamPerson_(d) {
   var c = needCampaign_(), p = rows_('people').filter(function (x) { return x['رقم الحملة'] === c['رقم الحملة'] && x['الجوال'] === String(d.phone); })[0];
