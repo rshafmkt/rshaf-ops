@@ -23,6 +23,7 @@ function onSupModClick(id,name,ico){
   else if(id==='complaints'){cmInit(body);}
   else if(id==='emp_board'){ebInit(body);}
   else if(id==='advertisers'){advInit(body);}
+  else if(id==='mkt_dash'){mkInit(body);}
   else if(id==='app_stock'){stkInit(body);}
   else if(id==='income'){go('pg-income');incInit();}
   else if(id==='visit_notes'){initSupVisitNotes(body);setTimeout(function(){markSeen('visit_notes');},500);}

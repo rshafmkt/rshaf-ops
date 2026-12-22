@@ -12,3 +12,9 @@ npx firebase emulators:exec --only firestore --project demo-rshaf "node tests/ru
 ```
 node tests/ads.test.mjs
 ```
+
+## اختبار تحليل التسويق
+
+```
+node tests/mkt.test.mjs
+```

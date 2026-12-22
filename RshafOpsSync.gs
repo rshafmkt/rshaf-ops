@@ -23,6 +23,9 @@
  *     كل 4 ساعات يقرا منيو رشف العام (rshaf.com، نفس اللي يشوفه العميل، بدون أي دخول) لكل فرع،
  *     ويكتب الحالة في appStock/<فرع أوردر>، وينرسل تنبيه داخل الموقع لمشرف الفرع (ولمن تختارهم في الصفحة)،
  *     وشاشة الفرع تطلع لها بطاقة حمرا لين يرجع المنتج. قراءة بس من أوردر، ما يغيّر شي في التطبيق.
+ *  4د. تحليل التسويق (الحملات والمؤثرين وقوقل ماب): شغّل installMktTrigger مرة.
+ *     كل ساعة يقرا ملفات التقرير اليومي (JSON) من مجلد «تحليل التسويق اليومي — رشف» على درايف وتعليقات قوقل ماب من الشيت، قراءة بس،
+ *     ويكتب mktDaily/<اليوم> للتسويق وmktSales/<اليوم> (المبيعات والفروع) للمدير العام بس. رشف بس.
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
  *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
@@ -41,6 +44,7 @@ var OPS = {
   ADSPEND_ID: '17pgbLBrQJQAMA3zJ1QxoXLVSHccooi0S3dcwUTKMk58',       // ميزانية التسويق التلقائية
   ADSPEND_TAB: 'الإنفاق الإعلاني',                                    // التاريخ|الشهر|البراند|المنصة|الإنفاق (ر.س)|...
   BUDGET_PLAN_ID: '15PK1f0dJKbz7iFJLXOTAr-gfWZ48EpalTIHDTcuwS5M',   // الميزانية والإنفاق التسويقي
+  MKT_FOLDER_ID: '1dnsMsZXTl8MKUanauxMqEHG2treXjhBi',               // تقارير رشف اليومية JSON (rshaf-yyyy-MM-dd.json)، تكتبها المهمة اليومية
   BUDGET_PLAN_TAB: 'الميزانية',                                       // الشهر|البراند|البند|المعتمد (ر.س)|نوع البند
   TZ: 'Asia/Riyadh',
   BACKUP_FOLDER: 'نسخ احتياطية — نظام رشف',
@@ -50,7 +54,7 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -917,4 +921,93 @@ function setDoc_(token, col, id, data) {
   var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col + '/' + encodeURIComponent(id), {
     method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
   if (r.getResponseCode() !== 200) throw new Error('فشل الكتابة ' + col + '/' + id + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+}
+
+// ── تحليل التسويق: التقرير اليومي لرشف ──
+// الأقسام المسموحة للتسويق قائمة محددة. أي قسم جديد في التقرير ما يطلع لهم إلا لو انضاف هنا.
+var MKT = { SEC: ['ads', 'camp', 'codes', 'reviews', 'budget'], SALES_SEC: ['sales', 'branches'],
+  AREA: /سناب|تيك|ميتا|انستق|جوجل|قوقل|إكس|اكس|مؤثر|أكواد|اكواد|كود|حمل|إعلان|اعلان|تقييم|ميزاني/,
+  // سطر فيه مبيعات الفروع أو إجماليها: للمدير العام بس
+  SALES: /فودكس|رتم|كاشير|صافي|فواتير|MER|كل ريال إعلان|المبيعات|مبيعات (?!الكود|الأكواد|الاكواد|المؤثر)/, KEEP: 60 };
+
+function installMktTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncMkt') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('syncMkt').timeBased().everyHours(1).create();
+  syncMkt();
+}
+
+function syncMkt() {
+  var newest = {}, since = Utilities.formatDate(new Date(Date.now() - 10 * 864e5), 'UTC', "yyyy-MM-dd'T'HH:mm:ss");
+  var it = DriveApp.getFolderById(OPS.MKT_FOLDER_ID).searchFiles("modifiedDate > '" + since + "'");
+  while (it.hasNext()) {
+    var f = it.next(), m = /^rshaf-(\d{4}-\d{2}-\d{2})\.json$/.exec(f.getName());
+    if (m && (!newest[m[1]] || f.getLastUpdated() > newest[m[1]].getLastUpdated())) newest[m[1]] = f;
+  }
+  var dates = Object.keys(newest).sort().reverse();
+  if (!dates.length) { Logger.log('mkt: ما فيه ملفات جديدة في المجلد'); return; }
+  var props = PropertiesService.getScriptProperties(), seen = JSON.parse(props.getProperty('MKT_SEEN') || '{}');
+  // آخر يومين ينراجعون كل ساعة عشان ردود قوقل ماب، والأقدم مرة وحدة
+  var todo = dates.filter(function (d, i) { return i < 2 || !seen[d]; });
+  var reviews = null, revErr = '';
+  try { reviews = mktReviews_(todo); } catch (e) { revErr = e.message; }
+  var token = '', log = [], done = [];
+  todo.forEach(function (d) {
+    var rep;
+    try { rep = JSON.parse(newest[d].getBlob().getDataAsString('UTF-8')); } catch (e) { log.push(d + ': الملف ما انقرا ' + e.message); return; }
+    if (rep.brand !== 'rshaf' || rep.date !== d || !rep.v2) { log.push(d + ': الملف مو تقرير رشف لهذا اليوم، انترك'); return; }
+    var x = mktSplit_(rep.v2);
+    x.mkt.reviews = reviews ? reviews[d] || [] : null;
+    var a = JSON.stringify(x.mkt), b = JSON.stringify(x.sales);
+    var sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, a + b, Utilities.Charset.UTF_8));
+    done.push(d);
+    if (seen[d] === sig) { log.push(d + ': ما تغيّر'); return; }
+    token = token || opsSignIn_();
+    setDoc_(token, 'mktDaily', d, { date: d, updated: String(rep.updated || ''), data: a });
+    setDoc_(token, 'mktSales', d, { date: d, updated: String(rep.updated || ''), data: b });
+    seen[d] = sig;
+    log.push(d + ': انكتب (' + (reviews ? x.mkt.reviews.length + ' تعليق' : 'التعليقات غير متوفرة: ' + revErr) + ')');
+  });
+  if (token) {
+    var old = getDoc_(token, 'mktDaily', '_index'), all = {};
+    ((old && old.dates) || []).concat(done).forEach(function (d) { all[d] = 1; });
+    setDoc_(token, 'mktDaily', '_index', { dates: Object.keys(all).sort().reverse().slice(0, MKT.KEEP), at: new Date().toISOString() });
+    var keep = {}; Object.keys(seen).sort().reverse().slice(0, MKT.KEEP).forEach(function (d) { keep[d] = seen[d]; });
+    props.setProperty('MKT_SEEN', JSON.stringify(keep));
+  }
+  Logger.log('mkt\n' + log.join('\n'));
+}
+
+// يقسم التقرير: mkt للتسويق، وsales للمدير العام (المبيعات والفروع وأي سطر يذكرها)
+function mktSplit_(v) {
+  var clean = function (t) { return !MKT.SALES.test(String(t)); }, k = v.kpi || {};
+  var pick = function (ks) { return (v.sec || []).filter(function (s) { return ks.indexOf(s.k) >= 0; }); };
+  return {
+    mkt: {
+      kpi: { spend: k.spend || null, budget: k.budget || null, reviews: k.reviews ? { n: k.reviews.n, avg: k.reviews.avg } : null },
+      alerts: (v.alerts || []).filter(clean),
+      recs: (v.recs || []).filter(function (r) { return MKT.AREA.test(r.area || '') && clean(r.text); }),
+      sec: pick(MKT.SEC).map(function (s) {
+        return { k: s.k, t: s.t, sub: s.sub || '', stats: (s.stats || []).filter(function (x) { return clean(x[0]) || s.k === 'codes'; }),
+          parts: (s.parts || []).map(function (p) { return { h: p.h || '', total: p.total || '', tb: p.tb || [], li: (p.li || []).filter(clean) }; }) };
+      })
+    },
+    sales: { kpi: { sales: k.sales || null, orders: k.orders || null, mer: k.mer || null }, top: v.top || [], sec: pick(MKT.SALES_SEC),
+      recs: (v.recs || []).filter(function (r) { return !(MKT.AREA.test(r.area || '') && clean(r.text)); }) }
+  };
+}
+
+// تعليقات قوقل ماب للأيام المطلوبة: الفرع والنجوم والتعليق والرد. بدون اسم العميل.
+function mktReviews_(dates) {
+  var v = SpreadsheetApp.openById(OPS.REVIEWS_ID).getSheetByName(OPS.REVIEWS_TAB).getDataRange().getValues(), h = v[0], out = {};
+  var c = {}; ['الفرع', 'التاريخ', 'النجوم', 'التعليق', 'الرد'].forEach(function (n) { c[n] = h.indexOf(n); if (c[n] < 0) throw new Error('ما لقيت عمود ' + n); });
+  var orig = function (t) { return String(t || '').split('(Translated by Google)')[0].replace(/^\s*\(Original\)\s*/, '').trim(); };
+  dates.forEach(function (d) { out[d] = []; });
+  for (var i = 1; i < v.length; i++) {
+    var d = v[i][c['التاريخ']], at = d instanceof Date ? Utilities.formatDate(d, OPS.TZ, 'yyyy-MM-dd HH:mm') : String(d), day = at.slice(0, 10);
+    var stars = num_(v[i][c['النجوم']]);
+    if (!out[day] || !stars) continue;
+    out[day].push({ branch: String(v[i][c['الفرع']]).trim(), at: at, stars: stars, text: orig(v[i][c['التعليق']]), reply: orig(v[i][c['الرد']]) });
+  }
+  dates.forEach(function (d) { out[d].sort(function (a, b) { return a.stars - b.stars || (a.at < b.at ? 1 : -1); }); });
+  return out;
 }
