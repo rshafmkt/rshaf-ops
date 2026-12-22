@@ -12,6 +12,8 @@
 //   attDevices/{uid} = {credId, at}
 //   attLogs/{subId_date} = {subId, name, branchId, branchName, supervisorId, date, start, end, in:{...}, out:{...}}
 //   attPhotos/{id} = {subId, date, kind, data, at}
+//   employees/{id}.att = نفس إعدادات subEmployees.att لحسابات النظام (تسويق، محاسب، مشرفين...): تسجّل من نفس حسابها، ورقمها في السجلات emp_{id}
+//   attGeo/{loc_*} = موقع إضافي مو فرع (مكتب) {lat, lng, name, place:true}
 //   attLeaves/{id} = {subId, name, supervisorId, branchName, type, from, to, days, note, status:'pending'|'approved'|'rejected', at, by, decidedAt}
 //   الموافقة تضيف الإجازة في subEmployees.leaves (نفس نظام الإجازات الحالي)
 // المدير العام يشوف الكل، ومدير القسم (المشرف) يشوف الموظفين اللي تحته ويضبط إعداداتهم.
@@ -33,9 +35,26 @@ function attRand(n){var b=new Uint8Array(n||32);crypto.getRandomValues(b);return
 function attIsWork(sub,date){var a=sub.att||{};return (a.off||[]).map(Number).indexOf(opsDow(date))<0;}
 
 // ══ صفحة المدير / مدير القسم ══
+// حسابات النظام (الأقسام والمشرفين) كأنها موظفين في شاشات الحضور (المدير العام بس يشوفها ويضبطها)
+function attEmpAsSub(e){return {id:'emp_'+e.id,emp:e,name:e.name||'',supervisorId:'',leaves:e.leaves,leaveStart:e.leaveStart,leaveEnd:e.leaveEnd,att:Object.assign({},e.att||{},{uid:e.authUid||''})};}
+function attFind(id){
+  if(String(id).indexOf('emp_')===0){var e=(emps||[]).find(function(x){return 'emp_'+x.id===id;});return e?attEmpAsSub(e):null;}
+  return (subs||[]).find(function(x){return x.id===id;})||null;
+}
+// الفروع + المواقع الإضافية (المكتب)
+function attPlaces(){return opsAllBranches().concat(Object.keys(_att.geo||{}).filter(function(k){return _att.geo[k].place===true;}).map(function(k){return {id:k,name:_att.geo[k].name||'موقع'};}));}
+// صاحب الحساب: يفتح شاشة تسجيل الحضور من نفس حسابه
+function attMine(){return curRole==='supervisor'&&!!curUser&&!!(curUser.att&&curUser.att.enabled);}
+function attMineCard(){return attMine()?'<div class="mcard" onclick="openMyAtt()"><div class="mico">'+modIco('attendance','🖐️')+'</div><div class="mname">حضوري</div></div>':'';}
+function openMyAtt(){
+  if(!attMine())return;var a=curUser.att;
+  curStaff={subId:'emp_'+curUser.id,name:curUser.name||'',branchId:a.branchId||'',branchName:a.branchName||'',supervisorId:'',start:a.start||'',end:a.end||''};
+  go('pg-att-me');attMeInit();
+}
+function closeMyAtt(){curStaff=null;go('pg-sup');}
 function attScopeSubs(){
   var all=(subs||[]).filter(function(s){return !s.deleted;});
-  if(curRole==='super')return all;
+  if(curRole==='super')return all.concat((emps||[]).filter(function(e){return !e.deleted;}).map(attEmpAsSub));
   if(curRole==='supervisor'&&curUser)return all.filter(function(s){return s.supervisorId===curUser.id;});
   return [];
 }
@@ -148,31 +167,33 @@ function attRenderStaff(){
   el.innerHTML=h;
 }
 function attEditStaff(id){
-  var s=(subs||[]).find(function(x){return x.id===id;});if(!s)return;var a=s.att||{};window._attEdit=id;
-  var br=opsAllBranches();
+  var s=attFind(id);if(!s)return;var a=s.att||{};window._attEdit=id;
+  var br=attPlaces();
   showM('<div class="shtitle">الحضور — '+esc(s.name)+'</div>'+
     '<label class="d-flex ai-center gap-8 fs-14 mb-10"><input type="checkbox" id="at-on"'+(a.enabled?' checked':'')+' class="w-20 h-20"/> تفعيل الحضور لهذا الموظف</label>'+
-    '<label class="flbl">الفرع</label><select class="finp" id="at-br"><option value="">— اختر —</option>'+br.map(function(b){return '<option value="'+esc(b.id)+'"'+(a.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>'+
+    '<label class="flbl">'+(s.emp?'مكان الدوام':'الفرع')+'</label><select class="finp" id="at-br"><option value="">— اختر —</option>'+br.map(function(b){return '<option value="'+esc(b.id)+'"'+(a.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>'+
     '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">بداية الدوام</label><input type="time" class="finp" id="at-st" value="'+esc(a.start||'08:00')+'"/></div><div><label class="flbl">نهاية الدوام</label><input type="time" class="finp" id="at-en" value="'+esc(a.end||'16:00')+'"/></div></div>'+
     '<label class="flbl">أيام الإجازة الأسبوعية</label><div class="d-flex wrap-wrap gap-6 mb-12">'+OPS_DAYS.map(function(d,i){return '<label class="fs-12 bg-surface-2 p-6-10 r-8"><input type="checkbox" class="at-off" value="'+i+'"'+((a.off||[]).map(Number).indexOf(i)>-1?' checked':'')+'/> '+d+'</label>';}).join('')+'</div>'+
+    (s.emp?'<div class="fs-12 c-text-2 mb-12">يسجّل من نفس حسابه: يطلع له «حضوري» في الرئيسية. أول مرة يسجّل فيها، جواله وبصمته يرتبطون فيه.</div>':
     '<div class="sechd">الدخول من جوال الموظف</div>'+
     '<div class="fs-12 c-text-2 mb-8">'+(a.uid?'الدخول مفعّل. تقدر تغيّر كلمة السر أو تفك ربط الجوال لو غيّر جواله.':'أعطه كلمة سر من 10 أرقام. أول مرة يسجّل فيها حضور، جواله وبصمته يرتبطون فيه.')+'</div>'+
-    '<div class="d-flex gap-6 mb-12"><input class="m-0 ff-monospace ls-2 finp" id="at-pin" inputmode="numeric" maxlength="10" placeholder="كلمة سر جديدة (اختياري)" autocomplete="off"/><button type="button" onclick="document.getElementById(\'at-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="flex-none p-0-12 bg-surface-2 bd-none r-10 cur-pointer">'+(window.rsIcon?rsIcon('shuffle',16):'🎲')+'</button></div>'+
+    '<div class="d-flex gap-6 mb-12"><input class="m-0 ff-monospace ls-2 finp" id="at-pin" inputmode="numeric" maxlength="10" placeholder="كلمة سر جديدة (اختياري)" autocomplete="off"/><button type="button" onclick="document.getElementById(\'at-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="flex-none p-0-12 bg-surface-2 bd-none r-10 cur-pointer">'+(window.rsIcon?rsIcon('shuffle',16):'🎲')+'</button></div>')+
     (a.uid?'<button type="button" onclick="attResetDevice()" class="w-100p p-10 bg-warn-soft c-warn bd-none r-10 fw-700 cur-pointer mb-12">فك ربط الجوال (يربط جوال جديد أول مرة يسجّل)</button>':'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="attSaveStaff()">حفظ</button></div>');
 }
 async function attSaveStaff(){
-  var s=(subs||[]).find(function(x){return x.id===window._attEdit;});if(!s)return;
-  var bid=document.getElementById('at-br').value,b=opsAllBranches().find(function(x){return x.id===bid;});
+  var s=attFind(window._attEdit);if(!s)return;
+  var bid=document.getElementById('at-br').value,b=attPlaces().find(function(x){return x.id===bid;});
   var on=document.getElementById('at-on').checked,st=document.getElementById('at-st').value,en=document.getElementById('at-en').value;
   var off=[].map.call(document.querySelectorAll('.at-off:checked'),function(c){return parseInt(c.value,10);});
-  var pin=document.getElementById('at-pin').value.trim();
-  if(on&&!b){alert('اختر الفرع');return;}
+  var pin=s.emp?'':document.getElementById('at-pin').value.trim();
+  if(on&&!b){alert(s.emp?'اختر مكان الدوام. موقع المكتب ينضاف من تبويب «المواقع والإعدادات».':'اختر الفرع');return;}
   if(on&&(!/^\d\d:\d\d$/.test(st)||!/^\d\d:\d\d$/.test(en))){alert('حدد وقت الدوام');return;}
   if(pin&&!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
   var btn=document.getElementById('fok');btn.disabled=true;
   try{
     var a=Object.assign({},s.att||{},{enabled:on,branchId:bid,branchName:b?b.name:'',start:st,end:en,off:off});
+    if(s.emp){delete a.uid;await fbUp('employees',s.emp.id,{att:a});s.emp.att=a;closeM();attRender();return;}
     if(pin){
       var uid=await authAccountFor(pin),owner=null;
       try{owner=await authRoleOf(uid);}catch(e){owner=null;}
@@ -186,7 +207,7 @@ async function attSaveStaff(){
   }catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));btn.disabled=false;}
 }
 async function attResetDevice(){
-  var s=(subs||[]).find(function(x){return x.id===window._attEdit;});if(!s||!s.att||!s.att.uid)return;
+  var s=attFind(window._attEdit);if(!s||!s.att||!s.att.uid)return;
   if(!confirm('فك ربط جوال '+s.name+'؟ أول مرة يسجّل بعدها، جواله الجديد يرتبط.'))return;
   try{await fbDel('attDevices',s.att.uid);alert('تم. الجوال الجديد يرتبط أول مرة يسجّل.');}catch(e){alert('تعذّر: '+(e&&e.message||''));}
 }
@@ -196,14 +217,31 @@ function attRenderSettings(){
   var h='<div class="mb-12 card"><div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">نطاق الفرع (متر)</label><input type="number" class="finp" id="as-rad" min="30" max="2000" value="'+c.radius+'"/></div><div><label class="flbl">سماح التأخير (دقيقة)</label><input type="number" class="finp" id="as-gr" min="0" max="120" value="'+c.grace+'"/></div></div>'+
     '<button onclick="attSaveCfg()" class="w-100p p-10 bg-navy c-fff bd-none r-10 fw-700 cur-pointer">حفظ</button></div>'+
     '<button onclick="attAddBranch()" class="w-100p p-10 mb-10 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">+ إضافة فرع</button>'+
+    '<button onclick="attAddPlace()" class="w-100p p-10 mb-10 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">+ إضافة موقع مكتب</button>'+
     '<div class="fs-12 c-text-2 lh-1_7 mb-10">موقع كل فرع: الأسهل تفتح الصفحة وأنت داخل الفرع وتضغط «موقعي الحالي». أو الصق الإحداثيات من قوقل ماب (مثال 26.3260, 43.9750).</div>';
-  opsAllBranches().forEach(function(b){var g=_att.geo[b.id];
+  attPlaces().forEach(function(b){var g=_att.geo[b.id];
     h+='<div class="mb-8 card rs-in"><div class="list-row"><span class="list-ico" style="'+(g?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon('branch',20):'')+'</span><div class="flex-1"><b class="fs-14">'+esc(b.name)+'</b><div class="fs-12 c-text-2 dir-ltr ta-right">'+(g?g.lat.toFixed(5)+', '+g.lng.toFixed(5):'الموقع غير محدد')+'</div></div></div>'+
       '<div class="d-flex gap-6 mt-8"><input class="m-0 finp" id="ag-'+esc(b.id)+'" dir="ltr" placeholder="lat, lng" value="'+(g?g.lat+', '+g.lng:'')+'"/>'+
       '<button data-id="'+esc(b.id)+'" onclick="attHere(this.getAttribute(\'data-id\'))" class="flex-none p-0-10 bg-surface-2 bd-none r-9 fs-12 cur-pointer">موقعي الحالي</button>'+
       '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="attSaveGeo(this)" class="flex-none p-0-12 bg-brand-soft c-brand bd-none r-9 fs-12 fw-700 cur-pointer">حفظ</button></div></div>';
   });
   el.innerHTML=h;
+}
+// موقع مو فرع (المكتب): لحضور حسابات الأقسام، وما يدخل في الفروع ولا الزيارات
+function attAddPlace(){
+  showM('<div class="shtitle">إضافة موقع مكتب</div><label class="flbl">الاسم</label><input class="finp" id="apl-n" maxlength="60" placeholder="مثال: مكتب الإدارة"/>'+
+    '<label class="flbl">الموقع</label><div class="d-flex gap-6"><input class="m-0 finp" id="ag-_new" dir="ltr" placeholder="lat, lng"/><button onclick="attHere(\'_new\')" class="flex-none p-0-10 bg-surface-2 bd-none r-9 fs-12 cur-pointer">موقعي الحالي</button></div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="attAddPlaceSave()">إضافة</button></div>');
+}
+async function attAddPlaceSave(){
+  var name=document.getElementById('apl-n').value.trim();if(!name){alert('الاسم مطلوب');return;}
+  if(attPlaces().some(function(b){return String(b.name).trim()===name;})){alert('فيه موقع بنفس الاسم');return;}
+  var v=document.getElementById('ag-_new').value.split(/[,،\s]+/).filter(Boolean),lat=parseFloat(v[0]),lng=parseFloat(v[1]);
+  if(isNaN(lat)||isNaN(lng)||Math.abs(lat)>90||Math.abs(lng)>180){alert('اكتب الإحداثيات مثل 26.3260, 43.9750');return;}
+  var id='loc_'+Date.now().toString(36),g={lat:lat,lng:lng,name:name,place:true};
+  document.getElementById('fok').disabled=true;
+  try{await fbUp('attGeo',id,g);_att.geo[id]=Object.assign({id:id},g);closeM();attRenderSettings();}
+  catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;}
 }
 // إضافة فرع من شاشة المواقع: ينضاف على مشرف (نفس فروع الإعدادات) ومعه موقعه لو انكتب
 function attAddBranch(){
@@ -243,7 +281,7 @@ async function attSaveGeo(btn){
   var bid=btn.getAttribute('data-id'),v=(document.getElementById('ag-'+bid).value||'').split(/[,،\s]+/).filter(Boolean);
   var lat=parseFloat(v[0]),lng=parseFloat(v[1]);
   if(isNaN(lat)||isNaN(lng)||Math.abs(lat)>90||Math.abs(lng)>180){alert('اكتب الإحداثيات مثل 26.3260, 43.9750');return;}
-  await fbUp('attGeo',bid,{lat:lat,lng:lng,name:btn.getAttribute('data-n')});_att.geo[bid]={id:bid,lat:lat,lng:lng};attRenderSettings();
+  await fbUp('attGeo',bid,{lat:lat,lng:lng,name:btn.getAttribute('data-n')});_att.geo[bid]=Object.assign({},_att.geo[bid],{id:bid,lat:lat,lng:lng});attRenderSettings();
 }
 
 // ══ صفحة الموظف (من جواله) ══
@@ -251,6 +289,7 @@ async function attMeInit(){
   rsApplyLang();
   var s=curStaff,body=document.getElementById('att-me-body');
   document.getElementById('att-me-title').textContent=s.name||'';
+  document.getElementById('att-me-back').style.display=curUser?'':'none';
   body.innerHTML='<div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>';
   try{
     var now=opsNow(),y=opsAddDays(now.date,-1);
@@ -268,7 +307,7 @@ async function attMeInit(){
       if(isOut)h+='<div class="ta-center fs-13 c-ok mt-10">'+L('حضورك مسجّل الساعة ','Checked in at ')+'<span dir="ltr">'+open.in.hm+'</span></div>';
     }
     h+='<button class="att-leave-btn" onclick="attLeaveForm()">'+ic('leaves')+L('طلب إجازة','Request leave')+'</button><div id="att-me-leaves"></div>';
-    h+='<div class="att-steps"><div>👆 '+L('بصمة جوالك','Your phone fingerprint')+'</div><div>'+ic('pin')+L('داخل الفرع','Inside the branch')+'</div><div>'+ic('camera')+L('صورة مباشرة','Live selfie')+'</div></div>';
+    h+='<div class="att-steps"><div>👆 '+L('بصمة جوالك','Your phone fingerprint')+'</div><div>'+ic('pin')+L('داخل مكان الدوام','At your workplace')+'</div><div>'+ic('camera')+L('صورة مباشرة','Live selfie')+'</div></div>';
     body.innerHTML=h;attMeLeaves();
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، حاول مرة ثانية','Could not load, try again')+'</div><button onclick="attMeInit()" class="w-100p p-10">↻</button>';}
 }
@@ -313,7 +352,7 @@ async function attPunch(){
     var dist=null;
     if(geo&&geo.lat!=null){
       dist=attDist(c.latitude,c.longitude,geo.lat,geo.lng);
-      if(dist>cfg.radius+Math.min(c.accuracy||0,100))throw new Error(L('أنت بعيد عن الفرع ('+dist+' م). لازم تكون داخل الفرع.','You are '+dist+' m away from the branch. You must be inside the branch.'));
+      if(dist>cfg.radius+Math.min(c.accuracy||0,100))throw new Error(L('أنت بعيد عن مكان الدوام ('+dist+' م). لازم تكون داخله.','You are '+dist+' m away from the branch. You must be inside the branch.'));
     }
     attMsg(L('🤳 صوّر وجهك...','🤳 Take a selfie...'));
     var photo=await rsCamera({facing:'user',stamp:s.name+' · '+(s.branchName||''),max:640,maxLen:250000,hint:L('صورة لوجهك','Your face')});
@@ -353,7 +392,7 @@ function attRenderLeaves(){
 async function attDecide(id,status){
   var x=(_att.leaves||[]).find(function(l){return l.id===id;});if(!x)return;
   // ما تتداخل إجازتين معتمدتين (نفس قاعدة «إجازات الموظفين»)
-  if(status==='approved'&&typeof _lvConflicts==='function'){
+  if(status==='approved'&&String(x.subId).indexOf('emp_')!==0&&typeof _lvConflicts==='function'){
     if(!subs||!subs.length){try{subs=await fbGet('subEmployees');}catch(e){}}
     var cf=_lvConflicts(x.subId,x.from,x.to);
     if(cf.length){alert('ما تقدر توافق: الفترة تتداخل مع إجازة معتمدة لـ\n'+cf.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')';}).join('\n')+'\n\nارفضها أو اطلب من الموظف يغيّر التاريخ.');return;}
@@ -363,10 +402,10 @@ async function attDecide(id,status){
     var by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
     await fbUp('attLeaves',id,{status:status,decidedBy:by,decidedAt:attNowIso()});x.status=status;
     if(status==='approved'){
-      var s=(subs||[]).find(function(z){return z.id===x.subId;});
+      var s=attFind(x.subId);
       if(s){var hist=(Array.isArray(s.leaves)?s.leaves.slice():[]);hist.push({start:x.from,end:x.to,type:x.type,reqId:id});
         var up={leaves:hist};if(!s.leaveEnd||x.from<=s.leaveEnd||s.leaveEnd<opsNow().date){up.leaveStart=x.from;up.leaveEnd=x.to;}
-        await fbUp('subEmployees',s.id,up);Object.assign(s,up);}
+        await fbUp(s.emp?'employees':'subEmployees',s.emp?s.emp.id:s.id,up);Object.assign(s.emp||s,up);}
     }
     attRender();
   }catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}

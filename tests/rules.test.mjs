@@ -576,6 +576,27 @@ await t('stk: السكربت يرسل تنبيه نفاد للمشرف', setDoc(
 await t('stk: المشرف يقرا تنبيهه', getDoc(D(a, 'notifications/stk_OB1_2026122012_A')), true);
 await t('stk: مشرف ثاني ما يقرا التنبيه', getDoc(D(b, 'notifications/stk_OB1_2026122012_A')), false);
 await t('stk: anon ما يقرا', getDoc(D(anon, 'appStock/OB1')), false);
+// ── تحليل التسويق (mktDaily / mktSales) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'employees/MK'), { name: 'mk', modules: ['mkt_dash'], supType: 'admin', userType: 'mkt' });
+  await setDoc(doc(f, 'roles/U_mk'), { role: 'supervisor', empId: 'MK' });
+  await setDoc(doc(f, 'mktDaily/2026-12-21'), { data: '{}' });
+  await setDoc(doc(f, 'mktSales/2026-12-21'), { data: '{}' });
+});
+const mk = db('U_mk');
+await t('mk: عنده القسم يقرا التحليل', getDoc(D(mk, 'mktDaily/2026-12-21')), true);
+await t('mk: عنده القسم ما يقرا مبيعات الفروع', getDoc(D(mk, 'mktSales/2026-12-21')), false);
+await t('mk: عنده القسم ما يكتب', setDoc(D(mk, 'mktDaily/2026-12-21'), { data: 'x' }), false);
+for (const [n, x] of [['تسويق بدون القسم', m], ['مشرف فروع', a], ['شاشة الفرع', br], ['بدون دخول', anon]]) {
+  await t('mk: ' + n + ' ما يقرا التحليل', getDoc(D(x, 'mktDaily/2026-12-21')), false);
+  await t('mk: ' + n + ' ما يقرا المبيعات', getDoc(D(x, 'mktSales/2026-12-21')), false);
+}
+await t('mk: المدير العام يقرا التحليل', getDoc(D(sup, 'mktDaily/2026-12-21')), true);
+await t('mk: المدير العام يقرا المبيعات', getDoc(D(sup, 'mktSales/2026-12-21')), true);
+await t('mk: المدير العام ما يعدّل رقم', setDoc(D(sup, 'mktDaily/2026-12-21'), { data: 'x' }), false);
+await t('mk: السكربت يكتب التحليل', setDoc(D(integ, 'mktDaily/2026-12-22'), { data: '{}' }), true);
+await t('mk: السكربت يكتب المبيعات', setDoc(D(integ, 'mktSales/2026-12-22'), { data: '{}' }), true);
 // ── تعديل التقويم (calendar_edit) وطلب المدير العام ──
 await env.withSecurityRulesDisabled(async c => {
   const f = c.firestore();
@@ -595,5 +616,32 @@ await t('gm: التسويق يرفع طلب للمدير العام', setDoc(D(m
 await t('gm: رافع الطلب يعلّق عليه', updateDoc(D(m, 'requests/GM1'), { comments: ['x'] }), true);
 await t('gm: المدير العام ينفّذه', updateDoc(D(sup, 'requests/GM1'), { status: 'done' }), true);
 await t('gm: موظف قسم ثاني ما يعدّله', updateDoc(D(acc, 'requests/GM1'), { comments: ['y'] }), false);
+// ── حضور حسابات الأقسام من نفس الحساب (employees.att.enabled) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  for (const x of ['AT1', 'AT2']) { await setDoc(doc(f, 'roles/U_' + x), { role: 'supervisor', empId: x }); await setDoc(doc(f, 'employees/' + x), { name: x, modules: [], supType: 'admin', userType: 'mkt', att: { enabled: true } }); }
+  await setDoc(doc(f, 'attLogs/emp_AT2_2026-12-22'), { subId: 'emp_AT2', date: '2026-12-22', in: { hm: '08:00' } });
+  await setDoc(doc(f, 'attLeaves/LA2'), { subId: 'emp_AT2', status: 'pending' });
+});
+const at = db('U_AT1'), LOG = 'attLogs/emp_AT1_2026-12-22';
+await t('att: حساب القسم يقرا سجله قبل ما ينوجد', getDoc(D(at, LOG)), true);
+await t('att: يسجّل حضوره', setDoc(D(at, LOG), { subId: 'emp_AT1', date: '2026-12-22', in: { hm: '08:00' } }), true);
+await t('att: ما يعدّل حضوره', updateDoc(D(at, LOG), { in: { hm: '07:00' } }), false);
+await t('att: يسجّل انصرافه', updateDoc(D(at, LOG), { out: { hm: '16:00' } }), true);
+await t('att: ما يعدّل انصرافه', updateDoc(D(at, LOG), { out: { hm: '17:00' } }), false);
+await t('att: ما يسجّل لزميله', setDoc(D(at, 'attLogs/emp_AT2_2026-12-23'), { subId: 'emp_AT2', date: '2026-12-23', in: {} }), false);
+await t('att: ما يقرا سجل زميله', getDoc(D(at, 'attLogs/emp_AT2_2026-12-22')), false);
+await t('att: يربط جواله هو', setDoc(D(at, 'attDevices/U_AT1'), { credId: 'x' }), true);
+await t('att: ما يفك ربط جواله بنفسه', deleteDoc(D(at, 'attDevices/U_AT1')), false);
+await t('att: ما يربط جوال زميله', setDoc(D(at, 'attDevices/U_AT2'), { credId: 'x' }), false);
+await t('att: يقرا موقع المكتب', getDoc(D(at, 'attGeo/G')), true);
+await t('att: ما يغيّر الموقع', setDoc(D(at, 'attGeo/loc_x'), { lat: 1 }), false);
+await t('att: يرفع صورته', addDoc(collection(at, 'attPhotos'), { subId: 'emp_AT1' }), true);
+await t('att: ما يرفع صورة باسم زميله', addDoc(collection(at, 'attPhotos'), { subId: 'emp_AT2' }), false);
+await t('att: يطلب إجازة ويقرا إجازاته', (async () => { await addDoc(collection(at, 'attLeaves'), { subId: 'emp_AT1', status: 'pending' }); await getDocs(query(collection(at, 'attLeaves'), where('subId', '==', 'emp_AT1'))); })(), true);
+await t('att: ما يعتمد إجازته', addDoc(collection(at, 'attLeaves'), { subId: 'emp_AT1', status: 'approved' }), false);
+await t('att: ما يقرا إجازة زميله', getDoc(D(at, 'attLeaves/LA2')), false);
+await t('att: ما يغيّر إعدادات حضوره', updateDoc(D(at, 'employees/AT1'), { att: { enabled: true, start: '12:00' } }), false);
+await t('att: حساب قسم بدون تفعيل ما يسجّل', setDoc(D(m, 'attLogs/emp_M_2026-12-22'), { subId: 'emp_M', date: '2026-12-22', in: {} }), false);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
