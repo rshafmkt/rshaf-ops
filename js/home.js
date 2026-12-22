@@ -32,6 +32,6 @@ function rsThemeIcon(){var dark=document.documentElement.getAttribute('data-them
   var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#0B1524':'#003B72');}
 function rsToggleTheme(){var r=document.documentElement,t=r.getAttribute('data-theme')==='dark'?'light':'dark';
   var apply=function(){r.setAttribute('data-theme',t);try{localStorage.setItem('rs_theme',t);}catch(e){}rsThemeIcon();};
-  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(apply);else apply();}
+  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)rsTransition(apply);else apply();}
 document.addEventListener('DOMContentLoaded',rsThemeIcon);
 document.addEventListener('DOMContentLoaded',function(){if(window.rsApplyLang)rsApplyLang();});

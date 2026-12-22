@@ -135,13 +135,15 @@ async function doLogin(){
   }finally{_loggingIn=false;upd();}
 }
 
-function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
+function doLogout(){clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
 function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.rsApplyLang)rsApplyLang();}
 function go(id){var el=document.getElementById(id);if(!el){console.error('Page not found:',id);return;}
   var cur=document.querySelector('.pg.on');
-  if(cur!==el&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!window.RS_NOW){document.startViewTransition(function(){_go(el);});}else _go(el);}
+  if(cur!==el&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!window.RS_NOW)rsTransition(function(){_go(el);});else _go(el);}
+// حركة الانتقال: لو المستخدم انتقل بسرعة لصفحة ثانية المتصفح يلغي الحركة الأولى، وهذا مو خطأ (الصفحة نفسها تفتح)
+function rsTransition(fn){var t=document.startViewTransition(fn),no=function(){};if(t.ready)t.ready.catch(no);if(t.finished)t.finished.catch(no);}
 
 // ── FIREBASE ──
 // طبقة موحّدة: إعادة محاولة عند 429/أخطاء الشبكة، رسالة واضحة، كاش بالذاكرة، وجلب السجل الحديث فقط
@@ -163,7 +165,7 @@ function fbToast(msg,kind){
   t.style.color=kind==='err'?'#B91C1C':'#92400E';
   t.style.border='1px solid '+(kind==='err'?'#FCA5A5':'#FCD34D');
   t.textContent=msg;t.style.display='block';
-  clearTimeout(t._h);if(kind==='err')t._h=setTimeout(function(){t.style.display='none';},8000);
+  clearTimeout(t._h);if(kind!=='warn')t._h=setTimeout(function(){t.style.display='none';},kind==='err'?8000:2500); // «انحفظت» كانت تبقى فوق أزرار الحفظ
 }
 // أي خطأ Firebase غير معالج: أظهر الرسالة وأعد تفعيل أزرار الحفظ حتى يعيد المستخدم المحاولة
 window.addEventListener('unhandledrejection',function(ev){
@@ -292,6 +294,7 @@ function _fbCacheDocs(col){var c=_fbCache[col];return c&&c.docs?c.docs:null;}
 async function fbAdd(col,data){
   _fbTouchDated(col,data&&data.date);
   var r=await _fbFetch(FB+'/'+col+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:toF(data)})});
+  if(col==='employees')brDirLater();
   var docs=_fbCacheDocs(col);
   if(docs&&r&&r.name)docs.push(_fbDoc({name:r.name,fields:toF(data),createTime:r.createTime}));
   return r;
@@ -303,6 +306,7 @@ async function fbUp(col,id,data){
   var keys=Object.keys(fs);
   var url=FB+'/'+col+'/'+id+'?key='+KEY+(keys.length?'&'+keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k);}).join('&'):'');
   var r=await _fbFetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fs})});
+  if(col==='employees')brDirLater();
   var docs=_fbCacheDocs(col);
   if(docs){
     var fresh=_fbDoc({name:r.name||(col+'/'+id),fields:fs,createTime:r.createTime});
@@ -315,6 +319,7 @@ async function fbUp(col,id,data){
 async function fbDel(col,id){
   if(FB_DATED[col]){var _o=(_fbCacheDocs(col)||[]).find(function(d){return d.id===id;});_fbTouchDated(col,(_o&&_o.date)||'');}
   await _fbFetch(FB+'/'+col+'/'+id+'?key='+KEY,{method:'DELETE'});
+  if(col==='employees')brDirLater();
   var c=_fbCache[col];if(c&&c.docs)c.docs=c.docs.filter(function(d){return d.id!==id;});
 }
 
@@ -389,8 +394,30 @@ async function saveReportWa(){
 
 // القسم الإداري: بطاقات قسمه بس + القوائم والإعدادات، بدون بيانات الفروع (قواعد الأمان تمنعها عنه)
 function _isAdmUser(){return curRole==='supervisor'&&!!curUser&&isAdminKind(curUser);}
+// ── دليل الفروع (appConfig/branchDir) ──
+// الفروع محفوظة داخل بطاقات المشرفين، والقسم الإداري (تسويق...) ما يقرا البطاقات، فكانت قوائم الفروع والمشرفين عنده فاضية.
+// جهاز المدير العام يكتب نسخة مختصرة: اسم الفرع ومشرفه بس، بدون أي بيانات ثانية من البطاقة. تتحدّث لما يدخل أو يعدّل البطاقات.
+// {branches:[{id,name,owner,oversight}], sups:[{id,name}], updatedAt}
+var _brDir=null,_brDirT=null;
+async function brDirLoad(){try{_brDir=await attDoc('appConfig','branchDir');}catch(e){_brDir=null;}return _brDir;}
+function brDirBuild(){
+  return {branches:_reqAllBranches().map(function(b){return {id:b.id,name:b.name,owner:b.owner||'',oversight:b.oversight||''};}),
+    sups:(emps||[]).filter(cmCanAssign).map(function(e){return {id:e.id,name:e.name||''};})};
+}
+async function brDirSync(){
+  if(curRole!=='super'||!emps.length)return;
+  try{
+    var d=brDirBuild(),old=await attDoc('appConfig','branchDir');
+    if(old&&JSON.stringify([_brDirKey(old.branches),_brDirKey(old.sups)])===JSON.stringify([_brDirKey(d.branches),_brDirKey(d.sups)]))return;
+    d.updatedAt=new Date().toISOString();await fbUp('appConfig','branchDir',d);
+  }catch(e){console.warn('branchDir',e);}
+}
+// مقارنة ما تتأثر بترتيب الحقول
+function _brDirKey(l){return (l||[]).map(function(x){return [x.id,x.name,x.owner||'',x.oversight||''];});}
+// بعد أي تعديل على بطاقة: ننتظر شوي لين تخلص العملية (نقل فرع = تعديل بطاقتين)
+function brDirLater(){if(curRole!=='super')return;clearTimeout(_brDirT);_brDirT=setTimeout(async function(){try{emps=await fbGet('employees',{fresh:true});}catch(e){return;}brDirSync();},2500);}
 async function loadAdminKindAll(){
-  loadAppCfg();await loadLists();
+  loadAppCfg();await Promise.all([loadLists(),brDirLoad()]);
   var dp=userTypeOf(curUser).id,mine=[];
   try{mine=await opsQuery('employees',[['userType','EQUAL',dp]]);}catch(e){console.warn('dept emps',e);}
   if(!mine.some(function(e){return e.id===curUser.id;}))mine.push(curUser);
@@ -454,6 +481,7 @@ async function loadAll(){
   }
   
   if(curRole==='super'){
+    brDirSync();
     renderEmps(); renderSubs(); renderReview();
   } else if(curRole==='supervisor'){
     renderSupHome();

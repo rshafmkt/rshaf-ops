@@ -22,8 +22,9 @@ var curStaff=null;
 
 function attNowIso(){return window.RS_NOW?new Date(window.RS_NOW).toISOString():new Date().toISOString();}
 async function attDoc(col,id){
-  try{var d=await _fbFetch(FB+'/'+col+'/'+encodeURIComponent(id)+'?key='+KEY);return d&&d.name?_fbDoc(d):null;}
-  catch(e){if(e.status===404)return null;throw e;}
+  // batchGet بدل GET: السجل اللي ما انكتب لسه يرجع «missing» بدل خطأ 404 في الكونسول. نفس صلاحية القراءة.
+  var d=await _fbFetch(FB+':batchGet?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({documents:[FB.slice(FB.indexOf('/v1/')+4)+'/'+col+'/'+id]})});
+  d=(Array.isArray(d)?d:[d]).find(function(x){return x&&x.found;});return d?_fbDoc(d.found):null;
 }
 function attDist(a,b,c,d){var R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);return Math.round(2*R*Math.asin(Math.sqrt(h)));}
 function attB64(buf){var s='',b=new Uint8Array(buf);for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}

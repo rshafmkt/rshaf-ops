@@ -164,10 +164,13 @@ function cmOpen(id){
   h+='<div class="fbrow"><button class="fok" onclick="closeM()">إغلاق</button></div>';
   showM(h);
 }
-function _cmAssignees(){return (emps||[]).filter(function(e){return !e.deleted&&!isAdminKind(e)&&supType(e)!=='quality';});}
+function cmCanAssign(e){return !e.deleted&&!isAdminKind(e)&&supType(e)!=='quality';}
+// القسم الإداري (تسويق) ياخذ المشرفين من دليل الفروع، لأنه ما يقرا بطاقاتهم
+function _cmAssignees(){return _isAdmUser()?(_brDir&&_brDir.sups||[]):(emps||[]).filter(cmCanAssign);}
 function cmForm(id){
   var c=id?cmGet(id):{source:'google'};if(!c)return;
   var brs=_reqAllBranches(),ppl=_cmAssignees();
+  if(!brs.length||!ppl.length){alert('قائمة الفروع والمشرفين ما وصلت لهالحساب. يدخل المدير العام على النظام مرة وتتحدّث، وبعدها سجّل دخول من جديد.');return;}
   showM('<div class="shtitle">'+(id?'تعديل شكوى':'تسجيل شكوى')+'</div><div class="ui-hint">بدون جوال العميل أو اسمه الكامل.</div>'+
     '<label class="flbl">المصدر *</label><select class="finp" id="cm-s">'+Object.keys(CM_SRC).map(function(k){return '<option value="'+k+'"'+(k===c.source?' selected':'')+'>'+CM_SRC[k]+'</option>';}).join('')+'</select>'+
     '<label class="flbl">الفرع *</label><select class="finp" id="cm-b" onchange="cmBrPick()"><option value="">— اختر الفرع —</option>'+brs.map(function(b){return '<option value="'+UI.attr(b.id)+'"'+(b.id===c.branchId?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>'+
@@ -179,7 +182,7 @@ function cmBrPick(){var b=_reqBranchInfo(document.getElementById('cm-b').value),
 function _cmLog(c,act,note){return (c&&c.log||[]).concat([{at:new Date().toISOString(),by:cmMe(),byName:cmMeName(),act:act,note:note||''}]);}
 async function cmSave(id){
   var g=function(k){return (document.getElementById(k)||{}).value||'';};
-  var b=_reqBranchInfo(g('cm-b')),a=(emps||[]).find(function(e){return e.id===g('cm-a');}),desc=g('cm-d').trim();
+  var b=_reqBranchInfo(g('cm-b')),a=_cmAssignees().find(function(e){return e.id===g('cm-a');}),desc=g('cm-d').trim();
   if(!b){alert('اختر الفرع');return;}if(!desc){alert('اكتب الوصف');return;}if(!a){alert('اختر المشرف المسؤول');return;}
   var now=new Date().toISOString(),c=id?cmGet(id):null;
   var data={source:g('cm-s'),branchId:b.id,branchName:b.name,desc:desc,assigneeId:a.id,assigneeName:a.name,updatedAt:now};
