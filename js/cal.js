@@ -1,7 +1,7 @@
 // ══ تقويم الشهر: فعاليات التسوق والعروض ══
 // opsCalendar/{YYYY-MM} = {events:[{id, from, to, title, kind:'event'|'offer', desc, aud}], notes, updatedAt}
 // aud = {emps:[رقم البطاقة], branches:[رقم الفرع], depts:[نوع المستخدم]}: مين تظهر عنده الفعالية. بدون aud = الكل.
-// الفرع المختار = شاشة الفرع ومشرفه. التخصيص للعرض والتنبيه (المستند واحد للشهر)، مو لإخفاء بيانات سرية.
+// emps فيها 'admin' = المدير العام. الفرع المختار = شاشة الفرع ومشرفه. التخصيص للعرض والتنبيه (المستند واحد للشهر)، مو لإخفاء بيانات سرية.
 // المدير العام يضيف ويعدّل، ومعه اللي عنده قسم «تعديل التقويم» (calendar_edit). الباقين والفروع يشوفونه قراءة بس.
 var _cal={ym:'',doc:null,edit:false,el:null,brand:''};
 // البراند (القسم 8): كل فعالية لها براند اختياري من قائمة «البراندات» (فاضي = عام لكل البراندات).
@@ -22,6 +22,7 @@ function calCanEdit(){return curRole==='super'||(curRole==='supervisor'&&!!curUs
 function calYm(d){return d.slice(0,7);}
 function calShift(ym,n){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+String(m+1).padStart(2,'0');}
 async function calInit(el,canEdit){await loadLists();
+  if(canEdit&&_isAdmUser())await brDirLoad(); // الأسماء والفروع من آخر نسخة، بدون ما يحتاج يخرج ويدخل
   _cal.el=el;_cal.edit=!!canEdit;_cal.ym=_cal.ym||calYm(opsNow().date);
   await calLoad();
 }
@@ -43,9 +44,10 @@ function calMyBranchIds(){
   if(curRole==='branch')return curBranch?[curBranch.id]:[];
   return ((curUser&&curUser.branches)||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);}).map(function(b){return b.branchId||b.name;});
 }
-// تخصني؟ (للتنبيه والعرض). المدير العام يتابع الكل
+// تخصني؟ (للتنبيه والعرض). المدير العام يشوف كل الفعاليات في التقويم، والتنبيه يوصله على اللي للكل أو اللي مختار فيها
 function calForMe(e){
-  var a=calAud(e);if(!a||curRole==='super')return true;
+  var a=calAud(e);if(!a)return true;
+  if(curRole==='super')return (a.emps||[]).indexOf(CAL_GM.id)>=0;
   var mine=calMyBranchIds();if((a.branches||[]).some(function(id){return mine.indexOf(id)>=0;}))return true;
   if(curRole!=='supervisor'||!curUser)return false;
   return (a.emps||[]).indexOf(curUser.id)>=0||(a.depts||[]).indexOf(_ciDeptOf(curUser))>=0;
@@ -53,9 +55,10 @@ function calForMe(e){
 // اللي يعدّل التقويم يشوف كل الفعاليات عشان يديرها
 function calSees(e){return _cal.edit||calForMe(e);}
 // القوائم: المدير العام ومشرفين الفروع من البطاقات، والقسم الإداري من دليل الفروع (appConfig/branchDir)
+var CAL_GM={id:'admin',name:'المدير العام'};
 function calPeople(){
-  if(_isAdmUser())return ((_brDir&&_brDir.people)||[]).slice();
-  return (emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};});
+  if(_isAdmUser())return [CAL_GM].concat((_brDir&&_brDir.people)||[]);
+  return [CAL_GM].concat((emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};}));
 }
 function calBranches(){
   if(!_isAdmUser())return _ciBranches();
@@ -207,7 +210,8 @@ function calEdit(id,day){
     '<label class="flbl">تظهر عند</label><select class="finp" id="ce-aud" onchange="calAudChange()"><option value="all">الكل (كل المشرفين والأقسام والفروع)</option><option value="some"'+(calAud(e)?' selected':'')+'>ناس محددين</option></select>'+
     '<div id="ce-audbox"'+(calAud(e)?'':' style="display:none"')+'>'+
       _calChecks('ce-ab','الفروع (شاشة الفرع ومشرفه)',calBranches(),a.branches||[])+
-      _calChecks('ce-ae','المشرفين والموظفين',calPeople(),a.emps||[])+
+      _calChecks('ce-ae','المدير العام والمشرفين والموظفين',calPeople(),a.emps||[])+
+      (calPeople().length<2?'<div class="cal-sub mb-8">باقي الأسماء تطلع بعد ما المدير العام يحدّث الصفحة ويدخل مرة.</div>':'')+
       _calChecks('ce-ad','الأقسام',_ciDepts(),a.depts||[])+'</div>'+
     '<div class="cal-sub mb-8">اللي تظهر عندهم يوصلهم تنبيه في الرئيسية قبلها بيومين.</div>'+
     '<div class="fbrow">'+(id?'<button class="c-bad fcancel" data-id="'+esc(id)+'" onclick="calDel(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
