@@ -6,3 +6,9 @@
 npm i firebase-tools @firebase/rules-unit-testing firebase
 npx firebase emulators:exec --only firestore --project demo-rshaf "node tests/rules.test.mjs firestore.rules"
 ```
+
+## اختبار أكواد المعلنين
+
+```
+node tests/ads.test.mjs
+```
