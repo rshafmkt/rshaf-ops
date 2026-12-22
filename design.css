@@ -704,3 +704,23 @@ html[data-theme="dark"] .bud-bc.on{background:#F6F3EC;}
   .bud-kp>div{padding:9px 8px;}
 }
 @media (prefers-reduced-motion:reduce){.bud-hd,.bud-c,.bud-al>div{animation:none;}.bud-bar i,.bud-hbar-t i{transition:none;}}
+
+/* ── معلنين تيك توك ── */
+.adv-top{background:#003B72;color:#fff;border-radius:var(--r-lg);padding:18px 18px 16px;margin-bottom:14px;}
+.adv-top h2{margin:0 0 14px;font-size:18px;font-weight:700;color:#fff;}
+.adv-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+.adv-num b{display:block;font-size:26px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;}
+.adv-num span{font-size:12px;color:#C6D7EB;}
+.adv-num.warn b{color:#FFC98A;}
+.adv-top p{display:flex;gap:8px;align-items:center;margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;color:#FDE7D3;}
+.adv-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:4px;}
+.adv-tabs button{border:0;background:none;border-radius:var(--r-sm);padding:8px 2px;font-size:12px;font-weight:500;line-height:1.5;color:var(--text-2);cursor:pointer;}
+.adv-tabs b{display:block;font-size:17px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;}
+.adv-tabs [aria-selected=true]{background:var(--brand-soft);color:var(--brand);font-weight:600;}
+.adv-tabs [aria-selected=true] b{color:var(--brand);}
+.adv-card .ui-head{margin-bottom:10px;}
+.adv-card .ui-head b{font-size:17px;}
+.adv-card .ui-head small{font-size:13px;color:var(--text-2);}
+.adv-card .ui-meta{font-size:13.5px;line-height:1.6;}
+.adv-card a{color:var(--brand);font-weight:600;text-decoration:none;}
+.adv-card a:hover{text-decoration:underline;}
