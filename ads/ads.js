@@ -51,6 +51,7 @@
       handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false, placeholder: '@username' }), lic = field('رقم رخصة موثوق', { dir: 'ltr', maxLength: 30 }, '(لو عندك)');
     var branch = el('select', {}, [el('option', { value: '', textContent: 'اختر الفرع' })].concat(info.branches.map(function (b) { return el('option', { value: b, textContent: b }); })));
     show(0, [H('سجّل في الحملة'), P('عبّ بياناتك، وفريق رشف يراجع طلبك.'), name.l, phone.l, handle.l, el('label', {}, ['الفرع اللي بتزوره', branch]), lic.l,
+      el('p', { className: 'note', textContent: 'نحفظ بياناتك وسجل مشاركاتك عند رشف لهذه الحملة والحملات الجاية.' }),
       button('أرسل الطلب', 'جاري الإرسال...', async function () { enter(await api('register', { name: name.i.value, phone: phone.i.value, handle: handle.i.value, license: lic.i.value, branch: branch.value })); }),
       button('مسجل من قبل', 'مسجل من قبل', async function () { loginForm(); }, true)]);
   }
@@ -66,7 +67,7 @@
 
   function render(v) {
     cur = v;
-    if (v.step === 'pending') show(0, [H('وصلنا طلبك'), P('فريق رشف يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.'), refresh()]);
+    if (v.step === 'pending') pending(v);
     else if (v.step === 'rejected') show(0, [H('طلبك ما انقبل في هذه الحملة'), P('لو عندك سؤال كلّم فريق رشف.')]);
     else if (v.step === 'blocked') show(0, [H('ما تقدر تشارك في الحملات'), P('أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق رشف.')]);
     else if (v.step === 'arrive') arrive(v);
@@ -75,16 +76,22 @@
     else if (v.step === 'done') show(4, [H('شكراً ' + v.name), P('اعتمدنا الفيديو. تقدر تشارك معنا في الحملات الجاية بنفس الرقم.')]);
     else show(3, [H('انتهت مهلة الفيديو'), P('كلّم فريق رشف.')]);
   }
+  function pending(v) {
+    var kids = [H('وصلنا طلبك'), P('فريق رشف يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.')];
+    if (info.wa) kids.push(P('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:'), el('a', { className: 'wa', target: '_blank', rel: 'noopener', textContent: 'أرسل على واتساب رشف',
+      href: 'https://wa.me/' + info.wa + '?text=' + encodeURIComponent('السلام عليكم، سجلت في ' + info.name + '\nالاسم: ' + v.name + '\nالفرع: ' + v.branch) }));
+    show(0, kids.concat(refresh()));
+  }
   function arrive(v) {
     var ok = el('input', { type: 'checkbox' });
     show(1, [H('وصلت ' + v.branch + '؟'), P('افتح هذه الخطوة وأنت داخل الفرع. نتأكد من موقعك ومن صورة مباشرة، وبعدها يطلع لك كود الرصيد.'),
-      el('label', { className: 'pledge' }, [ok, el('span', { textContent: 'أتعهد إني أصوّر المنتجات وأنزّل الفيديو في حسابي خلال ' + info.hours + ' ساعة من استلام الكود. لو ما نزّلته ما أقدر أشارك في الحملات الجاية. وأوافق إن رشف تحفظ موقعي وصورة الوصول لين تعتمد الفيديو.' })]),
+      el('label', { className: 'pledge' }, [ok, el('span', { textContent: info.pledge })]),
       button('وصلت، صوّر الفرع', 'جاري التحقق...', async function () {
         if (!ok.checked) throw new Error('لازم توافق على التعهد أول');
         var pos = await where(), photo = await camera();
         if (!photo) return;
-        var away = DEMO && document.getElementById('away').checked;
-        render(await api('claim', { pledge: true, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, away: away }));
+        var sim = DEMO ? document.getElementById('sim').value : '';
+        render(await api('claim', { pledge: true, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, sim: sim }));
       })]);
   }
   function code(v) {
@@ -138,7 +145,7 @@
     var act = function (a) { return async function () { render(await api(a)); }; };
     if (cur && cur.step === 'pending') kids.push(button('مكان الفريق: اعتمد المعلن', '...', act('approve'), true));
     if (cur && cur.step === 'review') kids.push(button('مكان الفريق: اعتمد الفيديو', '...', act('accept'), true));
-    if (cur && cur.step === 'arrive') kids.push(el('label', {}, [el('input', { type: 'checkbox', id: 'away' }), 'جرّب كأني برا الفرع']));
+    if (cur && cur.step === 'arrive') kids.push(el('label', {}, ['جرّب حالة', el('select', { id: 'sim' }, [['', 'كل شي صحيح'], ['photo', 'الصورة مو من الفرع'], ['away', 'برا الفرع'], ['empty', 'الأكواد خلصت']].map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }))]));
     demoBox.replaceChildren.apply(demoBox, kids); demoBox.hidden = false;
   }
 

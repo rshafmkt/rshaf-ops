@@ -8,16 +8,19 @@
  *  3. Script Properties: GEMINI_API_KEY (ما ينكتب في الصفحة ولا في الشيت).
  *  4. Deploy ← Web app ← Execute as: Me ← Access: Anyone، والرابط ينحط في ads/config.js.
  *
- * الفريق يشتغل من الشيت: يعتمد المعلن، يلصق ملف أكواد أوردر، ويعتمد الفيديو. كل كود ينصرف مرة وحدة لشخص واحد.
+ * الفريق يعتمد المعلن والفيديو من نظام التشغيل (قسم معلنين تيك توك) أو من الشيت، ويلصق ملف أكواد أوردر في الشيت. كل كود ينصرف مرة وحدة لشخص واحد.
  */
-var ADS = { TZ: 'Asia/Riyadh', RADIUS: 150, HOURS: 48, MAX_PEOPLE: 300, MAX_PHOTO: 600000, TRIES: 6 };
+var ADS = { TZ: 'Asia/Riyadh', RADIUS: 150, HOURS: 48, MAX_PEOPLE: 300, MAX_PHOTO: 600000, TRIES: 6, OPS: 'rshaf-ops',
+  // النص الأساسي. أي نص في عمود «نص التعهد» في تبويب الحملات يحل محله. {ساعات} تتبدل بالمهلة
+  PLEDGE: 'أتعهد إني أصوّر المنتجات وأنزّل الفيديو في حسابي خلال {ساعات} ساعة من استلام الكود. لو ما نزّلته ما أقدر أشارك في الحملات الجاية. وأوافق إن رشف تحفظ موقعي وصورة الوصول لين تعتمد الفيديو.' };
 
 var TABS = {
-  camp: ['الحملات', ['رقم الحملة', 'الاسم', 'الحالة', 'آخر يوم', 'مهلة الفيديو بالساعات']],
+  camp: ['الحملات', ['رقم الحملة', 'الاسم', 'الحالة', 'آخر يوم', 'مهلة الفيديو بالساعات', 'واتساب رشف', 'نص التعهد', 'اعتماد تلقائي للملتزمين']],
   branch: ['الفروع', ['الفرع', 'خط العرض', 'خط الطول', 'النطاق بالمتر', 'مشارك']],
   people: ['المعلنين', ['رقم الحملة', 'الاسم', 'الجوال', 'اليوزر', 'الفرع', 'رخصة موثوق', 'الاعتماد', 'وقت التسجيل', 'وقت التعهد', 'وقت الوصول',
-    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح']],
+    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح', 'نص التعهد']],
   codes: ['الأكواد', ['الكود', 'القيمة', 'تاريخ الانتهاء', 'الحالة', 'الجوال', 'رقم الحملة', 'وقت الصرف']],
+  log: ['سجل المعلنين', ['الجوال', 'اليوزر', 'الاسم', 'آخر فرع', 'رخصة موثوق', 'حملات سجل فيها', 'أكواد أخذها', 'فيديو معتمد', 'ما نزّل الفيديو', 'نسبة الالتزام', 'آخر مشاركة', 'آخر فيديو', 'مقيد']],
   banned: ['المقيدين', ['الجوال', 'اليوزر', 'السبب', 'التاريخ']],
   sum: ['الملخص', ['رقم الحملة', 'سجلوا', 'معتمدين', 'أخذوا كود', 'فيديو معتمد', 'فاتتهم المهلة', 'نسبة اللي صوّروا', 'أكواد متاحة الآن', 'آخر تحديث']]
 };
@@ -42,6 +45,7 @@ function setup() {
   drop_('people', 'اعتماد الفيديو', [ST.WAIT, ST.OK, ST.NO]);
   drop_('people', 'تجاوز فحص الصورة', ['نعم', 'لا']);
   drop_('camp', 'الحالة', [ST.ON, 'متوقفة']);
+  drop_('camp', 'اعتماد تلقائي للملتزمين', ['نعم', 'لا']);
   drop_('branch', 'مشارك', ['نعم', 'لا']);
   if (!props.getProperty('PHOTO_FOLDER')) props.setProperty('PHOTO_FOLDER', DriveApp.createFolder('إثبات وصول المعلنين — رشف (خاص)').getId());
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'hourly') ScriptApp.deleteTrigger(t); });
@@ -117,9 +121,25 @@ function needCampaign_() { var c = campaign_(); if (!c) throw new Error('ما ف
 function branches_() {
   return rows_('branch').filter(function (b) { return b['الفرع'] && b['مشارك'] === 'نعم' && num_(b['خط العرض']) !== null && num_(b['خط الطول']) !== null; });
 }
+function free_(x, today) {
+  return !!x['الكود'] && (x['الحالة'] === '' || x['الحالة'] === ST.FREE) && !x['الجوال'] && (!x['تاريخ الانتهاء'] || day_(x['تاريخ الانتهاء']) >= today);
+}
 function num_(v) { v = digits_(v); if (v === '') return null; var n = Number(v); return isFinite(n) ? n : null; }
-function isBanned_(phone, handle) {
-  return rows_('banned').some(function (b) { return (b['الجوال'] && phone_(b['الجوال']) === phone) || (b['اليوزر'] && handle_(b['اليوزر']) === handle); });
+function isBanned_(phone, handle, list) {
+  return (list || rows_('banned')).some(function (b) { return (b['الجوال'] && phone_(b['الجوال']) === phone) || (b['اليوزر'] && handle_(b['اليوزر']) === handle); });
+}
+// تاريخ كل معلن في كل الحملات، بالجوال لأنه ثابت واليوزر ممكن يتغير
+function history_(people) {
+  var h = {}, t = now_();
+  people.forEach(function (p) {
+    var o = h[p['الجوال']] = h[p['الجوال']] || { camps: 0, codes: 0, videos: 0, missed: 0, handles: [] };
+    o.last = p; o.camps++;
+    if (o.handles.indexOf(p['اليوزر']) < 0) o.handles.push(p['اليوزر']);
+    if (p['الكود']) o.codes++;
+    if (p['اعتماد الفيديو'] === ST.OK) { o.videos++; o.video = p['رابط الفيديو']; }
+    else if (p['الكود'] && p['مهلة الفيديو'] < t && (!p['رابط الفيديو'] || p['اعتماد الفيديو'] === ST.NO)) o.missed++;
+  });
+  return h;
 }
 function mine_(token) {
   var c = needCampaign_();
@@ -127,10 +147,10 @@ function mine_(token) {
   if (!p) throw new Error('LOGIN');
   return { c: c, p: p };
 }
-function view_(p) {
+function view_(p, banned) {
   var step = 'pending', video = p['اعتماد الفيديو'];
   if (video === ST.OK) step = 'done';
-  else if (isBanned_(p['الجوال'], p['اليوزر'])) step = 'blocked';
+  else if (isBanned_(p['الجوال'], p['اليوزر'], banned)) step = 'blocked';
   else if (p['الكود']) step = p['رابط الفيديو'] && video !== ST.NO ? 'review' : (p['مهلة الفيديو'] < now_() ? 'late' : 'code');
   else if (p['الاعتماد'] === ST.OK) step = 'arrive';
   else if (p['الاعتماد'] === ST.NO) step = 'rejected';
@@ -141,7 +161,8 @@ function view_(p) {
 function doGet() { return out_({ ok: true }); }
 function doPost(e) {
   try {
-    var d = JSON.parse(e.postData.contents), f = { info: info_, register: register_, login: login_, status: status_, claim: claim_, video: video_ };
+    var d = JSON.parse(e.postData.contents), f = { info: info_, register: register_, login: login_, status: status_, claim: claim_, video: video_,
+      team_list: teamList_, team_set: teamSet_, team_photo: teamPhoto_ };
     if (!Object.prototype.hasOwnProperty.call(f, d.action)) throw new Error('طلب غير معروف');
     return out_({ ok: true, data: f[d.action](d) });
   } catch (err) { return out_({ ok: false, error: String(err && err.message || 'صار خطأ، حاول مرة ثانية') }); }
@@ -150,8 +171,10 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 
 function info_() {
   var c = campaign_();
-  return { open: !!c, name: c ? c['الاسم'] : '', hours: c ? hours_(c) : 0, branches: c ? branches_().map(function (b) { return b['الفرع']; }) : [] };
+  return { open: !!c, name: c ? c['الاسم'] : '', hours: c ? hours_(c) : 0, pledge: c ? pledge_(c) : '', wa: c ? wa_(c['واتساب رشف']) : '', branches: c ? branches_().map(function (b) { return b['الفرع']; }) : [] };
 }
+function pledge_(c) { return (c['نص التعهد'] || ADS.PLEDGE).replace(/\{ساعات\}/g, hours_(c)); }
+function wa_(v) { var p = phone_(v); return p ? '966' + p.slice(1) : ''; }
 function hours_(c) { return num_(c['مهلة الفيديو بالساعات']) || ADS.HOURS; }
 
 function register_(d) {
@@ -161,12 +184,12 @@ function register_(d) {
   if (!handle) throw new Error('يوزر تيك توك غير صحيح');
   if (!branches_().some(function (b) { return b['الفرع'] === branch; })) throw new Error('اختر الفرع');
   return locked_(function () {
-    var c = needCampaign_(), all = rows_('people').filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; });
+    var c = needCampaign_(), ever = rows_('people'), old = history_(ever)[phone], all = ever.filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; });
     if (isBanned_(phone, handle)) throw new Error('ما نقدر نسجلك في هذه الحملة. كلّم فريق رشف.');
     if (all.some(function (p) { return p['الجوال'] === phone || p['اليوزر'] === handle; })) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
     if (all.length >= ADS.MAX_PEOPLE) throw new Error('اكتمل التسجيل في هذه الحملة');
     var p = { 'رقم الحملة': c['رقم الحملة'], 'الاسم': name, 'الجوال': phone, 'اليوزر': handle, 'الفرع': branch, 'رخصة موثوق': safe_(d.license).slice(0, 30),
-      'الاعتماد': ST.WAIT, 'وقت التسجيل': now_(), 'المفتاح': Utilities.getUuid() + Utilities.getUuid().slice(0, 8), 'الكود': '', 'مهلة الفيديو': '', 'رابط الفيديو': '', 'اعتماد الفيديو': '' };
+      'الاعتماد': c['اعتماد تلقائي للملتزمين'] === 'نعم' && old && old.videos && !old.missed && old.last['اليوزر'] === handle ? ST.OK : ST.WAIT, 'وقت التسجيل': now_(), 'المفتاح': Utilities.getUuid() + Utilities.getUuid().slice(0, 8), 'الكود': '', 'مهلة الفيديو': '', 'رابط الفيديو': '', 'اعتماد الفيديو': '' };
     add_('people', p);
     return { token: p['المفتاح'], view: view_(p) };
   });
@@ -209,12 +232,12 @@ function claim_(d) {
     if (view_(q).step !== 'arrive') throw new Error('طلبك ما انعتمد للحين');
     var today = now_().slice(0, 10);
     var code = rows_('codes').filter(function (x) {
-      return x['الكود'] && (x['الحالة'] === '' || x['الحالة'] === ST.FREE) && !x['الجوال'] && (!x['تاريخ الانتهاء'] || day_(x['تاريخ الانتهاء']) >= today);
+      return free_(x, today);
     })[0];
     if (!code) throw new Error('الأكواد خلصت الحين. كلّم فريق رشف.');
     var t = now_();
     put_('codes', code._row, { 'الحالة': ST.USED, 'الجوال': q['الجوال'], 'رقم الحملة': again.c['رقم الحملة'], 'وقت الصرف': t });
-    var set = { 'وقت التعهد': t, 'وقت الوصول': t, 'المسافة بالمتر': away, 'فحص الصورة': check, 'الكود': code['الكود'], 'مهلة الفيديو': now_(hours_(again.c)), 'ملاحظات': flag };
+    var set = { 'وقت التعهد': t, 'وقت الوصول': t, 'المسافة بالمتر': away, 'فحص الصورة': check, 'الكود': code['الكود'], 'مهلة الفيديو': now_(hours_(again.c)), 'ملاحظات': flag, 'نص التعهد': pledge_(again.c) };
     put_('people', q._row, set);
     Object.keys(set).forEach(function (k) { q[k] = String(set[k]); });
     return { p: q, fresh: true };
@@ -258,6 +281,65 @@ function videoLink_(url) {
   throw new Error('الصق رابط الفيديو من تيك توك');
 }
 
+// ══ الفريق: من قسم «معلنين تيك توك» في نظام التشغيل ══
+// الدخول بجلسة نظام التشغيل نفسها: Firestore يتأكد من التوقيع ويرجّع بطاقة صاحبها، والمدير العام أو اللي عنده القسم بس يمر.
+function team_(d) {
+  var t = String(d.idToken || ''), uid = '';
+  try { uid = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(t.split('.')[1])).getDataAsString()).user_id; } catch (e) {}
+  if (!/^[\w-]{10,128}$/.test(uid || '')) throw new Error('سجّل دخول من جديد');
+  var role = opsDoc_('roles/' + uid, t), ok = role.role === 'super';
+  if (role.role === 'supervisor' && /^[\w-]+$/.test(role.empId || '')) ok = (opsDoc_('employees/' + role.empId, t).modules || []).indexOf('advertisers') >= 0;
+  if (!ok) throw new Error('ما عندك صلاحية على هذا القسم');
+}
+function opsDoc_(path, t) {
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + ADS.OPS + '/databases/(default)/documents/' + path, { headers: { Authorization: 'Bearer ' + t }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('سجّل دخول من جديد');
+  var f = JSON.parse(r.getContentText()).fields || {}, o = {};
+  Object.keys(f).forEach(function (k) { o[k] = f[k].arrayValue ? (f[k].arrayValue.values || []).map(function (v) { return v.stringValue; }) : f[k].stringValue; });
+  return o;
+}
+function teamList_(d) {
+  team_(d);
+  var c = campaign_(); if (!c) return { open: false, people: [] };
+  var today = now_().slice(0, 10), banned = rows_('banned'), all = rows_('people'), h = history_(all.filter(function (p) { return p['رقم الحملة'] !== c['رقم الحملة']; }));
+  return { open: true, name: c['الاسم'], free: rows_('codes').filter(function (x) { return free_(x, today); }).length,
+    people: all.filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; }).map(function (p) {
+      var o = person_(p, banned), old = h[p['الجوال']];
+      o.past = old ? { codes: old.codes, videos: old.videos, missed: old.missed } : null;
+      return o;
+    }) };
+}
+function person_(p, banned) {
+  return { phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: view_(p, banned).step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
+    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: p['ملاحظات'] };
+}
+function teamPerson_(d) {
+  var c = needCampaign_(), p = rows_('people').filter(function (x) { return x['رقم الحملة'] === c['رقم الحملة'] && x['الجوال'] === String(d.phone); })[0];
+  if (!p) throw new Error('المعلن مو موجود في الحملة الحالية');
+  return p;
+}
+function teamSet_(d) {
+  team_(d);
+  return locked_(function () {
+    var p = teamPerson_(d), step = view_(p).step, set;
+    if (d.what === 'accept' && (step === 'pending' || step === 'rejected')) set = { 'الاعتماد': ST.OK };
+    else if (d.what === 'reject' && (step === 'pending' || step === 'arrive')) set = { 'الاعتماد': ST.NO };
+    else if (d.what === 'video_ok' && step === 'review') set = { 'اعتماد الفيديو': ST.OK };
+    else if (d.what === 'video_no' && step === 'review') set = { 'اعتماد الفيديو': ST.NO };
+    else if (d.what === 'skip_photo' && step === 'arrive') set = { 'تجاوز فحص الصورة': 'نعم' };
+    else throw new Error('الحالة تغيّرت، حدّث القائمة');
+    put_('people', p._row, set);
+    Object.keys(set).forEach(function (k) { p[k] = set[k]; });
+    return person_(p);
+  });
+}
+function teamPhoto_(d) {
+  team_(d);
+  var id = teamPerson_(d)['صورة الوصول'];
+  if (!id) throw new Error('ما فيه صورة محفوظة');
+  return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes());
+}
+
 // ══ كل ساعة: المهلة، حذف صور اللي التزموا (للسلة)، والملخص ══
 function hourly() {
   locked_(function () {
@@ -274,11 +356,12 @@ function hourly() {
     });
     SpreadsheetApp.flush();
     summary_(t);
+    log_();
   });
 }
 function summary_(t) {
   var people = rows_('people'), today = t.slice(0, 10), old = rows_('sum');
-  var free = rows_('codes').filter(function (x) { return x['الكود'] && !x['الجوال'] && x['الحالة'] !== ST.USED && (!x['تاريخ الانتهاء'] || day_(x['تاريخ الانتهاء']) >= today); }).length;
+  var free = rows_('codes').filter(function (x) { return free_(x, today); }).length;
   rows_('camp').forEach(function (c) {
     var id = c['رقم الحملة']; if (!id) return;
     var a = people.filter(function (p) { return p['رقم الحملة'] === id; }), n = function (f) { return a.filter(f).length; };
@@ -288,6 +371,21 @@ function summary_(t) {
     var was = old.filter(function (o) { return o['رقم الحملة'] === id; })[0];
     if (was) put_('sum', was._row, row); else add_('sum', row);
   });
+}
+
+// سجل دائم: سطر لكل معلن عبر كل الحملات. ينكتب كامل كل ساعة، فما ينفع التعديل اليدوي فيه
+function log_() {
+  var h = history_(rows_('people')), sh = sheet_('log'), head = TABS.log[1], banned = rows_('banned');
+  var out = Object.keys(h).map(function (phone) {
+    var o = h[phone], p = o.last, due = o.videos + o.missed;
+    var row = { 'الجوال': phone, 'اليوزر': o.handles.join('، '), 'الاسم': p['الاسم'], 'آخر فرع': p['الفرع'], 'رخصة موثوق': p['رخصة موثوق'], 'حملات سجل فيها': o.camps, 'أكواد أخذها': o.codes, 'فيديو معتمد': o.videos,
+      'ما نزّل الفيديو': o.missed, 'نسبة الالتزام': due ? Math.round(o.videos * 100 / due) + '%' : 'غير متوفر', 'آخر مشاركة': p['وقت التسجيل'], 'آخر فيديو': o.video || '', 'مقيد': isBanned_(phone, p['اليوزر'], banned) ? 'نعم' : 'لا' };
+    return head.map(function (k) { return String(row[k]); });
+  });
+  while (out.length < sh.getLastRow() - 1) out.push(head.map(function () { return ''; }));
+  if (!out.length) return;
+  if (out.length + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), out.length + 50 - sh.getMaxRows());
+  sh.getRange(2, 1, out.length, head.length).setNumberFormat('@').setValues(out);
 }
 
 // ══ فحص الصورة (Gemini المجاني) — نفس اختيار الموديل في RshafOpsSync.gs، بانتظار أقصر لأن المعلن واقف في الفرع ══

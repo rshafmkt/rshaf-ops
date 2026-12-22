@@ -6,13 +6,15 @@ window.ADS_DEMO = (function () {
   }
   return async function (action, d) {
     await wait(action === 'claim' ? 1200 : 300);
-    if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, branches: ['فرع التجربة 1', 'فرع التجربة 2'] };
+    if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, wa: '', pledge: 'أتعهد إني أصوّر المنتجات وأنزّل الفيديو في حسابي خلال 48 ساعة من استلام الكود. لو ما نزّلته ما أقدر أشارك في الحملات الجاية. وأوافق إن رشف تحفظ موقعي وصورة الوصول لين تعتمد الفيديو.', branches: ['فرع التجربة 1', 'فرع التجربة 2'] };
     if (action === 'register') { s = { step: 'pending', name: d.name, branch: d.branch, handle: d.handle.replace(/^@/, '').toLowerCase(), code: '', deadline: '' }; return { token: 'demo', view: s }; }
     if (!s) throw new Error('LOGIN');
     if (action === 'login') return { token: 'demo', view: s };
     if (action === 'approve') s = Object.assign({}, s, { step: 'arrive' });
     if (action === 'claim') {
-      if (d.away) throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.');
+      if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.');
+      if (d.sim === 'photo') throw new Error('ما قدرنا نتأكد إن الصورة من فرع رشف. صوّر لوحة الفرع أو الشعار بشكل واضح.');
+      if (d.sim === 'empty') throw new Error('الأكواد خلصت الحين. كلّم فريق رشف.');
       s = Object.assign({}, s, { step: 'code', code: 'TEST-0001', deadline: deadline() });
     }
     if (action === 'video') {
