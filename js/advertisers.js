@@ -3,7 +3,9 @@
 // البيانات في شيت خاص خارج Firebase، والسكربت (ads/AdvertiserCodes.gs) يتأكد من جلسة المستخدم وصلاحيته قبل أي رد.
 // رسائل الواتساب تفتح جاهزة، والموظف يضغط إرسال من جواله.
 // ══════════════════════════════════════════════════════════════
-var ADV={d:null,body:null,tab:'pending'};
+// كل براند له سكربت وشيت لحاله (ads/config.js)، وما تختلط بياناتهم
+var ADV={d:null,body:null,tab:'pending',b:'rshaf'};
+function advB(){return window.ADS_BRANDS[ADV.b];}
 var ADV_TABS=[['pending','طلبات'],['active','معتمدين'],['code','معهم الكود'],['review','فيديوهات'],['closed','مقفلة']];
 var ADV_STEP={pending:['بانتظار الاعتماد','warn','pending'],arrive:['معتمد، ما وصل الفرع','info','active'],code:['أخذ الكود، ننتظر الفيديو','warn','code'],late:['فاتت المهلة','bad','code'],
   review:['الفيديو للمراجعة','info','review'],done:['مكتمل','ok','closed'],rejected:['مرفوض','neutral','closed'],blocked:['مقيد','bad','closed']};
@@ -15,24 +17,30 @@ function advWhen(s){
 }
 async function advApi(action,data){
   var r;
-  try{r=await (await fetch(window.ADS_API,{method:'POST',body:JSON.stringify(Object.assign({action:action,idToken:await _authToken()},data))})).json();}
+  try{r=await (await fetch(advB().api,{method:'POST',body:JSON.stringify(Object.assign({action:action,idToken:await _authToken()},data))})).json();}
   catch(e){throw new Error('تعذّر الاتصال، حاول مرة ثانية');}
   if(!r.ok)throw new Error(r.error);
   return r.data;
 }
+function advBrands(){
+  return '<div class="adv-brands">'+Object.keys(window.ADS_BRANDS).map(function(k){var x=window.ADS_BRANDS[k];
+    return '<button style="--c:'+x.color+'" aria-pressed="'+(k===ADV.b)+'" aria-label="'+x.name+'" onclick="advBrand(\''+k+'\')"><img src="img/brands/'+x.logo+'" alt=""/></button>';}).join('')+'</div>';
+}
+function advBrand(k){ADV.b=k;ADV.tab='pending';advInit(ADV.body);}
 async function advInit(body){
-  ADV.body=body;
-  if(!window.ADS_API){body.innerHTML=UI.empty('link','القسم جاهز وينتظر ربط شيت المعلنين');return;}
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
-  try{ADV.d=await advApi('team_list');advRender();}
-  catch(e){body.innerHTML=UI.empty('alert',esc(e.message))+UI.btn({label:'حاول مرة ثانية',variant:'soft',block:true,onclick:'advInit(ADV.body)'});}
+  var b=ADV.b;ADV.body=body;ADV.d=null;
+  if(!advB().api){body.innerHTML=advBrands()+UI.empty('link','صفحة '+advB().name+' جاهزة وتنتظر ربط شيتها');return;}
+  body.innerHTML=advBrands()+'<div class="load-st">جاري التحميل...</div>';
+  // لو بدّل البراند والرد في الطريق، الرد القديم ما ينعرض تحت براند ثاني
+  try{var d=await advApi('team_list');if(b!==ADV.b)return;ADV.d=d;advRender();}
+  catch(e){if(b===ADV.b)body.innerHTML=advBrands()+UI.empty('alert',esc(e.message))+UI.btn({label:'حاول مرة ثانية',variant:'soft',block:true,onclick:'advInit(ADV.body)'});}
 }
 function advTab(t){ADV.tab=t;advRender();}
 function advRender(){
   var d=ADV.d,P=d.people,n=function(t){return P.filter(function(p){return ADV_STEP[p.step][2]===t;}).length;};
-  if(!d.open){ADV.body.innerHTML=UI.empty('list','ما فيه حملة شغالة');return;}
+  if(!d.open){ADV.body.innerHTML=advBrands()+UI.empty('list','ما فيه حملة شغالة');return;}
   var num=function(v,l,t){return '<div class="adv-num'+(t&&v?' '+t:'')+'"><b>'+v+'</b><span>'+l+'</span></div>';};
-  var h='<div class="adv-top"><h2>'+esc(d.name)+'</h2><div class="adv-nums">'+num(d.free,'كود متاح',d.free<10?'warn':'')+num(P.filter(function(p){return p.coded;}).length,'أخذوا الكود')+
+  var h=advBrands()+'<div class="adv-top" style="--c:'+advB().color+'"><h2>'+esc(d.name)+'</h2><div class="adv-nums">'+num(d.free,'كود متاح',d.free<10?'warn':'')+num(P.filter(function(p){return p.coded;}).length,'أخذوا الكود')+
     num(P.filter(function(p){return p.step==='done';}).length,'فيديو معتمد')+num(P.filter(function(p){return p.step==='late'||p.step==='blocked';}).length,'ما نزّلوا','warn')+'</div>'+
     (d.free<10?'<p>'+UI.icon('alert',16)+'الأكواد قربت تخلص. اطلبوا ملف جديد من دعم أوردر.</p>':'')+'</div>';
   h+='<div class="adv-tabs" role="tablist">'+ADV_TABS.map(function(t){var k=n(t[0]);return '<button role="tab" aria-selected="'+(t[0]===ADV.tab)+'" onclick="advTab(\''+t[0]+'\')"><b>'+k+'</b>'+t[1]+'</button>';}).join('')+'</div>';
@@ -62,18 +70,18 @@ function advCard(p,i,k){
   return UI.card('<div class="adv-card">'+h+'</div>'+(b.length?UI.row(b.join('')):''),{i:k});
 }
 function advMsg(p){
-  var link=new URL('ads/',location.href).href;
-  if(p.step==='arrive')return 'هلا '+p.name+'، اعتمدنا طلبك في حملة رشف. لما توصل '+p.branch+' افتح الرابط واضغط «وصلت» عشان يطلع لك كود الرصيد:\n'+link;
-  if(p.step==='code')return 'هلا '+p.name+'، استلمت كود رصيد رشف وننتظر الفيديو قبل '+p.deadline+'. نزّله والصق رابطه هنا:\n'+link;
-  if(p.step==='late'||p.step==='blocked')return 'هلا '+p.name+'، استلمت كود رصيد رشف وانتهت المهلة وما وصلنا الفيديو. نرجو ترسل لنا رابطه هنا أو تتواصل معنا.';
+  var n=advB().name,link=new URL('ads/'+(ADV.b==='rshaf'?'':'?b='+ADV.b),location.href).href;
+  if(p.step==='arrive')return 'هلا '+p.name+'، اعتمدنا طلبك في حملة '+n+'. لما توصل '+p.branch+' افتح الرابط واضغط «وصلت» عشان يطلع لك كود الرصيد:\n'+link;
+  if(p.step==='code')return 'هلا '+p.name+'، استلمت كود رصيد '+n+' وننتظر الفيديو قبل '+p.deadline+'. نزّله والصق رابطه هنا:\n'+link;
+  if(p.step==='late'||p.step==='blocked')return 'هلا '+p.name+'، استلمت كود رصيد '+n+' وانتهت المهلة وما وصلنا الفيديو. نرجو ترسل لنا رابطه هنا أو تتواصل معنا.';
   return '';
 }
 function advWa(i){var p=ADV.d.people[i];window.open('https://wa.me/966'+p.phone.slice(1)+'?text='+encodeURIComponent(advMsg(p)),'_blank','noopener');}
 async function advSet(i,what,b){
   var p=ADV.d.people[i];
   if(/reject|_no$/.test(what)&&!confirm('متأكد من الرفض؟'))return;
-  b.disabled=true;
-  try{ADV.d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,what:what}),{past:p.past,level:p.level});advRender();fbToast('انحفظ');}
+  b.disabled=true;var d=ADV.d;
+  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,what:what}),{past:p.past,level:p.level});if(d===ADV.d)advRender();fbToast('انحفظ');}
   catch(e){b.disabled=false;alert(e.message);}
 }
 async function advPhoto(i){
