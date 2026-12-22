@@ -40,9 +40,10 @@ function advCard(p,i,k){
   h+=UI.meta('<a href="https://www.tiktok.com/@'+encodeURIComponent(p.handle)+'" target="_blank" rel="noopener" dir="ltr">@'+esc(p.handle)+'</a> · <span dir="ltr">'+esc(p.phone)+'</span>'+(p.license?' · موثوق: '+esc(p.license):''),'user');
   if(p.past)h+=UI.meta(p.past.codes?'من قبل: أخذ '+p.past.codes+' كود، ونزّل '+p.past.videos+' فيديو'+(p.past.missed?'، وما نزّل '+p.past.missed:''):'سجّل من قبل وما أخذ كود','list');
   else h+=UI.meta('أول مشاركة','list');
+  if(p.level)h+=UI.meta('معلن '+esc(p.level),'star');
   if(p.arrived)h+=UI.meta('وصل '+esc(p.arrived)+' · على بعد '+esc(p.distance)+' متر · الصورة: '+esc(p.check),'pin');
   if(p.coded&&p.step!=='done')h+=UI.meta('مهلة الفيديو '+esc(p.deadline),'clock');
-  if(/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(p.video))h+=UI.meta('<a href="'+UI.attr(p.video)+'" target="_blank" rel="noopener">افتح الفيديو</a>'+(p.videoCheck?' · '+esc(p.videoCheck):''),'link');
+  if(/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(p.video))h+=UI.meta('<a href="'+UI.attr(p.video)+'" target="_blank" rel="noopener">افتح الفيديو</a>'+(p.videoCheck?' · '+esc(p.videoCheck):'')+(p.views?' · '+esc(p.views)+' مشاهدة':''),'link');
   if(p.notes)h+=UI.note(esc(p.notes),'warn','info');
   if(p.step==='pending'||p.step==='rejected')a('اعتماد','accept','ok');
   if(p.step==='pending')a('رفض','reject','danger-soft');
@@ -64,7 +65,7 @@ async function advSet(i,what,b){
   var p=ADV.d.people[i];
   if(/reject|_no$/.test(what)&&!confirm('متأكد من الرفض؟'))return;
   b.disabled=true;
-  try{ADV.d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,what:what}),{past:p.past});advRender();fbToast('انحفظ');}
+  try{ADV.d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,what:what}),{past:p.past,level:p.level});advRender();fbToast('انحفظ');}
   catch(e){b.disabled=false;alert(e.message);}
 }
 async function advPhoto(i){

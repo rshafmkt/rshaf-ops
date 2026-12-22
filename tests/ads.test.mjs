@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
 const src = fs.readFileSync(new URL('../ads/AdvertiserCodes.gs', import.meta.url), 'utf8');
+// نفس شكل صفحة تيك توك الحقيقية (اتفحصت 22/12/2026)
+const tiktokPage = v => `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.video-detail': v.gone ? { statusCode: 10204, statusMsg: "item doesn't exist" } : { statusCode: 0, itemInfo: { itemStruct: { author: { uniqueId: v.who }, desc: v.desc, stats: { playCount: v.views } } } } } })}</script>`;
 function world() {
   let clock = Date.parse('2026-12-23T09:00:00Z');
   const sheets = {}, cache = {}, props = { SHEET_ID: 'x', PHOTO_FOLDER: 'f', GEMINI_API_KEY: 'k' }, files = {};
-  const w = { ai: { rshaf: true, screen: false }, aiDown: false, redirects: {}, oembed: {}, files, sheets, docs: {}, tick: h => { clock += h * 36e5; } };
+  const w = { ai: { rshaf: true, screen: false }, aiDown: false, redirects: {}, oembed: {}, page: {}, files, sheets, docs: {}, tick: h => { clock += h * 36e5; } };
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
   const sheet = name => sheets[name] && {
     getLastRow: () => sheets[name].length, getMaxRows: () => 1000,
@@ -27,14 +29,15 @@ function world() {
     ContentService: { MimeType: { JSON: 1 }, createTextOutput: t => ({ setMimeType: () => t }) },
     UrlFetchApp: { fetch: (u, o) => {
       if (u.includes('firestore')) { const doc = o.headers.Authorization.endsWith('.good') && w.docs[u.split('/documents/')[1]]; return { getResponseCode: () => doc ? 200 : 403, getContentText: () => JSON.stringify({ fields: doc }) }; }
-      if (u.includes('/oembed')) { const v = w.oembed[decodeURIComponent(u.split('url=')[1])]; return { getResponseCode: () => v ? 200 : 400, getContentText: () => v === 'x' ? '<html>' : JSON.stringify(v) }; }
+      if (u.includes('/oembed')) return { getContentText: () => JSON.stringify({ embed_product_id: w.oembed[decodeURIComponent(u.split('url=')[1])] }) };
+      if (u.includes('/@x/video/')) { const v = w.page[u.split('/').pop()] || '<html>'; return { getContentText: () => typeof v === 'string' ? v : tiktokPage(v) }; }
       if (u.includes('tiktok.com')) return { getHeaders: () => ({ Location: w.redirects[u] }) };
       if (w.aiDown) throw new Error('down');
       const body = u.includes('/models?') ? { models: [{ name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] }] } : { candidates: [{ content: { parts: [{ text: JSON.stringify(w.ai) }] } }] };
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify(body) }; } } };
   vm.createContext(ctx); vm.runInContext(src, ctx);
   Object.values(ctx.TABS).forEach(([n, h]) => { sheets[n] = [[...h]]; });
-  sheets['الحملات'].push(['C1', 'حملة', 'شغالة', '2026-12-31', '48', '0550000000', '', '', '']);
+  sheets['الحملات'].push(['C1', 'حملة', 'شغالة', '2026-12-31', '48', '0550000000', '', '', '', '']);
   sheets['الفروع'].push(['بريدة', '26.3300', '43.9700', '150', 'نعم'], ['مقفل', '26', '43', '150', 'لا']);
   sheets['الأكواد'].push(['OLD', '50', '2026-12-01', 'متاح', '', '', ''], ['A1', '50', '31/12/2026', 'متاح', '', '', ''], ['A2', '50', '2026-12-31', '', '', '', '']);
   w.hourly = () => ctx.hourly();
@@ -122,10 +125,17 @@ t('سجل دائم لكل معلن عبر الحملات، والاعتماد ا
   w.hourly(); assert.equal(w.sheets[L].length, 5); assert.equal(w.get(L, 1, 'حملات سجل فيها'), '2');
   const v = world(); v.join('0501234567', 'aa'); v.call('claim', { token: v.sheets[P][1][v.sheets[P][0].indexOf('المفتاح')], ...here }); v.set(P, 1, 'اعتماد الفيديو', 'معتمد'); v.set('الحملات', 1, 'الحالة', 'متوقفة'); v.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '', '']);
   assert.equal(v.call('register', { name: 'سارة', phone: '0501234567', handle: 'aa', branch: 'بريدة' }).data.view.step, 'pending'); });
-t('فحص الفيديو: التلقائي للمنشور من نفس الحساب ويذكر رشف بس، والباقي للفريق', () => {
-  const run = (o, auto = 'نعم', url = 'https://www.tiktok.com/@aa/video/1') => { const w = world(), k = w.join('0501234567', 'aa'); w.set('الحملات', 1, 'اعتماد الفيديو تلقائي', auto); w.call('claim', { token: k, ...here }); if (o) w.oembed[url] = o; return [w.call('video', { token: k, url }), w]; };
-  const good = { author_unique_id: 'aa', title: 'قهوة #رشف', embed_product_id: '1' };
-  assert.equal(run(good)[0].data.step, 'done'); assert.equal(run(good, '')[0].data.step, 'review'); assert.equal(run({ ...good, title: 'قهوة' })[0].data.step, 'review'); assert.equal(run('x')[0].data.step, 'review');
-  const [r, w] = run(null); assert.equal(r.data.step, 'review'); assert.match(w.get(P, 1, 'فحص الفيديو'), /ما انفتح/); bad(run({ ...good, author_unique_id: 'zz' })[0], /يوزر ثاني/);
-  const s = run(good, 'نعم', 'https://vt.tiktok.com/ZS9/'); assert.equal(s[0].data.step, 'done'); assert.equal(s[1].get(P, 1, 'رابط الفيديو'), 'https://www.tiktok.com/@aa/video/1'); });
+t('فحص الفيديو: صاحبه الحقيقي مو المكتوب في الرابط، والتلقائي لو يذكر رشف بس', () => {
+  const link = 'https://www.tiktok.com/@aa/video/1', run = (o, auto = 'نعم', url = link) => { const w = world(), k = w.join('0501234567', 'aa'); w.set('الحملات', 1, 'اعتماد الفيديو تلقائي', auto); w.call('claim', { token: k, ...here }); if (o) w.page[1] = o; w.oembed['https://vt.tiktok.com/ZS9/'] = '1'; return [w.call('video', { token: k, url }), w]; };
+  const good = { who: 'aa', desc: 'قهوة #رشف', views: 120 }, a = run(good);
+  assert.equal(a[0].data.step, 'done'); assert.equal(a[0].data.level, 'ملتزم'); assert.equal(a[1].get(P, 1, 'المشاهدات'), '120'); assert.equal(run(good, '')[0].data.step, 'review'); assert.equal(run({ ...good, desc: 'قهوة' })[0].data.step, 'review');
+  bad(run({ ...good, who: 'zz' })[0], /يوزر ثاني/); bad(run({ gone: true })[0], /مو ظاهر/); const [r, w] = run(null); assert.equal(r.data.step, 'review'); assert.match(w.get(P, 1, 'فحص الفيديو'), /راجعوه/);
+  const s = run(good, 'نعم', 'https://vt.tiktok.com/ZS9/'); assert.equal(s[0].data.step, 'done'); assert.equal(s[1].get(P, 1, 'رابط الفيديو'), link);
+  s[1].page[1] = { ...good, views: 900 }; s[1].tick(2); s[1].hourly(); assert.equal(s[1].get(P, 1, 'المشاهدات'), '120'); s[1].tick(24); s[1].hourly(); assert.equal(s[1].get(P, 1, 'المشاهدات'), '900');
+  s[1].page[1] = { gone: true }; s[1].tick(25); s[1].hourly(); assert.match(s[1].get(P, 1, 'فحص الفيديو'), /مو ظاهر/); assert.equal(s[1].get(P, 1, 'المشاهدات'), '900'); });
+t('الولاء: الملتزم يسجل قبل غيره، واللي فوّت ما له مستوى', () => {
+  const w = world(), k = w.join('0501234567', 'aa'); w.call('claim', { token: k, ...here }); w.page[1] = { who: 'aa', desc: 'رشف' }; w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); w.set(P, 1, 'اعتماد الفيديو', 'معتمد');
+  w.set('الحملات', 1, 'الحالة', 'متوقفة'); w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '', '', '', '2026-12-24 9:00']);
+  const reg = (phone, handle) => w.call('register', { name: 'سارة', phone, handle, branch: 'بريدة' }); bad(reg('0501234568', 'bb'), /الملتزمين.*2026-12-24 09:00/); assert.equal(reg('0501234567', 'aa').data.view.level, 'ملتزم');
+  w.tick(24); assert.equal(reg('0501234568', 'bb').data.view.level, ''); });
 console.log(n + ' اختبار نجح');

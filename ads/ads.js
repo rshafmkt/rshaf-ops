@@ -73,14 +73,19 @@
     else if (v.step === 'arrive') arrive(v);
     else if (v.step === 'code') code(v);
     else if (v.step === 'review') show(3, [H('وصلنا الفيديو'), P('الفريق يراجعه. ما عليك شي الحين.'), refresh()]);
-    else if (v.step === 'done') show(4, [H('شكراً ' + v.name), P('اعتمدنا الفيديو. تقدر تشارك معنا في الحملات الجاية بنفس الرقم.')]);
+    else if (v.step === 'done') show(4, [H('شكراً ' + v.name), P('اعتمدنا الفيديو. تقدر تشارك معنا في الحملات الجاية بنفس الرقم.')].concat(level(v)));
     else show(3, [H('انتهت مهلة الفيديو'), P('كلّم فريق رشف.')]);
+  }
+  function level(v) {
+    if (!v.level) return [];
+    var left = 3 - v.videos;
+    return [el('div', { className: 'pledge level' }, [el('b', { textContent: 'مستواك: معلن ' + v.level }), el('div', { textContent: 'لك أولوية التسجيل في الحملات اللي نفتحها للملتزمين أول.' + (left > 0 ? ' باقي لك ' + (left === 1 ? 'فيديو واحد' : 'فيديوهين') + ' وتصير معلن مميز.' : '') })])];
   }
   function pending(v) {
     var kids = [H('وصلنا طلبك'), P('فريق رشف يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.')];
     if (info.wa) kids.push(P('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:'), el('a', { className: 'wa', target: '_blank', rel: 'noopener', textContent: 'أرسل على واتساب رشف',
       href: 'https://wa.me/' + info.wa + '?text=' + encodeURIComponent('السلام عليكم، سجلت في ' + info.name + '\nالاسم: ' + v.name + '\nالفرع: ' + v.branch) }));
-    show(0, kids.concat(refresh()));
+    show(0, kids.concat(level(v), refresh()));
   }
   function arrive(v) {
     var ok = el('input', { type: 'checkbox' });
