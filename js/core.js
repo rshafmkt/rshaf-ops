@@ -398,23 +398,25 @@ function _isAdmUser(){return curRole==='supervisor'&&!!curUser&&isAdminKind(curU
 // ── دليل الفروع (appConfig/branchDir) ──
 // الفروع محفوظة داخل بطاقات المشرفين، والقسم الإداري (تسويق...) ما يقرا البطاقات، فكانت قوائم الفروع والمشرفين عنده فاضية.
 // جهاز المدير العام يكتب نسخة مختصرة: اسم الفرع ومشرفه بس، بدون أي بيانات ثانية من البطاقة. تتحدّث لما يدخل أو يعدّل البطاقات.
-// {branches:[{id,name,owner,oversight}], sups:[{id,name}], updatedAt}
+// people: أصحاب الحسابات (الاسم والقسم بس)، يختار منهم محرّر التقويم مين تظهر عنده الفعالية.
+// {branches:[{id,name,owner,oversight}], sups:[{id,name}], people:[{id,name,dept}], updatedAt}
 var _brDir=null,_brDirT=null;
 async function brDirLoad(){try{_brDir=await attDoc('appConfig','branchDir');}catch(e){_brDir=null;}return _brDir;}
 function brDirBuild(){
   return {branches:_reqAllBranches().map(function(b){return {id:b.id,name:b.name,owner:b.owner||'',oversight:b.oversight||''};}),
-    sups:(emps||[]).filter(cmCanAssign).map(function(e){return {id:e.id,name:e.name||''};})};
+    sups:(emps||[]).filter(cmCanAssign).map(function(e){return {id:e.id,name:e.name||''};}),
+    people:(emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};})};
 }
 async function brDirSync(){
   if(curRole!=='super'||!emps.length)return;
   try{
     var d=brDirBuild(),old=await attDoc('appConfig','branchDir');
-    if(old&&JSON.stringify([_brDirKey(old.branches),_brDirKey(old.sups)])===JSON.stringify([_brDirKey(d.branches),_brDirKey(d.sups)]))return;
+    if(old&&JSON.stringify([_brDirKey(old.branches),_brDirKey(old.sups),_brDirKey(old.people)])===JSON.stringify([_brDirKey(d.branches),_brDirKey(d.sups),_brDirKey(d.people)]))return;
     d.updatedAt=new Date().toISOString();await fbUp('appConfig','branchDir',d);
   }catch(e){console.warn('branchDir',e);}
 }
 // مقارنة ما تتأثر بترتيب الحقول
-function _brDirKey(l){return (l||[]).map(function(x){return [x.id,x.name,x.owner||'',x.oversight||''];});}
+function _brDirKey(l){return (l||[]).map(function(x){return [x.id,x.name,x.owner||'',x.oversight||'',x.dept||''];});}
 // بعد أي تعديل على بطاقة: ننتظر شوي لين تخلص العملية (نقل فرع = تعديل بطاقتين)
 function brDirLater(){if(curRole!=='super')return;clearTimeout(_brDirT);_brDirT=setTimeout(async function(){try{emps=await fbGet('employees',{fresh:true});}catch(e){return;}brDirSync();},2500);}
 async function loadAdminKindAll(){

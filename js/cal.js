@@ -1,5 +1,7 @@
 // ══ تقويم الشهر: فعاليات التسوق والعروض ══
-// opsCalendar/{YYYY-MM} = {events:[{id, from, to, title, kind:'event'|'offer', desc}], notes, updatedAt}
+// opsCalendar/{YYYY-MM} = {events:[{id, from, to, title, kind:'event'|'offer', desc, aud}], notes, updatedAt}
+// aud = {emps:[رقم البطاقة], branches:[رقم الفرع], depts:[نوع المستخدم]}: مين تظهر عنده الفعالية. بدون aud = الكل.
+// الفرع المختار = شاشة الفرع ومشرفه. التخصيص للعرض والتنبيه (المستند واحد للشهر)، مو لإخفاء بيانات سرية.
 // المدير العام يضيف ويعدّل، ومعه اللي عنده قسم «تعديل التقويم» (calendar_edit). الباقين والفروع يشوفونه قراءة بس.
 var _cal={ym:'',doc:null,edit:false,el:null,brand:''};
 // البراند (القسم 8): كل فعالية لها براند اختياري من قائمة «البراندات» (فاضي = عام لكل البراندات).
@@ -25,7 +27,7 @@ async function calInit(el,canEdit){await loadLists();
 }
 async function calLoad(){
   _cal.el.innerHTML='<div class="load-st">'+calL('جاري التحميل...','Loading...')+'</div>';
-  try{_cal.doc=await attDoc('opsCalendar',_cal.ym)||{events:[],notes:''};}
+  try{var r=await Promise.all([attDoc('opsCalendar',_cal.ym),calTasks()]);_cal.doc=r[0]||{events:[],notes:''};_cal.tasks=r[1];}
   catch(e){_cal.el.innerHTML='<div class="empty-st">'+calL('تعذّر التحميل','Could not load')+'</div>';return;}
   calRender();
 }
@@ -35,8 +37,115 @@ function _calSeen(){try{return JSON.parse(localStorage.getItem(_calSeenKey())||'
 function calIsNew(e){return !!(e&&e.at)&&_calSeen()[e.id]!==e.at;}
 function calMarkSeen(evs){var s=_calSeen(),ch=0;(evs||[]).forEach(function(e){if(e&&e.at&&s[e.id]!==e.at){s[e.id]=e.at;ch=1;}});if(ch)try{localStorage.setItem(_calSeenKey(),JSON.stringify(s));}catch(e){}return ch;}
 function calSeenRow(id){var e=(_cal.doc.events||[]).find(function(x){return x.id===id;});if(calMarkSeen([e])){calRender();calHomeAlert();}}
+// ── مين تظهر عنده ──
+function calAud(e){var a=e&&e.aud;if(!a)return null;return ((a.emps||[]).length+(a.branches||[]).length+(a.depts||[]).length)?a:null;}
+function calMyBranchIds(){
+  if(curRole==='branch')return curBranch?[curBranch.id]:[];
+  return ((curUser&&curUser.branches)||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);}).map(function(b){return b.branchId||b.name;});
+}
+// تخصني؟ (للتنبيه والعرض). المدير العام يتابع الكل
+function calForMe(e){
+  var a=calAud(e);if(!a||curRole==='super')return true;
+  var mine=calMyBranchIds();if((a.branches||[]).some(function(id){return mine.indexOf(id)>=0;}))return true;
+  if(curRole!=='supervisor'||!curUser)return false;
+  return (a.emps||[]).indexOf(curUser.id)>=0||(a.depts||[]).indexOf(_ciDeptOf(curUser))>=0;
+}
+// اللي يعدّل التقويم يشوف كل الفعاليات عشان يديرها
+function calSees(e){return _cal.edit||calForMe(e);}
+// القوائم: المدير العام ومشرفين الفروع من البطاقات، والقسم الإداري من دليل الفروع (appConfig/branchDir)
+function calPeople(){
+  if(_isAdmUser())return ((_brDir&&_brDir.people)||[]).slice();
+  return (emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};});
+}
+function calBranches(){
+  if(!_isAdmUser())return _ciBranches();
+  var seen={};return ((_brDir&&_brDir.branches)||[]).filter(function(b){if(seen[b.id])return false;seen[b.id]=1;return true;});
+}
+function calAudTxt(e){
+  var a=calAud(e);if(!a)return '';
+  var nm=function(ids,list){return (ids||[]).map(function(id){var x=list.find(function(y){return y.id===id;});return x?x.name:'';}).filter(Boolean);};
+  var out=nm(a.depts,_ciDepts()).concat(nm(a.branches,calBranches()),nm(a.emps,calPeople()));
+  return out.length?out.join('، '):'ناس محددين';
+}
+function calAudTag(e){return _cal.edit&&calAud(e)?'<div class="cal-sub">تظهر عند: '+esc(calAudTxt(e))+'</div>':'';}
+function _calChecks(cls,title,list,on){
+  var n=list.filter(function(x){return on.indexOf(x.id)>=0;}).length;
+  return '<details class="cal-aud"'+(n?' open':'')+'><summary>'+title+(n?' ('+n+')':'')+'</summary>'+
+    (list.length?list.map(function(x){return '<label><input type="checkbox" class="'+cls+'" value="'+UI.attr(x.id)+'"'+(on.indexOf(x.id)>=0?' checked':'')+'/> '+esc(x.name)+'</label>';}).join(''):'<div class="cal-sub">القائمة فاضية. تتعبّى لما المدير العام يدخل النظام.</div>')+'</details>';
+}
+function _calVals(cls){return [].slice.call(document.querySelectorAll('.'+cls+':checked')).map(function(x){return x.value;});}
+function calAudChange(){document.getElementById('ce-audbox').style.display=document.getElementById('ce-aud').value==='some'?'':'none';}
+
+// ── المهام في التقويم: كل واحد يشوف مهامه المفتوحة يوم تسليمها ──
+// من «المهام» (مشرفين الفروع، tasks) و«مهام الفريق» (الأقسام، teamTasks). المدير العام يشوف الكل.
+function _calRiyadhDay(ms){return new Date(ms+3*36e5).toISOString().slice(0,10);}
+async function calTasks(){
+  var out=[];
+  if(curRole!=='super'&&curRole!=='supervisor')return out;
+  var sup=curRole==='super',me=sup?'':curUser.id,nm=function(id){var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';};
+  if(sup||!_isAdmUser()){
+    try{await loadTasks();(_tasks||[]).forEach(function(t){
+      if(_taskClosed(t)||t.status==='pending_approval'||(!sup&&t.empId!==me)||(sup&&t.needsProof))return; // إجراءات التقييم التصحيحية لها شريطها
+      out.push({src:'tasks',id:t.id,title:t.title||'',date:_calRiyadhDay(_taskDue(t).due),who:nm(t.empId),mine:t.empId===me});});}catch(e){console.warn('cal tasks',e);}
+  }
+  try{(await _ttFetch(_ttMe(),_ttMyDept())).forEach(function(t){
+    if(t.status==='done'||t.status==='review'||!t.due)return;
+    out.push({src:'team',id:t.id,title:t.title||'',date:t.due.slice(0,10),who:t.assigneeName||'',mine:t.assigneeId===me,soon:ttIsSoon(t)});});}catch(e){console.warn('cal team tasks',e);}
+  return out;
+}
+function calTasksOn(d){return (_cal.tasks||[]).filter(function(t){return t.date===d;});}
+function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'))"><span class="cal-bar cal-tbar"></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b><div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+'</div></div></div>';}
+function calTaskOpen(src){
+  closeM();
+  if(src==='team'){ttOpenPage();return;}
+  if(curRole==='super'){modClick('tasks');return;}
+  supModById('tasks');
+}
+// مين يقدر يضيف مهمة من التقويم: المدير العام لأي مشرف أو موظف، ومدير القسم لفريقه في «مهام الفريق»
+function calTaskPeople(){
+  if(curRole!=='super'&&!(_ttIsMgr()&&(curUser.modules||[]).indexOf('team_tasks')>=0))return [];
+  var team=_ttPeople().map(function(e){return {id:e.id,name:e.name||'',src:'team'};});
+  if(curRole!=='super')return team;
+  var has={};team.forEach(function(x){has[x.id]=1;});
+  return team.concat(supEmps().filter(function(e){return !has[e.id];}).map(function(e){return {id:e.id,name:e.name||'',src:'tasks'};}));
+}
+function calTaskForm(day){
+  var pp=calTaskPeople();if(!pp.length){alert('ما فيه أحد تنسند له مهمة. فعّل قسم «مهام الفريق» للموظف من بطاقته.');return;}
+  var today=opsNow().date;if(!day||day<=today)day=opsAddDays(today,3);
+  showM('<div class="shtitle">مهمة جديدة</div>'+
+    '<label class="flbl">العنوان</label><input class="finp" id="ck-t" maxlength="140" placeholder="مثال: تجهيز استاند العرض"/>'+
+    '<label class="flbl">موعد التسليم</label><input type="date" class="finp" id="ck-d" min="'+opsAddDays(today,1)+'" value="'+day+'"/>'+
+    '<label class="flbl">لمين؟ (تقدر تختار أكثر من شخص، وكل واحد تطلع له مهمته)</label><div class="cal-aud open">'+pp.map(function(x){return '<label><input type="checkbox" class="ck-p" value="'+UI.attr(x.id)+'"/> '+esc(x.name)+'</label>';}).join('')+'</div>'+
+    '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ck-x" rows="3"></textarea>'+
+    '<div class="cal-sub mb-8">تظهر في تقويم كل واحد اخترته، ويوصله تنبيه في الرئيسية قبلها بيومين.</div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ck-ok" onclick="calTaskSave()">حفظ</button></div>');
+}
+async function calTaskSave(){
+  var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date;
+  if(!t){alert('العنوان مطلوب');return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<=today){alert('حدّد موعد تسليم من بكرة وبعد');return;}
+  if(!ids.length){alert('اختر شخص واحد على الأقل');return;}
+  var pp=calTaskPeople().filter(function(p){return ids.indexOf(p.id)>=0;}),b=document.getElementById('ck-ok'),left=[];b.disabled=true;
+  var days=Math.round((Date.parse(d)-Date.parse(today))/864e5);
+  for(var i=0;i<pp.length;i++){var p=pp[i],now=new Date().toISOString();
+    try{
+      if(p.src==='team'){
+        var e=(emps||[]).find(function(y){return y.id===p.id;});
+        await fbUp('teamTasks',_ttNewId(),{title:t,brand:'',assigneeId:p.id,assigneeName:p.name,dept:userTypeOf(e).id,due:d+'T17:00',details:x,links:[],updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
+      }else{
+        var data={empId:p.id,title:t,description:x,links:[],deadlineDays:days,importance:0,status:'pending',createdAt:now,date:bizDate(),createdBy:'admin'};
+        var res=await fbAdd('tasks',data);data.id=res&&res.name?res.name.split('/').pop():'t'+Date.now();if(_tasksLoaded)_tasks.push(data);
+      }
+    }catch(err){left.push(p);console.warn('cal task',err);}
+  }
+  fbInvalidate('teamTasks');_cal.tasks=await calTasks();calRender();
+  if(left.length){ // نخلي اللي ما انحفظت لهم بس، عشان الإعادة ما تكرر المهمة عند الباقين
+    document.querySelectorAll('.ck-p').forEach(function(c){c.checked=left.some(function(p){return p.id===c.value;});});b.disabled=false;
+    alert('ما انحفظت المهمة عند: '+left.map(function(p){return p.name;}).join('، ')+'. اضغط حفظ مرة ثانية.');return;}
+  closeM();
+}
 function calMove(n){_cal.ym=calShift(_cal.ym,n);calLoad();}
-function calEventsOn(d){return (_cal.doc.events||[]).filter(function(e){return e.from<=d&&(e.to||e.from)>=d&&calBrandOk(e);});}
+function calEventsOn(d){return (_cal.doc.events||[]).filter(function(e){return e.from<=d&&(e.to||e.from)>=d&&calBrandOk(e)&&calSees(e);});}
 function calRender(){
   var ym=_cal.ym,y=+ym.slice(0,4),m=+ym.slice(5,7),first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),days=new Date(Date.UTC(y,m,0)).getUTCDate();
   var today=opsNow().date,en=(typeof rsEn==='function')&&rsEn();
@@ -48,48 +157,59 @@ function calRender(){
   h+='<div class="cal-grid">'+CAL_DAYS.map(function(d){return '<div class="cal-dh">'+(en?d[1]:d[0])+'</div>';}).join('');
   for(var i=0;i<first;i++)h+='<div class="cal-c empty"></div>';
   for(var d=1;d<=days;d++){
-    var ds=ym+'-'+String(d).padStart(2,'0'),evs=calEventsOn(ds);
-    h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length?' has':'')+(evs.some(calIsNew)?' unseen':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+
+    var ds=ym+'-'+String(d).padStart(2,'0'),evs=calEventsOn(ds),tks=calTasksOn(ds),room=Math.max(0,2-evs.length);
+    h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length||tks.length?' has':'')+(evs.some(calIsNew)?' unseen':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+
       evs.slice(0,2).map(function(e){var b=calBrand(e.brand);return '<span class="cal-ev" style="background:'+calKind(e.kind)[2]+(b?';border-inline-start:4px solid '+b.color:'')+'">'+esc(e.title)+'</span>';}).join('')+
-      (evs.length>2?'<span class="cal-more">+'+(evs.length-2)+'</span>':'')+'</div>';
+      tks.slice(0,room).map(function(t){return '<span class="cal-ev cal-tk">'+esc(t.title)+'</span>';}).join('')+
+      (evs.length+tks.length>2?'<span class="cal-more">+'+(evs.length+tks.length-2)+'</span>':'')+'</div>';
   }
   h+='</div>';
   // المكتوبات تحت الجدول
-  var list=(_cal.doc.events||[]).filter(calBrandOk).sort(function(a,b){return a.from.localeCompare(b.from);});
+  var list=(_cal.doc.events||[]).filter(function(e){return calBrandOk(e)&&calSees(e);}).sort(function(a,b){return a.from.localeCompare(b.from);});
   h+='<div class="mt-16 sechd">'+calL('فعاليات وعروض الشهر','This month\'s events and offers')+'</div>';
   h+=list.length?list.map(function(e){var k=calKind(e.kind);
-    return '<div class="cal-row'+(calIsNew(e)?' unseen':'')+'" data-id="'+esc(e.id)+'" onclick="calSeenRow(this.getAttribute(\'data-id\'))"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+(calIsNew(e)?'<span class="cal-new">'+calL('جديد','New')+'</span>':'')+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
+    return '<div class="cal-row'+(calIsNew(e)?' unseen':'')+'" data-id="'+esc(e.id)+'" onclick="calSeenRow(this.getAttribute(\'data-id\'))"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+(calIsNew(e)?'<span class="cal-new">'+calL('جديد','New')+'</span>':'')+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+calAudTag(e)+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('')
     :'<div class="p-14 empty-st">'+calL('ما فيه فعاليات أو عروض لهذا الشهر','No events or offers this month')+'</div>';
+  var mt=(_cal.tasks||[]).filter(function(t){return calYm(t.date)===ym;}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  if(mt.length)h+='<div class="mt-16 sechd">'+(curRole==='super'||_ttIsMgr()?'مهام الشهر المفتوحة':'مهامي هذا الشهر')+'</div>'+mt.map(calTaskRow).join('');
   if(_cal.edit||_cal.doc.notes)h+='<div class="sechd">'+calL('ملاحظات الشهر','Month notes')+'</div>';
   if(_cal.edit)h+='<textarea class="finp" id="cal-notes" rows="4" placeholder="مثال: كل العروض تبدأ 12 الظهر، والكود يتكتب على الفاتورة">'+esc(_cal.doc.notes||'')+'</textarea><button class="w-100p mb-10 fok" id="cal-nsave" onclick="calSaveNotes()">حفظ الملاحظات</button>';
   else if(_cal.doc.notes)h+='<div class="card cal-notes">'+esc(_cal.doc.notes)+'</div>';
   if(_cal.edit)h+='<button onclick="calEdit(\'\')" class="cal-add">+ فعالية أو عرض</button>';
+  if(calTaskPeople().length)h+='<button onclick="calTaskForm()" class="cal-add cal-add2">+ مهمة</button>';
   _cal.el.innerHTML=h;
 }
 function calFmt(d){var p=d.split('-');return (+p[2])+'/'+(+p[1]);}
 function calRange(e){return (!e.to||e.to===e.from)?calFmt(e.from):calFmt(e.from)+' – '+calFmt(e.to);}
 function calDay(ds){
-  var evs=calEventsOn(ds),en=(typeof rsEn==='function')&&rsEn();
+  var evs=calEventsOn(ds),tks=calTasksOn(ds),canT=calTaskPeople().length>0,en=(typeof rsEn==='function')&&rsEn();
   if(calMarkSeen(evs)){calRender();calHomeAlert();}
   if(!_cal.edit&&document.getElementById('cal-m'))return; // داخل نافذة الفرع: القائمة تحت الجدول تكفي
-  if(!evs.length&&!_cal.edit)return;
-  if(!evs.length){calEdit('',ds);return;}
+  if(!evs.length&&!tks.length&&!_cal.edit&&!canT)return;
+  if(!evs.length&&!tks.length&&!canT){calEdit('',ds);return;}
   var h='<div class="shtitle">'+calFmt(ds)+'</div>'+evs.map(function(e){var k=calKind(e.kind);
-    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1"><b>'+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
-      (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('');
-  h+='<div class="fbrow">'+(_cal.edit?'<button class="fcancel" data-d="'+ds+'" onclick="calEdit(\'\',this.getAttribute(\'data-d\'))">+ إضافة</button>':'')+'<button class="fok" onclick="closeM()">'+calL('إغلاق','Close')+'</button></div>';
+    return '<div class="cal-row"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1"><b>'+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+'</div>'+calAudTag(e)+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+'</div>'+
+      (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('')+tks.map(calTaskRow).join('');
+  if(canT)h+='<button class="cal-add cal-add2" data-d="'+ds+'" onclick="calTaskForm(this.getAttribute(\'data-d\'))">+ مهمة</button>';
+  h+='<div class="fbrow">'+(_cal.edit?'<button class="fcancel" data-d="'+ds+'" onclick="calEdit(\'\',this.getAttribute(\'data-d\'))">+ فعالية</button>':'')+'<button class="fok" onclick="closeM()">'+calL('إغلاق','Close')+'</button></div>';
   showM(h);
 }
 function calEdit(id,day){
   if(!_cal.edit)return;
-  var e=(_cal.doc.events||[]).find(function(x){return x.id===id;})||{from:day||_cal.ym+'-01',to:'',kind:'event',title:'',desc:'',brand:_cal.brand||''};
+  var e=(_cal.doc.events||[]).find(function(x){return x.id===id;})||{from:day||_cal.ym+'-01',to:'',kind:'event',title:'',desc:'',brand:_cal.brand||''},a=calAud(e)||{};
   showM('<div class="shtitle">'+(id?'تعديل':'إضافة')+' فعالية أو عرض</div>'+
     '<label class="flbl">النوع</label><select class="finp" id="ce-k">'+listItemsFor('calKinds',function(x){return x.id===e.kind;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e.kind===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<label class="flbl">البراند</label><select class="finp" id="ce-b"><option value="">عام (كل البراندات)</option>'+listItemsFor('brands',function(x){return x.id===e.brand;}).filter(function(x){return x.id!=='all';}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<label class="flbl">العنوان</label><input class="finp" id="ce-t" value="'+esc(e.title)+'" placeholder="مثال: الجمعة البيضاء"/>'+
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">من</label><input type="date" class="finp" id="ce-f" value="'+esc(e.from)+'"/></div><div><label class="flbl">إلى (اختياري)</label><input type="date" class="finp" id="ce-to" value="'+esc(e.to||'')+'"/></div></div>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ce-d" rows="3" placeholder="الخصم، الكود، المنتجات، الفروع">'+esc(e.desc||'')+'</textarea>'+
+    '<label class="flbl">تظهر عند</label><select class="finp" id="ce-aud" onchange="calAudChange()"><option value="all">الكل (كل المشرفين والأقسام والفروع)</option><option value="some"'+(calAud(e)?' selected':'')+'>ناس محددين</option></select>'+
+    '<div id="ce-audbox"'+(calAud(e)?'':' style="display:none"')+'>'+
+      _calChecks('ce-ab','الفروع (شاشة الفرع ومشرفه)',calBranches(),a.branches||[])+
+      _calChecks('ce-ae','المشرفين والموظفين',calPeople(),a.emps||[])+
+      _calChecks('ce-ad','الأقسام',_ciDepts(),a.depts||[])+'</div>'+
+    '<div class="cal-sub mb-8">اللي تظهر عندهم يوصلهم تنبيه في الرئيسية قبلها بيومين.</div>'+
     '<div class="fbrow">'+(id?'<button class="c-bad fcancel" data-id="'+esc(id)+'" onclick="calDel(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
     '<button class="fok" id="fok" data-id="'+esc(id||'')+'" onclick="calSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
 }
@@ -106,6 +226,10 @@ async function calSave(id){
   if(to&&to<f){alert('تاريخ النهاية قبل البداية');return;}
   if(calYm(f)!==_cal.ym){alert('التاريخ لازم يكون في نفس الشهر المعروض. للشهر الثاني انتقل له وأضفها هناك.');return;}
   var ev={id:id||('e'+Date.now().toString(36)),from:f,to:to&&to!==f?to:'',kind:document.getElementById('ce-k').value,title:t,brand:(document.getElementById('ce-b')||{}).value||'',desc:document.getElementById('ce-d').value.trim(),at:new Date().toISOString()};
+  if(document.getElementById('ce-aud').value==='some'){
+    ev.aud={emps:_calVals('ce-ae'),branches:_calVals('ce-ab'),depts:_calVals('ce-ad')};
+    if(!calAud(ev)){alert('اختر مين تظهر عنده الفعالية، أو خلها «الكل»');return;}
+  }
   calMarkSeen([ev]); // اللي كتبها ما تطلع له جديدة
   document.getElementById('fok').disabled=true;
   try{await calPutEvents(function(l){return l.filter(function(x){return x.id!==ev.id;}).concat([ev]);});closeM();calRender();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;}
@@ -128,21 +252,31 @@ function calOpenAny(){
   if(curRole==='super'){modClick('calendar');return;}
   onSupModClick('calendar',calL('تقويم الشهر','Monthly calendar'));
 }
+// اللي يخص المستخدم الحالي: فعاليات جديدة ما فتحها، والفعاليات والمهام اللي باقي عليها يومين أو أقل.
+// {fresh:[فعالية], coming:[{date,title,type:'event'|'task',src}]} — مصدر واحد لأي مكان يعرض التنبيه.
+async function calReminders(){
+  var today=opsNow().date,soon=opsAddDays(today,2),yms=[calYm(today)];if(calYm(soon)!==yms[0])yms.push(calYm(soon));
+  var r=await Promise.all(yms.map(function(m){return attDoc('opsCalendar',m);}).concat([curRole==='supervisor'?calTasks():[]]));
+  var evs=[];r.slice(0,-1).forEach(function(d){evs=evs.concat((d&&d.events)||[]);});evs=evs.filter(calForMe);
+  var inR=function(d){return d>=today&&d<=soon;};
+  // مهام الفريق اللي باقي عليها أقل من 24 ساعة يعرضها شريط «مهام الفريق»
+  var coming=evs.filter(function(e){return inR(e.from);}).map(function(e){return {date:e.from,title:e.title,type:'event'};})
+    .concat(r[r.length-1].filter(function(t){return t.mine&&!t.soon&&inR(t.date);}).map(function(t){return {date:t.date,title:t.title,type:'task',src:t.src};}));
+  return {fresh:evs.filter(calIsNew),coming:coming.sort(function(a,b){return a.date.localeCompare(b.date);})};
+}
 async function calHomeAlert(){
   var host=curRole==='branch'?document.getElementById('br-body'):curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');
   if(!host||!host.parentNode)return;
   var old=document.getElementById('cal-alert');
   try{
-    var today=opsNow().date,soon=opsAddDays(today,2),yms=[calYm(today)];if(calYm(soon)!==yms[0])yms.push(calYm(soon));
-    var evs=[];for(var i=0;i<yms.length;i++){var d=await attDoc('opsCalendar',yms[i]);evs=evs.concat((d&&d.events)||[]);}
-    var fresh=evs.filter(calIsNew),coming=evs.filter(function(e){return e.from>=today&&e.from<=soon;}).sort(function(a,b){return a.from.localeCompare(b.from);});
+    var today=opsNow().date,rm=await calReminders(),fresh=rm.fresh,coming=rm.coming;
     var el=old||document.createElement('div');el.id='cal-alert';
     if(!fresh.length&&!coming.length){if(old)old.remove();return;}
-    var when=function(e){return e.from===today?calL('اليوم','Today'):e.from===opsAddDays(today,1)?calL('بكرة','Tomorrow'):calL('بعد يومين','In 2 days');};
+    var when=function(e){return e.date===today?calL('اليوم','Today'):e.date===opsAddDays(today,1)?calL('بكرة','Tomorrow'):calL('بعد يومين','In 2 days');};
     el.className='cal-alert';el.setAttribute('role','button');el.onclick=calOpenAny;
     el.innerHTML='<b>'+(window.rsIcon?rsIcon('calendar',18):'')+calL('تقويم الشهر','Monthly calendar')+'</b>'+
       (fresh.length?'<div>'+calL('جديد ما فتحته: ','New, not opened yet: ')+fresh.length+'</div>':'')+
-      coming.map(function(e){return '<div>'+when(e)+': '+esc(e.title)+'</div>';}).join('');
+      coming.map(function(e){return '<div>'+when(e)+': '+(e.type==='task'?'مهمة «'+esc(e.title)+'»':esc(e.title))+'</div>';}).join('');
     if(!old)host.parentNode.insertBefore(el,host);
   }catch(e){}
 }

@@ -467,6 +467,12 @@ html[data-theme=dark] .inc-m{color:#E5E5EA;}
 .cal-sub{font-size:12px;color:var(--muted,#636366);}
 .cal-desc{font-size:13px;margin-top:3px;white-space:pre-wrap;}
 .cal-edit{padding:6px 11px;background:#E8EFF8;color:#003B72;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;}
+.cal-ev.cal-tk{background:transparent;color:inherit;border:1px dashed #64748B;}
+.cal-tbar{background:repeating-linear-gradient(#64748B 0 4px,transparent 4px 7px);}
+.cal-add.cal-add2{background:#E8EFF8;color:#003B72;margin-top:8px;}
+.cal-aud{border:1px solid var(--border,#E5E5EA);border-radius:10px;padding:8px 11px;margin-bottom:8px;max-height:210px;overflow:auto;}
+.cal-aud summary{font-size:13px;font-weight:700;cursor:pointer;padding:3px 0;}
+.cal-aud label{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;cursor:pointer;}
 .cal-notes{white-space:pre-wrap;font-size:14px;line-height:1.8;padding:12px;}
 .cal-add{width:100%;padding:12px;background:#003B72;color:#fff;border:none;border-radius:11px;font-size:14px;font-weight:700;cursor:pointer;margin-top:12px;}
 @media (min-width:700px){.cal-c{min-height:84px;}.cal-ev{font-size:11px;}}
