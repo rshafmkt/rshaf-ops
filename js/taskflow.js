@@ -185,7 +185,7 @@ function tfReviewSectionHtml(){
 
 // ── شريط في رئيسية المشرف: مهام تصحيح مسندة لي + بانتظار مراجعتي (بدون ما يحتاج قسم «المهام») ──
 async function tkHomeAlert(){
-  if(curRole!=='supervisor'||!curUser)return;
+  if(curRole!=='supervisor'||!curUser||_isAdmUser())return; // القسم الإداري ما له مهام فروع، والقواعد تمنعها عنه
   var host=document.getElementById('sup-body');if(!host||!host.parentNode)return;
   try{if(!_tasksLoaded){_tasks=await fbGet('tasks');_tasksLoaded=true;}}catch(e){return;}
   var me=curUser.id;

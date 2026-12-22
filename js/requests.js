@@ -115,6 +115,7 @@ function _reqLevelDesc(l){
 
 // ── الفروع ──
 function _reqAllBranches(){
+  if(_isAdmUser())return (_brDir&&_brDir.branches||[]).slice(); // القسم الإداري: من دليل الفروع
   var out=[],seen={};
   (emps||[]).forEach(function(emp){
     if(supType(emp)==='quality')return;
@@ -128,7 +129,7 @@ function _reqAllBranches(){
   return out;
 }
 function _reqMyBranches(){
-  if(_reqIsAdmin()||!curUser)return _reqAllBranches();
+  if(_reqIsAdmin()||!curUser||_isAdmUser())return _reqAllBranches();
   if(supType(curUser)==='quality')return _reqAllBranches();
   var all=_reqAllBranches(),mine=[],seen={};
   (curUser.branches||[]).forEach(function(b){
@@ -222,7 +223,8 @@ function _reqVisible(r){
   if(dp&&_reqIsDeptHead()&&(r.fromDept===dp||r.toDept===dp||_reqDeptOf(r.requesterId)===dp||(r.executor&&_reqDeptOf(r.executor.who)===dp)))return true;
   if((r.chain||[]).some(function(c){return c.who===me;}))return true;
   if(typeof dgIsFor==='function'&&(dgIsFor(_reqCurrentWho(r))||(r.status==='done'&&dgIsFor(r.confirmBy||r.requesterId))))return true;
-  // يرى طلبات فروعه حتى لو رفعها غيره
+  // يرى طلبات فروعه حتى لو رفعها غيره (وطلب القسم المربوط بفرع يبقى بين رافعه والمستلم)
+  if(r.toDept||_isAdmUser())return false;
   return _reqMyBranches().some(function(b){return b.id===r.branchId;});
 }
 function _reqAgeTxt(r){
@@ -483,7 +485,7 @@ function openNewRequest(pre){
     '<label class="flbl">روابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="rq-links" rows="2" dir="ltr" placeholder="https://..."></textarea>'+
     '<label class="flbl">'+ic('paperclip')+'ملفات (اختياري، حتى 3، كل ملف أقل من 700 كيلو)</label><div class="mb-11"><div id="rq-files" class="d-flex fd-column gap-5 mb-6"></div>'+
     '<label class="ui-btn ui-soft ui-sm cur-pointer">'+ic('plus')+'إضافة ملف<input type="file" multiple style="display:none;" onchange="_reqPickFiles(this)"/></label></div></div>';
-  h+='<div id="rq-branch-wrap"><label class="flbl">الفرع</label><select class="finp" id="rq-branch">';
+  h+='<div id="rq-branch-wrap"><label class="flbl" id="rq-branch-l">الفرع</label><select class="finp" id="rq-branch">';
   brs.forEach(function(b){h+='<option value="'+esc(b.id)+'"'+(pre.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';});
   h+='<option value=""'+(pre.branchId===''?' selected':'')+'>عام (غير مرتبط بفرع)</option></select></div>';
   h+='<div id="rq-lic-wrap" style="display:none;"><label class="flbl">الرخصة / الوثيقة</label><select class="finp" id="rq-lic" onchange="_reqLicTitle()">';
@@ -528,7 +530,14 @@ function _reqTypeChanged(){
   var t=_reqType(document.getElementById('rq-type').value)||{};
   var w=document.getElementById('rq-lic-wrap');if(w)w.style.display=t.license?'block':'none';
   var dw=document.getElementById('rq-dept-wrap');if(dw)dw.style.display=t.dept?'block':'none';
-  ['rq-branch-wrap','rq-cost-wrap'].forEach(function(id){var x=document.getElementById(id);if(x)x.style.display=t.dept?'none':'';});
+  var cw=document.getElementById('rq-cost-wrap');if(cw)cw.style.display=t.dept?'none':'';
+  // طلب لقسم: الفرع اختياري ويبدأ «عام»، وطلب الفرع يبدأ بأول فرع
+  var bs=document.getElementById('rq-branch'),bl=document.getElementById('rq-branch-l');
+  if(bl)bl.textContent=t.dept?'الفرع (اختياري)':'الفرع';
+  if(bs&&(bs.getAttribute('data-dept')==='1')!==!!t.dept){
+    if(t.dept){bs.setAttribute('data-prev',bs.value);bs.value='';}else bs.value=bs.getAttribute('data-prev')||'';
+    bs.setAttribute('data-dept',t.dept?'1':'0');
+  }
   if(t.license)_reqLicTitle(true);
   _reqRoutePreview();
 }
@@ -555,7 +564,7 @@ async function _reqCreate(o){
   await _reqLoad(true);
   var t=o.t,levelId=_reqLevelForCost(t.level,o.cost||0);
   var rt=_reqBuildRoute(levelId,o.branchId||'',_reqMe());
-  if(t.dept){o.branchId='';o.cost=0;var dx=_reqDeptExec(o.toDept);rt={level:{id:'dept',name:o.toDept===REQ_GM?'طلب للمدير العام':'طلب لقسم'},chain:[],executor:{who:dx,name:_reqWhoName(dx)}};}
+  if(t.dept){o.cost=0;var dx=_reqDeptExec(o.toDept);rt={level:{id:'dept',name:o.toDept===REQ_GM?'طلب للمدير العام':'طلب لقسم'},chain:[],executor:{who:dx,name:_reqWhoName(dx)}};}
   var br=_reqBranchInfo(o.branchId);
   var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},0)+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
@@ -1028,7 +1037,7 @@ async function openRequest(id){
   if(r.desc)h+='<div class="fs-13 c-text ws-pre-wrap mb-10">'+esc(r.desc)+'</div>';
   h+='<div class="infosec">';
   if(r.toDept){h+=_reqRow('📨','من قسم ← إلى قسم',(r.fromDept?_reqDeptName(r.fromDept):'الإدارة')+' ← '+_reqDeptName(r.toDept));}
-  else h+=_reqRow('🏪','الفرع',r.branchName||'عام');
+  if(!r.toDept||r.branchName)h+=_reqRow('🏪','الفرع',r.branchName||'عام');
   h+=_reqRow('🏷️','النوع',(r.typeName||'')+(r.licenseKey?' — '+((licField(r.licenseKey)||{}).label||''):'')+(r.certSubId?' — '+(r.certLabel||'')+' ('+(r.certSubName||'')+')':''));
   h+=_reqRow('⚡','الأولوية',(REQ_PRI[r.priority]||{}).n||'');
   h+=_reqTimelineHtml(r);

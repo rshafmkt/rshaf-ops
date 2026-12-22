@@ -182,9 +182,9 @@ function _ttLog(act,note){return {at:new Date().toISOString(),by:_ttMe(),byName:
 async function ttSave(id){
   var g=function(x){return document.getElementById(x).value;};
   var title=g('tt-t').trim(),aid=g('tt-a'),due=g('tt-d');
-  if(!title){alert('اكتبي عنوان المهمة');return;}
-  if(!due){alert('حدّدي موعد التسليم');return;}
-  var a=(emps||[]).find(function(e){return e.id===aid;});if(!a){alert('اختاري المسؤول');return;}
+  if(!title){alert('اكتب عنوان المهمة');return;}
+  if(!due){alert('حدّد موعد التسليم');return;}
+  var a=(emps||[]).find(function(e){return e.id===aid;});if(!a){alert('اختر المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});
   if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها لغيرك يكون من الإدارة، عشان ما أحد يعتمد شغله بنفسه.');return;}
@@ -210,14 +210,14 @@ async function ttDelete(id){
 
 // ── المرفقات: ملفات صغيرة (لين 700 كيلو) أو روابط درايف ──
 function _ttFilePickHtml(){
-  return '<label class="flbl">مرفقات (لين 3 ملفات، كل ملف أقل من 700 كيلو. الأكبر ارفعيه على درايف وحطي رابطه)</label>'+
+  return '<label class="flbl">مرفقات (لين 3 ملفات، كل ملف أقل من 700 كيلو. الأكبر ارفعه على درايف وحط رابطه)</label>'+
     '<div id="tt-files" class="d-flex wrap-wrap gap-8 mb-8"></div>'+
     '<label class="ui-btn ui-btn-soft ui-sm mb-11">'+UI.icon('paperclip',15)+'<span>إرفاق ملف</span><input type="file" multiple style="display:none;" onchange="ttPickFiles(this)"/></label>';
 }
 function ttPickFiles(input){
   Array.prototype.slice.call(input.files||[]).forEach(function(f){
     if(_tt.newFiles.length>=3){alert('الحد 3 ملفات');return;}
-    if(f.size>TT_FILE_MAX){alert('«'+f.name+'» أكبر من 700 كيلو. ارفعيه على درايف وحطي رابطه.');return;}
+    if(f.size>TT_FILE_MAX){alert('«'+f.name+'» أكبر من 700 كيلو. ارفعه على درايف وحط رابطه.');return;}
     var fr=new FileReader();
     fr.onload=function(){if(_tt.newFiles.length<3)_tt.newFiles.push({name:f.name,type:f.type||'application/octet-stream',data:fr.result});_ttRenderFiles();};
     fr.readAsDataURL(f);
@@ -304,7 +304,7 @@ function ttSubmitForm(id){
 }
 async function ttSubmit(id){
   var links=_ttLinks(document.getElementById('tt-wl').value),note=document.getElementById('tt-wn').value.trim();
-  if(!links.length&&!_tt.newFiles.length){alert('أرفقي الشغل: رابط أو ملف');return;}
+  if(!links.length&&!_tt.newFiles.length){alert('أرفق الشغل: رابط أو ملف');return;}
   var b=document.getElementById('tt-ws');b.disabled=true;
   try{
     await _ttSaveFiles(id,'work');
@@ -315,7 +315,7 @@ async function ttSubmit(id){
 // المراجع: اعتماد، إرجاع للتعديل، ملاحظة، أو فتح من جديد
 async function ttReview(id,kind){
   var n=document.getElementById('tt-rn'),note=n?n.value.trim():'';
-  if((kind==='fix'||kind==='note')&&!note){alert('اكتبي الملاحظة');if(n)n.focus();return;}
+  if((kind==='fix'||kind==='note')&&!note){alert('اكتب الملاحظة');if(n)n.focus();return;}
   var data=kind==='done'?{status:'done',doneAt:new Date().toISOString()}:kind==='fix'?{status:'fix',seen:false}:kind==='reopen'?{status:'fix',doneAt:'',seen:false}:{};
   try{await _ttPatch(id,data,kind==='done'?'approve':kind,note);closeM();ttRender();ttHomeAlert();}catch(e){alert('ما انحفظت — '+(e.message||''));}
 }
