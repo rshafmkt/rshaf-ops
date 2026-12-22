@@ -51,6 +51,7 @@
       handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false, placeholder: '@username' }), lic = field('رقم رخصة موثوق', { dir: 'ltr', maxLength: 30 }, '(لو عندك)');
     var branch = el('select', {}, [el('option', { value: '', textContent: 'اختر الفرع' })].concat(info.branches.map(function (b) { return el('option', { value: b, textContent: b }); })));
     show(0, [H('سجّل في الحملة'), P('عبّ بياناتك، وفريق رشف يراجع طلبك.'), name.l, phone.l, handle.l, el('label', {}, ['الفرع اللي بتزوره', branch]), lic.l,
+      el('p', { className: 'note', textContent: 'نحفظ بياناتك وسجل مشاركاتك عند رشف لهذه الحملة والحملات الجاية.' }),
       button('أرسل الطلب', 'جاري الإرسال...', async function () { enter(await api('register', { name: name.i.value, phone: phone.i.value, handle: handle.i.value, license: lic.i.value, branch: branch.value })); }),
       button('مسجل من قبل', 'مسجل من قبل', async function () { loginForm(); }, true)]);
   }
