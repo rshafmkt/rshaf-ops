@@ -28,12 +28,17 @@ async function mkInit(body){
   }catch(e){_mkErr(e);}
 }
 function _mkErr(e){MK.body.innerHTML=UI.empty('alert',e&&e.status===403?'ما عندك صلاحية على تحليل التسويق':'تعذّر التحميل')+UI.btn({label:'حاول مرة ثانية',variant:'soft',block:true,onclick:'mkInit(MK.body)'});}
-function _mkParse(doc){if(!doc||!doc.data)return null;try{return JSON.parse(doc.data);}catch(e){return null;}}
+// data نص JSON: لازم ينقرا خام، لأن parseDoc يبدّل " و \ بحماية XSS فينكسر الـ JSON. الحماية نفسها (_safeStr) تنطبق على كل نص بعد القراءة.
+function _mkParse(raw){if(!raw)return null;try{return JSON.parse(raw,function(k,v){return _safeStr(v);});}catch(e){return null;}}
+async function _mkDoc(col,id){
+  var d=await attRaw(col,id),f=(d&&d.fields)||{};
+  return {d:_mkParse(f.data&&f.data.stringValue),updated:parseVal(f.updated)};
+}
 async function mkLoad(){
   var want=MK.date;
-  var r=await Promise.all([attDoc('mktDaily',want),curRole==='super'?attDoc('mktSales',want):Promise.resolve(null)]);
+  var r=await Promise.all([_mkDoc('mktDaily',want),curRole==='super'?_mkDoc('mktSales',want):Promise.resolve(null)]);
   if(want!==MK.date)return; // المستخدم انتقل ليوم ثاني قبل ما يوصل الرد
-  MK.d=_mkParse(r[0]);MK.s=_mkParse(r[1]);MK.updated=(r[0]&&r[0].updated)||'';
+  MK.d=r[0].d;MK.s=r[1]&&r[1].d;MK.updated=r[0].updated||'';
   if(MK.tab==='sales'&&!MK.s)MK.tab='sum';
   mkRender();
 }

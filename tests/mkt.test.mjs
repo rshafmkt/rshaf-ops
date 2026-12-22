@@ -33,3 +33,19 @@ const n = r.ctx.n; r.ctx.syncMkt(); assert.equal(r.ctx.n, n, 'ما يعيد ال
 rows[1][7] = 'شكراً'; r.ctx.syncMkt(); assert(r.ctx.n > n, 'رد جديد يتحدّث');
 r = run([file(`rshaf-${D}.json`, ok)], [['غلط']]); r.ctx.syncMkt(); assert.equal(JSON.parse(r.w['mktDaily/' + D].data).reviews, null);
 console.log('mkt: كل الاختبارات ناجحة');
+
+// القراءة في الصفحة بنفس مسارها الحقيقي: مستند Firestore خام ← _mkDoc، ومعه حماية النصوص (_safeStr) من core.js
+{
+  const core = fs.readFileSync('js/core.js', 'utf8'), pick = re => { const x = core.match(re); assert(x, 'ما لقيت ' + re); return x[0]; };
+  const nasty = { reviews: [{ branch: 'ف1', stars: 1, text: 'قال "سيء" و \\ <img src=x onerror=alert(1)> \'x\' `y`\nسطر', reply: '' }], sec: [{ k: 'camp', parts: [{ tb: [['"أ"', 'ب'], ['<b>', 7]] }] }] };
+  const docs = { 'mktDaily/2026-12-21': { name: 'x/2026-12-21', fields: { updated: { stringValue: '2026-12-21 07:52' }, data: { stringValue: JSON.stringify(nasty) } } }, 'mktDaily/bad': { name: 'x/bad', fields: { data: { stringValue: '{bad' } } } };
+  const c = vm.createContext({ attRaw: async (col, id) => docs[col + '/' + id] || null });
+  vm.runInContext([pick(/^var _SAFE_MAP=.*$/m), pick(/^function _safeStr.*$/m), pick(/^function parseVal[\s\S]*?^}/m), pick(/^function parseMap[\s\S]*?^}/m), fs.readFileSync('js/mktdash.js', 'utf8')].join('\n'), c);
+  const g = await c._mkDoc('mktDaily', '2026-12-21');
+  assert(g.d, 'التقرير لازم ينقرا'); assert.equal(g.updated, '2026-12-21 07:52');
+  assert.equal(g.d.reviews[0].stars, 1); assert.equal(g.d.sec[0].parts[0].tb[1][1], 7);
+  const vals = []; JSON.stringify(g.d, (k, v) => { if (typeof v === 'string') vals.push(v); return v; });
+  assert(vals.length > 5 && vals.every(v => !/[<>"'\\`]/.test(v)), 'نص بدون حماية'); assert(g.d.reviews[0].text.includes('”سيء”'));
+  assert.equal((await c._mkDoc('mktDaily', 'bad')).d, null); assert.equal((await c._mkDoc('mktDaily', 'none')).d, null);
+  console.log('قراءة الصفحة: ناجحة');
+}
