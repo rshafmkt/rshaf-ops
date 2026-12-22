@@ -339,6 +339,7 @@ function renderSupHome(){
   if(window.cmHomeAlert)setTimeout(cmHomeAlert,500);
   if(window.dgLoad)dgLoad(true).then(function(){if(window.renderBadges)renderBadges();});
   var emp=curUser;
+  var rl=document.getElementById('sup-role');if(rl)rl.textContent=isAdminKind(emp)||supType(emp)==='quality'?userTypeName(emp):'مشرف';
   if(supType(emp)==='quality'){renderQualityHome(body,emp);setTimeout(renderBadges,50);return;}
   if(isAdminKind(emp)){_renderAdminKindHome(body,emp);return;}
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
@@ -368,11 +369,15 @@ function renderSupHome(){
 // قسم إداري (محاسب، تسويق، موارد بشرية...): أقسامه المختارة + الطلبات والتقويم، بدون زيارات ولا تقرير يومي
 function _renderAdminKindHome(body,emp){
   var mods=emp.modules||[];
-  var show=MODS.filter(function(m){return (mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit')||m.id==='requests'||m.id==='calendar'||m.id==='emp_board';});
-  var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">'+esc(userTypeName(emp))+'</div></div><div class="mgrid">';
-  show.forEach(function(m){h+='<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';});
+  var card=function(m){return '<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';};
+  var shared=['requests','calendar','emp_board'],isShared=function(m){return shared.indexOf(m.id)!==-1;};
+  var own=MODS.filter(function(m){return mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit'&&!isShared(m);});
+  var tt=document.getElementById('sup-title');if(tt)tt.textContent='نظام التشغيل';
+  var h='<div class="greet"><div class="gname">مرحباً، '+esc(emp.name)+'</div></div>';
+  if(own.length)h+='<section class="mgroup"><div class="mgroup-h">'+esc(userTypeName(emp))+'</div><div class="mgrid">'+own.map(card).join('')+'</div></section>';
+  h+='<section class="mgroup"><div class="mgroup-h">مشترك مع الأقسام</div><div class="mgrid">'+MODS.filter(isShared).map(card).join('');
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
-  body.innerHTML=h+'</div>';
+  body.innerHTML=h+'</div></section>';
   setTimeout(renderBadges,50);
 }
 function supModById(id){
