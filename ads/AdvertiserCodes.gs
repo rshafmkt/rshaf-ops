@@ -15,12 +15,12 @@ var ADS = { TZ: 'Asia/Riyadh', RADIUS: 150, HOURS: 48, MAX_PEOPLE: 300, MAX_PHOT
   PLEDGE: 'أتعهد أنا المعلن/ة بالالتزام باستخدام الكود الإعلاني المخصص لي في التطبيق، مقابل تصوير فيديو إعلاني حسب الاتفاق ونشره عبر حسابي الشخصي، وأتحمل كامل المسؤولية القانونية عن أي إخلال بما تم الاتفاق عليه' };
 
 var TABS = {
-  camp: ['الحملات', ['رقم الحملة', 'الاسم', 'الحالة', 'آخر يوم', 'مهلة الفيديو بالساعات', 'واتساب رشف', 'نص التعهد', 'اعتماد تلقائي للملتزمين', 'اعتماد الفيديو تلقائي']],
+  camp: ['الحملات', ['رقم الحملة', 'الاسم', 'الحالة', 'آخر يوم', 'مهلة الفيديو بالساعات', 'واتساب رشف', 'نص التعهد', 'اعتماد تلقائي للملتزمين', 'اعتماد الفيديو تلقائي', 'التسجيل للكل من']],
   branch: ['الفروع', ['الفرع', 'خط العرض', 'خط الطول', 'النطاق بالمتر', 'مشارك']],
   people: ['المعلنين', ['رقم الحملة', 'الاسم', 'الجوال', 'اليوزر', 'الفرع', 'رخصة موثوق', 'الاعتماد', 'وقت التسجيل', 'وقت التعهد', 'وقت الوصول',
-    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح', 'نص التعهد', 'فحص الفيديو']],
+    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح', 'نص التعهد', 'فحص الفيديو', 'المشاهدات', 'آخر فحص للفيديو']],
   codes: ['الأكواد', ['الكود', 'القيمة', 'تاريخ الانتهاء', 'الحالة', 'الجوال', 'رقم الحملة', 'وقت الصرف']],
-  log: ['سجل المعلنين', ['الجوال', 'اليوزر', 'الاسم', 'آخر فرع', 'رخصة موثوق', 'حملات سجل فيها', 'أكواد أخذها', 'فيديو معتمد', 'ما نزّل الفيديو', 'نسبة الالتزام', 'آخر مشاركة', 'آخر فيديو', 'مقيد']],
+  log: ['سجل المعلنين', ['الجوال', 'اليوزر', 'الاسم', 'آخر فرع', 'رخصة موثوق', 'حملات سجل فيها', 'أكواد أخذها', 'فيديو معتمد', 'ما نزّل الفيديو', 'نسبة الالتزام', 'المستوى', 'آخر مشاركة', 'آخر فيديو', 'مقيد']],
   banned: ['المقيدين', ['الجوال', 'اليوزر', 'السبب', 'التاريخ']],
   sum: ['الملخص', ['رقم الحملة', 'سجلوا', 'معتمدين', 'أخذوا كود', 'فيديو معتمد', 'فاتتهم المهلة', 'نسبة اللي صوّروا', 'أكواد متاحة الآن', 'آخر تحديث']]
 };
@@ -142,6 +142,14 @@ function history_(people) {
   });
   return h;
 }
+// ولاء المعلنين: ملتزم من أول فيديو معتمد، ومميز من ثلاثة. اللي فوّت فيديو ما له مستوى
+function level_(o) { return !o || o.missed || !o.videos ? '' : o.videos >= 3 ? 'مميز' : 'ملتزم'; }
+// اللي يشوفه المعلن عن نفسه
+function own_(p) {
+  var v = view_(p), o = history_(rows_('people'))[p['الجوال']];
+  v.level = level_(o); v.videos = o ? o.videos : 0;
+  return v;
+}
 function mine_(token) {
   var c = needCampaign_();
   var p = /^[\w-]{30,}$/.test(String(token || '')) && rows_('people').filter(function (x) { return x['المفتاح'] === token && x['رقم الحملة'] === c['رقم الحملة']; })[0];
@@ -188,11 +196,13 @@ function register_(d) {
     var c = needCampaign_(), ever = rows_('people'), old = history_(ever)[phone], all = ever.filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; });
     if (isBanned_(phone, handle)) throw new Error('ما نقدر نسجلك في هذه الحملة. كلّم فريق رشف.');
     if (all.some(function (p) { return p['الجوال'] === phone || p['اليوزر'] === handle; })) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
+    var open = c['التسجيل للكل من'], from = day_(open) + (open.match(/ \d{1,2}:\d{2}/) || [' 00:00'])[0].replace(/ (\d):/, ' 0$1:');
+    if (day_(open) && from > now_() && !level_(old)) throw new Error('التسجيل الحين للمعلنين الملتزمين معنا من قبل، ويفتح للكل ' + from + ' بتوقيت الرياض.');
     if (all.length >= ADS.MAX_PEOPLE) throw new Error('اكتمل التسجيل في هذه الحملة');
     var p = { 'رقم الحملة': c['رقم الحملة'], 'الاسم': name, 'الجوال': phone, 'اليوزر': handle, 'الفرع': branch, 'رخصة موثوق': safe_(d.license).slice(0, 30),
-      'الاعتماد': c['اعتماد تلقائي للملتزمين'] === 'نعم' && old && old.videos && !old.missed && old.last['اليوزر'] === handle ? ST.OK : ST.WAIT, 'وقت التسجيل': now_(), 'المفتاح': Utilities.getUuid() + Utilities.getUuid().slice(0, 8), 'الكود': '', 'مهلة الفيديو': '', 'رابط الفيديو': '', 'اعتماد الفيديو': '' };
+      'الاعتماد': c['اعتماد تلقائي للملتزمين'] === 'نعم' && level_(old) && old.last['اليوزر'] === handle ? ST.OK : ST.WAIT, 'وقت التسجيل': now_(), 'المفتاح': Utilities.getUuid() + Utilities.getUuid().slice(0, 8), 'الكود': '', 'مهلة الفيديو': '', 'رابط الفيديو': '', 'اعتماد الفيديو': '' };
     add_('people', p);
-    return { token: p['المفتاح'], view: view_(p) };
+    return { token: p['المفتاح'], view: own_(p) };
   });
 }
 function login_(d) {
@@ -200,9 +210,9 @@ function login_(d) {
   hit_('login_' + phone, 8);
   var p = rows_('people').filter(function (x) { return x['رقم الحملة'] === c['رقم الحملة'] && phone && x['الجوال'] === phone && x['اليوزر'] === handle; })[0];
   if (!p) throw new Error('ما لقينا تسجيل بهذا الرقم واليوزر في الحملة الحالية');
-  return { token: p['المفتاح'], view: view_(p) };
+  return { token: p['المفتاح'], view: own_(p) };
 }
-function status_(d) { return view_(mine_(d.token).p); }
+function status_(d) { return own_(mine_(d.token).p); }
 
 // الوصول: التعهد + الموقع + الصورة، وبعدها كود واحد تحت قفل
 function claim_(d) {
@@ -257,30 +267,48 @@ function video_(d) {
   var p = mine_(d.token).p;
   hit_('video_' + p['المفتاح'], 10);
   var v = videoLink_(d.url), seen = videoCheck_(v.url);
-  if (seen.handle && !v.handle) v = { handle: seen.handle, url: seen.url || v.url };
-  if ((seen.handle || v.handle) && (seen.handle || v.handle) !== p['اليوزر']) throw new Error('الفيديو من يوزر ثاني غير المسجل');
+  if (seen.gone) throw new Error('الفيديو مو ظاهر في تيك توك. تأكد إنه منشور وعام، وحاول مرة ثانية.');
+  if (seen.handle) v = { handle: seen.handle, url: seen.url };
+  if (v.handle && v.handle !== p['اليوزر']) throw new Error('الفيديو من يوزر ثاني غير المسجل');
   return locked_(function () {
     var again = mine_(d.token), q = again.p;
     if (view_(q).step !== 'code') throw new Error('ما نقدر نستلم الرابط الحين. كلّم فريق رشف.');
     if (rows_('people').some(function (x) { return x._row !== q._row && x['رابط الفيديو'] === v.url; })) throw new Error('هذا الفيديو مسجل من قبل');
-    var set = { 'رابط الفيديو': v.url, 'وقت الفيديو': now_(), 'اعتماد الفيديو': again.c['اعتماد الفيديو تلقائي'] === 'نعم' && seen.ok && seen.handle === q['اليوزر'] ? ST.OK : ST.WAIT, 'فحص الفيديو': seen.note };
+    var set = { 'رابط الفيديو': v.url, 'وقت الفيديو': now_(), 'اعتماد الفيديو': again.c['اعتماد الفيديو تلقائي'] === 'نعم' && seen.ok && seen.handle === q['اليوزر'] ? ST.OK : ST.WAIT, 'فحص الفيديو': seen.note, 'المشاهدات': seen.views || '', 'آخر فحص للفيديو': now_() };
     if (!v.handle) set['ملاحظات'] = [q['ملاحظات'], 'تأكدوا من يوزر الفيديو'].filter(String).join(' · ');
     put_('people', q._row, set);
     Object.keys(set).forEach(function (k) { q[k] = set[k]; });
-    return view_(q);
+    SpreadsheetApp.flush();
+    return own_(q);
   });
 }
-// بيانات الفيديو العامة من تيك توك (oEmbed، مجاني وبدون مفتاح): موجود؟ لمين؟ ووصفه يذكر رشف؟
-// أي رد غير متوقع يروح لمراجعة الفريق وما يرفض المعلن، لأن المنع ينبني عليه
+// صفحة الفيديو العامة نفسها. oEmbed ما ينفع: يرد 200 حتى لفيديو مو موجود وبدون صاحب، واليوزر المكتوب في الرابط يقدر أي أحد يغيّره
+// gone = تيك توك قال صراحة ما فيه فيديو. أي رد ثاني غير مفهوم يروح لمراجعة الفريق وما يرفض المعلن
 function videoCheck_(url) {
   try {
-    var r = UrlFetchApp.fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url), { muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) return { note: 'ما انفتح للعامة، راجعوه' };
-    var j = JSON.parse(r.getContentText()), who = handle_(j.author_unique_id || j.author_url), id = String(j.embed_product_id || '');
+    var id = (url.match(/\/video\/(\d+)/) || [])[1];
+    if (!id) id = String(JSON.parse(UrlFetchApp.fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url), { muteHttpExceptions: true }).getContentText()).embed_product_id || '');
+    if (!/^\d+$/.test(id)) return { note: 'ما انفتح الرابط، راجعوه' };
+    var html = UrlFetchApp.fetch('https://www.tiktok.com/@x/video/' + id, { muteHttpExceptions: true }).getContentText();
+    var m = html.match(/id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/), v = JSON.parse(m[1]).__DEFAULT_SCOPE__['webapp.video-detail'];
+    if (v.statusCode === 10204) return { gone: true, note: 'الفيديو مو ظاهر في تيك توك' };
+    var i = v.itemInfo.itemStruct, who = handle_(i.author.uniqueId), ok = /رشف|rshaf/i.test(String(i.desc || ''));
     if (!who) return { note: 'ما انعرف صاحب الفيديو، راجعوه' };
-    var ok = /رشف|rshaf/i.test(String(j.title || ''));
-    return { ok: ok, handle: who, url: /^\d+$/.test(id) ? 'https://www.tiktok.com/@' + who + '/video/' + id : '', note: 'منشور ومن حساب @' + who + (ok ? '، والوصف يذكر رشف' : '، والوصف ما يذكر رشف') };
+    return { ok: ok, handle: who, url: 'https://www.tiktok.com/@' + who + '/video/' + id, views: String(Number((i.stats || {}).playCount) || 0), note: 'منشور ومن حساب @' + who + (ok ? '، والوصف يذكر رشف' : '، والوصف ما يذكر رشف') };
   } catch (e) { return { note: 'ما انفحص (عطل)، راجعوه' }; }
+}
+// متابعة الفيديو أسبوعين بعد نشره: المشاهدات، ولو انحذف. 10 في الساعة، وكل فيديو مرة في اليوم، وبرا القفل عشان ما يوقف أحد في الفرع
+function watch_() {
+  var day = now_(-24), from = now_(-336);
+  rows_('people').filter(function (p) { return p['رابط الفيديو'] && p['وقت الفيديو'] > from && p['آخر فحص للفيديو'] < day; }).slice(0, 10).forEach(function (p) {
+    var c = videoCheck_(p['رابط الفيديو']), set = { 'آخر فحص للفيديو': now_() };
+    if (c.gone || c.handle) set['فحص الفيديو'] = c.note;
+    if (c.views) set['المشاهدات'] = c.views;
+    locked_(function () {
+      var q = rows_('people').filter(function (x) { return x['المفتاح'] === p['المفتاح'] && x['رابط الفيديو'] === p['رابط الفيديو']; })[0];
+      if (q) put_('people', q._row, set);
+    });
+  });
 }
 function videoLink_(url) {
   var u = String(url || '').trim(), full = /^https:\/\/(?:www\.|m\.)?tiktok\.com\/@([\w.]+)\/(?:video|photo)\/(\d+)/i, short = /^https:\/\/(?:(?:vt|vm)\.tiktok\.com\/\w+|(?:www\.)?tiktok\.com\/t\/\w+)\/?(?:\?.*)?$/i;
@@ -315,17 +343,18 @@ function opsDoc_(path, t) {
 function teamList_(d) {
   team_(d);
   var c = campaign_(); if (!c) return { open: false, people: [] };
-  var today = now_().slice(0, 10), banned = rows_('banned'), all = rows_('people'), h = history_(all.filter(function (p) { return p['رقم الحملة'] !== c['رقم الحملة']; }));
+  var today = now_().slice(0, 10), banned = rows_('banned'), all = rows_('people'), full = history_(all), h = history_(all.filter(function (p) { return p['رقم الحملة'] !== c['رقم الحملة']; }));
   return { open: true, name: c['الاسم'], free: rows_('codes').filter(function (x) { return free_(x, today); }).length,
     people: all.filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; }).map(function (p) {
       var o = person_(p, banned), old = h[p['الجوال']];
       o.past = old ? { codes: old.codes, videos: old.videos, missed: old.missed } : null;
+      o.level = level_(full[p['الجوال']]);
       return o;
     }) };
 }
 function person_(p, banned) {
   return { phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: view_(p, banned).step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
-    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: p['ملاحظات'] };
+    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], views: p['المشاهدات'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: p['ملاحظات'] };
 }
 function teamPerson_(d) {
   var c = needCampaign_(), p = rows_('people').filter(function (x) { return x['رقم الحملة'] === c['رقم الحملة'] && x['الجوال'] === String(d.phone); })[0];
@@ -372,6 +401,7 @@ function hourly() {
     summary_(t);
     log_();
   });
+  watch_();
 }
 function summary_(t) {
   var people = rows_('people'), today = t.slice(0, 10), old = rows_('sum');
@@ -393,7 +423,7 @@ function log_() {
   var out = Object.keys(h).map(function (phone) {
     var o = h[phone], p = o.last, due = o.videos + o.missed;
     var row = { 'الجوال': phone, 'اليوزر': o.handles.join('، '), 'الاسم': p['الاسم'], 'آخر فرع': p['الفرع'], 'رخصة موثوق': p['رخصة موثوق'], 'حملات سجل فيها': o.camps, 'أكواد أخذها': o.codes, 'فيديو معتمد': o.videos,
-      'ما نزّل الفيديو': o.missed, 'نسبة الالتزام': due ? Math.round(o.videos * 100 / due) + '%' : 'غير متوفر', 'آخر مشاركة': p['وقت التسجيل'], 'آخر فيديو': o.video || '', 'مقيد': isBanned_(phone, p['اليوزر'], banned) ? 'نعم' : 'لا' };
+      'ما نزّل الفيديو': o.missed, 'نسبة الالتزام': due ? Math.round(o.videos * 100 / due) + '%' : 'غير متوفر', 'المستوى': level_(o), 'آخر مشاركة': p['وقت التسجيل'], 'آخر فيديو': o.video || '', 'مقيد': isBanned_(phone, p['اليوزر'], banned) ? 'نعم' : 'لا' };
     return head.map(function (k) { return String(row[k]); });
   });
   while (out.length < sh.getLastRow() - 1) out.push(head.map(function () { return ''; }));

@@ -23,7 +23,7 @@ window.ADS_DEMO = (function () {
       if (m && m[1].toLowerCase() !== s.handle) throw new Error('الفيديو من يوزر ثاني غير المسجل');
       s = Object.assign({}, s, { step: 'review' });
     }
-    if (action === 'accept') s = Object.assign({}, s, { step: 'done' });
+    if (action === 'accept') s = Object.assign({}, s, { step: 'done', level: 'ملتزم', videos: 1 });
     return s;
   };
 })();
