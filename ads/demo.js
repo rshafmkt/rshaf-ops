@@ -6,7 +6,7 @@ window.ADS_DEMO = (function () {
   }
   return async function (action, d) {
     await wait(action === 'claim' ? 1200 : 300);
-    if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, wa: '', pledge: 'أتعهد إني أصوّر المنتجات وأنزّل الفيديو في حسابي خلال 48 ساعة من استلام الكود. لو ما نزّلته ما أقدر أشارك في الحملات الجاية. وأوافق إن رشف تحفظ موقعي وصورة الوصول لين تعتمد الفيديو.', branches: ['فرع التجربة 1', 'فرع التجربة 2'] };
+    if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, wa: '', pledge: 'أتعهد أنا المعلن/ة بالالتزام باستخدام الكود الإعلاني المخصص لي في التطبيق، مقابل تصوير فيديو إعلاني حسب الاتفاق ونشره عبر حسابي الشخصي، وأتحمل كامل المسؤولية القانونية عن أي إخلال بما تم الاتفاق عليه', branches: ['فرع التجربة 1', 'فرع التجربة 2'] };
     if (action === 'register') { s = { step: 'pending', name: d.name, branch: d.branch, handle: d.handle.replace(/^@/, '').toLowerCase(), code: '', deadline: '' }; return { token: 'demo', view: s }; }
     if (!s) throw new Error('LOGIN');
     if (action === 'login') return { token: 'demo', view: s };
