@@ -7,10 +7,10 @@ import crypto from 'node:crypto';
 const src = fs.readFileSync(new URL('../ads/AdvertiserCodes.gs', import.meta.url), 'utf8');
 // نفس شكل صفحة تيك توك الحقيقية (اتفحصت 22/12/2026)
 const tiktokPage = v => `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.video-detail': v.gone ? { statusCode: 10204, statusMsg: "item doesn't exist" } : { statusCode: 0, itemInfo: { itemStruct: { author: { uniqueId: v.who }, desc: v.desc, stats: { playCount: v.views } } } } } })}</script>`;
-function world() {
+function world(brand) {
   let clock = Date.parse('2026-12-23T09:00:00Z');
-  const sheets = {}, cache = {}, props = { SHEET_ID: 'x', PHOTO_FOLDER: 'f', GEMINI_API_KEY: 'k' }, files = {};
-  const w = { ai: { rshaf: true, screen: false }, aiDown: false, redirects: {}, oembed: {}, page: {}, files, sheets, docs: {}, tick: h => { clock += h * 36e5; } };
+  const sheets = {}, cache = {}, props = { SHEET_ID: 'x', PHOTO_FOLDER: 'f', GEMINI_API_KEY: 'k', BRAND: brand }, files = {};
+  const w = { ai: { logo: true, screen: false }, aiDown: false, redirects: {}, oembed: {}, page: {}, files, sheets, docs: {}, tick: h => { clock += h * 36e5; } };
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
   const sheet = name => sheets[name] && {
     getLastRow: () => sheets[name].length, getMaxRows: () => 1000,
@@ -72,8 +72,8 @@ t('بدون اعتماد أو تعهد أو موقع أو مفتاح ما فيه
   bad(w.call('claim', { token: k, ...here, photo: 'x' }), /الصورة/); bad(w.call('claim', { token: '', ...here }), /LOGIN/); bad(w.call('claim', { token: ['x'], ...here }), /LOGIN/);
   assert.equal(w.get('الأكواد', 2, 'الجوال'), ''); });
 t('صورة مو رشف أو تصوير شاشة تنرفض، وبعد 6 محاولات يوقف', () => {
-  const w = world(), k = w.join('0501234567', 'aa'); w.ai = { rshaf: false, screen: false }; bad(w.call('claim', { token: k, ...here }), /من فرع رشف/);
-  w.ai = { rshaf: true, screen: true }; for (let i = 0; i < 5; i++) bad(w.call('claim', { token: k, ...here }), /من فرع رشف/); bad(w.call('claim', { token: k, ...here }), /محاولات كثيرة/); });
+  const w = world(), k = w.join('0501234567', 'aa'); w.ai = { logo: false, screen: false }; bad(w.call('claim', { token: k, ...here }), /من فرع رشف/);
+  w.ai = { logo: true, screen: true }; for (let i = 0; i < 5; i++) bad(w.call('claim', { token: k, ...here }), /من فرع رشف/); bad(w.call('claim', { token: k, ...here }), /محاولات كثيرة/); });
 t('عطل الذكاء الاصطناعي: ينصرف ويتعلّم عليه', () => { const w = world(), k = w.join('0501234567', 'aa'); w.aiDown = true; assert.equal(w.call('claim', { token: k, ...here }).data.code, 'A1'); assert.match(w.get(P, 1, 'ملاحظات'), /يدوي/); });
 t('التكرار ممنوع في نفس الحملة، ومسموح في حملة ثانية', () => {
   const w = world(); w.join('0501234567', 'aa'); bad(w.call('register', { name: 'سارة', phone: '+966501234567', handle: 'bb', branch: 'بريدة' }), /مسجل/);
@@ -109,7 +109,7 @@ t('قسم الفريق: صاحب الصلاحية بس، والتوقيع الم
 t('الفريق يعتمد ويشوف الصورة ويعتمد الفيديو، وما يتخطى الخطوات', () => {
   const w = world(), k = w.join('0501234567', 'aa', false), a = { idToken: jwt('super000001'), phone: '0501234567' }; w.docs = { 'roles/super000001': { role: S('super') } };
   bad(w.call('team_set', { ...a, what: 'video_ok' }), /تغيّرت/); assert.equal(w.call('team_set', { ...a, what: 'accept' }).data.step, 'arrive');
-  w.ai = { rshaf: false }; bad(w.call('claim', { token: k, ...here }), /من فرع/); w.call('team_set', { ...a, what: 'skip_photo' }); assert.equal(w.call('claim', { token: k, ...here }).data.code, 'A1');
+  w.ai = { logo: false }; bad(w.call('claim', { token: k, ...here }), /من فرع/); w.call('team_set', { ...a, what: 'skip_photo' }); assert.equal(w.call('claim', { token: k, ...here }).data.code, 'A1');
   assert.match(w.get(P, 1, 'نص التعهد'), /^أتعهد أنا المعلن/); assert.match(w.call('team_photo', a).data, /^data:image/); bad(w.call('team_set', { ...a, what: 'reject' }), /تغيّرت/);
   w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); assert.equal(w.call('team_set', { ...a, what: 'video_ok' }).data.step, 'done'); });
 t('نص التعهد والواتساب من الشيت', () => { const w = world(); assert.equal(w.call('info').data.wa, '966550000000'); w.set('الحملات', 1, 'نص التعهد', 'خلال {ساعات}'); assert.equal(w.call('info').data.pledge, 'خلال 48'); });
@@ -138,4 +138,12 @@ t('الولاء: الملتزم يسجل قبل غيره، واللي فوّت �
   w.set('الحملات', 1, 'الحالة', 'متوقفة'); w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '', '', '', '2026-12-24 9:00']);
   const reg = (phone, handle) => w.call('register', { name: 'سارة', phone, handle, branch: 'بريدة' }); bad(reg('0501234568', 'bb'), /الملتزمين.*2026-12-24 09:00/); assert.equal(reg('0501234567', 'aa').data.view.level, 'ملتزم');
   w.tick(24); assert.equal(reg('0501234568', 'bb').data.view.level, ''); });
+t('كل براند برسائله وفحص وصفه، وقيمة BRAND الغلط توقف الصرف', () => {
+  const w = world('rmima'), k = w.join('0501234567', 'aa'); w.ai = { logo: false, screen: false }; bad(w.call('claim', { token: k, ...here }), /من فرع آرميما/);
+  w.ai = { logo: true, screen: false }; assert.equal(w.call('claim', { token: k, ...here }).data.code, 'A1');
+  w.page['9'] = { who: 'aa', desc: 'تجربتي في ارميما', views: 1 }; w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/9' }); assert.match(w.get(P, 1, 'فحص الفيديو'), /والوصف يذكر آرميما/);
+  const p = world('perk'), q = p.join('0501234567', 'bb'); p.call('claim', { token: q, ...here });
+  p.page['8'] = { who: 'bb', desc: 'super perky', views: 1 }; p.call('video', { token: q, url: 'https://www.tiktok.com/@bb/video/8' }); assert.match(p.get(P, 1, 'فحص الفيديو'), /ما يذكر بيرك/);
+  bad(world('x').call('info'), /BRAND/); assert.equal(world('perk').call('info').data.brand, 'perk'); assert.equal(world().call('info').data.brand, 'rshaf');
+});
 console.log(n + ' اختبار نجح');
