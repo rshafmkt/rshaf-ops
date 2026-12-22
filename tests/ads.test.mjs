@@ -106,7 +106,7 @@ t('الفريق يعتمد ويشوف الصورة ويعتمد الفيديو،
   const w = world(), k = w.join('0501234567', 'aa', false), a = { idToken: jwt('super000001'), phone: '0501234567' }; w.docs = { 'roles/super000001': { role: S('super') } };
   bad(w.call('team_set', { ...a, what: 'video_ok' }), /تغيّرت/); assert.equal(w.call('team_set', { ...a, what: 'accept' }).data.step, 'arrive');
   w.ai = { rshaf: false }; bad(w.call('claim', { token: k, ...here }), /من فرع/); w.call('team_set', { ...a, what: 'skip_photo' }); assert.equal(w.call('claim', { token: k, ...here }).data.code, 'A1');
-  assert.match(w.get(P, 1, 'نص التعهد'), /48 ساعة/); assert.match(w.call('team_photo', a).data, /^data:image/); bad(w.call('team_set', { ...a, what: 'reject' }), /تغيّرت/);
+  assert.match(w.get(P, 1, 'نص التعهد'), /^أتعهد أنا المعلن/); assert.match(w.call('team_photo', a).data, /^data:image/); bad(w.call('team_set', { ...a, what: 'reject' }), /تغيّرت/);
   w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); assert.equal(w.call('team_set', { ...a, what: 'video_ok' }).data.step, 'done'); });
 t('نص التعهد والواتساب من الشيت', () => { const w = world(); assert.equal(w.call('info').data.wa, '966550000000'); w.set('الحملات', 1, 'نص التعهد', 'خلال {ساعات}'); assert.equal(w.call('info').data.pledge, 'خلال 48'); });
 t('سجل دائم لكل معلن عبر الحملات، والاعتماد التلقائي للملتزم بس', () => {

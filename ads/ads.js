@@ -85,6 +85,7 @@
   function arrive(v) {
     var ok = el('input', { type: 'checkbox' });
     show(1, [H('وصلت ' + v.branch + '؟'), P('افتح هذه الخطوة وأنت داخل الفرع. نتأكد من موقعك ومن صورة مباشرة، وبعدها يطلع لك كود الرصيد.'),
+      P('عندك ' + info.hours + ' ساعة من استلام الكود تنزّل فيها الفيديو، واللي ما ينزّله ما يشارك في الحملات الجاية. نحفظ موقعك وصورة الوصول لين نعتمد الفيديو.'),
       el('label', { className: 'pledge' }, [ok, el('span', { textContent: info.pledge })]),
       button('وصلت، صوّر الفرع', 'جاري التحقق...', async function () {
         if (!ok.checked) throw new Error('لازم توافق على التعهد أول');
