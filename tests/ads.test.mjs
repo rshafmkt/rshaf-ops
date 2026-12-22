@@ -8,7 +8,7 @@ const src = fs.readFileSync(new URL('../ads/AdvertiserCodes.gs', import.meta.url
 function world() {
   let clock = Date.parse('2026-12-23T09:00:00Z');
   const sheets = {}, cache = {}, props = { SHEET_ID: 'x', PHOTO_FOLDER: 'f', GEMINI_API_KEY: 'k' }, files = {};
-  const w = { ai: { rshaf: true, screen: false }, aiDown: false, redirects: {}, files, sheets, tick: h => { clock += h * 36e5; } };
+  const w = { ai: { rshaf: true, screen: false }, aiDown: false, redirects: {}, files, sheets, docs: {}, tick: h => { clock += h * 36e5; } };
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
   const sheet = name => sheets[name] && {
     getLastRow: () => sheets[name].length, getMaxRows: () => 1000,
@@ -21,18 +21,19 @@ function world() {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    Utilities: { getUuid: () => crypto.randomUUID(), sleep() {}, base64Decode: s => s, newBlob: (d, t, n) => ({ n }),
+    Utilities: { getUuid: () => crypto.randomUUID(), sleep() {}, base64Decode: s => s, base64DecodeWebSafe: s => Buffer.from(s, 'base64url'), base64Encode: () => 'AAAA', newBlob: (d, t, n) => ({ n, getDataAsString: () => String(d) }),
       formatDate: d => new Date(+d + 3 * 36e5).toISOString().slice(0, 16).replace('T', ' ') },
-    DriveApp: { getFolderById: () => ({ createFile: b => { const id = 'file' + b.n; files[id] = 'saved'; return { getId: () => id }; } }), getFileById: id => ({ setTrashed: () => { files[id] = 'trash'; } }) },
+    DriveApp: { getFolderById: () => ({ createFile: b => { const id = 'file' + b.n; files[id] = 'saved'; return { getId: () => id }; } }), getFileById: id => ({ getBlob: () => ({ getBytes: () => [] }), setTrashed: () => { files[id] = 'trash'; } }) },
     ContentService: { MimeType: { JSON: 1 }, createTextOutput: t => ({ setMimeType: () => t }) },
-    UrlFetchApp: { fetch: (u) => {
+    UrlFetchApp: { fetch: (u, o) => {
+      if (u.includes('firestore')) { const doc = o.headers.Authorization.endsWith('.good') && w.docs[u.split('/documents/')[1]]; return { getResponseCode: () => doc ? 200 : 403, getContentText: () => JSON.stringify({ fields: doc }) }; }
       if (u.includes('tiktok.com')) return { getHeaders: () => ({ Location: w.redirects[u] }) };
       if (w.aiDown) throw new Error('down');
       const body = u.includes('/models?') ? { models: [{ name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] }] } : { candidates: [{ content: { parts: [{ text: JSON.stringify(w.ai) }] } }] };
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify(body) }; } } };
   vm.createContext(ctx); vm.runInContext(src, ctx);
   Object.values(ctx.TABS).forEach(([n, h]) => { sheets[n] = [[...h]]; });
-  sheets['الحملات'].push(['C1', 'حملة', 'شغالة', '2026-12-31', '48']);
+  sheets['الحملات'].push(['C1', 'حملة', 'شغالة', '2026-12-31', '48', '0550000000', '']);
   sheets['الفروع'].push(['بريدة', '26.3300', '43.9700', '150', 'نعم'], ['مقفل', '26', '43', '150', 'لا']);
   sheets['الأكواد'].push(['OLD', '50', '2026-12-01', 'متاح', '', '', ''], ['A1', '50', '31/12/2026', 'متاح', '', '', ''], ['A2', '50', '2026-12-31', '', '', '', '']);
   w.hourly = () => ctx.hourly();
@@ -73,12 +74,12 @@ t('عطل الذكاء الاصطناعي: ينصرف ويتعلّم عليه', 
 t('التكرار ممنوع في نفس الحملة، ومسموح في حملة ثانية', () => {
   const w = world(); w.join('0501234567', 'aa'); bad(w.call('register', { name: 'سارة', phone: '+966501234567', handle: 'bb', branch: 'بريدة' }), /مسجل/);
   bad(w.call('register', { name: 'سارة', phone: '0509999999', handle: '@AA', branch: 'بريدة' }), /مسجل/);
-  w.set('الحملات', 1, 'الحالة', 'متوقفة'); w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '']); assert(w.join('0501234567', 'aa')); });
+  w.set('الحملات', 1, 'الحالة', 'متوقفة'); w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '']); assert(w.join('0501234567', 'aa')); });
 t('فاتت المهلة: يتقيد وما يسجل مرة ثانية، والصورة تبقى إثبات', () => {
   const w = world(), k = w.join('0501234567', 'aa'); w.call('claim', { token: k, ...here }); w.tick(49);
   bad(w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }), /ما نقدر/); w.hourly(); w.hourly();
   assert.equal(w.sheets['المقيدين'].length, 2); assert.equal(w.files['fileA1.jpg'], 'saved'); const v = w.call('status', { token: k }).data; assert.equal(v.step, 'blocked'); assert.equal(v.code, '');
-  w.set('الحملات', 1, 'الحالة', 'متوقفة'); w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '']);
+  w.set('الحملات', 1, 'الحالة', 'متوقفة'); w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '']);
   bad(w.call('register', { name: 'سارة', phone: '0501234567', handle: 'new', branch: 'بريدة' }), /ما نقدر نسجلك/); bad(w.call('register', { name: 'سارة', phone: '0508888888', handle: 'aa', branch: 'بريدة' }), /ما نقدر نسجلك/); });
 t('الفيديو: يوزر ثاني، رابط غريب، مكرر، ومختصر', () => {
   const w = world(), k = w.join('0501234567', 'aa'), k2 = w.join('0501234568', 'bb'); [k, k2].forEach(token => w.call('claim', { token, ...here }));
@@ -93,4 +94,19 @@ t('مدخلات خبيثة وحملة منتهية', () => {
   const w = world(); w.call('register', { name: '=IMPORTXML("x")', phone: '0501234567', handle: 'aa', branch: 'بريدة', license: '+1' });
   assert.equal(w.get(P, 1, 'الاسم')[0], 'I'); bad(w.call('register', { name: 'سارة', phone: '123', handle: 'aa', branch: 'بريدة' }), /الجوال/); bad(w.call('register', { name: 'سارة', phone: '0501234568', handle: 'bb', branch: 'مقفل' }), /الفرع/);
   bad(w.call('constructor'), /غير معروف/); bad(w.call('hourly'), /غير معروف/); assert.deepEqual(w.call('info').data.branches, ['بريدة']); w.tick(24 * 20); assert.equal(w.call('info').data.open, false); });
+const jwt = (uid, sig = 'good') => ['h', Buffer.from(JSON.stringify({ user_id: uid })).toString('base64url'), sig].join('.');
+const S = v => ({ stringValue: v }), mods = (...m) => ({ modules: { arrayValue: { values: m.map(S) } } });
+t('قسم الفريق: صاحب الصلاحية بس، والتوقيع المزور ينرفض', () => {
+  const w = world(); w.join('0501234567', 'aa', false);
+  w.docs = { 'roles/super000001': { role: S('super') }, 'roles/market0001': { role: S('supervisor'), empId: S('e1') }, 'employees/e1': mods('budget', 'advertisers'), 'roles/other00001': { role: S('supervisor'), empId: S('e2') }, 'employees/e2': mods('budget'), 'roles/branch0001': { role: S('branch') } };
+  assert.equal(w.call('team_list', { idToken: jwt('super000001') }).data.people.length, 1); const l = w.call('team_list', { idToken: jwt('market0001') }).data; assert.equal(l.free, 2); assert(!JSON.stringify(l).includes(w.get(P, 1, 'المفتاح')));
+  for (const idToken of [jwt('other00001'), jwt('branch0001'), jwt('super000001', 'fake'), jwt('../roles/x'), '', undefined]) for (const a of ['team_list', 'team_set', 'team_photo']) bad(w.call(a, { idToken, phone: '0501234567', what: 'accept' }), /صلاحية|سجّل دخول/);
+  assert.equal(w.get(P, 1, 'الاعتماد'), 'بانتظار'); });
+t('الفريق يعتمد ويشوف الصورة ويعتمد الفيديو، وما يتخطى الخطوات', () => {
+  const w = world(), k = w.join('0501234567', 'aa', false), a = { idToken: jwt('super000001'), phone: '0501234567' }; w.docs = { 'roles/super000001': { role: S('super') } };
+  bad(w.call('team_set', { ...a, what: 'video_ok' }), /تغيّرت/); assert.equal(w.call('team_set', { ...a, what: 'accept' }).data.step, 'arrive');
+  w.ai = { rshaf: false }; bad(w.call('claim', { token: k, ...here }), /من فرع/); w.call('team_set', { ...a, what: 'skip_photo' }); assert.equal(w.call('claim', { token: k, ...here }).data.code, 'A1');
+  assert.match(w.get(P, 1, 'نص التعهد'), /48 ساعة/); assert.match(w.call('team_photo', a).data, /^data:image/); bad(w.call('team_set', { ...a, what: 'reject' }), /تغيّرت/);
+  w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); assert.equal(w.call('team_set', { ...a, what: 'video_ok' }).data.step, 'done'); });
+t('نص التعهد والواتساب من الشيت', () => { const w = world(); assert.equal(w.call('info').data.wa, '966550000000'); w.set('الحملات', 1, 'نص التعهد', 'خلال {ساعات}'); assert.equal(w.call('info').data.pledge, 'خلال 48'); });
 console.log(n + ' اختبار نجح');

@@ -39,6 +39,7 @@ var MODS=[
   {id:'ops_kpi',       n:'مؤشرات التشغيل',       i:'📈', pts:false,adminOnly:true},
   {id:'complaints',    n:'شكاوى العملاء',        i:'🗣️', pts:false},
   {id:'emp_board',     n:'لوحة الأداء والتفويض', i:'📊', pts:false,always:true},
+  {id:'advertisers',   n:'معلنين تيك توك',       i:'🎬', pts:false},
   {id:'app_stock',     n:'توفر منتجات التطبيق',  i:'🛑', pts:false,always:true},
 ];
 
