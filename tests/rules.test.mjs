@@ -576,5 +576,24 @@ await t('stk: السكربت يرسل تنبيه نفاد للمشرف', setDoc(
 await t('stk: المشرف يقرا تنبيهه', getDoc(D(a, 'notifications/stk_OB1_2026122012_A')), true);
 await t('stk: مشرف ثاني ما يقرا التنبيه', getDoc(D(b, 'notifications/stk_OB1_2026122012_A')), false);
 await t('stk: anon ما يقرا', getDoc(D(anon, 'appStock/OB1')), false);
+// ── تعديل التقويم (calendar_edit) وطلب المدير العام ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'roles/U_ce'), { role: 'supervisor', empId: 'CE' });
+  await setDoc(doc(f, 'employees/CE'), { name: 'ce', modules: ['calendar_edit'], supType: 'admin', userType: 'mkt' });
+});
+const ce = db('U_ce');
+await t('cal: اللي عنده «تعديل التقويم» يضيف شهر جديد', setDoc(D(ce, 'opsCalendar/2027-01'), { events: [{ id: 'e1' }], updatedAt: 'x' }), true);
+await t('cal: ويعدّل شهر موجود', updateDoc(D(ce, 'opsCalendar/2027-01'), { notes: 'n', updatedAt: 'y' }), true);
+await t('cal: ما يحذف الشهر', deleteDoc(D(ce, 'opsCalendar/2027-01')), false);
+await t('cal: ما يكتب برقم غير شهر', setDoc(D(ce, 'opsCalendar/x'), { events: [] }), false);
+await t('cal: ما يضيف حقول غريبة', updateDoc(D(ce, 'opsCalendar/2027-01'), { hack: 1 }), false);
+await t('cal: تسويق بدون الصلاحية ما يكتب', updateDoc(D(m, 'opsCalendar/2027-01'), { notes: 'h' }), false);
+await t('cal: مشرف فروع بدون الصلاحية ما يكتب', updateDoc(D(a, 'opsCalendar/2027-01'), { notes: 'h' }), false);
+await t('cal: الصلاحية ما تفتح الإعدادات', setDoc(D(ce, 'appConfig/main'), { z: 1 }, { merge: true }), false);
+await t('gm: التسويق يرفع طلب للمدير العام', setDoc(D(m, 'requests/GM1'), { requesterId: 'M', fromDept: 'mkt', toDept: 'gm', status: 'in_progress', executor: { who: 'admin' } }), true);
+await t('gm: رافع الطلب يعلّق عليه', updateDoc(D(m, 'requests/GM1'), { comments: ['x'] }), true);
+await t('gm: المدير العام ينفّذه', updateDoc(D(sup, 'requests/GM1'), { status: 'done' }), true);
+await t('gm: موظف قسم ثاني ما يعدّله', updateDoc(D(acc, 'requests/GM1'), { comments: ['y'] }), false);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

@@ -12,7 +12,7 @@ function onSupModClick(id,name,ico){
   else if(id==='daily'){initSupDailyMod(body);}
   else if(id==='leaves'){if(_isOpsMgr(curUser))renderLvOps(body);else renderSupLeavesList(body);}
   else if(id==='attendance'){attInit(body);}
-  else if(id==='calendar'){calInit(body,false);}
+  else if(id==='calendar'){calInit(body,calCanEdit());}
   else if(id==='team_tasks'){body.classList.add('tt-scope');ttInit(body);}
   else if(id==='branch_ops'){bxInit(body);}
   else if(id==='purchasing'||id==='purchasing_mgr'){purInit(body);}

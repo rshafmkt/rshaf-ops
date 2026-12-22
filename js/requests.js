@@ -70,7 +70,12 @@ function _reqIsAdmin(){return curRole==='super';}
 function _reqMyDept(){return curRole==='super'||!curUser?'':userTypeOf(curUser).id;}
 function _reqIsDeptHead(){return curRole!=='super'&&!!curUser&&curUser.deptHead===true;}
 function _reqDeptOf(empId){var e=(emps||[]).find(function(x){return x.id===empId;});return e?userTypeOf(e).id:'';}
-function _reqDeptName(id){var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
+// طلب للمدير العام مباشرة: toDept = 'gm' والمنفّذ 'admin'
+var REQ_GM='gm';
+function _reqDeptExec(id){return id===REQ_GM?'admin':'dept:'+id;}
+// الأنواع المتاحة: القسم الإداري (تسويق، محاسب...) يرفع «طلب لقسم» بس، لأن قواعد الأمان تمنع عنه طلبات الفروع
+function _reqTypesForMe(){return _isAdmUser()?_reqCfg.types.filter(function(t){return t.dept;}):_reqCfg.types;}
+function _reqDeptName(id){if(id===REQ_GM)return 'المدير العام';var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
 // «أنا» تشمل القسم: طلب منفّذه «قسم المحاسبة» ينتظر أي موظف في المحاسبة
 function _reqIsMe(who,me){me=me||_reqMe();if(!who||!me)return false;if(who===me)return true;
   if(me===_reqMe()&&typeof dgIsFor==='function'&&dgIsFor(who))return true; // الإضافة 12: بديل خلال التفويض
@@ -462,16 +467,18 @@ function openNewRequest(pre){
   if(!_reqCfg){_reqLoad().then(function(){openNewRequest(pre);});return;}
   _reqNewPhotos=[];window._reqNewPhotos=_reqNewPhotos;_reqNewFiles=[];
   var brs=_reqMyBranches();
-  var t0=pre.typeId||(_reqCfg.types[0]&&_reqCfg.types[0].id);
+  var types=_reqTypesForMe();
+  var t0=types.some(function(t){return t.id===pre.typeId;})?pre.typeId:(types[0]&&types[0].id);
   var h='<div class="shtitle">'+ic('requests')+'طلب جديد</div>';
   h+='<label class="flbl">نوع الطلب</label><div id="rq-types" class="d-grid cols-repeat-3-1fr gap-7 mb-11">';
-  _reqCfg.types.forEach(function(t){
+  types.forEach(function(t){
     h+='<div class="fd-column jc-center p-9-4 mt'+(t.id===t0?' on':'')+'" data-tid="'+esc(t.id)+'" onclick="_reqPickType(this)"><div class="fs-20">'+esc(t.icon)+'</div><div class="ta-center flex-none mtname">'+esc(t.name)+'</div></div>';
   });
   h+='</div><input type="hidden" id="rq-type" value="'+esc(t0)+'"/>';
-  // طلب لقسم: القسم المستلم + روابط + ملفات
+  // طلب لقسم أو للمدير العام: المستلم + روابط + ملفات
   var myDp=_reqMyDept();
-  h+='<div id="rq-dept-wrap" style="display:none;"><label class="flbl">القسم المستلم</label><select class="finp" id="rq-dept" onchange="_reqRoutePreview()">'+
+  h+='<div id="rq-dept-wrap" style="display:none;"><label class="flbl">المستلم</label><select class="finp" id="rq-dept" onchange="_reqRoutePreview()">'+
+    (_reqIsAdmin()?'':'<option value="'+REQ_GM+'"'+(pre.toDept===REQ_GM?' selected':'')+'>المدير العام</option>')+
     userTypes().map(function(t){return '<option value="'+UI.attr(t.id)+'"'+(pre.toDept===t.id?' selected':'')+'>'+esc(t.name)+(t.id===myDp?' (قسمي)':'')+'</option>';}).join('')+'</select>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="rq-links" rows="2" dir="ltr" placeholder="https://..."></textarea>'+
     '<label class="flbl">'+ic('paperclip')+'ملفات (اختياري، حتى 3، كل ملف أقل من 700 كيلو)</label><div class="mb-11"><div id="rq-files" class="d-flex fd-column gap-5 mb-6"></div>'+
@@ -537,7 +544,7 @@ function _reqRoutePreview(){
   var cost=parseFloat((document.getElementById('rq-cost')||{}).value)||0;
   var lid=_reqLevelForCost(t.level,cost);
   if(t.dept){var dv=(document.getElementById('rq-dept')||{}).value||'';
-    box.innerHTML=_reqFlowHtml([],_reqWhoName('dept:'+dv),_reqMeName(),'مباشرة');return;}
+    box.innerHTML=_reqFlowHtml([],_reqWhoName(_reqDeptExec(dv)),_reqMeName(),'مباشرة');return;}
   var rt=_reqBuildRoute(lid,(document.getElementById('rq-branch')||{}).value||'',_reqMe());
   var s='<div class="mb-6">'+ic('compass')+'<b>'+esc(rt.level.name)+'</b>'+(lid!==t.level?' <span class="c-warn">(صُعِّد بسبب التكلفة)</span>':'')+'</div>';
   s+=_reqFlowHtml(rt.chain.map(function(c){return c.name;}),rt.executor.name,_reqMeName(),rt.chain.length?'':'مباشرة');
@@ -548,7 +555,7 @@ async function _reqCreate(o){
   await _reqLoad(true);
   var t=o.t,levelId=_reqLevelForCost(t.level,o.cost||0);
   var rt=_reqBuildRoute(levelId,o.branchId||'',_reqMe());
-  if(t.dept){o.branchId='';o.cost=0;rt={level:{id:'dept',name:'طلب لقسم'},chain:[],executor:{who:'dept:'+o.toDept,name:_reqWhoName('dept:'+o.toDept)}};}
+  if(t.dept){o.branchId='';o.cost=0;var dx=_reqDeptExec(o.toDept);rt={level:{id:'dept',name:o.toDept===REQ_GM?'طلب للمدير العام':'طلب لقسم'},chain:[],executor:{who:dx,name:_reqWhoName(dx)}};}
   var br=_reqBranchInfo(o.branchId);
   var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},0)+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
@@ -584,7 +591,7 @@ async function submitRequest(){
   var lic=t&&t.license?(document.getElementById('rq-lic').value||''):'';
   var toDept=t&&t.dept?(document.getElementById('rq-dept').value||''):'';
   var links=t&&t.dept?(document.getElementById('rq-links').value||'').split(/\s+/).filter(function(x){return /^https?:\/\//i.test(x);}).slice(0,10):[];
-  if(t&&t.dept&&!toDept){alert('اختر القسم المستلم');return;}
+  if(t&&t.dept&&!toDept){alert('اختر المستلم');return;}
   if(!t){alert('اختر نوع الطلب');return;}
   if(!title){alert('اكتب عنوان الطلب');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الإرسال...';

@@ -1,6 +1,6 @@
 // ══ تقويم الشهر: فعاليات التسوق والعروض ══
 // opsCalendar/{YYYY-MM} = {events:[{id, from, to, title, kind:'event'|'offer', desc}], notes, updatedAt}
-// المدير العام يضيف ويعدّل بداية كل شهر. المشرفين والفروع يشوفونه قراءة بس.
+// المدير العام يضيف ويعدّل، ومعه اللي عنده قسم «تعديل التقويم» (calendar_edit). الباقين والفروع يشوفونه قراءة بس.
 var _cal={ym:'',doc:null,edit:false,el:null,brand:''};
 // البراند (القسم 8): كل فعالية لها براند اختياري من قائمة «البراندات» (فاضي = عام لكل البراندات).
 // لون البراند يطلع خط على جنب الفعالية، وفوق التقويم فلتر يعرض براند واحد (العام يظهر مع أي براند).
@@ -16,6 +16,7 @@ var CAL_DAYS=[['أحد','Sun'],['اثنين','Mon'],['ثلاثاء','Tue'],['أ�
 var CAL_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var CAL_MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 function calL(a,e){return (typeof L==='function')?L(a,e):a;}
+function calCanEdit(){return curRole==='super'||(curRole==='supervisor'&&!!curUser&&(curUser.modules||[]).indexOf('calendar_edit')>=0);}
 function calYm(d){return d.slice(0,7);}
 function calShift(ym,n){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+String(m+1).padStart(2,'0');}
 async function calInit(el,canEdit){await loadLists();
@@ -92,9 +93,12 @@ function calEdit(id,day){
     '<div class="fbrow">'+(id?'<button class="c-bad fcancel" data-id="'+esc(id)+'" onclick="calDel(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
     '<button class="fok" id="fok" data-id="'+esc(id||'')+'" onclick="calSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
 }
-async function calPut(events,notes){
-  var data={events:events,updatedAt:new Date().toISOString()};if(notes!=null)data.notes=notes;
-  await fbUp('opsCalendar',_cal.ym,data);_cal.doc.events=events;if(notes!=null)_cal.doc.notes=notes;
+// أكثر من شخص يعدّل التقويم: نقرا الشهر من القاعدة قبل الحفظ ونغيّر الفعالية المقصودة بس، عشان ما تنمسح إضافة غيره
+async function calPutEvents(change){
+  var ym=_cal.ym,d=await attDoc('opsCalendar',ym)||{events:[],notes:''};
+  d.events=change(d.events||[]);
+  await fbUp('opsCalendar',ym,{events:d.events,updatedAt:new Date().toISOString()});
+  if(_cal.ym===ym)_cal.doc=d;
 }
 async function calSave(id){
   var t=document.getElementById('ce-t').value.trim(),f=document.getElementById('ce-f').value,to=document.getElementById('ce-to').value;
@@ -103,17 +107,16 @@ async function calSave(id){
   if(calYm(f)!==_cal.ym){alert('التاريخ لازم يكون في نفس الشهر المعروض. للشهر الثاني انتقل له وأضفها هناك.');return;}
   var ev={id:id||('e'+Date.now().toString(36)),from:f,to:to&&to!==f?to:'',kind:document.getElementById('ce-k').value,title:t,brand:(document.getElementById('ce-b')||{}).value||'',desc:document.getElementById('ce-d').value.trim(),at:new Date().toISOString()};
   calMarkSeen([ev]); // اللي كتبها ما تطلع له جديدة
-  var list=(_cal.doc.events||[]).filter(function(x){return x.id!==ev.id;});list.push(ev);
   document.getElementById('fok').disabled=true;
-  try{await calPut(list,null);closeM();calRender();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;}
+  try{await calPutEvents(function(l){return l.filter(function(x){return x.id!==ev.id;}).concat([ev]);});closeM();calRender();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;}
 }
 async function calDel(id){
   if(!confirm('حذف من التقويم؟'))return;
-  try{await calPut((_cal.doc.events||[]).filter(function(x){return x.id!==id;}),null);closeM();calRender();}catch(e){alert('تعذّر: '+(e&&e.message||''));}
+  try{await calPutEvents(function(l){return l.filter(function(x){return x.id!==id;});});closeM();calRender();}catch(e){alert('تعذّر: '+(e&&e.message||''));}
 }
 async function calSaveNotes(){
   var b=document.getElementById('cal-nsave');b.disabled=true;
-  try{await calPut(_cal.doc.events||[],document.getElementById('cal-notes').value.trim());b.textContent='انحفظ ✓';setTimeout(function(){b.textContent='حفظ الملاحظات';b.disabled=false;},1500);}
+  try{var nt=document.getElementById('cal-notes').value.trim();await fbUp('opsCalendar',_cal.ym,{notes:nt,updatedAt:new Date().toISOString()});_cal.doc.notes=nt;b.textContent='انحفظ ✓';setTimeout(function(){b.textContent='حفظ الملاحظات';b.disabled=false;},1500);}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
 }
 // الفرع يفتحه من صفحته (قراءة بس)

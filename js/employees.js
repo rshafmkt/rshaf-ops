@@ -344,7 +344,7 @@ function renderSupHome(){
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=emp.modules||[];
-  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
+  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
   var extraIds=['visits','daily','tasks','monthly_review','sales_target','equipment'];
   extraIds.forEach(function(eid){if(!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+
@@ -368,7 +368,7 @@ function renderSupHome(){
 // قسم إداري (محاسب، تسويق، موارد بشرية...): أقسامه المختارة + الطلبات والتقويم، بدون زيارات ولا تقرير يومي
 function _renderAdminKindHome(body,emp){
   var mods=emp.modules||[];
-  var show=MODS.filter(function(m){return mods.indexOf(m.id)!==-1||m.id==='requests'||m.id==='calendar'||m.id==='emp_board';});
+  var show=MODS.filter(function(m){return (mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit')||m.id==='requests'||m.id==='calendar'||m.id==='emp_board';});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">'+esc(userTypeName(emp))+'</div></div><div class="mgrid">';
   show.forEach(function(m){h+='<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';});
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
