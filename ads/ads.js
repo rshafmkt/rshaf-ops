@@ -104,7 +104,7 @@
       }),
       el('p', { style: 'margin-top:14px', textContent: 'أضفه في محفظتك في تطبيق رشف، واطلب المنتجات وصوّرها. الكود لك أنت بس ويشتغل مرة وحدة.' }), el('hr'),
       P(v.videoRejected ? 'الفيديو السابق ما انقبل. نزّل فيديو جديد والصق رابطه قبل:' : 'نزّل الفيديو والصق رابطه هنا قبل:'), el('p', {}, [el('strong', { textContent: when(v.deadline) })]),
-      url.l, button('أرسل الفيديو', 'جاري الإرسال...', async function () { render(await api('video', { url: url.i.value })); })]);
+      P('خل الفيديو عام، واكتب «رشف» في وصفه.'), url.l, button('أرسل الفيديو', 'جاري الإرسال...', async function () { render(await api('video', { url: url.i.value })); })]);
   }
   function when(s) {
     var d = new Date(s.replace(' ', 'T') + ':00+03:00');
