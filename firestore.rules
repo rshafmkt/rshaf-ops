@@ -137,8 +137,12 @@ service cloud.firestore {
     }
 
     // ── الحضور ──
-    // تقويم الشهر: الفروع تقراه (المدير يكتبه من الكتابة العامة تحت)
-    match /opsCalendar/{docId} { allow read: if isBranch(); }
+    // تقويم الشهر: الفروع تقراه. يكتبه المدير العام (من الكتابة العامة تحت) واللي عنده قسم «تعديل التقويم» (calendar_edit)، بدون حذف الشهر
+    match /opsCalendar/{docId} {
+      allow read: if isBranch();
+      allow create, update: if hasMod('calendar_edit') && docId.matches('[0-9]{4}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['events', 'notes', 'updatedAt']);
+    }
     match /attGeo/{docId} {
       allow read: if isEmp() || isBranch();
     }
