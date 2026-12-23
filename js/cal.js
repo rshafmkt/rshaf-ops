@@ -1,7 +1,7 @@
 // ══ تقويم الشهر: فعاليات التسوق والعروض ══
 // opsCalendar/{YYYY-MM} = {events:[{id, from, to, title, kind:'event'|'offer', desc, aud}], notes, updatedAt}
 // aud = {emps:[رقم البطاقة], branches:[رقم الفرع], depts:[نوع المستخدم]}: مين تظهر عنده الفعالية. بدون aud = الكل.
-// الفرع المختار = شاشة الفرع ومشرفه. التخصيص للعرض والتنبيه (المستند واحد للشهر)، مو لإخفاء بيانات سرية.
+// emps فيها 'admin' = المدير العام. الفرع المختار = شاشة الفرع ومشرفه. التخصيص للعرض والتنبيه (المستند واحد للشهر)، مو لإخفاء بيانات سرية.
 // المدير العام يضيف ويعدّل، ومعه اللي عنده قسم «تعديل التقويم» (calendar_edit). الباقين والفروع يشوفونه قراءة بس.
 var _cal={ym:'',doc:null,edit:false,el:null,brand:''};
 // البراند (القسم 8): كل فعالية لها براند اختياري من قائمة «البراندات» (فاضي = عام لكل البراندات).
@@ -22,6 +22,7 @@ function calCanEdit(){return curRole==='super'||(curRole==='supervisor'&&!!curUs
 function calYm(d){return d.slice(0,7);}
 function calShift(ym,n){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+String(m+1).padStart(2,'0');}
 async function calInit(el,canEdit){await loadLists();
+  if(canEdit&&_isAdmUser())await brDirLoad(); // الأسماء والفروع من آخر نسخة، بدون ما يحتاج يخرج ويدخل
   _cal.el=el;_cal.edit=!!canEdit;_cal.ym=_cal.ym||calYm(opsNow().date);
   await calLoad();
 }
@@ -43,9 +44,10 @@ function calMyBranchIds(){
   if(curRole==='branch')return curBranch?[curBranch.id]:[];
   return ((curUser&&curUser.branches)||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);}).map(function(b){return b.branchId||b.name;});
 }
-// تخصني؟ (للتنبيه والعرض). المدير العام يتابع الكل
+// تخصني؟ (للتنبيه والعرض). المدير العام يشوف كل الفعاليات في التقويم، والتنبيه يوصله على اللي للكل أو اللي مختار فيها
 function calForMe(e){
-  var a=calAud(e);if(!a||curRole==='super')return true;
+  var a=calAud(e);if(!a)return true;
+  if(curRole==='super')return (a.emps||[]).indexOf(CAL_GM.id)>=0;
   var mine=calMyBranchIds();if((a.branches||[]).some(function(id){return mine.indexOf(id)>=0;}))return true;
   if(curRole!=='supervisor'||!curUser)return false;
   return (a.emps||[]).indexOf(curUser.id)>=0||(a.depts||[]).indexOf(_ciDeptOf(curUser))>=0;
@@ -53,9 +55,10 @@ function calForMe(e){
 // اللي يعدّل التقويم يشوف كل الفعاليات عشان يديرها
 function calSees(e){return _cal.edit||calForMe(e);}
 // القوائم: المدير العام ومشرفين الفروع من البطاقات، والقسم الإداري من دليل الفروع (appConfig/branchDir)
+var CAL_GM={id:'admin',name:'المدير العام'};
 function calPeople(){
-  if(_isAdmUser())return ((_brDir&&_brDir.people)||[]).slice();
-  return (emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};});
+  if(_isAdmUser())return [CAL_GM].concat((_brDir&&_brDir.people)||[]);
+  return [CAL_GM].concat((emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};}));
 }
 function calBranches(){
   if(!_isAdmUser())return _ciBranches();
@@ -112,32 +115,40 @@ function calTaskPeople(){
 function calTaskForm(day){
   var pp=calTaskPeople();if(!pp.length){alert('ما فيه أحد تنسند له مهمة. فعّل قسم «مهام الفريق» للموظف من بطاقته.');return;}
   var today=opsNow().date;if(!day||day<=today)day=opsAddDays(today,3);
+  _tt.newFiles=[]; // المرفقات بنفس أداة «مهام الفريق»
   showM('<div class="shtitle">مهمة جديدة</div>'+
     '<label class="flbl">العنوان</label><input class="finp" id="ck-t" maxlength="140" placeholder="مثال: تجهيز استاند العرض"/>'+
     '<label class="flbl">موعد التسليم</label><input type="date" class="finp" id="ck-d" min="'+opsAddDays(today,1)+'" value="'+day+'"/>'+
     '<label class="flbl">لمين؟ (تقدر تختار أكثر من شخص، وكل واحد تطلع له مهمته)</label><div class="cal-aud open">'+pp.map(function(x){return '<label><input type="checkbox" class="ck-p" value="'+UI.attr(x.id)+'"/> '+esc(x.name)+'</label>';}).join('')+'</div>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ck-x" rows="3"></textarea>'+
+    '<label class="flbl">رابط درايف أو أي رابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="ck-l" rows="2" dir="ltr" placeholder="https://drive.google.com/..."></textarea>'+
+    _ttFilePickHtml()+
     '<div class="cal-sub mb-8">تظهر في تقويم كل واحد اخترته، ويوصله تنبيه في الرئيسية قبلها بيومين.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ck-ok" onclick="calTaskSave()">حفظ</button></div>');
 }
 async function calTaskSave(){
-  var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date;
+  var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date,links=_taskParseLinks(document.getElementById('ck-l').value).slice(0,10);
   if(!t){alert('العنوان مطلوب');return;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<=today){alert('حدّد موعد تسليم من بكرة وبعد');return;}
   if(!ids.length){alert('اختر شخص واحد على الأقل');return;}
-  var pp=calTaskPeople().filter(function(p){return ids.indexOf(p.id)>=0;}),b=document.getElementById('ck-ok'),left=[];b.disabled=true;
+  var pp=calTaskPeople().filter(function(p){return ids.indexOf(p.id)>=0;}),b=document.getElementById('ck-ok'),left=[],noFile=[],files=_tt.newFiles.slice();b.disabled=true;
   var days=Math.round((Date.parse(d)-Date.parse(today))/864e5);
   for(var i=0;i<pp.length;i++){var p=pp[i],now=new Date().toISOString();
     try{
       if(p.src==='team'){
         var e=(emps||[]).find(function(y){return y.id===p.id;});
-        await fbUp('teamTasks',_ttNewId(),{title:t,brand:'',assigneeId:p.id,assigneeName:p.name,dept:userTypeOf(e).id,due:d+'T17:00',details:x,links:[],updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
+        var tid=_ttNewId();
+        await fbUp('teamTasks',tid,{title:t,brand:'',assigneeId:p.id,assigneeName:p.name,dept:userTypeOf(e).id,due:d+'T17:00',details:x,links:links,updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
+        if(files.length)try{_tt.newFiles=files.slice();await _ttSaveFiles(tid,'brief');}catch(fe){noFile.push(p.name);console.warn('cal task files',fe);}
       }else{
-        var data={empId:p.id,title:t,description:x,links:[],deadlineDays:days,importance:0,status:'pending',createdAt:now,date:bizDate(),createdBy:'admin'};
+        var data={empId:p.id,title:t,description:x,links:links,deadlineDays:days,importance:0,status:'pending',createdAt:now,date:bizDate(),createdBy:'admin'};
         var res=await fbAdd('tasks',data);data.id=res&&res.name?res.name.split('/').pop():'t'+Date.now();if(_tasksLoaded)_tasks.push(data);
+        if(files.length)try{_tAtt=files.slice();var att=await _taskUploadAtt(data.id);await fbUp('tasks',data.id,{attachments:att});data.attachments=att;}catch(fe2){noFile.push(p.name);console.warn('cal task files',fe2);}
       }
     }catch(err){left.push(p);console.warn('cal task',err);}
   }
+  _tt.newFiles=left.length?files:[]; // حفظ الملفات يفضّي القائمة، ونرجّعها لو فيه إعادة
+  if(noFile.length)alert('المهمة انحفظت، بس الملف ما انرفع عند: '+noFile.join('، ')+'. أضفه من المهمة نفسها.');
   fbInvalidate('teamTasks');_cal.tasks=await calTasks();calRender();
   if(left.length){ // نخلي اللي ما انحفظت لهم بس، عشان الإعادة ما تكرر المهمة عند الباقين
     document.querySelectorAll('.ck-p').forEach(function(c){c.checked=left.some(function(p){return p.id===c.value;});});b.disabled=false;
@@ -207,7 +218,8 @@ function calEdit(id,day){
     '<label class="flbl">تظهر عند</label><select class="finp" id="ce-aud" onchange="calAudChange()"><option value="all">الكل (كل المشرفين والأقسام والفروع)</option><option value="some"'+(calAud(e)?' selected':'')+'>ناس محددين</option></select>'+
     '<div id="ce-audbox"'+(calAud(e)?'':' style="display:none"')+'>'+
       _calChecks('ce-ab','الفروع (شاشة الفرع ومشرفه)',calBranches(),a.branches||[])+
-      _calChecks('ce-ae','المشرفين والموظفين',calPeople(),a.emps||[])+
+      _calChecks('ce-ae','المدير العام والمشرفين والموظفين',calPeople(),a.emps||[])+
+      (calPeople().length<2?'<div class="cal-sub mb-8">باقي الأسماء تطلع بعد ما المدير العام يحدّث الصفحة ويدخل مرة.</div>':'')+
       _calChecks('ce-ad','الأقسام',_ciDepts(),a.depts||[])+'</div>'+
     '<div class="cal-sub mb-8">اللي تظهر عندهم يوصلهم تنبيه في الرئيسية قبلها بيومين.</div>'+
     '<div class="fbrow">'+(id?'<button class="c-bad fcancel" data-id="'+esc(id)+'" onclick="calDel(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
