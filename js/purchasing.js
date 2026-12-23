@@ -141,7 +141,7 @@ async function purQuoteForm(id){
     '<input class="finp" id="pq-s" placeholder="اسم المورد"/>'+
     '<label class="flbl">الإجمالي (ر.س) *</label><input class="finp" id="pq-t" type="number" min="0" step="any" inputmode="decimal"/>'+
     '<label class="flbl">ملاحظة</label><input class="finp" id="pq-n" placeholder="مدة التوريد، الضمان، سعر الوحدة"/>'+
-    '<label class="flbl">ملف العرض (صورة أو PDF، اختياري، أقل من 700 كيلو)</label><input class="finp" id="pq-f" type="file" accept="image/*,application/pdf"/>'+
+    '<label class="flbl">ملف العرض (صورة أو PDF، اختياري، لين '+RS_FILE_TXT+')</label><input class="finp" id="pq-f" type="file" accept="image/*,application/pdf"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="purOpen(\''+id+'\')">رجوع</button><button class="fok" id="pq-ok" onclick="purQuoteSave(\''+id+'\')">حفظ</button></div>');
 }
 async function purQuoteSave(id){
@@ -149,11 +149,11 @@ async function purQuoteSave(id){
   var sid=(document.getElementById('pq-sid')||{}).value||'';
   var s=sid?suplName(sid):(document.getElementById('pq-s').value||'').trim(),t=parseFloat(document.getElementById('pq-t').value),f=(document.getElementById('pq-f').files||[])[0];
   if(!s){alert('اكتب اسم المورد');return;}if(!(t>=0)){alert('اكتب الإجمالي');return;}
-  if(f&&f.size>700*1024){alert('الملف أكبر من 700 كيلو');return;}
+  if(f&&f.size>RS_FILE_MAX){alert('الملف أكبر من '+RS_FILE_TXT);return;}
   var b=document.getElementById('pq-ok');b.disabled=true;b.textContent='جاري...';
   try{
     var fileId='';
-    if(f){var data=await _fileToDataUrl(f);var res=await fbAdd('purchaseFiles',{reqId:id,name:f.name,type:f.type,data:data,at:new Date().toISOString(),by:purMe()});fileId=res&&res.name?res.name.split('/').pop():'';}
+    if(f){var data=await _fileToDataUrl(f);fileId=(await fileAdd('purchaseFiles',{reqId:id,name:f.name,type:f.type,at:new Date().toISOString(),by:purMe()},data,{by:purMe()})).id;}
     var q={supplier:s,supplierId:sid,total:t,note:(document.getElementById('pq-n').value||'').trim(),fileId:fileId,at:new Date().toISOString(),by:purMeName()};
     var quotes=(r.quotes||[]).concat([q]),log=(r.log||[]).concat([{at:q.at,by:purMe(),byName:purMeName(),act:'أرفق عرض سعر',note:s+' '+t}]);
     await fbUp('purchaseRequests',id,{quotes:quotes,status:'quoted',log:log,updatedAt:q.at});
@@ -162,9 +162,9 @@ async function purQuoteSave(id){
 }
 async function purFile(fid){
   showM('<div class="load-st">جاري التحميل...</div>');
-  try{var d=await attDoc('purchaseFiles',fid);if(!d||!d.data){showM(UI.empty('file','الملف غير متوفر'));return;}
+  try{var d=await attDoc('purchaseFiles',fid);if(!d||!(d.data||d.parts)){showM(UI.empty('file','الملف غير متوفر'));return;}d.data=await fileData('purchaseFiles',d);
     if(/^data:image/.test(d.data))showM('<img src="'+d.data+'" alt="" style="width:100%;border-radius:12px"/><div class="fbrow"><button class="fok" onclick="closeM()">إغلاق</button></div>');
-    else{var w=window.open();if(w){w.document.write('<iframe src="'+d.data+'" style="border:0;width:100%;height:100vh"></iframe>');}closeM();}
+    else showM('<div class="shtitle">'+esc(d.name||'ملف العرض')+'</div><div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button><a class="fok ta-center td-none" target="_blank" rel="noopener" href="'+URL.createObjectURL(fileBlob(d.data))+'">افتح الملف</a></div>');
   }catch(e){showM(UI.empty('alert','تعذّر تحميل الملف'));}
 }
 // ── تقرير الأسعار (8.3): لكل مادة آخر سعر مقارنة بالسعر اللي قبله من عروض الطلبات المعتمدة ──

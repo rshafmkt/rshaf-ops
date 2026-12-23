@@ -333,7 +333,7 @@ function renderSupHome(){
   var body=document.getElementById('sup-body');if(!body||!curUser)return;
   if(window.calHomeAlert)setTimeout(calHomeAlert,300);
   if(window.mlLoad)setTimeout(mlLoad,400);
-  if(window.ttHomeAlert)setTimeout(ttHomeAlert,350);
+  if(window.ibStart)setTimeout(ibStart,350);
   if(window.nfHomeAlert)setTimeout(nfHomeAlert,380);
   if(window.tkHomeAlert)setTimeout(tkHomeAlert,420);
   if(window.ciHomeAlert)setTimeout(ciHomeAlert,460);

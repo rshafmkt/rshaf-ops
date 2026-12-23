@@ -1,0 +1,224 @@
+// ══ جرس التنبيهات + «عليك الحين» في الرئيسية ══
+// التنبيهات تنحسب من البيانات اللي يقدر المستخدم يقراها أصلاً (مهامه، طلباته، شكاويه، التقويم)، فكل واحد يشوف اللي يخصه بس
+// وما نحتاج نكتب تنبيه لكل حركة. تنبيهات السكربت (notifications: التصعيد، نفاد المنتجات، التعاميم) تدخل معها.
+// المقروء ينحفظ في badgeSeen (section = 'bell') فيبقى مقروء على كل أجهزته: {userId, section, ts: «الكل مقروء لين هالوقت», keys: [اللي فتحها بعده]}
+// عنصر: {k: مفتاح ثابت, at: وقته, title, text, tone, home: 'late'|'wait'|undefined, open: دالة تفتحه}
+var IB_EVERY=15*60*1000, IB_DAYS=14;
+var _ib={me:'',src:{},seen:null,timer:null,last:0,busy:{}};
+function _ibSince(){return new Date(Date.now()-IB_DAYS*864e5).toISOString();}
+function _ibHas(m){return curRole==='super'||(!!curUser&&(curUser.modules||[]).indexOf(m)!==-1);}
+function _ibIso(ms){return isNaN(ms)?'':new Date(ms).toISOString();}
+function _ibLast(l){return (l&&l.length&&l[l.length-1])||{};}
+
+var IB_SRC={
+  // تنبيهات السكربت
+  nf:async function(me){
+    var L=await opsQuery('notifications',[['toId','EQUAL',me],['seen','EQUAL',false]]);_nf=L;
+    return L.map(function(n){return {k:'nf:'+n.id,at:n.at||'',title:n.title||'تنبيه',text:n.text||'',tone:'bad',nf:n.id,open:function(){nfOpen(n.id);}};});
+  },
+  // مهام الفريق
+  tt:async function(){
+    if(!_ibHas('team_tasks'))return [];
+    var me=_ttMe(),out=[],since=_ibSince();
+    (await _ttLoad()).forEach(function(t){
+      var l=_ibLast(t.log),due=_ttDueMs(t),mine=t.assigneeId===me,open=function(){ibOpenRef('teamTasks',t.id);};
+      var add=function(k,at,title,tone,home,text){out.push({k:'tt:'+t.id+':'+k,at:at||t.updatedAt||t.createdAt||'',title:title,text:text||t.title||'',tone:tone,home:home,open:open});};
+      if(mine&&t.status!=='done'){
+        if(ttIsLate(t))add('late:'+t.due,_ibIso(due),'مهمة متأخرة عليك','bad','late');
+        else if(ttIsSoon(t))add('soon:'+t.due,_ibIso(due-TT_SOON),'باقي أقل من 24 ساعة على التسليم','warn','wait');
+        if(t.status==='new')add('new:'+(l.at||''),l.at||t.createdAt,'انسندت لك مهمة جديدة','info',ttIsLate(t)||ttIsSoon(t)?'':'wait');
+        if(t.status==='fix')add('fix:'+(l.at||''),l.at,'رجعت لك مهمة للتعديل','warn',ttIsLate(t)||ttIsSoon(t)?'':'wait');
+      }
+      if(mine&&t.status==='done'&&l.by!==me&&(t.doneAt||'')>since)add('done:'+t.doneAt,t.doneAt,'انعتمدت مهمتك','ok');
+      if(t.status==='review'&&_ttCanReview(t))add('rv:'+(t.submittedAt||''),t.submittedAt,'مهمة تنتظر اعتمادك','warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
+      if(_ttIsMgr()&&!mine&&t.status!=='review'&&ttIsLate(t))add('tlate:'+t.due,_ibIso(due),'مهمة متأخرة على الفريق','bad','late',(t.title||'')+' · '+(t.assigneeName||''));
+    });
+    return out;
+  },
+  // الطلبات: أول مرة كلها، وبعدها اللي تغيّر بس (توفير لحد القراءة المجاني)
+  req:async function(me){
+    if(typeof dgLoad==='function')await dgLoad();
+    var docs=_fbCacheDocs('requests');
+    if(!docs||!_reqCfg||_reqList.length!==docs.length)await _reqLoad();
+    if(docs){
+      var mx=docs.reduce(function(a,r){return (r.updatedAt||'')>a?r.updatedAt:a;},''),t=Date.parse(mx);
+      var nw=await opsQuery('requests',[['updatedAt','GREATER_THAN',_ibIso(isNaN(t)?0:t-10*60000)]]);
+      docs=_fbCacheDocs('requests')||docs;
+      nw.forEach(function(r){[docs,_reqList].forEach(function(arr){var x=arr.find(function(y){return y.id===r.id;});if(x)Object.assign(x,r);else arr.push(r);});});
+    }
+    var out=[],since=_ibSince(),W={pending:'طلب ينتظر موافقتك',in_progress:'طلب ينتظر تنفيذك',done:'طلب ينتظر تأكيدك للإغلاق',needs_info:'طلب يحتاج توضيح منك'};
+    _reqList.forEach(function(r){
+      var logs=(r.log||[]).filter(function(x){return !/💬/.test(x.act||'');}),l=_ibLast(logs),od=_reqOverdue(r),nm='#'+(r.no||'')+' '+(r.title||''),open=function(){ibOpenRef('requests',r.id);};
+      if(_reqNeedsMe(r,me)&&W[r.status])out.push({k:'rq:'+r.id+':'+r.status+':'+(r.step||0)+(od?':late':''),at:l.at||r.createdAt||'',title:W[r.status]+(od?' (متأخر)':''),text:nm+(r.branchName?' · '+r.branchName:''),tone:od?'bad':'warn',home:od?'late':'wait',open:open});
+      else if(r.requesterId===me&&l.by&&l.by!==me&&(l.at||'')>since)out.push({k:'rm:'+r.id+':'+l.at,at:l.at,title:'طلبك: '+((REQ_ST[r.status]||{}).n||l.act||''),text:nm+(l.byName?' · '+l.byName:''),tone:r.status==='rejected'?'bad':'ok',open:open});
+      if(_reqCmtUnreadFor(r,me))out.push({k:'rc:'+r.id+':'+(r.lastCommentAt||''),at:r.lastCommentAt||'',title:'تعليق جديد على طلب',text:nm,tone:'info',open:open});
+    });
+    return out;
+  },
+  // المهام (مشرفين الفروع) والاعتماد للمدير العام
+  tk:async function(me){
+    if(_isAdmUser())return [];
+    if(typeof dgLoad==='function')await dgLoad();
+    var L=await fbGet('tasks'),out=[];_tasks=L;_tasksLoaded=true;
+    L.forEach(function(t){
+      if(_taskClosed(t))return;
+      var l=_ibLast(t.log),open=function(){ibOpenRef('tasks',t.id);},cor=!!t.needsProof; // التصحيحية لها شريطها في الرئيسية
+      if(t.empId===me&&t.status!=='pending_approval'){
+        var late=_taskOverdue(t),due=_taskDue(t).due;
+        if(late)out.push({k:'tk:'+t.id+':late',at:_ibIso(due),title:'مهمة متأخرة عليك',text:t.title||'',tone:'bad',home:cor?'':'late',open:open});
+        else if(t.status==='returned')out.push({k:'tk:'+t.id+':ret:'+(l.at||''),at:l.at||'',title:'رجعت لك مهمة للتعديل',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
+        else if(due-Date.now()<864e5)out.push({k:'tk:'+t.id+':soon',at:_ibIso(due-864e5),title:'باقي أقل من 24 ساعة على المهمة',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
+        else if(t.status==='pending')out.push({k:'tk:'+t.id+':new',at:t.createdAt||'',title:'مهمة جديدة',text:t.title||'',tone:'info',open:open});
+      }
+      // المدير العام ينتظره اللي مراجعه «الإدارة»، والمراجع أو بديله ينتظره اللي له
+      if(t.status==='pending_approval'&&(curRole==='super'?(t.reviewerId||'admin')==='admin':_tfMyReview(t)))
+        out.push({k:'tk:'+t.id+':rv:'+(t.submittedAt||l.at||''),at:t.submittedAt||l.at||'',title:'مهمة تنتظر اعتمادك',text:(t.title||'')+(_tfWho(t.empId)?' · '+_tfWho(t.empId):''),tone:'warn',home:cor&&curRole!=='super'?'':'wait',open:open});
+    });
+    return out;
+  },
+  // الشكاوى
+  cm:async function(me){
+    var out=[],since=_ibSince(),mgr=cmIsMgr(),L;
+    var qs=[];if(mgr)qs.push(opsQuery('complaints',[['updatedAt','GREATER_THAN',since]]));if(curRole!=='super')qs.push(opsQuery('complaints',[['assigneeId','EQUAL',me]]));
+    var ids={};L=[].concat.apply([],await Promise.all(qs)).filter(function(c){if(ids[c.id])return false;ids[c.id]=1;return true;});
+    L.forEach(function(c){
+      var l=_ibLast(c.log),urg=c.urg==='urgent',tx='#'+(c.no||'')+' · '+(c.branchName||'')+' · '+(c.desc||'').slice(0,70),open=function(){ibOpenRef('complaints',c.id);};
+      if(c.assigneeId===me&&c.status==='new')out.push({k:'cm:'+c.id+':new:'+me,at:c.createdAt||'',title:urg?'شكوى عاجلة مسندة لك':'شكوى جديدة مسندة لك',text:tx,tone:urg?'bad':'warn',open:open});
+      else if(mgr&&l.by&&l.by!==me&&(l.at||'')>since)out.push({k:'cm:'+c.id+':'+l.at,at:l.at,title:c.status==='new'&&(c.log||[]).length===1?(urg?'شكوى عاجلة جديدة':'شكوى جديدة'):'شكوى: '+(CM_ST[c.status]||[c.status])[0],text:tx+(l.byName?' · '+l.byName:''),tone:c.status==='resolved'?'ok':urg?'bad':'info',open:open});
+    });
+    return out;
+  },
+  // التقويم: نفس مصدر شريط التقويم (calReminders)، والمهام فيه تجي من مصادرها فوق
+  cal:async function(){
+    var r=await calReminders(),t=opsNow().date;
+    return r.fresh.map(function(e){return {k:'cal:'+e.id+':'+e.at,at:e.at,title:'جديد في التقويم',text:e.title||'',tone:'info',open:calOpenAny};})
+      .concat(r.coming.filter(function(e){return e.type==='event';}).map(function(e){return {k:'cald:'+e.date+':'+e.title,at:_ibIso(Date.parse(e.date+'T00:00:00+03:00')-2*864e5),title:e.date===t?'اليوم في التقويم':e.date===opsAddDays(t,1)?'بكرة في التقويم':'بعد يومين في التقويم',text:e.title||'',tone:'info',open:calOpenAny};}));
+  },
+  // طلبات الشراء للمدير العام
+  pur:async function(){
+    if(curRole!=='super')return [];
+    return (await opsQuery('purchaseRequests',[['status','IN',['new','quoted']]])).map(function(p){
+      return {k:'pur:'+p.id+':'+p.status,at:p.updatedAt||p.createdAt||'',title:p.status==='quoted'?'طلب شراء وصلت عروضه وينتظر اعتمادك':'طلب شراء جديد',text:(p.byName||'')+' · '+(p.items||[]).map(function(i){return i.name;}).join('، ').slice(0,70),tone:'warn',home:'wait',open:function(){modClick('purchasing','المشتريات','');}};});
+  },
+  // أكواد معلنين تيك توك: من شيت كل براند، مرة كل 6 ساعات
+  adv:async function(){
+    if(!_ibHas('advertisers')||!window.ADS_BRANDS)return [];
+    var out=[],mem={};try{mem=JSON.parse(localStorage.getItem('rs_adv_free')||'{}');}catch(e){}
+    var ks=Object.keys(ADS_BRANDS).filter(function(k){return ADS_BRANDS[k].api;});
+    for(var i=0;i<ks.length;i++){var k=ks[i],m=mem[k];
+      if(!m||Date.now()-m.t>6*36e5){try{
+        var r=await (await fetch(ADS_BRANDS[k].api,{method:'POST',body:JSON.stringify({action:'team_list',idToken:await _authToken()})})).json();
+        if(r.ok)m=mem[k]={t:Date.now(),free:r.data.free,open:!!r.data.open};}catch(e){}}
+      if(m&&m.open&&m.free<10)out.push({k:'adv:'+k+':'+m.free,at:_ibIso(m.t),title:'أكواد معلنين '+ADS_BRANDS[k].name+' قربت تخلص',text:'باقي '+m.free+' كود متاح',tone:'bad',
+        open:(function(b){return function(){ADV.b=b;if(curRole==='super')modClick('advertisers','معلنين تيك توك','');else supModById('advertisers');};})(k)});
+    }
+    try{localStorage.setItem('rs_adv_free',JSON.stringify(mem));}catch(e){}
+    return out;
+  }
+};
+
+// ── التشغيل ──
+function ibStart(){
+  var me=_nfMe();if(!me)return;
+  if(_ib.me!==me){ibStop();_ib.me=me;}
+  document.documentElement.classList.add('ib-on');
+  if(!_ib.timer)_ib.timer=setInterval(function(){if(!document.hidden)ibRefresh();},IB_EVERY);
+  // الرئيسية تنرسم من جديد كل رجوع لها: نعرض اللي عندنا، ونحدّث لو مر عليه 5 دقايق
+  if(Date.now()-_ib.last>5*60000)ibRefresh();else ibPaint();
+  if(window.chStart)chStart();
+}
+function ibStop(){clearInterval(_ib.timer);_ib={me:'',src:{},seen:null,timer:null,last:0,busy:{}};document.documentElement.classList.remove('ib-on');var c=document.getElementById('ib-home');if(c)c.remove();if(window.chStop)chStop();}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&_ib.me&&Date.now()-_ib.last>5*60000)ibRefresh();});
+// only: مصدر واحد بعد أي حركة عليه (ibRefresh('tt'))
+async function ibRefresh(only){
+  var st=_ib,me=st.me;if(!me)return;
+  if(!only)st.last=Date.now();
+  if(!st.seen)await _ibLoadSeen(st);
+  await Promise.all((only?[only]:Object.keys(IB_SRC)).map(async function(s){
+    if(st.busy[s])return;st.busy[s]=1;
+    try{st.src[s]=await IB_SRC[s](me);}catch(e){console.warn('bell',s,e);}
+    st.busy[s]=0;if(st===_ib)ibPaint();
+  }));
+}
+async function _ibLoadSeen(st){
+  st.seen={id:'',ts:'',keys:[]};
+  try{(await opsQuery('badgeSeen',[['userId','EQUAL',st.me],['section','EQUAL','bell']])).forEach(function(d){if((d.ts||'')>=st.seen.ts)st.seen={id:d.id,ts:d.ts||'',keys:d.keys||[]};});}catch(e){console.warn('bell seen',e);}
+}
+async function _ibSaveSeen(){
+  var s=_ib.seen,d={userId:_ib.me,section:'bell',ts:s.ts,keys:s.keys.slice(-200)};
+  try{if(s.id)await fbUp('badgeSeen',s.id,d);else{var r=await fbAdd('badgeSeen',d);s.id=r&&r.name?r.name.split('/').pop():'';}}catch(e){console.warn('bell seen',e);}
+}
+function ibItems(){
+  var out=[];Object.keys(_ib.src).forEach(function(s){out=out.concat(_ib.src[s]||[]);});
+  return out.sort(function(a,b){return String(b.at).localeCompare(String(a.at));});
+}
+function ibUnread(i){if(i.nf)return true;var s=_ib.seen;return !!s&&(i.at||'')>s.ts&&s.keys.indexOf(i.k)<0;}
+
+// ── العرض ──
+function _ibBadge(cls,n){document.querySelectorAll('.'+cls+' .ib-n').forEach(function(b){b.textContent=n>9?'9+':n;b.style.display=n?'':'none';});
+  document.querySelectorAll('.'+cls).forEach(function(b){b.setAttribute('aria-label',b.title+(n?' ('+n+' جديد)':''));});}
+function ibPaint(){_ibBadge('ib-bell',ibItems().filter(ibUnread).length);ibHomeCard();if(document.getElementById('ib-list'))ibListPaint();}
+function _ibWhen(at){return at?_tfTime(at):'';}
+function _ibRow(i,un){return '<button type="button" class="ib-row'+(un?' un':'')+'" data-k="'+UI.attr(i.k)+'" onclick="ibOpen(this.getAttribute(\'data-k\'))"><i class="ib-dot ui-'+i.tone+'-t"></i><span><b>'+esc(i.title)+'</b><small>'+esc(i.text)+'</small><em>'+_ibWhen(i.at)+'</em></span></button>';}
+function ibShow(){
+  showM('<div class="ib-head"><div class="shtitle m-0">التنبيهات</div><span id="ib-allr"></span></div><div id="ib-list"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
+  ibListPaint();
+  if(Date.now()-_ib.last>60000)ibRefresh();
+}
+function ibListPaint(){
+  var L=ibItems(),n=L.filter(ibUnread).length;
+  document.getElementById('ib-list').innerHTML=L.length?L.slice(0,80).map(function(i){return _ibRow(i,ibUnread(i));}).join(''):UI.empty('bell','ما فيه تنبيهات');
+  document.getElementById('ib-allr').innerHTML=n?UI.btn({label:'تحديد الكل كمقروء',icon:'check',variant:'soft',small:true,onclick:'ibAllRead(this)'}):'';
+}
+function _ibMark(i){if(i&&!i.nf&&ibUnread(i)){_ib.seen.keys.push(i.k);_ibSaveSeen();}}
+function ibOpen(k){var i=ibItems().find(function(x){return x.k===k;});if(!i)return;_ibMark(i);if(i.nf)_ib.src.nf=_ib.src.nf.filter(function(x){return x.k!==k;});closeM();ibPaint();i.open();}
+async function ibAllRead(b){
+  if(b)b.disabled=true;
+  _ib.seen.ts=new Date().toISOString();_ib.seen.keys=[];
+  var nf=(_ib.src.nf||[]).slice(0,60);_ib.src.nf=(_ib.src.nf||[]).slice(60);ibPaint();
+  await Promise.all([_ibSaveSeen()].concat(nf.map(function(n){return fbUp('notifications',n.nf,{seen:true,seenAt:new Date().toISOString()}).catch(function(e){console.warn('nf',e);});})));
+  if(nf.length)nfHomeAlert();
+}
+// بطاقة الرئيسية: المتأخر أول، وبعده اللي ينتظرك
+function ibHomeCard(){
+  var host=curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');if(!host||!host.parentNode)return;
+  var L=ibItems(),late=L.filter(function(i){return i.home==='late';}),wait=L.filter(function(i){return i.home==='wait';}),el=document.getElementById('ib-home');
+  if(!late.length&&!wait.length){if(el)el.remove();return;}
+  if(!el){el=document.createElement('section');el.id='ib-home';host.parentNode.insertBefore(el,host);}
+  var sec=function(t,a,cls){if(!a.length)return '';return '<div class="ib-sec '+cls+'">'+t+' <b>'+a.length+'</b></div>'+a.slice(0,3).map(function(i){return _ibRow(i,false);}).join('');};
+  var more=Math.max(0,late.length-3)+Math.max(0,wait.length-3);
+  el.innerHTML=sec('متأخر',late,'c-bad')+sec('ينتظرك',wait,'c-warn')+(more?'<button type="button" class="ib-more" onclick="ibShowHome()">عرض الباقي ('+more+')</button>':'');
+}
+function ibShowHome(){
+  var L=ibItems().filter(function(i){return i.home;}),f=function(h){return L.filter(function(i){return i.home===h;}).map(function(i){return _ibRow(i,false);}).join('');};
+  showM('<div class="shtitle">المتأخر واللي ينتظرك</div>'+(f('late')?'<div class="sechd">متأخر</div>'+f('late'):'')+(f('wait')?'<div class="sechd">ينتظرك</div>'+f('wait'):'')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
+}
+
+// ── فتح طلب أو مهمة أو شكوى من تنبيه أو رسالة ──
+async function ibOpenRef(col,id){
+  var no=function(){alert('ما لقيناه، أو ما عندك صلاحية عليه');};
+  try{
+    if(col==='requests'){if(!_reqList.some(function(r){return r.id===id;})||!_reqCfg)await _reqLoad(true);var r=_reqList.find(function(x){return x.id===id;});return r&&_reqVisible(r)?openRequest(id):no();}
+    if(col==='teamTasks'){if(!_ibHas('team_tasks'))return no();if(!_tt.list.some(function(t){return t.id===id;}))await _ttLoad();if(!_tt.list.some(function(t){return t.id===id;}))return no();ttOpenPage();return ttOpen(id);}
+    if(col==='tasks'){if(_isAdmUser())return no();if(!_tfFind(id)){_tasks=await fbGet('tasks',{fresh:true});_tasksLoaded=true;}var t=_tfFind(id);return t&&(curRole==='super'||t.empId===curUser.id||t.reviewerId===curUser.id||_tfMyReview(t))?tfDetails(id):no();}
+    if(col==='complaints'){
+      var c=null;try{c=await attDoc('complaints',id);}catch(e){}
+      if(!c)return no();
+      if(curRole==='super'){go('pg-cm');await cmInit(document.getElementById('cm-body'));}
+      else{supModById('complaints');for(var i=0;i<40&&!cmGet(id);i++)await new Promise(function(z){setTimeout(z,150);});}
+      return cmGet(id)?cmOpen(id):no();
+    }
+  }catch(e){alert('تعذّر الفتح: '+(e.message||''));}
+}
+
+// ── الجرس والرسائل في شريط كل صفحة ──
+document.addEventListener('DOMContentLoaded',function(){
+  var btn=function(cls,t,icon,fn){return '<button type="button" class="icon-btn ib-b '+cls+'" title="'+t+'" aria-label="'+t+'" onclick="'+fn+'">'+UI.icon(icon,19)+'<span class="ib-n" style="display:none"></span></button>';};
+  var h=btn('ib-msg','الرسائل','message','chOpenPage()')+btn('ib-bell','التنبيهات','bell','ibShow()');
+  document.querySelectorAll('.pg').forEach(function(pg){
+    if(['pg-login','pg-branch','pg-att-me'].indexOf(pg.id)>=0)return;
+    var tb=pg.querySelector('.topbar'),bb=pg.querySelector('.bbar');
+    if(tb&&tb.lastElementChild)tb.lastElementChild.insertAdjacentHTML('afterbegin',h);
+    else if(bb)bb.insertAdjacentHTML('beforeend',h);
+  });
+});

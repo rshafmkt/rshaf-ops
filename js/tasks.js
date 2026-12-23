@@ -181,7 +181,7 @@ async function _taskPickFiles(input){
       var type=f.type||'application/octet-stream',data;
       if(/^image\//.test(type)&&!/svg/.test(type)){data=await _reqCompress(f);type='image/jpeg';}
       else{
-        if(f.size>700*1024)throw new Error('«'+f.name+'» أكبر من 700 كيلوبايت — صغّره أو أرسله كصورة/رابط');
+        if(f.size>RS_FILE_MAX)throw new Error('«'+f.name+'» أكبر من '+RS_FILE_TXT+'. ارفعه على درايف وحط رابطه');
         data=await _fileToDataUrl(f);
         if(!/^data:[^;]+;base64,/.test(data))data='data:'+type+';base64,'+(data.split(',')[1]||'');
       }
@@ -199,8 +199,8 @@ async function _taskUploadAtt(taskId){
   var out=[];
   for(var i=0;i<_tAtt.length;i++){
     var f=_tAtt[i];
-    var r=await fbAdd('taskFiles',{taskId:taskId,name:f.name,type:f.type,data:f.data,at:new Date().toISOString()});
-    out.push({fid:r&&r.name?r.name.split('/').pop():'',name:f.name,type:f.type});
+    var r=await fileAdd('taskFiles',{taskId:taskId,name:f.name,type:f.type,at:new Date().toISOString()},f.data,{taskId:taskId});
+    var a={fid:r.id,name:f.name,type:f.type};if(r.parts){a.parts=r.parts;a.grp=r.grp;}out.push(a);
   }
   _tAtt=[];
   return out.filter(function(x){return x.fid;});
@@ -217,17 +217,7 @@ function _taskAttHtml(t){
   if(items.length)h='<div class="d-flex wrap-wrap gap-6 mt-7">'+items.join('')+'</div>';
   return h;
 }
-async function openTaskFileDoc(fid,name){
-  var w=window.open('','_blank');
-  try{
-    var d=_fbDoc(await _fbFetch(FB+'/taskFiles/'+encodeURIComponent(fid)+'?key='+KEY));
-    var m=/^data:([^;]+);base64,(.*)$/.exec(d.data||'');if(!m)throw new Error('المرفق غير موجود');
-    var bin=atob(m[2]),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-    var url=URL.createObjectURL(new Blob([arr],{type:m[1]}));
-    if(/^image\/|pdf|text\//.test(m[1])){if(w)w.location.href=url;else window.location.href=url;}
-    else{if(w)w.close();var a=document.createElement('a');a.href=url;a.download=name||d.name||'file';document.body.appendChild(a);a.click();a.remove();}
-  }catch(e){if(w)w.close();alert('تعذّر فتح المرفق — '+(e.message||''));}
-}
+function openTaskFileDoc(fid,name){return fileOpen('taskFiles',fid,name);}
 // إضافة مرفقات/روابط لمهمة موجودة (الأدمن)
 function openTaskAttachModal(taskId){
   var t=_tasks.find(function(x){return x.id===taskId;});if(!t)return;
@@ -317,7 +307,7 @@ async function deleteTask(taskId){
   if(!confirm('حذف هذه المهمة؟'))return;
   var _dt=_tasks.find(function(x){return x.id===taskId;});
   await fbDel('tasks',taskId);
-  ((_dt&&_dt.attachments)||[]).forEach(function(a){if(a&&a.fid)fbDel('taskFiles',a.fid).catch(function(){});});
+  ((_dt&&_dt.attachments)||[]).forEach(function(a){if(a&&a.fid){fileDelParts('taskFiles',a).catch(function(){});fbDel('taskFiles',a.fid).catch(function(){});}});
   _tasks=_tasks.filter(function(t){return t.id!==taskId;});
   renderTasksAdmin(document.getElementById('tasks-body'));
 }

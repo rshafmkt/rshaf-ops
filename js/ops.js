@@ -99,11 +99,12 @@ function opsItemsFor(date,branches,runsById,now){
 }
 
 // ── القراءة ──
-async function opsQuery(col,filters){
+// fields (اختياري): الحقول المطلوبة بس، عشان ما ننزّل محتوى الملفات
+async function opsQuery(col,filters,fields){
   var f=filters.map(function(x){return {fieldFilter:{field:{fieldPath:x[0]},op:x[1],value:toFVal(x[2])}};});
   var where=f.length===1?f[0]:{compositeFilter:{op:'AND',filters:f}};
   var res=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({structuredQuery:{from:[{collectionId:col}],where:where}})});
+    body:JSON.stringify({structuredQuery:Object.assign({from:[{collectionId:col}],where:where},fields?{select:{fields:fields.map(function(k){return {fieldPath:k};})}}:{})})});
   return (res||[]).filter(function(x){return x&&x.document;}).map(function(x){return _fbDoc(x.document);});
 }
 async function opsLoadDefs(fresh){

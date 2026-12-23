@@ -173,7 +173,7 @@ function tfRerender(){
   var b2=document.getElementById('sup-mod-body');
   if(b2&&window._supModId==='tasks')renderSupTasksPage(b2);
   if(window._tfListOpen)tfOpenMine(true);
-  tkHomeAlert();
+  tkHomeAlert();if(window.ibRefresh)ibRefresh('tk');
 }
 // بانتظار مراجعتي (مراجع الإجراء التصحيحي)
 function tfReviewSectionHtml(){
