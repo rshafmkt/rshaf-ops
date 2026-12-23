@@ -4,7 +4,7 @@
 // رسائل الواتساب تفتح جاهزة، والموظف يضغط إرسال من جواله.
 // ══════════════════════════════════════════════════════════════
 // كل براند له سكربت وشيت لحاله (ads/config.js)، وما تختلط بياناتهم
-var ADV={d:null,body:null,tab:'pending',b:'rshaf'};
+var ADV={d:null,body:null,tab:'pending',b:'rshaf',camp:null,month:''};
 function advB(){return window.ADS_BRANDS[ADV.b];}
 var ADV_TABS=[['pending','طلبات'],['active','معتمدين'],['code','معهم الكود'],['review','فيديوهات'],['closed','مقفلة']];
 var ADV_STEP={pending:['بانتظار الاعتماد','warn','pending'],arrive:['معتمد، ما وصل الفرع','info','active'],code:['أخذ الكود، ننتظر الفيديو','warn','code'],late:['فاتت المهلة','bad','code'],
@@ -26,7 +26,7 @@ function advBrands(){
   return '<div class="adv-brands">'+Object.keys(window.ADS_BRANDS).map(function(k){var x=window.ADS_BRANDS[k];
     return '<button style="--c:'+x.color+'" aria-pressed="'+(k===ADV.b)+'" aria-label="'+x.name+'" onclick="advBrand(\''+k+'\')"><img src="img/brands/'+x.logo+'" alt=""/></button>';}).join('')+'</div>';
 }
-function advBrand(k){ADV.b=k;ADV.tab='pending';advInit(ADV.body);}
+function advBrand(k){ADV.b=k;ADV.tab='pending';ADV.camp=null;ADV.month='';advInit(ADV.body);}
 async function advInit(body){
   var b=ADV.b;ADV.body=body;ADV.d=null;
   if(!advB().api){body.innerHTML=advBrands()+UI.empty('link','صفحة '+advB().name+' جاهزة وتنتظر ربط شيتها');return;}
@@ -35,17 +35,29 @@ async function advInit(body){
   try{var d=await advApi('team_list');if(b!==ADV.b)return;ADV.d=d;advRender();}
   catch(e){if(b===ADV.b)body.innerHTML=advBrands()+UI.empty('alert',esc(e.message))+UI.btn({label:'حاول مرة ثانية',variant:'soft',block:true,onclick:'advInit(ADV.body)'});}
 }
+// الفلتر: الحملة والشهر (شهر التسجيل). null = الحملة الشغالة أول ما يفتح
+function advPick(k,v){ADV[k]=v;advRender();}
+function advIn(p){return (!ADV.camp||!p.camp||p.camp===ADV.camp)&&(!ADV.month||p.registered.slice(0,7)===ADV.month);}
+function advFilter(d){
+  if(!d.camps)return ''; // سكربت قديم يرسل الحملة الشغالة بس
+  var ms={};d.people.forEach(function(p){if(p.registered)ms[p.registered.slice(0,7)]=1;});if(ADV.month)ms[ADV.month]=1;
+  var opt=function(v,t,on){return '<option value="'+UI.attr(v)+'"'+(on?' selected':'')+'>'+esc(t)+'</option>';};
+  var mn=function(m){return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(m+'-15T00:00:00Z'));};
+  return '<div class="adv-filter"><label>الحملة<select class="finp" onchange="advPick(\'camp\',this.value)">'+opt('','كل الحملات',!ADV.camp)+d.camps.map(function(c){return opt(c.id,c.name+(c.id===d.current?' (شغالة)':''),c.id===ADV.camp);}).join('')+'</select></label>'+
+    '<label>الشهر<select class="finp" onchange="advPick(\'month\',this.value)">'+opt('','كل الشهور',!ADV.month)+Object.keys(ms).sort().reverse().map(function(m){return opt(m,mn(m),m===ADV.month);}).join('')+'</select></label></div>';
+}
 function advTab(t){ADV.tab=t;advRender();}
 function advRender(){
-  var d=ADV.d,P=d.people,n=function(t){return P.filter(function(p){return ADV_STEP[p.step][2]===t;}).length;};
-  if(!d.open){ADV.body.innerHTML=advBrands()+UI.empty('list','ما فيه حملة شغالة');return;}
+  var d=ADV.d;if(ADV.camp===null)ADV.camp=d.current||'';
+  var P=d.people.filter(advIn),sel=(d.camps||[]).filter(function(c){return c.id===ADV.camp;})[0],n=function(t){return P.filter(function(p){return ADV_STEP[p.step][2]===t;}).length;};
+  if(!d.open&&!(d.camps&&d.people.length)){ADV.body.innerHTML=advBrands()+UI.empty('list','ما فيه حملة شغالة');return;}
   var num=function(v,l,t){return '<div class="adv-num'+(t&&v?' '+t:'')+'"><b>'+v+'</b><span>'+l+'</span></div>';};
-  var h=advBrands()+'<div class="adv-top" style="--c:'+advB().color+'"><h2>'+esc(d.name)+'</h2><div class="adv-nums">'+num(d.free,'كود متاح',d.free<10?'warn':'')+num(P.filter(function(p){return p.coded;}).length,'أخذوا الكود')+
+  var h=advBrands()+advFilter(d)+'<div class="adv-top" style="--c:'+advB().color+'"><h2>'+esc(sel?sel.name:d.camps?'كل الحملات':d.name)+'</h2><div class="adv-nums">'+num(d.free,'كود متاح',d.free<10?'warn':'')+num(P.filter(function(p){return p.coded;}).length,'أخذوا الكود')+
     num(P.filter(function(p){return p.step==='done';}).length,'فيديو معتمد')+num(P.filter(function(p){return p.step==='late'||p.step==='blocked';}).length,'ما نزّلوا','warn')+'</div>'+
     (d.free<10?'<p>'+UI.icon('alert',16)+'الأكواد قربت تخلص. اطلبوا ملف جديد من دعم أوردر.</p>':'')+'</div>';
   h+='<div class="adv-tabs" role="tablist">'+ADV_TABS.map(function(t){var k=n(t[0]);return '<button role="tab" aria-selected="'+(t[0]===ADV.tab)+'" onclick="advTab(\''+t[0]+'\')"><b>'+k+'</b>'+t[1]+'</button>';}).join('')+'</div>';
   var c=0;
-  P.forEach(function(p,i){if(ADV_STEP[p.step][2]===ADV.tab)h+=advCard(p,i,c++);});
+  d.people.forEach(function(p,i){if(advIn(p)&&ADV_STEP[p.step][2]===ADV.tab)h+=advCard(p,i,c++);});
   if(!c)h+=UI.empty('list',ADV_EMPTY[ADV.tab]);
   ADV.body.innerHTML=h+UI.btn({label:'تحديث',icon:'refresh',variant:'ghost',block:true,onclick:'advInit(ADV.body)'});
 }
@@ -53,6 +65,7 @@ function advCard(p,i,k){
   var st=ADV_STEP[p.step],b=[],a=function(label,what,variant){b.push(UI.btn({label:label,small:true,variant:variant,onclick:'advSet('+i+',\''+what+'\',this)'}));};
   var h=UI.head(esc(p.name),esc(p.branch),UI.chip(st[0],st[1]));
   h+=UI.meta('<a href="https://www.tiktok.com/@'+encodeURIComponent(p.handle)+'" target="_blank" rel="noopener" dir="ltr">@'+esc(p.handle)+'</a> · <span dir="ltr">'+esc(p.phone)+'</span>'+(p.license?' · موثوق: '+esc(p.license):''),'user');
+  if(!ADV.camp&&p.camp){var cn=ADV.d.camps.filter(function(c){return c.id===p.camp;})[0];if(cn)h+=UI.meta(esc(cn.name),'tag');}
   h+=UI.meta('سجّل '+advWhen(p.registered),'calendar');
   if(p.past)h+=UI.meta(p.past.codes?'من قبل: أخذ '+p.past.codes+' كود، ونزّل '+p.past.videos+' فيديو'+(p.past.missed?'، وما نزّل '+p.past.missed:''):'سجّل من قبل وما أخذ كود','list');
   else h+=UI.meta('أول مشاركة','list');
@@ -81,11 +94,11 @@ async function advSet(i,what,b){
   var p=ADV.d.people[i];
   if(/reject|_no$/.test(what)&&!confirm('متأكد من الرفض؟'))return;
   b.disabled=true;var d=ADV.d;
-  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,what:what}),{past:p.past,level:p.level});if(d===ADV.d)advRender();fbToast('انحفظ');}
+  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:what}),{past:p.past,level:p.level});if(d===ADV.d)advRender();fbToast('انحفظ');}
   catch(e){b.disabled=false;alert(e.message);}
 }
 async function advPhoto(i){
   showM('<div class="shtitle">صورة الوصول</div><div class="load-st">جاري التحميل...</div>');
-  try{var src=await advApi('team_photo',{phone:ADV.d.people[i].phone});showM('<div class="shtitle">صورة الوصول</div><img src="'+UI.attr(src)+'" alt="صورة الوصول" style="width:100%;border-radius:14px"/><div class="fbrow"><button class="fok" onclick="closeM()">تم</button></div>');}
+  try{var src=await advApi('team_photo',{phone:ADV.d.people[i].phone,camp:ADV.d.people[i].camp});showM('<div class="shtitle">صورة الوصول</div><img src="'+UI.attr(src)+'" alt="صورة الوصول" style="width:100%;border-radius:14px"/><div class="fbrow"><button class="fok" onclick="closeM()">تم</button></div>');}
   catch(e){closeM();alert(e.message);}
 }
