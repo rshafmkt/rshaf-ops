@@ -10,6 +10,8 @@ const ctx = { console, BigInt, JSON, Date, Math,
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) || null, setProperty: (k, v) => props.set(k, v) }) } };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../RshafOpsSync.gs', import.meta.url), 'utf8'), ctx);
 const u = s => ctx.unb64u_(s), J = x => JSON.parse(JSON.stringify(x));
+// محرّر Apps Script يرفض صيغة الأرقام الكبيرة المباشرة (مثل 3n) فما ينحفظ السكربت
+assert(!/[^\w.](0x[0-9a-f]+|\d+)n\b/.test(fs.readFileSync(new URL('../RshafOpsSync.gs', import.meta.url), 'utf8')), 'BigInt literal');
 // RFC 8291 §5 / Appendix A
 const pt = 'When I grow up, I want to be a watermelon';
 const body = ctx.webPushEncrypt_([...Buffer.from(pt)], u('BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4'), u('BTBZMqHH6r4Tts7J_aSIgg'),
