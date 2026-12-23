@@ -832,3 +832,6 @@ html.ib-on .ib-b{display:grid;} html.ch-off .ib-msg{display:none!important;}
 #pg-sup>#ib-home,#pg-sup>.cal-alert,#pg-sup>.alert-red{margin:14px 16px 0;}
 @media (min-width:900px){#pg-sup>#ib-home,#pg-sup>.cal-alert,#pg-sup>.alert-red{width:calc(100% - 56px);max-width:1064px;margin-inline:auto;}}
 .body .ch-bar .ch-go{background:#003B72;color:#fff;border-color:#003B72;}
+.ps-card{margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);font-size:13px;}
+.ps-card small{display:block;margin-top:4px;line-height:1.7;color:var(--text-2,inherit);}
+.ps-acts{display:flex;gap:8px;margin-top:10px;}

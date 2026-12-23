@@ -346,7 +346,7 @@ function renderSupHome(){
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=emp.modules||[];
-  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
+  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
   var extraIds=['visits','daily','tasks','monthly_review','sales_target','equipment'];
   extraIds.forEach(function(eid){if(!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+
@@ -372,7 +372,7 @@ function _renderAdminKindHome(body,emp){
   var mods=emp.modules||[];
   var card=function(m){return '<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';};
   var shared=['requests','calendar','emp_board'],isShared=function(m){return shared.indexOf(m.id)!==-1;};
-  var own=MODS.filter(function(m){return mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit'&&!isShared(m);});
+  var own=MODS.filter(function(m){return mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit'&&m.id!=='push_try'&&!isShared(m);});
   var tt=document.getElementById('sup-title');if(tt)tt.textContent='نظام التشغيل';
   var h='<div class="greet"><div class="gname">مرحباً، '+esc(emp.name)+'</div></div>';
   if(attMine())h+='<section class="mgroup"><div class="mgrid">'+attMineCard()+'</div></section>';
