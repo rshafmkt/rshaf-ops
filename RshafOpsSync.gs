@@ -26,7 +26,7 @@
  *  4د. تحليل التسويق (الحملات والمؤثرين وقوقل ماب): شغّل installMktTrigger مرة.
  *     كل ساعة يقرا ملفات التقرير اليومي (JSON) من مجلد «تحليل التسويق اليومي — رشف» على درايف وتعليقات قوقل ماب من الشيت، قراءة بس،
  *     ويكتب mktDaily/<اليوم> للتسويق وmktSales/<اليوم> (المبيعات والفروع) للمدير العام بس. رشف بس.
- *  4هـ. إشعارات الجوال والنظام مقفل: الخطوات فوق قسم «إشعارات الجوال» آخر الملف (PUSH_URL ثم setupPush).
+ *  4هـ. إشعارات الجوال والنظام مقفل: الخطوات فوق قسم «إشعارات الجوال» آخر الملف (فتح الرابط مع ?action=pushurl ثم setupPush).
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
  *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
@@ -321,19 +321,23 @@ function checkMissedOps() {
   var to = props.getProperty('OPS_ALERT_EMAILS');
   if (!waOn && !to) return;
   var t = riyadhNow_(), key = 'opsAlerted_' + t.date;
-  var sent = JSON.parse(props.getProperty(key) || '[]');
-  var missed = missedToday_(opsSignIn_(), t.date, t.min).filter(function (m) { return sent.indexOf(m.id) < 0; });
+  // نحفظ بصمة قصيرة (6 حروف) لكل مهمة بدل اسمها الكامل: القيمة فوق 9KB توقف حفظ شاشة Script Properties كلها
+  var raw = props.getProperty(key) || '', sent = raw.charAt(0) === '[' ? JSON.parse(raw).map(alertedKey_) : raw.match(/.{6}/g) || [];
+  if (raw.charAt(0) === '[') props.setProperty(key, sent.join(''));
+  var missed = missedToday_(opsSignIn_(), t.date, t.min).filter(function (m) { return sent.indexOf(alertedKey_(m.id)) < 0; });
   if (missed.length) {
     var lines = missed.map(function (m) { return '• ' + m.branch + ': ' + m.list + ' (' + m.start + ' إلى ' + m.end + ')'; });
     var text = '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')\n\n' + lines.join('\n') + '\n\nالتفاصيل في موقع نظام رشف ← مهام الفروع اليومية.';
     opsAlert_('missed', '⚠️ مهام فاتت — ' + missed.length + ' مهمة', text, t.date);
     if (waOn) waEnqueue_(text, t.date);
     else emailAlert_(to, '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')', text);
-    props.setProperty(key, JSON.stringify(sent.concat(missed.map(function (m) { return m.id; }))));
+    props.setProperty(key, sent.concat(missed.map(function (m) { return alertedKey_(m.id); })).join(''));
     Object.keys(props.getProperties()).forEach(function (k) { if (/^opsAlerted_/.test(k) && k !== key) props.deleteProperty(k); });
   }
   if (waOn && to) waFallbackEmail_(to);
 }
+
+function alertedKey_(id) { return b64u_(sha_(str2bytes_(id))).slice(0, 6); }
 
 // ملخص آخر اليوم لكل فرع: كم مهمة خلصت وكم فاتت
 function dailyOpsSummary() {
@@ -414,6 +418,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   var k = PropertiesService.getScriptProperties().getProperty('WA_BRIDGE_KEY');
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
+  if (p.action === 'pushurl') return out({ ok: pushSaveUrl_() }); // يحفظ رابط السكربت نفسه، وما يرجّع أي بيانات
   if (!k || p.key !== k) return out({ ok: false, error: 'unauthorized' });
   if (p.action === 'pending') return out({ ok: true, messages: waQueue_().map(function (m) { return { id: m.id, text: m.text }; }) });
   if (p.action === 'ack') {
@@ -1026,18 +1031,28 @@ function mktReviews_(dates) {
 // متى تنرسل: الموقع ينادي doPost بعد أي حركة (رسالة، مهمة، طلب، شكوى)، والسكربت يقرا السجل بتوكن اللي سوّى الحركة نفسه،
 // فما يقدر أحد ينبّه عن شي ما يشوفه، والمستلمين والنص يطلعون من السجل مو من الطلب. ونص الرسائل الخاصة ما ينرسل أبداً.
 // والمتأخر واللي قرب موعده: من escalateOverdue كل ساعة (من 8 الصبح لين 11 الليل).
-// الإعداد (مرة وحدة): 1) Deploy ← Web app (Execute as: Me، Anyone). 2) رابط ‎/exec في Script Properties باسم PUSH_URL. 3) شغّل setupPush.
+// الإعداد (مرة وحدة): 1) Deploy ← Web app (Execute as: Me، Anyone). 2) افتح رابط ‎/exec وآخره ?action=pushurl مرة، يحفظ رابطه بنفسه (PUSH_URL). 3) شغّل setupPush.
 // التجربة: يظهر زر التفعيل للمدير العام واللي عنده قسم «تجربة تنبيهات الجوال». لفتحها للكل شغّل pushOpenAll، وللرجوع pushTrialOnly.
 // المفتاح الخاص يتولد هنا ويبقى في Script Properties (PUSH_PRIV)، ما ينطبع ولا يتشارك.
 var PUSH = { COLS: ['chats', 'teamTasks', 'requests', 'complaints', 'tasks'], FRESH_MS: 5 * 60000, SITE: 'https://rshafmkt.github.io/rshaf-ops/',
+  URL: /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/,
   HOSTS: /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)\// };
+function pushSaveUrl_() {
+  var url = String(ScriptApp.getService().getUrl() || ''), p = PropertiesService.getScriptProperties();
+  if (!PUSH.URL.test(url)) { console.warn('push url: ' + url); return false; }
+  if (p.getProperty('PUSH_URL') !== url) p.setProperty('PUSH_URL', url);
+  return true;
+}
 function setupPush() { pushConfig_(false); }
 function pushTrialOnly() { pushConfig_(false); }
 function pushOpenAll() { pushConfig_(true); }
 function pushConfig_(all) {
   if (typeof BigInt !== 'function') throw new Error('محرك السكربت ما يدعم BigInt. فعّل V8 من Project Settings');
   var p = PropertiesService.getScriptProperties(), url = String(p.getProperty('PUSH_URL') || '').trim();
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('حط رابط الـ Web app (ينتهي بـ ‎/exec) في Script Properties باسم PUSH_URL');
+  if (!PUSH.URL.test(url)) throw new Error('افتح رابط الـ Web app في المتصفح وآخره ‎?action=pushurl‎ (لازم يرد ok:true)، وبعدها شغّل setupPush');
+  // نتأكد إن الرابط يرد من نسخة فيها الإشعارات قبل ما يوصل للموقع
+  var r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: '{"action":"hello"}', muteHttpExceptions: true });
+  if (r.getContentText().indexOf('bad action') < 0) throw new Error('رابط الـ Web app ما يرد (' + r.getResponseCode() + '). انشر نسخة جديدة: Deploy ← Manage deployments ← New version');
   if (!p.getProperty('PUSH_PRIV')) p.setProperty('PUSH_PRIV', b64u_(big2bytes_(randScalar_())));
   var pub = b64u_(pubBytes_(ecMul_(bytes2big_(unb64u_(p.getProperty('PUSH_PRIV'))), EC.G)));
   writeImport_(opsSignIn_(), 'push', { kind: 'push', key: pub, api: url, all: all });
