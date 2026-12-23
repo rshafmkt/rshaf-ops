@@ -12,15 +12,17 @@ function world(brand) {
   const sheets = {}, cache = {}, props = { SHEET_ID: 'x', PHOTO_FOLDER: 'f', GEMINI_API_KEY: 'k', BRAND: brand }, files = {};
   const w = { ai: { logo: true, screen: false }, aiDown: false, redirects: {}, oembed: {}, page: {}, files, sheets, docs: {}, tick: h => { clock += h * 36e5; } };
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
+  let last = 0; const ids = {}, idOf = k => ids[k] ??= ++last;
   const sheet = name => sheets[name] && {
+    getName: () => name, getSheetId: () => idOf(name), setRightToLeft() {}, setFrozenRows() {}, insertRowsAfter() {}, setName: to => { sheets[to] = sheets[name]; delete sheets[name]; ids[to] = idOf(name); delete ids[name]; name = to; },
     getLastRow: () => sheets[name].length, getMaxRows: () => 1000,
     getRange: (r, c, n = 1, m = 1) => { const g = {
       getValues: () => Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_, j) => sheets[name][r - 1 + i]?.[c - 1 + j] ?? '')),
-      setNumberFormat: () => g, setValue: v => { assert(!/^=/.test(v), 'معادلة في الشيت'); sheets[name][r - 1][c - 1] = v; return g; },
+      setNumberFormat: () => g, setFontWeight: () => g, setBackground: () => g, setValue: v => { assert(!/^=/.test(v), 'معادلة في الشيت'); sheets[name][r - 1][c - 1] = v; return g; },
       setValues: vs => { vs.forEach((row, i) => { row.forEach(v => assert(!/^=/.test(v), 'معادلة في الشيت')); sheets[name][r - 1 + i] = [...row]; }); return g; } }; return g; } };
   const ctx = { console, Date: FakeDate,
-    SpreadsheetApp: { openById: () => ({ getSheetByName: sheet }), flush() {} },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null }) },
+    SpreadsheetApp: { openById: () => ({ getSheetByName: sheet, getSheets: () => Object.keys(sheets).map(sheet), insertSheet: k => { assert(!sheets[k], 'اسم ورقة مكرر'); if (w.tabsDown) throw new Error('down'); sheets[k] = []; return sheet(k); } }), flush() {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     Utilities: { getUuid: () => crypto.randomUUID(), sleep() {}, base64Decode: s => s, base64DecodeWebSafe: s => Buffer.from(s, 'base64url'), base64Encode: () => 'AAAA', newBlob: (d, t, n) => ({ n, getDataAsString: () => String(d) }),
@@ -47,7 +49,7 @@ function world(brand) {
   w.join = (phone, handle, ok = true) => { const r = w.call('register', { name: 'سارة', phone, handle, branch: 'بريدة' }); if (r.ok && ok) w.set('المعلنين', sheets['المعلنين'].length - 1, 'الاعتماد', 'معتمد'); return r.data?.token; };
   return w;
 }
-const here = { pledge: true, lat: 26.33, lng: 43.97, acc: 10, photo: 'data:image/jpeg;base64,AAAA' };
+const here = { lat: 26.33, lng: 43.97, acc: 10, photo: 'data:image/jpeg;base64,AAAA' };
 const P = 'المعلنين';
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 const bad = (r, re) => { assert.equal(r.ok, false); assert.match(r.error, re); };
@@ -65,9 +67,9 @@ t('إعادة الطلب ترجّع نفس الكود وما تصرف ثاني',
 t('كل واحد كود مختلف، والمنتهي ما ينصرف، والنفاد واضح', () => {
   const w = world(), ks = ['0501234567', '0501234568', '0501234569'].map((p, i) => w.join(p, 'user' + i)), rs = ks.map(token => w.call('claim', { token, ...here }));
   assert.deepEqual(rs.slice(0, 2).map(r => r.data.code), ['A1', 'A2']); bad(rs[2], /خلصت/); });
-t('بدون اعتماد أو تعهد أو موقع أو مفتاح ما فيه كود', () => {
+t('بدون اعتماد أو موقع أو مفتاح ما فيه كود', () => {
   const w = world(), k = w.join('0501234567', 'aa', false); bad(w.call('claim', { token: k, ...here }), /ما انعتمد/); w.set(P, 1, 'الاعتماد', 'معتمد');
-  bad(w.call('claim', { token: k, ...here, pledge: false }), /التعهد/); bad(w.call('claim', { token: k, ...here, lat: 26.4 }), /بعيد/);
+  bad(w.call('claim', { token: k, ...here, lat: 26.4 }), /بعيد/);
   bad(w.call('claim', { token: k, ...here, lat: null }), /موقعك/); bad(w.call('claim', { token: k, ...here, lat: 26.34, acc: 99999 }), /بعيد/);
   bad(w.call('claim', { token: k, ...here, photo: 'x' }), /الصورة/); bad(w.call('claim', { token: '', ...here }), /LOGIN/); bad(w.call('claim', { token: ['x'], ...here }), /LOGIN/);
   assert.equal(w.get('الأكواد', 2, 'الجوال'), ''); });
@@ -110,9 +112,34 @@ t('الفريق يعتمد ويشوف الصورة ويعتمد الفيديو،
   const w = world(), k = w.join('0501234567', 'aa', false), a = { idToken: jwt('super000001'), phone: '0501234567' }; w.docs = { 'roles/super000001': { role: S('super') } };
   bad(w.call('team_set', { ...a, what: 'video_ok' }), /تغيّرت/); assert.equal(w.call('team_set', { ...a, what: 'accept' }).data.step, 'arrive');
   w.ai = { logo: false }; bad(w.call('claim', { token: k, ...here }), /من فرع/); w.call('team_set', { ...a, what: 'skip_photo' }); assert.equal(w.call('claim', { token: k, ...here }).data.code, 'A1');
-  assert.match(w.get(P, 1, 'نص التعهد'), /^أتعهد أنا المعلن/); assert.match(w.call('team_photo', a).data, /^data:image/); bad(w.call('team_set', { ...a, what: 'reject' }), /تغيّرت/);
+  assert.match(w.call('team_photo', a).data, /^data:image/); bad(w.call('team_set', { ...a, what: 'reject' }), /تغيّرت/);
   w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); assert.equal(w.call('team_set', { ...a, what: 'video_ok' }).data.step, 'done'); });
-t('نص التعهد والواتساب من الشيت', () => { const w = world(); assert.equal(w.call('info').data.wa, '966550000000'); w.set('الحملات', 1, 'نص التعهد', 'خلال {ساعات}'); assert.equal(w.call('info').data.pledge, 'خلال 48'); });
+t('التعهد انحذف، والواتساب من الشيت', () => { const i = world().call('info').data; assert.equal(i.wa, '966550000000'); assert(!('pledge' in i)); });
+const next = (w, id = 'C2', name = 'ثانية') => { const c = w.sheets['الحملات']; c[c.length - 1][2] = 'متوقفة'; c.push([id, name, 'شغالة', '2026-12-31', '48', '', '', '', '', '']); };
+t('مسجل من قبل: يرجع لطلبه، أو يكمل بحملة جديدة ببياناته بدون ما تنعرض', () => {
+  const w = world(), me = { phone: '0501234567', handle: '@AA' }, k = w.join('0501234567', 'aa'); w.set(P, 1, 'رخصة موثوق', '77');
+  assert.equal(w.call('login', me).data.token, k); bad(w.call('login', { ...me, handle: 'bb' }), /ما لقينا/); bad(w.call('register', { again: true, ...me, handle: 'bb', branch: 'بريدة' }), /ما لقينا/);
+  next(w); bad(w.call('status', { token: k }), /LOGIN/); assert.deepEqual(w.call('login', me).data, { known: true });
+  bad(w.call('register', { again: true, ...me, branch: '' }), /الفرع/); const r = w.call('register', { again: true, ...me, branch: 'بريدة' }).data;
+  assert.equal(r.view.step, 'pending'); assert.equal(w.get(P, 2, 'الاسم'), 'سارة'); assert.equal(w.get(P, 2, 'رخصة موثوق'), '77'); assert.equal(w.call('login', me).data.token, r.token); });
+t('أخذ الكود وانتهت الحملة: يرسل فيديوه عادي وما يتقيد', () => {
+  for (const end of [w => w.set('الحملات', 1, 'الحالة', 'متوقفة'), next]) {
+    const w = world(), k = w.join('0501234567', 'aa'), k2 = w.join('0501234568', 'bb'); w.call('claim', { token: k, ...here }); end(w);
+    assert.equal(w.call('login', { phone: '0501234567', handle: 'aa' }).data.token, k); assert.equal(w.call('status', { token: k }).data.step, 'code'); assert.equal(w.call('claim', { token: k2, ...here }).ok, false);
+    assert.equal(w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }).data.step, 'review'); w.tick(80); w.hourly(); assert.equal(w.sheets['المقيدين'].length, 1); } });
+t('ورقة لكل حملة: بيانات المعلن ورابط تغطيته، بدون الكود، وتتحدث مع كل خطوة', () => {
+  const w = world(), at = (tab, i, c) => w.sheets[tab][i][w.sheets[tab][0].indexOf(c)]; w.set('الحملات', 1, 'الاسم', 'رمضان/1');
+  const k = w.join('0501234567', 'aa'), A = 'حملة رمضان 1'; w.join('0501234568', 'bb'); assert.equal(w.sheets[A].length, 3); assert.equal(at(A, 2, 'الحالة'), 'بانتظار الاعتماد');
+  w.call('claim', { token: k, ...here }); assert.match(at(A, 1, 'الحالة'), /ننتظر الفيديو/); w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' });
+  assert.equal(at(A, 1, 'رابط التغطية'), 'https://www.tiktok.com/@aa/video/1'); assert.equal(at(A, 1, 'الجوال'), '0501234567'); assert(!JSON.stringify(w.sheets[A]).includes('A1')); assert(!JSON.stringify(w.sheets[A]).includes(k));
+  next(w, 'C2', 'رمضان/1'); w.join('0501234569', 'cc'); assert.equal(w.sheets['حملة رمضان 1 (C2)'].length, 2); assert.equal(w.sheets[A].length, 3);
+  w.set('الحملات', 1, 'الاسم', 'شتاء'); w.hourly(); assert.equal(w.sheets['حملة شتاء'].length, 3); assert.equal(w.sheets[A].length, 2);
+  w.set(P, 1, 'اعتماد الفيديو', 'معتمد'); w.hourly(); assert.equal(at('حملة شتاء', 1, 'الحالة'), 'مكتمل');
+  const v = world(); v.tabsDown = true; const err = console.error; console.error = () => {}; const kv = v.join('0501234567', 'aa'); assert.equal(v.call('claim', { token: kv, ...here }).data.code, 'A1'); console.error = err; });
+t('الفريق: كل الحملات للفلتر، والقرار يروح لحملة المعلن الصحيحة', () => {
+  const w = world(), a = { idToken: jwt('super000001'), phone: '0501234567' }; w.docs = { 'roles/super000001': { role: S('super') } }; w.join('0501234567', 'aa', false); next(w); w.join('0501234567', 'aa', false);
+  const l = w.call('team_list', a).data; assert.equal(l.current, 'C2'); assert.deepEqual(l.camps.map(c => c.id), ['C1', 'C2']); assert.deepEqual(l.people.map(p => p.camp), ['C1', 'C2']); assert.match(l.people[0].registered, /^2026-12/);
+  assert.equal(w.call('team_set', { ...a, camp: 'C1', what: 'reject' }).data.step, 'rejected'); assert.equal(w.get(P, 2, 'الاعتماد'), 'بانتظار'); w.call('team_set', { ...a, what: 'accept' }); assert.equal(w.get(P, 2, 'الاعتماد'), 'معتمد'); bad(w.call('team_set', { ...a, camp: 'C9', what: 'accept' }), /مو موجود/); });
 t('سجل دائم لكل معلن عبر الحملات، والاعتماد التلقائي للملتزم بس', () => {
   const w = world(), L = 'سجل المعلنين', c2 = auto => { w.set('الحملات', 1, 'الحالة', 'متوقفة'); w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '', auto]); };
   w.docs = { 'roles/super000001': { role: S('super') } };
@@ -121,7 +148,7 @@ t('سجل دائم لكل معلن عبر الحملات، والاعتماد ا
   assert.equal(w.sheets[L].length, 4); assert.equal(w.get(L, 1, 'نسبة الالتزام'), '100%'); assert.equal(w.get(L, 2, 'نسبة الالتزام'), '0%'); assert.equal(w.get(L, 2, 'مقيد'), 'نعم'); assert.equal(w.get(L, 3, 'نسبة الالتزام'), 'غير متوفر');
   c2('نعم'); const reg = (phone, handle) => w.call('register', { name: 'سارة', phone, handle, branch: 'بريدة' }).data.view.step;
   assert.equal(reg('0501234567', 'aa'), 'arrive'); assert.equal(reg('0501234569', 'cc'), 'pending'); assert.equal(reg('0501234570', 'dd'), 'pending');
-  const l = w.call('team_list', { idToken: jwt('super000001') }).data.people; assert.deepEqual(l.map(p => p.past), [{ codes: 1, videos: 1, missed: 0 }, { codes: 0, videos: 0, missed: 0 }, null]);
+  const l = w.call('team_list', { idToken: jwt('super000001') }).data.people.filter(p => p.camp === 'C2'); assert.deepEqual(l.map(p => p.past), [{ codes: 1, videos: 1, missed: 0 }, { codes: 0, videos: 0, missed: 0 }, null]);
   w.hourly(); assert.equal(w.sheets[L].length, 5); assert.equal(w.get(L, 1, 'حملات سجل فيها'), '2');
   const v = world(); v.join('0501234567', 'aa'); v.call('claim', { token: v.sheets[P][1][v.sheets[P][0].indexOf('المفتاح')], ...here }); v.set(P, 1, 'اعتماد الفيديو', 'معتمد'); v.set('الحملات', 1, 'الحالة', 'متوقفة'); v.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '', '']);
   assert.equal(v.call('register', { name: 'سارة', phone: '0501234567', handle: 'aa', branch: 'بريدة' }).data.view.step, 'pending'); });

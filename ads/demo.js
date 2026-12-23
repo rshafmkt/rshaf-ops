@@ -6,10 +6,10 @@ window.ADS_DEMO = (function () {
   }
   return async function (action, d) {
     await wait(action === 'claim' ? 1200 : 300);
-    if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, wa: '', pledge: 'أتعهد أنا المعلن/ة بالالتزام باستخدام الكود الإعلاني المخصص لي في التطبيق، مقابل تصوير فيديو إعلاني حسب الاتفاق ونشره عبر حسابي الشخصي، وأتحمل كامل المسؤولية القانونية عن أي إخلال بما تم الاتفاق عليه', branches: ['المدينة - فرع التجربة 1', 'المدينة - فرع التجربة 2', 'فرع التجربة 3'] };
-    if (action === 'register') { s = { step: 'pending', name: d.name, branch: d.branch, handle: d.handle.replace(/^@/, '').toLowerCase(), code: '', deadline: '' }; return { token: 'demo', view: s }; }
+    if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, wa: '', branches: ['المدينة - فرع التجربة 1', 'المدينة - فرع التجربة 2', 'فرع التجربة 3'] };
+    if (action === 'register') { s = { step: 'pending', name: d.name || 'معلن تجريبي', branch: d.branch, handle: d.handle.replace(/^@/, '').toLowerCase(), code: '', deadline: '' }; return { token: 'demo', view: s }; }
+    if (action === 'login') return s ? { token: 'demo', view: s } : { known: true };
     if (!s) throw new Error('LOGIN');
-    if (action === 'login') return { token: 'demo', view: s };
     if (action === 'approve') s = Object.assign({}, s, { step: 'arrive' });
     if (action === 'claim') {
       if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.');
