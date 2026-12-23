@@ -26,6 +26,7 @@
  *  4د. تحليل التسويق (الحملات والمؤثرين وقوقل ماب): شغّل installMktTrigger مرة.
  *     كل ساعة يقرا ملفات التقرير اليومي (JSON) من مجلد «تحليل التسويق اليومي — رشف» على درايف وتعليقات قوقل ماب من الشيت، قراءة بس،
  *     ويكتب mktDaily/<اليوم> للتسويق وmktSales/<اليوم> (المبيعات والفروع) للمدير العام بس. رشف بس.
+ *  4هـ. إشعارات الجوال والنظام مقفل: الخطوات فوق قسم «إشعارات الجوال» آخر الملف (PUSH_URL ثم setupPush).
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
  *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
@@ -271,6 +272,7 @@ function fsPlain_(v) {
   if ('integerValue' in v) return Number(v.integerValue);
   if ('doubleValue' in v) return v.doubleValue;
   if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
   if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsPlain_);
   if ('mapValue' in v) { var o = {}; var f = v.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = fsPlain_(f[k]); }); return o; }
   return null;
@@ -696,7 +698,9 @@ function deptHeadOf_(emps, dept) {
 // تنبيه برقم ثابت: لو موجود من قبل (409) ما يتكرر
 function notify_(token, id, data) {
   data.at = new Date().toISOString(); data.seen = false;
-  return createOnce_(token, 'notifications', id, data);
+  var made = createOnce_(token, 'notifications', id, data);
+  if (made) pushNotify_(token, id, data);
+  return made;
 }
 // إضافة مستند برقم ثابت: لو موجود (409) ما يتكرر ولا ينكتب فوقه
 function createOnce_(token, col, id, data) {
@@ -753,12 +757,14 @@ function escalateOverdue() {
     patchDoc_(token, col, id, { escalatedAt: new Date().toISOString(), escalatedTo: to });
     made++;
   };
+  var soon = []; // للإشعارات: كل مهمة مفتوحة وموعدها (pushDue_)
   // 1) المهام: الموعد = وقت الإضافة + عدد الأيام
   plainDocs_(listCollection_(token, 'tasks')).forEach(function (t) {
     if (t.escalatedAt || ['done', 'not_done', 'cancelled', 'pending_approval'].indexOf(t.status) >= 0 || !t.empId) return;
     var c = Date.parse(t.createdAt || '') || Date.parse((t.date || '') + 'T00:00:00+03:00');
     if (isNaN(c)) return;
     var due = c + (parseInt(t.deadlineDays, 10) || 7) * 864e5;
+    soon.push({ col: 'tasks', id: t.id, to: t.empId, title: t.title, due: due });
     if (now - due < graceMs) return;
     esc('tasks', t.id, managerOf_(emps, t.empId), '⏰ مهمة متأخرة: ' + (t.title || ''),
       'المسؤول: ' + nameOf(t.empId) + ' — فات موعدها ' + Utilities.formatDate(new Date(due), OPS.TZ, 'yyyy-MM-dd HH:mm') + (t.branchName ? ' — ' + t.branchName : ''));
@@ -779,7 +785,9 @@ function escalateOverdue() {
   // 3) مهام الفريق
   plainDocs_(listCollection_(token, 'teamTasks')).forEach(function (t) {
     if (t.escalatedAt || ['new', 'doing', 'fix'].indexOf(t.status) < 0 || !t.assigneeId) return;
-    var due = riyadhMs_(t.due); if (isNaN(due) || now - due < graceMs) return;
+    var due = riyadhMs_(t.due); if (isNaN(due)) return;
+    soon.push({ col: 'teamTasks', id: t.id, to: t.assigneeId, title: t.title, due: due });
+    if (now - due < graceMs) return;
     esc('teamTasks', t.id, managerOf_(emps, t.assigneeId), '⏰ مهمة فريق متأخرة: ' + (t.title || ''), 'المسؤول: ' + (t.assigneeName || nameOf(t.assigneeId)));
   });
   // 4) تذكير التعاميم: بعد عدد الأيام، للمستهدفين اللي ما قرأوا (الموظفين بحسابات؛ يوزرات الشفت يشوفونه في شاشتهم لين يقرون)
@@ -792,6 +800,7 @@ function escalateOverdue() {
         if (notify_(token, 'circ_' + ci.id + '_' + e.id, { toId: e.id, kind: 'circular', title: '📢 تذكير: تعميم ما قرأته', text: ci.title || '', ref: { col: 'circulars', id: ci.id } })) made++;
       });
   });
+  try { pushDue_(token, soon); } catch (e) { Logger.log('إشعارات الموعد: ' + e.message); }
   Logger.log('التصعيد والتذكير: ' + made);
   return made;
 }
@@ -1011,3 +1020,249 @@ function mktReviews_(dates) {
   dates.forEach(function (d) { out[d].sort(function (a, b) { return a.stars - b.stars || (a.at < b.at ? 1 : -1); }); });
   return out;
 }
+
+// ══ إشعارات الجوال والنظام مقفل (Web Push) ══
+// مجانية: الإشعار يروح من السكربت مباشرة لخدمة قوقل (أندرويد) أو أبل (آيفون)، بدون أي منصة وسيطة.
+// متى تنرسل: الموقع ينادي doPost بعد أي حركة (رسالة، مهمة، طلب، شكوى)، والسكربت يقرا السجل بتوكن اللي سوّى الحركة نفسه،
+// فما يقدر أحد ينبّه عن شي ما يشوفه، والمستلمين والنص يطلعون من السجل مو من الطلب. ونص الرسائل الخاصة ما ينرسل أبداً.
+// والمتأخر واللي قرب موعده: من escalateOverdue كل ساعة (من 8 الصبح لين 11 الليل).
+// الإعداد (مرة وحدة): 1) Deploy ← Web app (Execute as: Me، Anyone). 2) رابط ‎/exec في Script Properties باسم PUSH_URL. 3) شغّل setupPush.
+// التجربة: يظهر زر التفعيل للمدير العام واللي عنده قسم «تجربة تنبيهات الجوال». لفتحها للكل شغّل pushOpenAll، وللرجوع pushTrialOnly.
+// المفتاح الخاص يتولد هنا ويبقى في Script Properties (PUSH_PRIV)، ما ينطبع ولا يتشارك.
+var PUSH = { COLS: ['chats', 'teamTasks', 'requests', 'complaints', 'tasks'], FRESH_MS: 5 * 60000, SITE: 'https://rshafmkt.github.io/rshaf-ops/',
+  HOSTS: /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)\// };
+function setupPush() { pushConfig_(false); }
+function pushTrialOnly() { pushConfig_(false); }
+function pushOpenAll() { pushConfig_(true); }
+function pushConfig_(all) {
+  var p = PropertiesService.getScriptProperties(), url = String(p.getProperty('PUSH_URL') || '').trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('حط رابط الـ Web app (ينتهي بـ ‎/exec) في Script Properties باسم PUSH_URL');
+  if (!p.getProperty('PUSH_PRIV')) p.setProperty('PUSH_PRIV', b64u_(big2bytes_(randScalar_())));
+  var pub = b64u_(pubBytes_(ecMul_(bytes2big_(unb64u_(p.getProperty('PUSH_PRIV'))), EC.G)));
+  writeImport_(opsSignIn_(), 'push', { kind: 'push', key: pub, api: url, all: all });
+  Logger.log('إشعارات الجوال جاهزة: ' + (all ? 'مفتوحة للكل' : 'تجربة بس'));
+}
+
+// الموقع ينادي هنا: {action:'ping', col, id, idToken} أو {action:'test', idToken}
+function doPost(e) {
+  var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
+  try {
+    var d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (d.action === 'test') return out({ ok: true, sent: pushTest_(d) });
+    if (d.action === 'ping') return out({ ok: true, sent: pushPing_(d) });
+    return out({ ok: false, error: 'bad action' });
+  } catch (err) { console.warn('push: ' + err.message); return out({ ok: false, error: 'failed' }); }
+}
+// مين المستخدم: قراءة roles/{uid} بتوكنه هو. توكن مزوّر أو منتهي ترفضه Firestore
+function pushCaller_(idToken) {
+  var c = {}; try { c = JSON.parse(Utilities.newBlob(unb64u_(String(idToken).split('.')[1])).getDataAsString()); } catch (e) {}
+  if (c.aud !== OPS.PROJECT || !c.user_id || !(c.exp * 1000 > Date.now())) throw new Error('توكن غير صالح');
+  var r = getDoc_(idToken, 'roles', c.user_id);
+  var me = r && r.role === 'super' ? 'admin' : r && r.role === 'supervisor' ? r.empId : '';
+  if (!me) throw new Error('حساب بدون صلاحية');
+  return me;
+}
+function pushOnce_(key, sec) { var c = CacheService.getScriptCache(); if (c.get(key)) return false; c.put(key, '1', sec); return true; }
+function pushToken_() { var c = CacheService.getScriptCache(), t = c.get('push_tok'); if (!t) { t = opsSignIn_(); c.put('push_tok', t, 3000); } return t; }
+function pushTest_(d) {
+  var me = pushCaller_(d.idToken);
+  if (!pushOnce_('pt:' + me, 20)) return 0;
+  Utilities.sleep(8000); // وقت يقفل فيه النظام
+  return pushTo_(pushToken_(), [me], { title: 'تجربة تنبيهات نظام رشف', text: 'وصلك التنبيه والنظام مقفل. كل شي تمام.' });
+}
+function pushPing_(d) {
+  var col = String(d.col || ''), id = String(d.id || '');
+  if (PUSH.COLS.indexOf(col) < 0 || !/^[\w-]{1,120}$/.test(id)) throw new Error('سجل غير معروف');
+  var me = pushCaller_(d.idToken), doc = getDoc_(d.idToken, col, id);
+  if (!doc) return 0;
+  var plan = pushPlan_(col, doc, me, Date.now()), n = 0;
+  if (!plan.length || !pushOnce_('pp:' + Utilities.base64EncodeWebSafe(sha_(str2bytes_(col + '|' + id + '|' + plan[0].stamp))), 900)) return 0;
+  var token = pushToken_();
+  plan.forEach(function (p) { n += pushTo_(token, pushPeople_(token, p.to).filter(function (x) { return x !== me; }), { title: p.title, text: p.text, col: col, id: id }); });
+  return n;
+}
+// مين ينبَّه وبوش، من حالة السجل وآخر حركة فيه. لازم تكون الحركة من نفس الشخص وتوّها صارت
+function pushPlan_(col, d, me, now) {
+  var norm = function (x) { return x === 'super' ? 'admin' : x || ''; }, cut = function (s) { return String(s || '').slice(0, 110); };
+  if (col === 'chats') {
+    if (norm(d.lastBy) !== me || !(now - Date.parse(d.lastAt || '') < PUSH.FRESH_MS)) return [];
+    return [{ to: d.members || [], stamp: d.lastAt, title: 'رسالة جديدة من ' + cut(d.lastByName), text: d.type === 'group' ? cut(d.name) : 'افتح النظام عشان تقراها' }];
+  }
+  var L = d.log || [], l = L[L.length - 1] || { at: d.createdAt, by: d.createdBy, act: 'create' };
+  if (norm(l.by) !== me || !(now - Date.parse(l.at || '') < PUSH.FRESH_MS)) return [];
+  var out = [], add = function (to, title, text) { if (to && (!Array.isArray(to) || to.length)) out.push({ to: [].concat(to), stamp: l.at, title: title, text: cut(text) }); };
+  if (col === 'teamTasks') {
+    if (d.status === 'review' && l.act === 'submit') add(['head:' + (d.dept || ''), 'admin'], 'مهمة تنتظر اعتمادك', d.title + ' · ' + (d.assigneeName || ''));
+    else if (l.act === 'create' || (l.act === 'edit' && d.seen === false && l.note)) add(d.assigneeId, 'انسندت لك مهمة جديدة', d.title);
+    else if (l.act === 'fix') add(d.assigneeId, 'رجعت لك مهمة للتعديل', d.title);
+    else if (l.act === 'approve') add(d.assigneeId, 'انعتمدت مهمتك', d.title);
+    else if (l.act === 'note' || l.act === 'reopen') add(d.assigneeId, 'تحديث على مهمتك', d.title);
+  } else if (col === 'requests') {
+    var nm = '#' + (d.no || '') + ' ' + (d.title || '');
+    if (/💬/.test(l.act || '')) { add(d.cmtUnread || [], 'تعليق جديد على طلب', nm); return out; }
+    var who = d.status === 'pending' ? ((d.chain || [])[d.step || 0] || {}).who : d.status === 'in_progress' ? (d.executor || {}).who : d.status === 'done' ? (d.confirmBy || d.requesterId) : d.status === 'needs_info' ? d.requesterId : '';
+    var W = { pending: 'طلب ينتظر موافقتك', in_progress: 'طلب ينتظر تنفيذك', done: 'طلب ينتظر تأكيدك للإغلاق', needs_info: 'طلب يحتاج توضيح منك' };
+    if (who && who !== me) add(who, W[d.status], nm);
+    if (d.requesterId && d.requesterId !== who) add(d.requesterId, { in_progress: 'طلبك انتقل للتنفيذ', done: 'طلبك تنفّذ', closed: 'طلبك انقفل', rejected: 'طلبك انرفض', pending: 'طلبك تحرّك', cancelled: 'طلبك انلغى' }[d.status] || 'تحديث على طلبك', nm);
+  } else if (col === 'complaints') {
+    var tx = '#' + (d.no || '') + ' · ' + (d.branchName || '');
+    if (d.status === 'new') add(d.assigneeId, d.urg === 'urgent' ? 'شكوى عاجلة مسندة لك' : 'شكوى مسندة لك', tx);
+    else add(d.byId, d.status === 'resolved' ? 'انحلّت الشكوى' : 'الشكوى قيد المعالجة', tx);
+  } else if (col === 'tasks') {
+    if (d.status === 'pending_approval') add(d.reviewerId || 'admin', 'مهمة تنتظر اعتمادك', d.title);
+    else if (d.status === 'returned') add(d.empId, 'رجعت لك مهمة للتعديل', d.title);
+    else if (d.status === 'pending') add(d.empId, 'مهمة جديدة', d.title);
+    else if (d.status === 'done') add(d.empId, 'انعتمدت مهمتك', d.title);
+  }
+  return out;
+}
+// «dept:قسم» = كل القسم، «head:قسم» = مديره. والمدير المفوّض ينبَّه بديله معه
+function pushPeople_(token, to) {
+  var ids = {}, emps = null, all = function () { return emps || (emps = plainDocs_(listCollection_(token, 'employees'))); };
+  to.forEach(function (x) {
+    x = String(x || ''); if (!x) return;
+    if (x === 'super') x = 'admin';
+    if (/^(dept|head):/.test(x)) { var dp = x.slice(5); all().forEach(function (e) { if ((e.userType || e.supType) === dp && (x[0] === 'd' || e.deptHead === true)) ids[e.id] = 1; }); }
+    else ids[x] = 1;
+  });
+  Object.keys(ids).forEach(function (id) { var g = getDoc_(token, 'delegations', id); if (g) { g.id = id; var t = delegateOf_([g], id, Date.now()); if (t) ids[t] = 1; } });
+  return Object.keys(ids);
+}
+function pushTo_(token, people, msg) {
+  var n = 0;
+  people.forEach(function (who) {
+    var subs = plainDocs_(queryEq_(token, 'pushSubs', 'who', who)); if (!subs.length) return;
+    var card = who === 'admin' ? {} : getDoc_(token, 'employees', who), gone = !card || card.deleted === true;
+    subs.forEach(function (s) {
+      try {
+        var c = gone ? 410 : pushSend_(s, msg);
+        if (c === 404 || c === 410) UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/pushSubs/' + encodeURIComponent(s.id), { method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token } });
+        else if (c >= 200 && c < 300) n++;
+        else console.warn('push ' + String(s.endpoint).split('/')[2] + ' رجّع ' + c);
+      } catch (e) { console.warn('push: ' + e.message); }
+    });
+  });
+  return n;
+}
+function pushQuiet_() { var h = Number(Utilities.formatDate(new Date(), OPS.TZ, 'H')); return h < 8 || h >= 23; }
+// تنبيهات السكربت نفسها (التصعيد، التعاميم، نفاد المنتجات): ما توقف الشغل لو تعطل الإرسال
+function pushNotify_(token, id, data) {
+  if (pushQuiet_() || !PropertiesService.getScriptProperties().getProperty('PUSH_PRIV')) return;
+  try { pushTo_(token, [data.toId], { title: String(data.title || '').slice(0, 110), text: String(data.text || '').slice(0, 110), col: (data.ref || {}).col, id: (data.ref || {}).id }); } catch (e) { console.warn('push: ' + e.message); }
+}
+// قرب الموعد (أقل من 24 ساعة) أو توّه فات (أقل من 12 ساعة): مرة وحدة لكل حالة
+function pushDue_(token, list) {
+  var p = PropertiesService.getScriptProperties(), now = Date.now(); if (pushQuiet_() || !p.getProperty('PUSH_PRIV')) return;
+  var done = JSON.parse(p.getProperty('PUSH_DUE') || '{}'), n = 0;
+  Object.keys(done).forEach(function (k) { if (now - done[k] > 48 * 36e5) delete done[k]; });
+  list.forEach(function (t) {
+    var left = t.due - now, st = left > 0 && left < 24 * 36e5 ? 's' : left <= 0 && left > -12 * 36e5 ? 'l' : ''; if (!st || !t.to) return;
+    var k = t.id + st + Math.round(t.due / 6e4).toString(36); if (done[k] || Object.keys(done).length > 150) return;
+    done[k] = now;
+    try { n += pushTo_(token, [t.to], { title: st === 's' ? 'باقي أقل من 24 ساعة على التسليم' : 'مهمة متأخرة عليك', text: String(t.title || '').slice(0, 110), col: t.col, id: t.id }); } catch (e) { console.warn('push: ' + e.message); }
+  });
+  p.setProperty('PUSH_DUE', JSON.stringify(done));
+  return n;
+}
+
+// ── الإرسال: تشفير RFC 8291 وتوقيع VAPID RFC 8292 (Apps Script ما فيه منحنيات إهليلجية جاهزة) ──
+function pushSend_(sub, msg) {
+  if (!PUSH.HOSTS.test(sub.endpoint || '')) return 410;
+  var priv = unb64u_(PropertiesService.getScriptProperties().getProperty('PUSH_PRIV')), d = bytes2big_(priv);
+  var body = webPushEncrypt_(str2bytes_(JSON.stringify(msg)), unb64u_(sub.p256dh), unb64u_(sub.auth), randScalar_(), randBytes_().slice(0, 16));
+  return UrlFetchApp.fetch(sub.endpoint, { method: 'post', contentType: 'application/octet-stream', muteHttpExceptions: true, payload: signed_(body),
+    headers: { TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', Authorization: vapid_(sub.endpoint.split('/').slice(0, 3).join('/'), d) } }).getResponseCode();
+}
+function vapid_(aud, d) {
+  var c = CacheService.getScriptCache(), k = 'vapid:' + aud, v = c.get(k); if (v) return v;
+  var pub = b64u_(pubBytes_(ecMul_(d, EC.G)));
+  var t = b64u_(str2bytes_('{"typ":"JWT","alg":"ES256"}')) + '.' + b64u_(str2bytes_(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: PUSH.SITE })));
+  v = 'vapid t=' + t + '.' + b64u_(ecSign_(sha_(str2bytes_(t)), d)) + ', k=' + pub;
+  c.put(k, v, 6 * 3600); return v;
+}
+function webPushEncrypt_(plain, uaPub, auth, asPriv, salt) {
+  var ua = { x: bytes2big_(uaPub.slice(1, 33)), y: bytes2big_(uaPub.slice(33, 65)) };
+  if (uaPub.length !== 65 || uaPub[0] !== 4 || emod_(ua.y * ua.y - (ua.x * ua.x * ua.x - 3n * ua.x + EC.B), EC.P) !== 0n) throw new Error('مفتاح جوال غير صالح');
+  var asPub = pubBytes_(ecMul_(asPriv, EC.G)), shared = big2bytes_(ecMul_(asPriv, ua).x);
+  var ikm = hmac_(hmac_(auth, shared), str2bytes_('WebPush: info\0').concat(uaPub, asPub, [1]));
+  var prk = hmac_(salt, ikm);
+  var cek = hmac_(prk, str2bytes_('Content-Encoding: aes128gcm\0').concat([1])).slice(0, 16), nonce = hmac_(prk, str2bytes_('Content-Encoding: nonce\0').concat([1])).slice(0, 12);
+  return salt.concat([0, 0, 16, 0, 65], asPub, aesGcm_(cek, nonce, plain.concat([2])));
+}
+var EC = (function () {
+  var h = function (s) { return BigInt('0x' + s); };
+  return { P: h('ffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), N: h('ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+    B: h('5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b'),
+    G: { x: h('6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), y: h('4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5') } };
+})();
+function emod_(a, m) { a %= m; return a < 0n ? a + m : a; }
+function einv_(a, m) { var r = m, nr = emod_(a, m), t = 0n, nt = 1n; while (nr) { var q = r / nr, x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return emod_(t, m); }
+function ecDbl_(p) { // إحداثيات جاكوبي، a = -3
+  if (!p || !p.y) return null; var P = EC.P, z2 = p.z * p.z % P, y2 = p.y * p.y % P, s = 4n * p.x * y2 % P, m = emod_(3n * (p.x - z2) * (p.x + z2), P), x = emod_(m * m - 2n * s, P);
+  return { x: x, y: emod_(m * (s - x) - 8n * y2 * y2, P), z: 2n * p.y * p.z % P };
+}
+function ecAdd_(p, q) {
+  if (!p) return q; if (!q) return p; var P = EC.P, a = p.z * p.z % P, b = q.z * q.z % P, u1 = p.x * b % P, u2 = q.x * a % P, s1 = p.y * b * q.z % P, s2 = q.y * a * p.z % P;
+  if (u1 === u2) return s1 === s2 ? ecDbl_(p) : null;
+  var h = emod_(u2 - u1, P), r = emod_(s2 - s1, P), h2 = h * h % P, h3 = h2 * h % P, v = u1 * h2 % P, x = emod_(r * r - h3 - 2n * v, P);
+  return { x: x, y: emod_(r * (v - x) - s1 * h3, P), z: h * p.z * q.z % P };
+}
+function ecMul_(k, pt) {
+  var r = null, b = k.toString(2), q = { x: pt.x, y: pt.y, z: 1n };
+  for (var i = 0; i < b.length; i++) { r = ecDbl_(r); if (b[i] === '1') r = ecAdd_(r, q); }
+  var zi = einv_(r.z, EC.P), z2 = zi * zi % EC.P; return { x: r.x * z2 % EC.P, y: r.y * z2 * zi % EC.P };
+}
+function ecSign_(hash, d) {
+  for (;;) {
+    var k = emod_(bytes2big_(hmac_(big2bytes_(d), hash.concat(randBytes_()))), EC.N); if (!k) continue;
+    var r = ecMul_(k, EC.G).x % EC.N, s = einv_(k, EC.N) * (bytes2big_(hash) + r * d) % EC.N;
+    if (r && s) return big2bytes_(r).concat(big2bytes_(s));
+  }
+}
+function pubBytes_(p) { return [4].concat(big2bytes_(p.x), big2bytes_(p.y)); }
+var AES_SBOX_ = (function () {
+  var s = [], p = 1, q = 1, rot = function (x, n) { return ((x << n) | (x >> (8 - n))) & 255; };
+  do { p = (p ^ (p << 1) ^ (p & 128 ? 0x11b : 0)) & 255; q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 255; if (q & 128) q ^= 9; s[p] = q ^ rot(q, 1) ^ rot(q, 2) ^ rot(q, 3) ^ rot(q, 4) ^ 99; } while (p !== 1);
+  s[0] = 99; return s;
+})();
+function aesKey_(k) {
+  var w = k.slice(), rc = 1;
+  for (var i = 16; i < 176; i += 4) {
+    var t = w.slice(i - 4, i);
+    if (i % 16 === 0) { t = [AES_SBOX_[t[1]] ^ rc, AES_SBOX_[t[2]], AES_SBOX_[t[3]], AES_SBOX_[t[0]]]; rc = (rc << 1) ^ (rc & 128 ? 0x11b : 0); }
+    for (var j = 0; j < 4; j++) w.push(w[i - 16 + j] ^ t[j]);
+  }
+  return w;
+}
+function aesBlock_(w, b) {
+  var s = b.map(function (x, i) { return x ^ w[i]; }), x2 = function (x) { return ((x << 1) ^ (x & 128 ? 0x11b : 0)) & 255; };
+  for (var r = 1; r <= 10; r++) {
+    var t = s.map(function (_, i) { return AES_SBOX_[s[(i + 4 * (i % 4)) % 16]]; });
+    if (r < 10) for (var c = 0; c < 16; c += 4) { var a = t.slice(c, c + 4), all = a[0] ^ a[1] ^ a[2] ^ a[3]; for (var j = 0; j < 4; j++) t[c + j] = a[j] ^ all ^ x2(a[j] ^ a[(j + 1) % 4]); }
+    s = t.map(function (x, i) { return x ^ w[r * 16 + i]; });
+  }
+  return s;
+}
+function aesGcm_(key, iv, pt) {
+  var w = aesKey_(key), H = bytes2big_(aesBlock_(w, iv.map(function () { return 0; }).concat([0, 0, 0, 0]))), R = 0xe1n << 120n, ct = [];
+  var ctr = function (n) { return aesBlock_(w, iv.concat([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])); };
+  var mul = function (x) { var z = 0n, v = H; for (var i = 127n; i >= 0n; i--) { if ((x >> i) & 1n) z ^= v; v = v & 1n ? (v >> 1n) ^ R : v >> 1n; } return z; };
+  for (var i = 0; i < pt.length; i += 16) { var ks = ctr(2 + i / 16); pt.slice(i, i + 16).forEach(function (b, j) { ct.push(b ^ ks[j]); }); }
+  var y = 0n;
+  for (i = 0; i < ct.length; i += 16) { var bl = ct.slice(i, i + 16); while (bl.length < 16) bl.push(0); y = mul(y ^ bytes2big_(bl)); }
+  y = mul(y ^ BigInt(ct.length * 8)); // ما فيه بيانات إضافية: طولها صفر
+  var tag = big2bytes_(y).slice(16), e0 = ctr(1);
+  return ct.concat(tag.map(function (b, j) { return b ^ e0[j]; }));
+}
+function unsigned_(a) { return Array.prototype.map.call(a, function (x) { return x & 255; }); }
+function signed_(a) { return a.map(function (x) { return x > 127 ? x - 256 : x; }); }
+function str2bytes_(s) { return unsigned_(Utilities.newBlob(s).getBytes()); }
+function sha_(a) { return unsigned_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, signed_(a))); }
+function hmac_(key, val) { return unsigned_(Utilities.computeHmacSha256Signature(signed_(val), signed_(key))); }
+function b64u_(a) { return Utilities.base64EncodeWebSafe(signed_(a)).replace(/=+$/, ''); }
+function unb64u_(s) { s = String(s).replace(/=+$/, ''); while (s.length % 4) s += '='; return unsigned_(Utilities.base64DecodeWebSafe(s)); }
+function bytes2big_(a) { return BigInt('0x' + a.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('')); }
+function big2bytes_(n) { var h = ('0'.repeat(64) + n.toString(16)).slice(-64), o = []; for (var i = 0; i < 64; i += 2) o.push(parseInt(h.substr(i, 2), 16)); return o; }
+// getUuid عشوائي آمن (122 بت): أربعة منها في بصمة وحدة
+function randBytes_() { return sha_(str2bytes_([1, 2, 3, 4].map(function () { return Utilities.getUuid(); }).join())); }
+function randScalar_() { for (;;) { var k = bytes2big_(randBytes_()); if (k > 0n && k < EC.N) return k; } }

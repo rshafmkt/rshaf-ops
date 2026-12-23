@@ -203,6 +203,7 @@ async function chSend(){
     await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:[
       {update:{name:root+'/messages/'+mid,fields:toF(m)},updateTransforms:[{fieldPath:'at',setToServerValue:now}]},
       {update:{name:root,fields:toF(last)},updateMask:{fieldPaths:Object.keys(last)},currentDocument:{exists:true},updateTransforms:[{fieldPath:'lastAt',setToServerValue:now},{fieldPath:'readAt.`'+_ch.me+'`',setToServerValue:now}]}]})});
+    if(window.pushPing)pushPing('chats',id);
     Object.assign(c,last);if(_ch.open!==id)return;
     t.value='';_ch.file=null;_ch.link=null;chAttPaint();_ch.polling=false;await chPoll();chPaint(true);
   }catch(e){alert('ما انرسلت: '+(e.message||''));}

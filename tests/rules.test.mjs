@@ -682,5 +682,21 @@ await t('chat: ملف في المحادثة', setDoc(D(a, 'chats/C1/files/F1'), 
 await t('chat: غير العضو ما يفتح الملف', getDoc(D(b, 'chats/C1/files/F1')), false);
 await t('chat: الرسالة ما تنحذف', (async () => { const s = await chm(a); await deleteDoc(s.docs[0].ref); })(), false);
 await t('chat: ولا المدير العام يحذف المحادثة', deleteDoc(D(sup, 'chats/G1')), false);
+// ── إشعارات الجوال (pushSubs) ──
+const PS = (who, o = {}) => ({ who, endpoint: 'https://fcm.googleapis.com/x', p256dh: 'k', auth: 'a', ua: 'Android', at: 'x', ...o });
+await t('push: يسجّل جواله', setDoc(D(a, 'pushSubs/A_1'), PS('A')), true);
+await t('push: يحدّثه', setDoc(D(a, 'pushSubs/A_1'), PS('A', { at: 'y' })), true);
+await t('push: المدير العام يسجّل جواله', setDoc(D(sup, 'pushSubs/admin_1'), PS('admin')), true);
+await t('push: ما يسجّل باسم غيره', setDoc(D(a, 'pushSubs/M_1'), PS('M')), false);
+await t('push: ما ياخذ سجل غيره', setDoc(D(b, 'pushSubs/A_1'), PS('B')), false);
+await t('push: حقل زيادة مرفوض', setDoc(D(a, 'pushSubs/A_2'), PS('A', { x: 1 })), false);
+await t('push: غيره ما يقراه', getDoc(D(b, 'pushSubs/A_1')), false);
+await t('push: ولا المدير العام يقرا جوال غيره', getDoc(D(sup, 'pushSubs/A_1')), false);
+await t('push: السكربت يقرا', getDocs(query(collection(integ, 'pushSubs'), where('who', '==', 'A'))), true);
+await t('push: السكربت ما يضيف', setDoc(D(integ, 'pushSubs/A_3'), PS('A')), false);
+await t('push: الفرع ما يسجّل', setDoc(D(br, 'pushSubs/x'), PS('')), false);
+await t('push: غيره ما يحذفه', deleteDoc(D(b, 'pushSubs/A_1')), false);
+await t('push: يحذف جواله', deleteDoc(D(a, 'pushSubs/A_1')), true);
+await t('push: السكربت يحذف المنتهي', deleteDoc(D(integ, 'pushSubs/admin_1')), true);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

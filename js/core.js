@@ -30,6 +30,7 @@ var MODS=[
   {id:'income',        n:'الدخل اليومي (المحاسبة)', i:'🧾', pts:false},
   {id:'calendar',      n:'تقويم الشهر',          i:'📅', pts:false,always:true},
   {id:'calendar_edit', n:'تعديل التقويم (إضافة فعاليات)', i:'📅', pts:false},
+  {id:'push_try',      n:'تجربة تنبيهات الجوال', i:'🔔', pts:false},
   {id:'team_tasks',    n:'مهام الفريق',          i:'🗂️', pts:false},
   {id:'branch_ops',    n:'بلاغات الفروع',        i:'🧯', pts:false},
   {id:'purchasing',    n:'المشتريات',            i:'🛒', pts:false,always:true},
@@ -298,6 +299,7 @@ async function fbAdd(col,data){
   if(col==='employees')brDirLater();
   var docs=_fbCacheDocs(col);
   if(docs&&r&&r.name)docs.push(_fbDoc({name:r.name,fields:toF(data),createTime:r.createTime}));
+  if(window.pushPing&&r&&r.name)pushPing(col,r.name.split('/').pop());
   return r;
 }
 async function fbUp(col,id,data){
@@ -308,6 +310,7 @@ async function fbUp(col,id,data){
   var url=FB+'/'+col+'/'+id+'?key='+KEY+(keys.length?'&'+keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k);}).join('&'):'');
   var r=await _fbFetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fs})});
   if(col==='employees')brDirLater();
+  if(window.pushPing&&(!data||data.log||data.status))pushPing(col,id);
   var docs=_fbCacheDocs(col);
   if(docs){
     var fresh=_fbDoc({name:r.name||(col+'/'+id),fields:fs,createTime:r.createTime});

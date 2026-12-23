@@ -126,8 +126,9 @@ function ibStart(){
   // الرئيسية تنرسم من جديد كل رجوع لها: نعرض اللي عندنا، ونحدّث لو مر عليه 5 دقايق
   if(Date.now()-_ib.last>5*60000)ibRefresh();else ibPaint();
   if(window.chStart)chStart();
+  if(window.psStart)psStart();
 }
-function ibStop(){clearInterval(_ib.timer);_ib={me:'',src:{},seen:null,timer:null,last:0,busy:{}};document.documentElement.classList.remove('ib-on');var c=document.getElementById('ib-home');if(c)c.remove();if(window.chStop)chStop();}
+function ibStop(){clearInterval(_ib.timer);_ib={me:'',src:{},seen:null,timer:null,last:0,busy:{}};document.documentElement.classList.remove('ib-on');var c=document.getElementById('ib-home');if(c)c.remove();if(window.chStop)chStop();if(window.psStop)psStop();}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&_ib.me&&Date.now()-_ib.last>5*60000)ibRefresh();});
 // only: مصدر واحد بعد أي حركة عليه (ibRefresh('tt'))
 async function ibRefresh(only){
@@ -161,8 +162,8 @@ function ibPaint(){_ibBadge('ib-bell',ibItems().filter(ibUnread).length);ibHomeC
 function _ibWhen(at){return at?_tfTime(at):'';}
 function _ibRow(i,un){return '<button type="button" class="ib-row'+(un?' un':'')+'" data-k="'+UI.attr(i.k)+'" onclick="ibOpen(this.getAttribute(\'data-k\'))"><i class="ib-dot ui-'+i.tone+'-t"></i><span><b>'+esc(i.title)+'</b><small>'+esc(i.text)+'</small><em>'+_ibWhen(i.at)+'</em></span></button>';}
 function ibShow(){
-  showM('<div class="ib-head"><div class="shtitle m-0">التنبيهات</div><span id="ib-allr"></span></div><div id="ib-list"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
-  ibListPaint();
+  showM('<div class="ib-head"><div class="shtitle m-0">التنبيهات</div><span id="ib-allr"></span></div><div id="ib-list"></div><div id="ps-box"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
+  ibListPaint();if(window.psBox)psBox();
   if(Date.now()-_ib.last>60000)ibRefresh();
 }
 function ibListPaint(){
