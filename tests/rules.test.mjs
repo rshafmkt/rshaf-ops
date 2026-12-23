@@ -605,6 +605,8 @@ await env.withSecurityRulesDisabled(async c => {
 });
 const ce = db('U_ce');
 await t('cal: اللي عنده «تعديل التقويم» يضيف شهر جديد', setDoc(D(ce, 'opsCalendar/2027-01'), { events: [{ id: 'e1' }], updatedAt: 'x' }), true);
+await t('cal: ويكتب مستند التكرار الشهري 0000-00', setDoc(D(ce, 'opsCalendar/0000-00'), { events: [{ id: 'r1', day: 31 }], updatedAt: 'x' }), true);
+await t('cal: تسويق بدون الصلاحية ما يكتب التكرار', updateDoc(D(m, 'opsCalendar/0000-00'), { events: [] }), false);
 await t('cal: ويعدّل شهر موجود', updateDoc(D(ce, 'opsCalendar/2027-01'), { notes: 'n', updatedAt: 'y' }), true);
 await t('cal: ما يحذف الشهر', deleteDoc(D(ce, 'opsCalendar/2027-01')), false);
 await t('cal: ما يكتب برقم غير شهر', setDoc(D(ce, 'opsCalendar/x'), { events: [] }), false);

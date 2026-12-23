@@ -18,3 +18,9 @@ node tests/ads.test.mjs
 ```
 node tests/mkt.test.mjs
 ```
+
+## اختبار تكرار التقويم
+
+```
+node tests/cal.test.mjs
+```
