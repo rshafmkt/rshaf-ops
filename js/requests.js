@@ -426,12 +426,11 @@ async function _reqSavePhotos(reqId,arr,kind){
 }
 // ملفات الطلب (PDF، إكسل، وورد...): تنحفظ مع الصور في requestPhotos بنوع file
 var _reqNewFiles=[];
-var REQ_FILE_MAX=700*1024;
 function _reqPickFiles(input){
   var files=Array.prototype.slice.call(input.files||[]);
   files.forEach(function(f){
     if(_reqNewFiles.length>=3){alert('الحد 3 ملفات');return;}
-    if(f.size>REQ_FILE_MAX){alert('«'+f.name+'» أكبر من 700 كيلو. ارفعه على درايف وحط رابطه.');return;}
+    if(fileTooBig(f))return;
     var fr=new FileReader();
     fr.onload=function(){if(_reqNewFiles.length<3)_reqNewFiles.push({name:f.name,type:f.type||'application/octet-stream',data:fr.result});_reqRenderFiles();};
     fr.readAsDataURL(f);
@@ -445,7 +444,7 @@ function _reqRenderFiles(){
 }
 async function _reqSaveFiles(reqId,arr){
   for(var i=0;i<arr.length;i++){
-    await fbAdd('requestPhotos',{reqId:reqId,kind:'file',name:arr[i].name,mime:arr[i].type,data:arr[i].data,at:new Date().toISOString(),by:_reqMe()});
+    await fileAdd('requestPhotos',{reqId:reqId,kind:'file',name:arr[i].name,mime:arr[i].type,at:new Date().toISOString(),by:_reqMe()},arr[i].data,{by:_reqMe()});
   }
   delete _reqPhotoCache[reqId];
 }
@@ -483,7 +482,7 @@ function openNewRequest(pre){
     (_reqIsAdmin()?'':'<option value="'+REQ_GM+'"'+(pre.toDept===REQ_GM?' selected':'')+'>المدير العام</option>')+
     userTypes().map(function(t){return '<option value="'+UI.attr(t.id)+'"'+(pre.toDept===t.id?' selected':'')+'>'+esc(t.name)+(t.id===myDp?' (قسمي)':'')+'</option>';}).join('')+'</select>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="rq-links" rows="2" dir="ltr" placeholder="https://..."></textarea>'+
-    '<label class="flbl">'+ic('paperclip')+'ملفات (اختياري، حتى 3، كل ملف أقل من 700 كيلو)</label><div class="mb-11"><div id="rq-files" class="d-flex fd-column gap-5 mb-6"></div>'+
+    '<label class="flbl">'+ic('paperclip')+'ملفات (اختياري، حتى 3، كل ملف لين '+RS_FILE_TXT+')</label><div class="mb-11"><div id="rq-files" class="d-flex fd-column gap-5 mb-6"></div>'+
     '<label class="ui-btn ui-soft ui-sm cur-pointer">'+ic('plus')+'إضافة ملف<input type="file" multiple style="display:none;" onchange="_reqPickFiles(this)"/></label></div></div>';
   h+='<div id="rq-branch-wrap"><label class="flbl" id="rq-branch-l">الفرع</label><select class="finp" id="rq-branch">';
   brs.forEach(function(b){h+='<option value="'+esc(b.id)+'"'+(pre.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';});
@@ -734,7 +733,7 @@ async function _certPickFile(input){
     var data,type=f.type||'';
     if(/^image\//.test(type)){data=await _reqCompress(f);type='image/jpeg';}
     else if(type==='application/pdf'||/\.pdf$/i.test(f.name)){
-      if(f.size>700*1024)throw new Error('حجم ملف PDF أكبر من 700 كيلوبايت — صغّره أو أرسل صورة بدلاً منه');
+      if(f.size>RS_FILE_MAX)throw new Error('ملف PDF أكبر من '+RS_FILE_TXT+' — صغّره أو أرسل صورة بدلاً منه');
       data=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsDataURL(f);});
       type='application/pdf';
     } else throw new Error('الملف لازم يكون صورة أو PDF');
@@ -779,9 +778,7 @@ async function _certCreateTask(r,note,file){
     deadlineDays:5,importance:5,status:'pending',createdAt:new Date().toISOString(),date:bizDate(),createdBy:'system',
     reqId:r.id,reqNote:note||'',hasFile:!!file,fileName:file?file.name:'',certSubId:r.certSubId,certField:r.certField||'healthCertExpiry'};
   if(file){
-    var fr=await fetch(FB+'/taskFiles?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF({taskId:id,name:file.name,type:file.type,data:file.data,at:new Date().toISOString()})})});
-    if(!fr.ok&&fr.status!==409)throw Object.assign(new Error('تعذّر رفع المستند ('+fr.status+')'),{fb:true});
-    if(fr.status===409)await fbUp('taskFiles',id,{name:file.name,type:file.type,data:file.data,at:new Date().toISOString()});
+    await fileAdd('taskFiles',{taskId:id,name:file.name,type:file.type,at:new Date().toISOString()},file.data,{taskId:id},id);
   }
   var res=await fetch(FB+'/tasks?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF(data)})});
   if(res.status===409){await fbUp('tasks',id,data);} // نفس الطلب رُفع مرة ثانية → حدّث المهمة
@@ -839,16 +836,7 @@ async function certTaskSave(taskId){
   }catch(e){if(btn){btn.disabled=false;btn.textContent='إعادة المحاولة';}throw e;}
 }
 // فتح مرفق المهمة
-async function openTaskFile(taskId){
-  var w=window.open('','_blank'); // يُفتح مباشرة حتى لا يمنعه المتصفح
-  try{
-    var d=_fbDoc(await _fbFetch(FB+'/taskFiles/'+encodeURIComponent(taskId)+'?key='+KEY));
-    var m=/^data:([^;]+);base64,(.*)$/.exec(d.data||'');if(!m)throw new Error('المرفق غير موجود');
-    var bin=atob(m[2]),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-    var url=URL.createObjectURL(new Blob([arr],{type:m[1]}));
-    if(w)w.location.href=url;else window.location.href=url;
-  }catch(e){if(w)w.close();alert('تعذّر فتح المرفق — '+(e.message||''));}
-}
+function openTaskFile(taskId){return fileOpen('taskFiles',taskId);}
 // طلب تجديد تلقائي مفتوح وتم تحديث تاريخ الانتهاء (من صفحة التراخيص أو بيانات الموظف) لأكثر من 30 يوماً → يُغلق تلقائياً
 async function _reqAutoCloseRenewed(licDocs){
   var licMap={};(licDocs||[]).forEach(function(d){licMap[d.branchId]=d;});
@@ -898,7 +886,7 @@ async function _reqCreateAuto(t,it,id){
   }catch(e){console.warn('auto req',e);}
 }
 function _reqAfterChange(){
-  loadReqBadge();
+  loadReqBadge();if(window.ibRefresh)ibRefresh('req');
   var lb=document.getElementById('licenses-body');
   var pgL=document.getElementById('pg-licenses');
   if(pgL&&pgL.classList.contains('on')&&lb)initLicensesAdmin();
@@ -1086,7 +1074,7 @@ async function openRequest(id){
             grp[k].map(function(p){return '<img src="'+p.data+'" onclick="_reqViewPhoto(this)" class="w-78 h-78 fit-cover r-9 bd-1-solid-border cur-pointer"/>';}).join('')+'</div>';
         });
         if(grp.file.length)hh+='<div class="fs-11 c-text-3 m-6-0-5">'+ic('paperclip')+'الملفات</div><div class="d-flex fd-column gap-5">'+
-          grp.file.map(function(p){return /^data:/.test(p.data||'')?'<a href="'+UI.attr(p.data)+'" download="'+UI.attr(p.name||'file')+'" class="fs-12 c-brand p-6-9 bg-surface r-8">'+ic('download')+esc(p.name||'ملف')+'</a>':'';}).join('')+'</div>';
+          grp.file.map(function(p){return p.parts?'<button data-f="'+UI.attr(p.id)+'" onclick="fileOpen(\'requestPhotos\',this.getAttribute(\'data-f\'))" class="fs-12 c-brand p-6-9 bg-surface r-8 bd-none ta-right cur-pointer">'+ic('download')+esc(p.name||'ملف')+'</button>':/^data:/.test(p.data||'')?'<a href="'+UI.attr(p.data)+'" download="'+UI.attr(p.name||'file')+'" class="fs-12 c-brand p-6-9 bg-surface r-8">'+ic('download')+esc(p.name||'ملف')+'</a>':'';}).join('')+'</div>';
         box.innerHTML=hh;
       }
     }catch(e){var b2=document.getElementById('rq-photos');if(b2)b2.innerHTML='<div class="fs-11 c-bad">تعذّر تحميل الصور</div>';}
@@ -1316,7 +1304,7 @@ async function reqChangeExecutorSave(){
 async function reqDelete(){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   if(!confirm('حذف الطلب #'+r.no+' نهائياً مع صوره؟'))return;
-  try{var ph=await _reqLoadPhotos(r.id);for(var i=0;i<ph.length;i++)await fbDel('requestPhotos',ph[i].id);}catch(e){console.warn(e);}
+  try{var ph=await _reqLoadPhotos(r.id);for(var i=0;i<ph.length;i++){await fileDelParts('requestPhotos',ph[i]);await fbDel('requestPhotos',ph[i].id);}}catch(e){console.warn(e);}
   await fbDel('requests',r.id);
   _reqList=_reqList.filter(function(x){return x.id!==r.id;});
   closeM();_reqAfterChange();

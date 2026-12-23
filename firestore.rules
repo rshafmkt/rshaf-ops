@@ -532,16 +532,48 @@ service cloud.firestore {
       allow write: if isInteg();
     }
 
+    // الرسائل: محادثات بين المدير العام والمشرفين والأقسام. ما يقراها إلا أعضاؤها، حتى المدير العام وحساب الربط (مستثناة من القاعدة العامة تحت).
+    // كل واحد يكتب باسمه هو، والوقت وقت الخادم، والرسالة ما تتعدّل ولا تنحذف. منشئ المجموعة يعدّل اسمها وأعضاءها.
+    function chMe() { return isSuper() ? 'admin' : (isSupervisor() ? myEmp() : ''); }
+    function chIn(d) { return chMe() != '' && chMe() in d.members; }
+    match /chats/{cid} {
+      function chat() { return get(/databases/$(database)/documents/chats/$(cid)).data; }
+      function chNew() { return request.resource.data; }
+      allow read: if chIn(resource.data);
+      allow create: if chIn(chNew()) && chNew().createdBy == chMe()
+        && chNew().keys().hasOnly(['type', 'name', 'members', 'names', 'createdBy', 'createdAt', 'lastAt', 'lastText', 'lastBy', 'lastByName', 'readAt'])
+        && chNew().members is list && chNew().members.size() <= 50 && chNew().readAt.size() == 0 && chNew().lastBy == ''
+        && ((chNew().type == 'dm' && chNew().members.size() == 2) || (chNew().type == 'group' && chNew().members.size() >= 2 && chNew().name.size() > 0));
+      // قرا المحادثة: وقته هو بس
+      allow update: if chIn(resource.data) && onlyKeys(['readAt'])
+        && chNew().readAt.diff(resource.data.readAt).affectedKeys().hasOnly([chMe()]);
+      // أرسل رسالة
+      allow update: if chIn(resource.data) && onlyKeys(['lastAt', 'lastText', 'lastBy', 'lastByName', 'readAt'])
+        && chNew().lastBy == chMe() && chNew().lastAt == request.time && chNew().lastText.size() <= 80
+        && chNew().readAt.diff(resource.data.readAt).affectedKeys().hasOnly([chMe()]);
+      allow update: if chIn(resource.data) && resource.data.type == 'group' && resource.data.createdBy == chMe()
+        && onlyKeys(['name', 'members', 'names']) && chIn(chNew()) && chNew().members.size() <= 50 && chNew().name.size() > 0;
+      match /messages/{mid} {
+        allow read: if chIn(chat());
+        allow create: if chIn(chat()) && chNew().by == chMe() && chNew().at == request.time
+          && chNew().keys().hasOnly(['by', 'byName', 'text', 'at', 'link', 'file']) && chNew().text is string && chNew().text.size() <= 3000;
+      }
+      match /files/{fid} {
+        allow read: if chIn(chat());
+        allow create: if chIn(chat()) && chNew().by == chMe();
+      }
+    }
+
     // الباقي: القراءة للمدير العام وحساب الربط ومشرفين الفروع. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales']) && hasRole()
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'chats']) && hasRole()
         && (role() in ['super', 'integration'] || isFieldSup());
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'requests', 'requestPhotos', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
-      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'mktDaily', 'mktSales']) && isSuper();
+      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'mktDaily', 'mktSales', 'chats']) && isSuper();
     }
   }
 }

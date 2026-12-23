@@ -4,7 +4,7 @@
 // teamTaskFiles/{id} = {taskId, kind brief|work, name, mime, data, at, by}
 // - المدير العام ومدير القسم (deptHead) يضيفون المهمة ويراجعون ويعتمدون أو يرجّعونها للتعديل.
 // - المسؤول يبدأ المهمة ويرفق شغله ويرسله للمراجعة.
-// - التنبيهات داخل الموقع بس (بانر أحمر في الرئيسية)، بدون واتساب.
+// - التنبيهات داخل الموقع بس (الجرس وبطاقة الرئيسية)، بدون واتساب.
 var TT_ST={
   'new':   ['جديدة','info'],
   'doing': ['قيد التنفيذ','warn'],
@@ -13,7 +13,7 @@ var TT_ST={
   'done':  ['مكتملة','ok']
 };
 var TT_ACT={create:'أضاف المهمة',start:'بدأ التنفيذ',submit:'أرسلها للمراجعة',fix:'رجّعها للتعديل',approve:'اعتمدها وقفلها',note:'أضاف ملاحظة',edit:'عدّل المهمة',reopen:'فتحها من جديد'};
-var TT_FILE_MAX=700*1024, TT_SOON=24*36e5;
+var TT_SOON=24*36e5;
 if(window.RS_ICONS&&!RS_ICONS.team_tasks)RS_ICONS.team_tasks=RS_ICONS.list;
 var _tt={list:[],el:null,view:'open',brand:'',who:'',ym:'',newFiles:[]};
 
@@ -208,16 +208,16 @@ async function ttDelete(id){
   try{await fbDel('teamTasks',id);fbInvalidate('teamTasks');closeM();await ttInit(_tt.el);}catch(e){alert('ما انحذفت — '+(e.message||''));}
 }
 
-// ── المرفقات: ملفات صغيرة (لين 700 كيلو) أو روابط درايف ──
+// ── المرفقات: ملفات (js/files.js) أو روابط درايف ──
 function _ttFilePickHtml(){
-  return '<label class="flbl">مرفقات (لين 3 ملفات، كل ملف أقل من 700 كيلو. الأكبر ارفعه على درايف وحط رابطه)</label>'+
+  return '<label class="flbl">مرفقات (لين 3 ملفات، كل ملف لين '+RS_FILE_TXT+'. الأكبر ارفعه على درايف وحط رابطه)</label>'+
     '<div id="tt-files" class="d-flex wrap-wrap gap-8 mb-8"></div>'+
     '<label class="ui-btn ui-btn-soft ui-sm mb-11">'+UI.icon('paperclip',15)+'<span>إرفاق ملف</span><input type="file" multiple style="display:none;" onchange="ttPickFiles(this)"/></label>';
 }
 function ttPickFiles(input){
   Array.prototype.slice.call(input.files||[]).forEach(function(f){
     if(_tt.newFiles.length>=3){alert('الحد 3 ملفات');return;}
-    if(f.size>TT_FILE_MAX){alert('«'+f.name+'» أكبر من 700 كيلو. ارفعه على درايف وحط رابطه.');return;}
+    if(fileTooBig(f))return;
     var fr=new FileReader();
     fr.onload=function(){if(_tt.newFiles.length<3)_tt.newFiles.push({name:f.name,type:f.type||'application/octet-stream',data:fr.result});_ttRenderFiles();};
     fr.readAsDataURL(f);
@@ -232,24 +232,15 @@ function _ttRenderFiles(){
 }
 async function _ttSaveFiles(taskId,kind){
   for(var i=0;i<_tt.newFiles.length;i++){var f=_tt.newFiles[i];
-    await fbAdd('teamTaskFiles',{taskId:taskId,kind:kind,name:f.name,mime:f.type,data:f.data,at:new Date().toISOString(),by:_ttMe()});}
+    await fileAdd('teamTaskFiles',{taskId:taskId,kind:kind,name:f.name,mime:f.type,at:new Date().toISOString(),by:_ttMe()},f.data,{taskId:taskId,by:_ttMe()});}
   _tt.newFiles=[];
 }
 async function _ttFilesOf(taskId){
-  var all=curRole==='super'?await fbGet('teamTaskFiles',{fresh:true}):await opsQuery('teamTaskFiles',[['taskId','EQUAL',taskId]]);
-  return (all||[]).filter(function(f){return f.taskId===taskId;}).map(function(f){return {id:f.id,kind:f.kind,name:f.name,at:f.at};});
+  // بدون محتوى الملفات (data)، وبدون أجزاء الملفات الكبيرة
+  var all=await opsQuery('teamTaskFiles',[['taskId','EQUAL',taskId]],['kind','name','at','partOf']);
+  return (all||[]).filter(function(f){return !f.partOf;}).map(function(f){return {id:f.id,kind:f.kind,name:f.name,at:f.at};});
 }
-async function ttOpenFile(fid){
-  var w=window.open('','_blank');
-  try{
-    var d=_fbDoc(await _fbFetch(FB+'/teamTaskFiles/'+encodeURIComponent(fid)+'?key='+KEY));
-    var m=/^data:([^;]+);base64,(.*)$/.exec(d.data||'');if(!m)throw new Error('المرفق غير موجود');
-    var bin=atob(m[2]),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-    var url=URL.createObjectURL(new Blob([arr],{type:m[1]}));
-    if(/^image\/|pdf|text\//.test(m[1])){if(w)w.location.href=url;else window.location.href=url;}
-    else{if(w)w.close();var a=document.createElement('a');a.href=url;a.download=d.name||'file';document.body.appendChild(a);a.click();a.remove();}
-  }catch(e){if(w)w.close();alert('تعذّر فتح المرفق — '+(e.message||''));}
-}
+function ttOpenFile(fid){return fileOpen('teamTaskFiles',fid);}
 
 // ══ تفاصيل المهمة + الإجراءات ══
 async function ttOpen(id){
@@ -320,36 +311,8 @@ async function ttReview(id,kind){
   try{await _ttPatch(id,data,kind==='done'?'approve':kind,note);closeM();ttRender();ttHomeAlert();}catch(e){alert('ما انحفظت — '+(e.message||''));}
 }
 
-// ══ التنبيهات داخل الموقع (بانر أحمر في الرئيسية) ══
-// للموظف: مهمة انسندت له وما فتحها، أو رجعت للتعديل، أو باقي أقل من 24 ساعة، أو متأخرة. للمدير: بانتظار المراجعة والمتأخرة في قسمه.
-async function ttHomeAlert(){
-  if(curRole!=='super'&&!(curUser&&(curUser.modules||[]).indexOf('team_tasks')!==-1))return;
-  var host=curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');
-  if(!host||!host.parentNode)return;
-  var old=document.getElementById('tt-alert');
-  try{
-    var list=await _ttLoad(),me=_ttMe(),lines=[];
-    var mine=list.filter(function(t){return t.assigneeId===me&&t.status!=='done';});
-    var fresh=mine.filter(function(t){return !t.seen&&t.status==='new';}).length;
-    var fix=mine.filter(function(t){return t.status==='fix'&&!t.seen;}).length;
-    var soon=mine.filter(ttIsSoon).length,late=mine.filter(ttIsLate).length;
-    if(fresh)lines.push('انسندت لك '+fresh+' مهمة جديدة');
-    if(fix)lines.push(fix+' مهمة رجعت لك للتعديل');
-    if(soon)lines.push(soon+' مهمة باقي على تسليمها أقل من 24 ساعة');
-    if(late)lines.push(late+' مهمة متأخرة عليك');
-    if(_ttIsMgr()){
-      var rv=list.filter(function(t){return t.status==='review'&&_ttCanReview(t);}).length;
-      var lt=list.filter(function(t){return ttIsLate(t)&&t.assigneeId!==me;}).length;
-      if(rv)lines.push(rv+' مهمة بانتظار مراجعتك');
-      if(lt)lines.push(lt+' مهمة متأخرة على الفريق');
-    }
-    if(!lines.length){if(old)old.remove();return;}
-    var el=old||document.createElement('div');el.id='tt-alert';
-    el.className='cal-alert';el.setAttribute('role','button');el.onclick=ttOpenPage;
-    el.innerHTML='<b>'+UI.icon('tasks',18)+'مهام الفريق</b>'+lines.map(function(x){return '<div>'+x+'</div>';}).join('');
-    if(!old)host.parentNode.insertBefore(el,host);
-  }catch(e){}
-}
+// ══ التنبيهات ══ المتأخر واللي ينتظرك وبطاقة الرئيسية والجرس كلها في js/inbox.js
+function ttHomeAlert(){if(window.ibRefresh)ibRefresh('tt');}
 function ttOpenPage(){
   if(curRole==='super'){go('pg-tt');ttInit(document.getElementById('tt-body'));}
   else supModById('team_tasks');
