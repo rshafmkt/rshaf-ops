@@ -20,12 +20,35 @@ function mkCell(t){
 async function mkInit(body){
   MK.body=body;body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{
+    MK.at=Date.now();
     MK.idx=await attDoc('mktDaily','_index');
     var L=(MK.idx&&MK.idx.dates)||[];
     if(!L.length){body.innerHTML=UI.empty('chart','ما وصل أي تقرير للحين');return;}
     if(L.indexOf(MK.date)<0)MK.date=L[0];
     await mkLoad();
   }catch(e){_mkErr(e);}
+}
+// الصفحة المفتوحة تتحدّث لحالها: لما يرجع لها المستخدم، وكل 10 دقايق وهي ظاهرة. اللي فاتح يوم قديم يبقى عليه.
+async function mkFresh(){
+  if(!MK.body||!MK.body.isConnected||!MK.body.offsetParent||document.hidden||MK.busy||!MK.idx||Date.now()-MK.at<6e4)return;
+  MK.busy=true;MK.at=Date.now();
+  try{
+    var x=await attDoc('mktDaily','_index'),L=(x&&x.dates)||[],latest=MK.date===(MK.idx.dates||[])[0];
+    if(!L.length||x.at===MK.idx.at)_mkReNote();
+    else{MK.idx=x;if(latest||L.indexOf(MK.date)<0)MK.date=L[0];await mkLoad();}
+  }catch(e){}finally{MK.busy=false;} // انقطاع مؤقت: نخلي اللي ظاهر ونحاول بعدين
+}
+// نفس البيانات: نعيد الرسم بس لو تنبيه التأخير تغيّر (عدّى وقت وصول التقرير)
+function _mkReNote(){if(MK.d&&_mkLate()!==MK.late)mkRender();}
+if(typeof document!=='undefined'&&document.addEventListener){
+  document.addEventListener('visibilitychange',mkFresh);window.addEventListener('focus',mkFresh);setInterval(mkFresh,6e5);
+}
+// التقرير يوصل كل يوم حوالي 9 الصبح بتوقيت الرياض. قبل 10: ملاحظة عادية، بعدها: تنبيه أصفر.
+var MK_DUE=10;
+function _mkLate(){
+  var L=(MK.idx&&MK.idx.dates)||[],n=Date.now()+3*36e5,day=function(k){return new Date(n-k*864e5).toISOString().slice(0,10);};
+  if(MK.date!==L[0]||MK.date>=day(1))return '';
+  return MK.date===day(2)&&new Date(n).getUTCHours()<MK_DUE?'soon':'late';
 }
 function _mkErr(e){MK.body.innerHTML=UI.empty('alert',e&&e.status===403?'ما عندك صلاحية على تحليل التسويق':'تعذّر التحميل')+UI.btn({label:'حاول مرة ثانية',variant:'soft',block:true,onclick:'mkInit(MK.body)'});}
 // data نص JSON: لازم ينقرا خام، لأن parseDoc يبدّل " و \ بحماية XSS فينكسر الـ JSON. الحماية نفسها (_safeStr) تنطبق على كل نص بعد القراءة.
@@ -53,11 +76,12 @@ function _mkSec(k,from){return ((from||MK.d||{}).sec||[]).filter(function(s){ret
 
 function mkRender(){
   var d=MK.d;if(!d){MK.body.innerHTML=UI.empty('alert','تقرير هذا اليوم ما انقرا');return;}
-  var L=MK.idx.dates,i=L.indexOf(MK.date),yest=new Date(Date.now()+3*36e5-864e5).toISOString().slice(0,10);
+  var L=MK.idx.dates,i=L.indexOf(MK.date);MK.late=_mkLate();
   var h='<div class="mk"><div class="mk-day">'+UI.btn({variant:'ghost',icon:'chev',onclick:'mkDay(-1)',title:'اليوم السابق',disabled:i>=L.length-1}).replace('ui-btn ','ui-btn ui-flip ')+
     '<div><b>'+mkDate(MK.date)+'</b><small>'+(MK.updated?'وصل التقرير '+esc(MK.updated.slice(11,16)||MK.updated):'')+'</small></div>'+
     UI.btn({variant:'ghost',icon:'chev',onclick:'mkDay(1)',title:'اليوم التالي',disabled:i<=0})+'</div>';
-  if(i===0&&MK.date<yest)h+=UI.note('آخر تقرير وصل ليوم '+mkDate(MK.date)+'. تقرير أمس ما وصل للحين.','warn','clock');
+  if(MK.late==='soon')h+=UI.note('تقرير أمس يوصل كل يوم حوالي 9 الصبح، والصفحة تتحدّث لحالها.','info','clock');
+  if(MK.late==='late')h+=UI.note('آخر تقرير وصل ليوم '+mkDate(MK.date)+'. تقرير أمس ما وصل للحين.','warn','clock');
   var tabs=[['sum','الملخص'],['camp','الحملات'],['inf','المؤثرين'],['maps','قوقل ماب']];
   if(MK.s)tabs.push(['sales','المبيعات']);
   h+=UI.tabs(tabs,MK.tab,'mkTab');

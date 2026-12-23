@@ -49,3 +49,29 @@ console.log('mkt: كل الاختبارات ناجحة');
   assert.equal((await c._mkDoc('mktDaily', 'bad')).d, null); assert.equal((await c._mkDoc('mktDaily', 'none')).d, null);
   console.log('قراءة الصفحة: ناجحة');
 }
+
+// التحديث التلقائي وتنبيه التأخير: ساعة وهمية، وفهرس يتغيّر والصفحة مفتوحة
+{
+  let now = 0, idx, reads = 0, fail = false; const on = {};
+  const D2 = class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } };
+  const doc = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }, body = { innerHTML: '', isConnected: true, offsetParent: {}, querySelectorAll: () => [] };
+  const c = vm.createContext({ Date: D2, document: doc, setInterval: () => {}, curRole: 'x', esc: x => String(x), parseVal: v => v && v.stringValue, _safeStr: v => v,
+    UI: { note: (t, k) => `[${k}]${t}`, btn: () => '', tabs: () => '', empty: () => 'EMPTY', icon: () => '' },
+    attDoc: async () => { if (fail) throw new Error('net'); return idx; }, attRaw: async (_, id) => { reads++; return { fields: { data: { stringValue: JSON.stringify({ kpi: {}, sec: [], recs: [], alerts: [] }) } } }; } });
+  c.window = { addEventListener: (k, f) => { on[k] = f; } };
+  vm.runInContext(fs.readFileSync('js/mktdash.js', 'utf8'), c);
+  const at = t => { now = Date.parse(t + '+03:00'); }, warn = () => body.innerHTML.includes('[warn]'), soon = () => body.innerHTML.includes('[info]تقرير أمس');
+  at('2026-12-23T08:00:00'); idx = { dates: ['2026-12-21', '2026-12-20'], at: 'a' }; await c.mkInit(body);
+  assert(soon() && !warn(), 'قبل 10 الصبح ما فيه تنبيه أصفر');
+  at('2026-12-23T10:01:00'); await c.mkFresh(); assert(warn() && !soon(), 'بعد 10 بدون تقرير: تنبيه أصفر');
+  at('2026-12-23T10:20:00'); fail = true; await c.mkFresh(); assert(warn(), 'انقطاع النت ما يمسح الصفحة'); fail = false;
+  at('2026-12-23T10:40:00'); idx = { dates: ['2026-12-22', '2026-12-21', '2026-12-20'], at: 'b' };
+  doc.hidden = true; let n = reads; await c.mkFresh(); assert.equal(reads, n, 'ما يقرأ والصفحة مخفية'); doc.hidden = false;
+  await on.visibilitychange(); assert.equal(c.MK.date, '2026-12-22'); assert(!warn() && !soon(), 'التقرير وصل: التنبيه يختفي بدون تحديث الصفحة');
+  c.mkDay(-1); await new Promise(r => setTimeout(r)); assert.equal(c.MK.date, '2026-12-21'); assert(!warn(), 'يوم قديم بدون تنبيه');
+  at('2026-12-23T11:40:00'); idx = { ...idx, at: 'c' }; await c.mkFresh(); assert.equal(c.MK.date, '2026-12-21', 'اللي فاتح يوم قديم يبقى عليه');
+  at('2026-12-24T08:00:00'); await c.mkInit(body); c.mkDay(1); await new Promise(r => setTimeout(r)); assert(soon());
+  at('2026-12-25T08:00:00'); await c.mkInit(body); assert(warn(), 'ناقص يومين: تنبيه حتى قبل 10');
+  n = reads; now += 1000; await c.mkFresh(); assert.equal(reads, n, 'ما يكرر القراءة خلال دقيقة');
+  console.log('التحديث التلقائي والتنبيه: ناجح');
+}
