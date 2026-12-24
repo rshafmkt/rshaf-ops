@@ -7,7 +7,7 @@
 var IV={body:null,tab:'tr',d:null,ym:'',at:0};
 // مواعيد الجرد الشهرية (نفس فعاليات التقويم، من 25/12/2026): المعمل 25، المستودع آخر يوم في الشهر، الفروع 1 و2.
 // جرد قبل الموعد بيومين ينحسب. أقل من 5 مواد: ما ينحسب جرد كامل.
-var IV_DUE={from:'2026-12-25',lab:25,store:31,branch:2,early:2,min:5};
+var IV_DUE={from:'2026-12-25',lab:25,store:31,branch:2,early:2,min:5,old:35};
 var IV_TYPE={lab:'المعمل',store:'المستودع',branch:'الفروع'};
 
 function _ivNow(){return new Date(Date.now()+3*36e5);} // توقيت الرياض
@@ -97,6 +97,8 @@ function _ivAdj(){
 function _ivDueIn(type,y,m){ // m من 0، والشهر القصير: آخر يوم
   var last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return new Date(Date.UTC(y,m,Math.min(IV_DUE[type],last))).toISOString().slice(0,10);
 }
+// ما انجرد جرد كامل من أكثر من 35 يوم (شهر + مهلة)، أو ما انجرد أبد
+function ivOld(p,today){return !p.full||_ivDays(p.full,today)>IV_DUE.old;}
 // حالة المكان: آخر موعد فات (بعد بداية النظام) لازم له جرد كامل من قبله بيومين أو بعده
 function ivDue(p,today){
   var y=+today.slice(0,4),m=+today.slice(5,7)-1,a=_ivDueIn(p.type,y,m),prev=a<=today?a:_ivDueIn(p.type,y,m-1),next=a>today?a:_ivDueIn(p.type,y,m+1);
@@ -107,10 +109,11 @@ function ivDue(p,today){
 }
 function _ivCnt(){
   var t=_ivToday(),ord={late:0,today:1,wait:2,ok:3},P=(IV.d.places||[]).map(function(p){return {p:p,s:ivDue(p,t)};}).sort(function(a,b){return ord[a.s.k]-ord[b.s.k]||((a.p.last||'')<(b.p.last||'')?-1:1);}),
-    late=P.filter(function(x){return x.s.k==='late';}).length,chip={late:['فات موعده','bad'],today:['موعده اليوم','warn'],wait:['موعده الجاي','neutral'],ok:['تم','ok']};
-  var h=UI.stats([{value:late,label:'مكان فات موعد جرده',tone:late?'bad':'ok'},{value:P.length,label:'مكان عليه جرد شهري'}])+'<h3 class="mk-h">آخر جرد لكل مكان</h3>'+
+    late=P.filter(function(x){return x.s.k==='late';}).length,old=P.filter(function(x){return ivOld(x.p,t);}).length,chip={late:['فات موعده','bad'],today:['موعده اليوم','warn'],wait:['موعده الجاي','neutral'],ok:['تم','ok']};
+  var h=UI.stats([{value:old,label:'مكان بدون جرد كامل من أكثر من '+IV_DUE.old+' يوم',tone:old?'bad':'ok'},{value:late,label:'مكان فات موعده الشهري',tone:late?'bad':'neutral'},{value:P.length,label:'مكان عليه جرد شهري'}])+
+    '<p class="mk-sub">المواعيد الشهرية تنحسب من '+_ivD(IV_DUE.from)+'، فالجرد الناقص قبلها يطلع في الخانة الأولى بس.</p>'+'<h3 class="mk-h">آخر جرد لكل مكان</h3>'+
     _ivTable(['المكان','آخر جرد','من كم','المواد','الموعد'],P.map(function(x){var p=x.p,c=chip[x.s.k];
-      return [esc(p.name),p.last?_ivD(p.last):'<i class="iv-na">ما فيه جرد في '+_ivToday().slice(0,4)+'</i>',p.last?_ivDayTxt(_ivDays(p.last,t)):'—',p.last?_ivItems(p.n)+(p.n<IV_DUE.min?' '+UI.chip('جرد جزئي','warn'):''):'—',UI.chip(c[0],c[1])+' '+_ivD(x.s.due)];}));
+      return [esc(p.name),p.last?_ivD(p.last):'<i class="iv-na">ما فيه جرد في '+_ivToday().slice(0,4)+'</i>',p.last?(ivOld(p,t)?UI.chip(_ivDayTxt(_ivDays(p.last,t)),'bad'):_ivDayTxt(_ivDays(p.last,t))):'—',p.last?_ivItems(p.n)+(p.n<IV_DUE.min?' '+UI.chip('جرد جزئي','warn'):''):'—',UI.chip(c[0],c[1])+' '+_ivD(x.s.due)];}));
   var L=_ivInMonth(IV.d.counts,'at');
   h+='<h3 class="mk-h">عمليات الجرد في الشهر</h3>'+_ivNav();
   if(!L.length)return h+UI.empty('chart','ما فيه جرد مسجّل في هذا الشهر');
