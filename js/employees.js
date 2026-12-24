@@ -29,6 +29,7 @@ function modClick(id,n,ico){
   else if(id==='equipment'){go('pg-eq');eqInit(document.getElementById('eq-body'));}
   else if(id==='ops_kpi'){go('pg-kpi');kpiInit(document.getElementById('kpi-body'));}
   else if(id==='complaints'){go('pg-cm');cmInit(document.getElementById('cm-body'));}
+  else if(id==='emp_data'){go('pg-pf');pfInit(document.getElementById('pf-body'));}
   else if(id==='emp_board'){go('pg-eb');ebInit(document.getElementById('eb-body'));}
   else if(id==='advertisers'){go('pg-adv');advInit(document.getElementById('adv-body'));}
   else if(id==='mkt_dash'){go('pg-mkt');mkInit(document.getElementById('mkt-body'));}
@@ -129,7 +130,7 @@ function empForm(e){
   h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يشوف كل طلبات موظفي قسمه ومراسلاتهم)</label>';
   // الإضافة 3: المدير المباشر (يوصله تنبيه التصعيد). فاضي = مدير القسم للأقسام الإدارية، وإلا المدير العام
-  h+='<label class="flbl">المدير المباشر (يوصله تنبيه التأخير)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو المدير العام)</option>'+
+  h+='<label class="flbl">المدير المباشر (يوصله تنبيه التأخير ويشوف بياناته)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو المدير العام)</option><option value="admin"'+(e&&e.managerId==='admin'?' selected':'')+'>المدير العام</option>'+
     (emps||[]).filter(function(x){return !e||x.id!==e.id;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e&&e.managerId===x.id?' selected':'')+'>'+esc(x.name||'')+'</option>';}).join('')+'</select>';
   h+='<div id="m-supmods">';
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
@@ -360,10 +361,12 @@ function renderSupHome(){
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
   h+='<div class="mcard" data-sec="leaves" onclick="supModById(\'leaves\')">'+
     '<div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">'+(_isOpsMgr(emp)?'إجازات الموظفين':'الإجازات')+'</div></div>';
+  h+=pfCardHtml();
   h+='<div class="mcard" data-sec="visit_notes" onclick="supModById(\'visit_notes\')"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات الزيارات</div></div>';
   // تقييمي تم حذفه — التقييم الشهري الآن موحد في monthly_review
   h+='</div>';
   body.innerHTML=h;
+  pfCardShow();
   // أعد رسم الإشعارات بعد بناء الصفحة
   setTimeout(renderBadges,50);
 }
@@ -378,9 +381,10 @@ function _renderAdminKindHome(body,emp){
   var h='<div class="greet"><div class="gname">مرحباً، '+esc(emp.name)+'</div></div>';
   if(attMine())h+='<section class="mgroup"><div class="mgrid">'+attMineCard()+'</div></section>';
   if(own.length)h+='<section class="mgroup"><div class="mgroup-h">'+esc(userTypeName(emp))+'</div><div class="mgrid">'+own.map(card).join('')+'</div></section>';
-  h+='<section class="mgroup"><div class="mgroup-h">مشترك مع الأقسام</div><div class="mgrid">'+MODS.filter(isShared).map(card).join('');
+  h+='<section class="mgroup"><div class="mgroup-h">مشترك مع الأقسام</div><div class="mgrid">'+MODS.filter(isShared).map(card).join('')+pfCardHtml();
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
   body.innerHTML=h+'</div></section>';
+  pfCardShow();
   setTimeout(renderBadges,50);
 }
 function supModById(id){

@@ -464,9 +464,10 @@ function renderQualityHome(body,emp){
   var have={};cards.forEach(function(c){have[c[0]]=1;});
   MODS.forEach(function(m){if(!have[m.id]&&m.id!=='calendar_edit'&&m.id!=='push_try'&&(emp.modules||[]).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">مدير الجودة · '+qualityBranches('branch_eval').length+' فرع · '+qualitySubs().length+' موظف</div></div><div class="mgrid">';
-  h+=attMineCard();
+  h+=attMineCard()+pfCardHtml();
   cards.forEach(function(c){h+='<div class="mcard"'+(c[0]==='requests'||c[0]==='licenses'?' data-sec="'+c[0]+'"':'')+' onclick="supModById(\''+c[0]+'\')"><div class="mico">'+c[1]+'</div><div class="mname">'+c[2]+'</div></div>';});
   body.innerHTML=h+'</div>';
+  pfCardShow();
 }
 var EXTRA_MOD_NAMES={q_emp:['تقييم الموظفين — الجودة','🔍'],q_branch:['تقييم الفروع — الجودة','🏪'],forms:['النماذج','📝'],visit_notes:['ملاحظات الزيارات','📝']};
 // أقسام النقاط حسب نوع المشرف + النماذج المضافة
