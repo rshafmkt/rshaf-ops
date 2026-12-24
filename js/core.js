@@ -44,6 +44,7 @@ var MODS=[
   {id:'emp_data',      n:'بيانات الموظفين',      i:'🪪', pts:false,adminOnly:true},
   {id:'advertisers',   n:'معلنين تيك توك',       i:'🎬', pts:false},
   {id:'mkt_dash',      n:'تحليل التسويق',        i:'📊', pts:false},
+  {id:'inv_reports',   n:'تقارير المخزون',       i:'📦', pts:false},
   {id:'app_stock',     n:'توفر منتجات التطبيق',  i:'🛑', pts:false,always:true},
 ];
 
