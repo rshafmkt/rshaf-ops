@@ -10,6 +10,8 @@ const ctx = { console, BigInt, JSON, Date, Math,
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) || null, setProperty: (k, v) => props.set(k, v) }) } };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../RshafOpsSync.gs', import.meta.url), 'utf8'), ctx);
 const u = s => ctx.unb64u_(s), J = x => JSON.parse(JSON.stringify(x));
+// محرّر Apps Script يرفض صيغة الأرقام الكبيرة المباشرة (مثل 3n) فما ينحفظ السكربت
+assert(!/[^\w.](0x[0-9a-f]+|\d+)n\b/.test(fs.readFileSync(new URL('../RshafOpsSync.gs', import.meta.url), 'utf8')), 'BigInt literal');
 // RFC 8291 §5 / Appendix A
 const pt = 'When I grow up, I want to be a watermelon';
 const body = ctx.webPushEncrypt_([...Buffer.from(pt)], u('BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4'), u('BTBZMqHH6r4Tts7J_aSIgg'),
@@ -48,4 +50,19 @@ assert.deepEqual(plan('requests', rq('rejected'), 'admin'), [['H', 'طلبك ا�
 assert.deepEqual(plan('requests', rq('pending', { cmtUnread: ['H'], log: [{ by: 'admin', at, act: '💬 تعليق' }] }), 'admin'), [['H', 'تعليق جديد على طلب']]);
 assert.equal(one('complaints', { status: 'new', urg: 'urgent', assigneeId: 'S', log: [{ by: 'H', at }] }, 'H'), 'S|شكوى عاجلة مسندة لك'); assert.equal(one('complaints', { status: 'resolved', byId: 'H', log: [{ by: 'S', at }] }, 'S'), 'H|انحلّت الشكوى');
 assert.equal(one('tasks', { status: 'pending', empId: 'S', createdBy: 'admin', createdAt: at, title: 'م' }, 'admin'), 'S|مهمة جديدة'); assert.equal(one('tasks', { status: 'pending_approval', empId: 'S', log: [{ by: 'S', at, st: 'pending_approval' }] }, 'S'), 'admin|مهمة تنتظر اعتمادك');
+// تنبيه المهام الفايتة: السجل اليومي صغير، والصيغة القديمة تتحوّل وما تنعاد تنبيهاتها
+{ const ids = Array.from({ length: 400 }, (_, i) => 'sched' + i + '_br_1730000000000_2026-12-23'), day = 'opsAlerted_2026-12-23', out = []; let miss = ids.slice(0, 390);
+  props.set('WA_BRIDGE_KEY', 'k'); props.set(day, JSON.stringify(ids.slice(0, 380))); props.set('opsAlerted_2026-12-22', '[]');
+  const P = { getProperty: k => props.get(k) || null, setProperty: (k, v) => props.set(k, v), deleteProperty: k => props.delete(k), getProperties: () => Object.fromEntries(props) };
+  ctx.PropertiesService = { getScriptProperties: () => P };
+  Object.assign(ctx, { riyadhNow_: () => ({ date: '2026-12-23', min: 900 }), opsSignIn_: () => 't', opsAlert_: (k, t) => out.push(t), waEnqueue_() {}, missedToday_: () => miss.map(id => ({ id, branch: 'ف', list: 'ق' })) });
+  ctx.checkMissedOps(); assert(/ 10 مهمة/.test(out[0])); assert(!props.has('opsAlerted_2026-12-22')); ctx.checkMissedOps(); assert.equal(out.length, 1);
+  miss = ids; ctx.checkMissedOps(); assert(/ 10 مهمة/.test(out[1])); assert.equal(props.get(day).length, 2400);
+  // رابط السكربت: ينحفظ من نفسه، ورابط dev مرفوض
+  let u = 'https://script.google.com/macros/s/abc/dev'; ctx.ScriptApp = { getService: () => ({ getUrl: () => u }) }; ctx.ContentService = { MimeType: {}, createTextOutput: t => ({ setMimeType: () => t }) };
+  const get = () => ctx.doGet({ parameter: { action: 'pushurl' } }); ctx.console = { warn() {} };
+  assert.equal(get(), '{"ok":false}'); assert(!props.has('PUSH_URL')); assert.throws(() => ctx.setupPush(), /pushurl/);
+  u = 'https://script.google.com/macros/s/abc/exec'; assert.equal(get(), '{"ok":true}'); assert.equal(props.get('PUSH_URL'), u);
+  ctx.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getContentText: () => 'x' }) }; assert.throws(() => ctx.setupPush(), /ما يرد/);
+  assert(/unauthorized/.test(ctx.doGet({ parameter: { action: 'pending' } }))); }
 console.log('الإشعارات: كل الاختبارات ناجحة');

@@ -26,10 +26,10 @@
  *  4د. تحليل التسويق (الحملات والمؤثرين وقوقل ماب): شغّل installMktTrigger مرة.
  *     كل ساعة يقرا ملفات التقرير اليومي (JSON) من مجلد «تحليل التسويق اليومي — رشف» على درايف وتعليقات قوقل ماب من الشيت، قراءة بس،
  *     ويكتب mktDaily/<اليوم> للتسويق وmktSales/<اليوم> (المبيعات والفروع) للمدير العام بس. رشف بس.
+ *  4هـ. إشعارات الجوال والنظام مقفل: الخطوات فوق قسم «إشعارات الجوال» آخر الملف (فتح الرابط مع ?action=pushurl ثم setupPush).
  *  4و. تقارير المخزون (تحويلات معلّقة، تعديلات كمية، جرد): شغّل installInvTrigger مرة.
  *     كل ساعة يقرا شيت «Rshaf Inventory Daily» (يكتبه جهاز المكتب كل صبح من فودكس ورتم) قراءة بس، ويكتب invReports/current
  *     للمدير العام واللي عنده قسم «تقارير المخزون».
- *  4هـ. إشعارات الجوال والنظام مقفل: الخطوات فوق قسم «إشعارات الجوال» آخر الملف (PUSH_URL ثم setupPush).
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
  *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
@@ -325,19 +325,23 @@ function checkMissedOps() {
   var to = props.getProperty('OPS_ALERT_EMAILS');
   if (!waOn && !to) return;
   var t = riyadhNow_(), key = 'opsAlerted_' + t.date;
-  var sent = JSON.parse(props.getProperty(key) || '[]');
-  var missed = missedToday_(opsSignIn_(), t.date, t.min).filter(function (m) { return sent.indexOf(m.id) < 0; });
+  // نحفظ بصمة قصيرة (6 حروف) لكل مهمة بدل اسمها الكامل: القيمة فوق 9KB توقف حفظ شاشة Script Properties كلها
+  var raw = props.getProperty(key) || '', sent = raw.charAt(0) === '[' ? JSON.parse(raw).map(alertedKey_) : raw.match(/.{6}/g) || [];
+  if (raw.charAt(0) === '[') props.setProperty(key, sent.join(''));
+  var missed = missedToday_(opsSignIn_(), t.date, t.min).filter(function (m) { return sent.indexOf(alertedKey_(m.id)) < 0; });
   if (missed.length) {
     var lines = missed.map(function (m) { return '• ' + m.branch + ': ' + m.list + ' (' + m.start + ' إلى ' + m.end + ')'; });
     var text = '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')\n\n' + lines.join('\n') + '\n\nالتفاصيل في موقع نظام رشف ← مهام الفروع اليومية.';
     opsAlert_('missed', '⚠️ مهام فاتت — ' + missed.length + ' مهمة', text, t.date);
     if (waOn) waEnqueue_(text, t.date);
     else emailAlert_(to, '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')', text);
-    props.setProperty(key, JSON.stringify(sent.concat(missed.map(function (m) { return m.id; }))));
+    props.setProperty(key, sent.concat(missed.map(function (m) { return alertedKey_(m.id); })).join(''));
     Object.keys(props.getProperties()).forEach(function (k) { if (/^opsAlerted_/.test(k) && k !== key) props.deleteProperty(k); });
   }
   if (waOn && to) waFallbackEmail_(to);
 }
+
+function alertedKey_(id) { return b64u_(sha_(str2bytes_(id))).slice(0, 6); }
 
 // ملخص آخر اليوم لكل فرع: كم مهمة خلصت وكم فاتت
 function dailyOpsSummary() {
@@ -418,6 +422,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   var k = PropertiesService.getScriptProperties().getProperty('WA_BRIDGE_KEY');
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
+  if (p.action === 'pushurl') return out({ ok: pushSaveUrl_() }); // يحفظ رابط السكربت نفسه، وما يرجّع أي بيانات
   if (!k || p.key !== k) return out({ ok: false, error: 'unauthorized' });
   if (p.action === 'pending') return out({ ok: true, messages: waQueue_().map(function (m) { return { id: m.id, text: m.text }; }) });
   if (p.action === 'ack') {
@@ -1101,17 +1106,28 @@ function mktReviews_(dates) {
 // متى تنرسل: الموقع ينادي doPost بعد أي حركة (رسالة، مهمة، طلب، شكوى)، والسكربت يقرا السجل بتوكن اللي سوّى الحركة نفسه،
 // فما يقدر أحد ينبّه عن شي ما يشوفه، والمستلمين والنص يطلعون من السجل مو من الطلب. ونص الرسائل الخاصة ما ينرسل أبداً.
 // والمتأخر واللي قرب موعده: من escalateOverdue كل ساعة (من 8 الصبح لين 11 الليل).
-// الإعداد (مرة وحدة): 1) Deploy ← Web app (Execute as: Me، Anyone). 2) رابط ‎/exec في Script Properties باسم PUSH_URL. 3) شغّل setupPush.
+// الإعداد (مرة وحدة): 1) Deploy ← Web app (Execute as: Me، Anyone). 2) افتح رابط ‎/exec وآخره ?action=pushurl مرة، يحفظ رابطه بنفسه (PUSH_URL). 3) شغّل setupPush.
 // التجربة: يظهر زر التفعيل للمدير العام واللي عنده قسم «تجربة تنبيهات الجوال». لفتحها للكل شغّل pushOpenAll، وللرجوع pushTrialOnly.
 // المفتاح الخاص يتولد هنا ويبقى في Script Properties (PUSH_PRIV)، ما ينطبع ولا يتشارك.
 var PUSH = { COLS: ['chats', 'teamTasks', 'requests', 'complaints', 'tasks'], FRESH_MS: 5 * 60000, SITE: 'https://rshafmkt.github.io/rshaf-ops/',
+  URL: /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/,
   HOSTS: /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)\// };
+function pushSaveUrl_() {
+  var url = String(ScriptApp.getService().getUrl() || ''), p = PropertiesService.getScriptProperties();
+  if (!PUSH.URL.test(url)) { console.warn('push url: ' + url); return false; }
+  if (p.getProperty('PUSH_URL') !== url) p.setProperty('PUSH_URL', url);
+  return true;
+}
 function setupPush() { pushConfig_(false); }
 function pushTrialOnly() { pushConfig_(false); }
 function pushOpenAll() { pushConfig_(true); }
 function pushConfig_(all) {
+  if (typeof BigInt !== 'function') throw new Error('محرك السكربت ما يدعم BigInt. فعّل V8 من Project Settings');
   var p = PropertiesService.getScriptProperties(), url = String(p.getProperty('PUSH_URL') || '').trim();
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('حط رابط الـ Web app (ينتهي بـ ‎/exec) في Script Properties باسم PUSH_URL');
+  if (!PUSH.URL.test(url)) throw new Error('افتح رابط الـ Web app في المتصفح وآخره ‎?action=pushurl‎ (لازم يرد ok:true)، وبعدها شغّل setupPush');
+  // نتأكد إن الرابط يرد من نسخة فيها الإشعارات قبل ما يوصل للموقع
+  var r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: '{"action":"hello"}', muteHttpExceptions: true });
+  if (r.getContentText().indexOf('bad action') < 0) throw new Error('رابط الـ Web app ما يرد (' + r.getResponseCode() + '). انشر نسخة جديدة: Deploy ← Manage deployments ← New version');
   if (!p.getProperty('PUSH_PRIV')) p.setProperty('PUSH_PRIV', b64u_(big2bytes_(randScalar_())));
   var pub = b64u_(pubBytes_(ecMul_(bytes2big_(unb64u_(p.getProperty('PUSH_PRIV'))), EC.G)));
   writeImport_(opsSignIn_(), 'push', { kind: 'push', key: pub, api: url, all: all });
@@ -1257,33 +1273,36 @@ function vapid_(aud, d) {
 }
 function webPushEncrypt_(plain, uaPub, auth, asPriv, salt) {
   var ua = { x: bytes2big_(uaPub.slice(1, 33)), y: bytes2big_(uaPub.slice(33, 65)) };
-  if (uaPub.length !== 65 || uaPub[0] !== 4 || emod_(ua.y * ua.y - (ua.x * ua.x * ua.x - 3n * ua.x + EC.B), EC.P) !== 0n) throw new Error('مفتاح جوال غير صالح');
+  if (uaPub.length !== 65 || uaPub[0] !== 4 || emod_(ua.y * ua.y - (ua.x * ua.x * ua.x - B3_ * ua.x + EC.B), EC.P) !== B0_) throw new Error('مفتاح جوال غير صالح');
   var asPub = pubBytes_(ecMul_(asPriv, EC.G)), shared = big2bytes_(ecMul_(asPriv, ua).x);
   var ikm = hmac_(hmac_(auth, shared), str2bytes_('WebPush: info\0').concat(uaPub, asPub, [1]));
   var prk = hmac_(salt, ikm);
   var cek = hmac_(prk, str2bytes_('Content-Encoding: aes128gcm\0').concat([1])).slice(0, 16), nonce = hmac_(prk, str2bytes_('Content-Encoding: nonce\0').concat([1])).slice(0, 12);
   return salt.concat([0, 0, 16, 0, 65], asPub, aesGcm_(cek, nonce, plain.concat([2])));
 }
+// محرّر Apps Script ما يقبل صيغة الأرقام الكبيرة المباشرة (3 وبعدها n)، فكلها ثوابت من BigInt. ولو BigInt مو متوفر، باقي مهام السكربت ما تتأثر
+var big_ = typeof BigInt === 'function' ? BigInt : function () { return 0; };
+var B0_ = big_(0), B1_ = big_(1), B120_ = big_(120), B127_ = big_(127), B2_ = big_(2), B3_ = big_(3), B4_ = big_(4), B8_ = big_(8), Be1_ = big_('0xe1');
 var EC = (function () {
-  var h = function (s) { return BigInt('0x' + s); };
+  var h = function (s) { return big_('0x' + s); };
   return { P: h('ffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), N: h('ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
     B: h('5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b'),
     G: { x: h('6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), y: h('4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5') } };
 })();
-function emod_(a, m) { a %= m; return a < 0n ? a + m : a; }
-function einv_(a, m) { var r = m, nr = emod_(a, m), t = 0n, nt = 1n; while (nr) { var q = r / nr, x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return emod_(t, m); }
+function emod_(a, m) { a %= m; return a < B0_ ? a + m : a; }
+function einv_(a, m) { var r = m, nr = emod_(a, m), t = B0_, nt = B1_; while (nr) { var q = r / nr, x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return emod_(t, m); }
 function ecDbl_(p) { // إحداثيات جاكوبي، a = -3
-  if (!p || !p.y) return null; var P = EC.P, z2 = p.z * p.z % P, y2 = p.y * p.y % P, s = 4n * p.x * y2 % P, m = emod_(3n * (p.x - z2) * (p.x + z2), P), x = emod_(m * m - 2n * s, P);
-  return { x: x, y: emod_(m * (s - x) - 8n * y2 * y2, P), z: 2n * p.y * p.z % P };
+  if (!p || !p.y) return null; var P = EC.P, z2 = p.z * p.z % P, y2 = p.y * p.y % P, s = B4_ * p.x * y2 % P, m = emod_(B3_ * (p.x - z2) * (p.x + z2), P), x = emod_(m * m - B2_ * s, P);
+  return { x: x, y: emod_(m * (s - x) - B8_ * y2 * y2, P), z: B2_ * p.y * p.z % P };
 }
 function ecAdd_(p, q) {
   if (!p) return q; if (!q) return p; var P = EC.P, a = p.z * p.z % P, b = q.z * q.z % P, u1 = p.x * b % P, u2 = q.x * a % P, s1 = p.y * b * q.z % P, s2 = q.y * a * p.z % P;
   if (u1 === u2) return s1 === s2 ? ecDbl_(p) : null;
-  var h = emod_(u2 - u1, P), r = emod_(s2 - s1, P), h2 = h * h % P, h3 = h2 * h % P, v = u1 * h2 % P, x = emod_(r * r - h3 - 2n * v, P);
+  var h = emod_(u2 - u1, P), r = emod_(s2 - s1, P), h2 = h * h % P, h3 = h2 * h % P, v = u1 * h2 % P, x = emod_(r * r - h3 - B2_ * v, P);
   return { x: x, y: emod_(r * (v - x) - s1 * h3, P), z: h * p.z * q.z % P };
 }
 function ecMul_(k, pt) {
-  var r = null, b = k.toString(2), q = { x: pt.x, y: pt.y, z: 1n };
+  var r = null, b = k.toString(2), q = { x: pt.x, y: pt.y, z: B1_ };
   for (var i = 0; i < b.length; i++) { r = ecDbl_(r); if (b[i] === '1') r = ecAdd_(r, q); }
   var zi = einv_(r.z, EC.P), z2 = zi * zi % EC.P; return { x: r.x * z2 % EC.P, y: r.y * z2 * zi % EC.P };
 }
@@ -1319,13 +1338,13 @@ function aesBlock_(w, b) {
   return s;
 }
 function aesGcm_(key, iv, pt) {
-  var w = aesKey_(key), H = bytes2big_(aesBlock_(w, iv.map(function () { return 0; }).concat([0, 0, 0, 0]))), R = 0xe1n << 120n, ct = [];
+  var w = aesKey_(key), H = bytes2big_(aesBlock_(w, iv.map(function () { return 0; }).concat([0, 0, 0, 0]))), R = Be1_ << B120_, ct = [];
   var ctr = function (n) { return aesBlock_(w, iv.concat([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])); };
-  var mul = function (x) { var z = 0n, v = H; for (var i = 127n; i >= 0n; i--) { if ((x >> i) & 1n) z ^= v; v = v & 1n ? (v >> 1n) ^ R : v >> 1n; } return z; };
+  var mul = function (x) { var z = B0_, v = H; for (var i = B127_; i >= B0_; i--) { if ((x >> i) & B1_) z ^= v; v = v & B1_ ? (v >> B1_) ^ R : v >> B1_; } return z; };
   for (var i = 0; i < pt.length; i += 16) { var ks = ctr(2 + i / 16); pt.slice(i, i + 16).forEach(function (b, j) { ct.push(b ^ ks[j]); }); }
-  var y = 0n;
+  var y = B0_;
   for (i = 0; i < ct.length; i += 16) { var bl = ct.slice(i, i + 16); while (bl.length < 16) bl.push(0); y = mul(y ^ bytes2big_(bl)); }
-  y = mul(y ^ BigInt(ct.length * 8)); // ما فيه بيانات إضافية: طولها صفر
+  y = mul(y ^ big_(ct.length * 8)); // ما فيه بيانات إضافية: طولها صفر
   var tag = big2bytes_(y).slice(16), e0 = ctr(1);
   return ct.concat(tag.map(function (b, j) { return b ^ e0[j]; }));
 }
@@ -1336,8 +1355,8 @@ function sha_(a) { return unsigned_(Utilities.computeDigest(Utilities.DigestAlgo
 function hmac_(key, val) { return unsigned_(Utilities.computeHmacSha256Signature(signed_(val), signed_(key))); }
 function b64u_(a) { return Utilities.base64EncodeWebSafe(signed_(a)).replace(/=+$/, ''); }
 function unb64u_(s) { s = String(s).replace(/=+$/, ''); while (s.length % 4) s += '='; return unsigned_(Utilities.base64DecodeWebSafe(s)); }
-function bytes2big_(a) { return BigInt('0x' + a.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('')); }
+function bytes2big_(a) { return big_('0x' + a.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('')); }
 function big2bytes_(n) { var h = ('0'.repeat(64) + n.toString(16)).slice(-64), o = []; for (var i = 0; i < 64; i += 2) o.push(parseInt(h.substr(i, 2), 16)); return o; }
 // getUuid عشوائي آمن (122 بت): أربعة منها في بصمة وحدة
 function randBytes_() { return sha_(str2bytes_([1, 2, 3, 4].map(function () { return Utilities.getUuid(); }).join())); }
-function randScalar_() { for (;;) { var k = bytes2big_(randBytes_()); if (k > 0n && k < EC.N) return k; } }
+function randScalar_() { for (;;) { var k = bytes2big_(randBytes_()); if (k > B0_ && k < EC.N) return k; } }
