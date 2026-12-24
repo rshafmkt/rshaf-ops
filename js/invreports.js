@@ -65,6 +65,7 @@ function _ivTr(){
     old=main.reduce(function(a,x){return !a||x.sent<a?x.sent:a;},'');
   var h=UI.stats([{value:main.length,label:'تحويل معلّق الحين',tone:main.length?'warn':'ok'},{value:old?_ivDayTxt(_ivDays(old,_ivToday())):'ما فيه',label:'أقدم معلّق'}]);
   h+='<h3 class="mk-h">معلّقة: انرسلت وما انسجل استلامها</h3>'+(main.length?_ivTable(H,_ivPendRows(main)):UI.empty('check','كل التحويلات مستلمة'));
+  if(f.length)h+='<p class="mk-sub">فودكس ما يكتب الفرع المستلم قبل الاستلام، فخانة «إلى» مستنتجة من مواد التحويل.</p>';
   if(!on&&r.length){
     h+='<h3 class="mk-h">فروع رتم: بالطريق <bdi>'+r.length+'</bdi></h3>'+UI.note('ما انسجل أي استلام في رتم للحين، فما نقدر نعرف وش وصل منها. أول ما تبدأ الفروع تسجّل الاستلام، تنضم للمعلّقة فوق.','info','info')+'<details><summary>عرض التحويلات</summary>'+_ivTable(H.slice(0,4).concat('من كم يوم'),_ivPendRows(r).map(function(x){x[4]=x[4].replace(/ui-(bad|warn)/,'ui-neutral');return x;}))+'</details>';
   }
