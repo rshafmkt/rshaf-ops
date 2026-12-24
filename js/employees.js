@@ -32,6 +32,7 @@ function modClick(id,n,ico){
   else if(id==='emp_board'){go('pg-eb');ebInit(document.getElementById('eb-body'));}
   else if(id==='advertisers'){go('pg-adv');advInit(document.getElementById('adv-body'));}
   else if(id==='mkt_dash'){go('pg-mkt');mkInit(document.getElementById('mkt-body'));}
+  else if(id==='inv_reports'){go('pg-iv');ivInit(document.getElementById('iv-body'));}
   else if(id==='app_stock'){go('pg-stk');stkInit(document.getElementById('stk-body'));}
   else{document.getElementById('coming-title').textContent=n;document.getElementById('coming-icon').textContent=ico;go('pg-coming');}
 }

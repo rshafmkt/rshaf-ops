@@ -597,6 +597,21 @@ await t('mk: المدير العام يقرا المبيعات', getDoc(D(sup, '
 await t('mk: المدير العام ما يعدّل رقم', setDoc(D(sup, 'mktDaily/2026-12-21'), { data: 'x' }), false);
 await t('mk: السكربت يكتب التحليل', setDoc(D(integ, 'mktDaily/2026-12-22'), { data: '{}' }), true);
 await t('mk: السكربت يكتب المبيعات', setDoc(D(integ, 'mktSales/2026-12-22'), { data: '{}' }), true);
+// ── تقارير المخزون (invReports) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'employees/IVU'), { name: 'iv', modules: ['inv_reports'], supType: 'admin', userType: 'wh' });
+  await setDoc(doc(f, 'roles/U_iv'), { role: 'supervisor', empId: 'IVU' });
+  await setDoc(doc(f, 'invReports/current'), { data: '{}' });
+});
+const iv = db('U_iv');
+await t('iv: عنده القسم يقرا', getDoc(D(iv, 'invReports/current')), true);
+await t('iv: عنده القسم ما يكتب', setDoc(D(iv, 'invReports/current'), { data: 'x' }), false);
+for (const [n, x] of [['قسم ثاني', mk], ['مشرف فروع', a], ['شاشة الفرع', br], ['بدون دخول', anon]])
+  await t('iv: ' + n + ' ما يقرا', getDoc(D(x, 'invReports/current')), false);
+await t('iv: المدير العام يقرا', getDoc(D(sup, 'invReports/current')), true);
+await t('iv: المدير العام ما يعدّل', setDoc(D(sup, 'invReports/current'), { data: 'x' }), false);
+await t('iv: السكربت يكتب', setDoc(D(integ, 'invReports/current'), { data: '{}' }), true);
 // ── تعديل التقويم (calendar_edit) وطلب المدير العام ──
 await env.withSecurityRulesDisabled(async c => {
   const f = c.firestore();
