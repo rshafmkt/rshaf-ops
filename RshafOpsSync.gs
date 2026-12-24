@@ -984,8 +984,11 @@ function invBuild_(t) {
   }), 'Transfers');
   var days = function (a, b) { return Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 864e5); };
   var late = function (x) { return !!x.recv && days(x.sent, x.recv) > 1; };
+  // رتم ما ينحسب في حركة الشهر لين أول استلام مسجّل فيه، وإلا طلعت كل تحويلاته ناقصة استلام
+  var first = tr.reduce(function (a, x) { return x.sys === 'retm' && x.recv && (!a || x.recv < a) ? x.recv : a; }, '');
   var months = {};
   tr.forEach(function (x) {
+    if (x.sys === 'retm' && !first) return;
     var m = x.sent.slice(0, 7), o = months[m] = months[m] || { sent: 0, ok: 0, late: 0, diff: 0 };
     o.sent++; if (x.recv) o.ok++; if (late(x)) o.late++; if (x.recv && x.diff) o.diff++;
   });
@@ -1001,7 +1004,7 @@ function invBuild_(t) {
   });
   return { from: at(info.From || '', 'Info').slice(0, 10), sys: { foodics: sys('Foodics'), retm: sys('RETM') },
     pending: tr.filter(function (x) { return !x.recv; }), issues: tr.filter(function (x) { return x.recv && (late(x) || x.diff); }), months: months,
-    retmFirst: tr.reduce(function (a, x) { return x.sys === 'retm' && x.recv && (!a || x.recv < a) ? x.recv : a; }, ''), adj: adj, counts: counts, places: places };
+    retmFirst: first, adj: adj, counts: counts, places: places };
 }
 
 // ── تحليل التسويق: التقرير اليومي لرشف ──

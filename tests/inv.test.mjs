@@ -21,7 +21,7 @@ const run = (t, head = H) => {
 let r = run(base()); r.ctx.syncInv();
 const d = JSON.parse(r.w['invReports/current'].data);
 assert.deepEqual(d.pending.map(x => x.sys + x.no), ['foodics000003', 'retm000003'], 'الصفر أول الرقم يبقى، ونفس الرقم في نظامين مو تكرار');
-assert.deepEqual(d.issues.map(x => x.no), ['000002']); assert.deepEqual(d.months['2026-12'], { sent: 3, ok: 2, late: 1, diff: 1 });
+assert.deepEqual(d.issues.map(x => x.no), ['000002']); assert.deepEqual(d.months['2026-12'], { sent: 2, ok: 2, late: 1, diff: 1 }, 'رتم برا حركة الشهر لين أول استلام');
 assert.equal(d.pending[0].sent, '2026-11-29 09:05'); assert.equal(d.sys.foodics.at, '2026-12-24 06:30'); assert.equal(d.retmFirst, '');
 assert.equal(d.places[0].last, '2026-12-23'); assert.equal(d.places[0].full, '2026-12-17', 'جرد مادة وحدة ما ينحسب كامل'); assert.equal(d.places[2].full, '');
 r.ctx.syncInv(); assert.equal(r.ctx.n, 1, 'ما يعيد الكتابة لو ما تغيّر شي');

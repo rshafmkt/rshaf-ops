@@ -73,9 +73,9 @@ function _ivTr(){
   if(!m)return h+UI.empty('chart','ما فيه تحويلات في هذا الشهر');
   h+=UI.stats([{value:m.sent,label:'انرسل'},{value:m.ok,label:'انستلم',tone:'ok'},{value:m.late,label:'استلام متأخر',tone:m.late?'warn':'ok'},{value:m.diff,label:'فيها فرق كمية',tone:m.diff?'bad':'ok'}]);
   var L=_ivInMonth(d.issues,'sent');
-  if(L.length)h+='<p class="mk-sub">المتأخر: انستلم بعد اليوم التالي للإرسال.</p>'+_ivTable(['رقم التحويل','من','إلى','انرسل','انستلم','الملاحظة'],L.map(function(x){
+  if(L.length)h+='<p class="mk-sub">المتأخر: انستلم بعد اليوم التالي للإرسال.</p><details'+(L.length>10?'':' open')+'><summary>المتأخر وفرق الكمية: <bdi>'+L.length+'</bdi></summary>'+_ivTable(['رقم التحويل','من','إلى','انرسل','انستلم','الملاحظة'],L.map(function(x){
     var n=_ivDays(x.sent,x.recv);
-    return ['<bdi>'+esc(x.no)+'</bdi>',esc(x.from),esc(x.to),_ivD(x.sent),_ivD(x.recv),(n>1?UI.chip('بعد '+_ivDayTxt(n),'warn')+' ':'')+(x.diff?UI.chip('فرق في '+_ivItems(x.diff),'bad'):'')];}));
+    return ['<bdi>'+esc(x.no)+'</bdi>',esc(x.from),esc(x.to),_ivD(x.sent),_ivD(x.recv),(n>1?UI.chip('بعد '+_ivDayTxt(n),'warn')+' ':'')+(x.diff?UI.chip('فرق في '+_ivItems(x.diff),'bad'):'')];}))+'</details>';
   return h;
 }
 
