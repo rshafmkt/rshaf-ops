@@ -49,6 +49,8 @@ console.log('syncInv: ناجح');
   b = await show({ ...d, retmFirst: '2026-12-24 08:00' }, '2026-12-24T09:00'); assert(/<b class="ui-warn-t">2<\/b>/.test(b.innerHTML) && !b.innerHTML.includes('فروع رتم: بالطريق'));
   c.ivTab('adj'); assert(b.innerHTML.includes('منفّذ أ') && b.innerHTML.includes('مو محسوبة ضمن مبيعات الفروع'));
   c.ivTab('cnt'); assert(b.innerHTML.includes('جرد جزئي') && b.innerHTML.includes('ما فيه جرد في 2026'));
+  assert.equal(c.ivOld({ full: '' }, '2026-12-24'), true); assert.equal(c.ivOld({ full: '2026-11-19' }, '2026-12-24'), false); assert.equal(c.ivOld({ full: '2026-11-18' }, '2026-12-24'), true);
+  { const n = d.places.filter(p => c.ivOld(p, '2026-12-24')).length; assert(n && b.innerHTML.includes('>' + n + '</b><span>مكان بدون جرد كامل'), 'الجرد القديم يطلع حتى لو ما فات موعد'); }
   c.ivMonth(-1); assert.equal(c.IV.ym, '2026-11'); c.ivMonth(-1); c.ivMonth(-1); assert.equal(c.IV.ym, '2026-10', 'ما يرجع قبل بداية السحب'); 
   c.ivTab('tr'); b = await show(d, '2026-12-25T10:01'); assert(b.innerHTML.includes('آخر سحب ناجح من فودكس'), 'بعد 10 بدون سحب اليوم');
   b = await show(d, '2026-12-25T08:00'); assert(!b.innerHTML.includes('آخر سحب ناجح'), 'قبل 10 ما فيه تنبيه');
