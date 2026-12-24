@@ -298,6 +298,7 @@ async function attMeInit(){
     var r=await Promise.all([attDoc('attLogs',s.subId+'_'+now.date),attDoc('attLogs',s.subId+'_'+y)]);
     s._today=r[0];s._yday=r[1];
     var open=attOpenLog(),lg=s._today;
+    if(!open&&!(lg&&lg.in)&&await pfNeeded(s)){await pfForm(body);return;}
     var h='<div class="att-me card"><div class="att-me-clock" id="att-clock">'+opsHHMM(now.min)+'</div>'+
       '<div class="c-text-2 fs-13">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' · '+now.date+'</div>'+
       '<div class="fs-13 mt-6">'+esc(s.branchName||'')+' · '+L('الدوام','Shift')+' <span class="dir-ltr">'+esc(s.start||'')+'–'+esc(s.end||'')+'</span></div></div>';

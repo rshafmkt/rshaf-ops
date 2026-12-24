@@ -26,6 +26,9 @@
  *  4د. تحليل التسويق (الحملات والمؤثرين وقوقل ماب): شغّل installMktTrigger مرة.
  *     كل ساعة يقرا ملفات التقرير اليومي (JSON) من مجلد «تحليل التسويق اليومي — رشف» على درايف وتعليقات قوقل ماب من الشيت، قراءة بس،
  *     ويكتب mktDaily/<اليوم> للتسويق وmktSales/<اليوم> (المبيعات والفروع) للمدير العام بس. رشف بس.
+ *  4و. تقارير المخزون (تحويلات معلّقة، تعديلات كمية، جرد): شغّل installInvTrigger مرة.
+ *     كل ساعة يقرا شيت «Rshaf Inventory Daily» (يكتبه جهاز المكتب كل صبح من فودكس ورتم) قراءة بس، ويكتب invReports/current
+ *     للمدير العام واللي عنده قسم «تقارير المخزون».
  *  4هـ. إشعارات الجوال والنظام مقفل: الخطوات فوق قسم «إشعارات الجوال» آخر الملف (فتح الرابط مع ?action=pushurl ثم setupPush).
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
@@ -46,6 +49,7 @@ var OPS = {
   ADSPEND_TAB: 'الإنفاق الإعلاني',                                    // التاريخ|الشهر|البراند|المنصة|الإنفاق (ر.س)|...
   BUDGET_PLAN_ID: '15PK1f0dJKbz7iFJLXOTAr-gfWZ48EpalTIHDTcuwS5M',   // الميزانية والإنفاق التسويقي
   MKT_FOLDER_ID: '1dnsMsZXTl8MKUanauxMqEHG2treXjhBi',               // تقارير رشف اليومية JSON (rshaf-yyyy-MM-dd.json)، تكتبها المهمة اليومية
+  INV_SHEET_ID: '19dSWSgpvP0UfkTvwn3j5EAeOhJEwL7gg4c-YyKVt8jc',      // Rshaf Inventory Daily (يكتبه جهاز المكتب كل يوم)
   BUDGET_PLAN_TAB: 'الميزانية',                                       // الشهر|البراند|البند|المعتمد (ر.س)|نوع البند
   TZ: 'Asia/Riyadh',
   BACKUP_FOLDER: 'نسخ احتياطية — نظام رشف',
@@ -55,7 +59,7 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales','invReports']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
 };
 
 function syncOps() {
@@ -935,6 +939,77 @@ function setDoc_(token, col, id, data) {
   var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col + '/' + encodeURIComponent(id), {
     method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
   if (r.getResponseCode() !== 200) throw new Error('فشل الكتابة ' + col + '/' + id + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+}
+
+// ── تقارير المخزون: شيت جهاز المكتب ← invReports/current ──
+// الشيت كله نصوص (yyyy-MM-dd HH:mm بتوقيت الرياض). لو عمود ناقص أو قيمة غلط: يوقف وما يكتب، والصفحة تبقى على آخر بيانات سليمة.
+var INV = { SYS: { Foodics: 'foodics', RETM: 'retm' }, TYPE: { 'معمل': 'lab', 'مستودع': 'store', 'فرع': 'branch' }, FULL_MIN: 5,
+  COLS: { Transfers: ['System', 'Transfer No', 'From', 'To', 'Sent At', 'Received At', 'Items', 'Items With Diff'],
+    Adjustments: ['System', 'Op No', 'Place', 'Place Type', 'At', 'Reason', 'Items', 'By'],
+    Counts: ['System', 'Op No', 'Place', 'Place Type', 'At', 'Items', 'Items With Diff', 'By'],
+    Places: ['System', 'Place', 'Place Type', 'Last Count', 'Items'], Info: ['Key', 'Value'] } };
+function installInvTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncInv') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('syncInv').timeBased().everyHours(1).create();
+  syncInv();
+}
+function syncInv() {
+  var ss = SpreadsheetApp.openById(OPS.INV_SHEET_ID), tabs = {};
+  Object.keys(INV.COLS).forEach(function (n) { tabs[n] = invRows_(ss.getSheetByName(n), n); });
+  var d = invBuild_(tabs);
+  if (!d.sys.foodics.at) { Logger.log('inv: جهاز المكتب ما كتب بيانات للحين'); return; }
+  var data = JSON.stringify(d), props = PropertiesService.getScriptProperties();
+  var sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, data, Utilities.Charset.UTF_8));
+  if (props.getProperty('INV_SIG') === sig) { Logger.log('inv: ما تغيّر'); return; }
+  setDoc_(opsSignIn_(), 'invReports', 'current', { updated: d.sys.foodics.at, data: data });
+  props.setProperty('INV_SIG', sig);
+  Logger.log('inv: انكتب. معلّق ' + d.pending.length + '، تعديلات ' + d.adj.length + '، جرد ' + d.counts.length + '، أماكن ' + d.places.length);
+}
+function invRows_(sh, name) {
+  if (!sh) throw new Error('inv: تبويب ناقص ' + name);
+  var v = sh.getDataRange().getDisplayValues(), H = (v[0] || []).map(function (x) { return String(x).trim(); });
+  var ix = INV.COLS[name].map(function (c) { var i = H.indexOf(c); if (i < 0) throw new Error('inv: عمود ناقص ' + name + '.' + c); return i; });
+  return v.slice(1).map(function (r) { return ix.map(function (i) { return String(r[i] == null ? '' : r[i]).trim(); }); }).filter(function (r) { return r.join(''); });
+}
+function invBuild_(t) {
+  var pick = function (m, k, w) { if (!m[k]) throw new Error('inv: قيمة مو معروفة في ' + w + ': ' + k); return m[k]; };
+  var at = function (s, w, must) {
+    var m = /^(\d{4}-\d\d-\d\d)(?:[ T](\d{1,2}):(\d\d))?/.exec(s);
+    if (!m) { if (s || must) throw new Error('inv: تاريخ غلط في ' + w + ': ' + s); return ''; }
+    return m[1] + (m[2] ? ' ' + ('0' + m[2]).slice(-2) + ':' + m[3] : '');
+  };
+  var num = function (s, w) { if (s === '') return null; if (!/^\d+$/.test(s)) throw new Error('inv: رقم غلط في ' + w + ': ' + s); return Number(s); };
+  var once = function (L, w) { var o = {}; L.forEach(function (x) { var k = x.sys + '|' + x.no; if (o[k]) throw new Error('inv: رقم مكرر في ' + w + ': ' + x.no); o[k] = 1; }); return L; };
+  var info = {}; t.Info.forEach(function (r) { info[r[0]] = r[1]; });
+  var sys = function (n) { return { at: at(info[n + ' Updated'] || '', 'Info'), st: info[n + ' Status'] || '' }; };
+  var tr = once(t.Transfers.map(function (r) {
+    var x = { sys: pick(INV.SYS, r[0], 'Transfers'), no: r[1], from: r[2], to: r[3], sent: at(r[4], 'Transfers', true), recv: at(r[5], 'Transfers'), n: num(r[6], 'Transfers'), diff: num(r[7], 'Transfers') };
+    if (x.recv && x.recv.slice(0, 10) < x.sent.slice(0, 10)) throw new Error('inv: استلام قبل الإرسال ' + x.no);
+    return x;
+  }), 'Transfers');
+  var days = function (a, b) { return Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 864e5); };
+  var late = function (x) { return !!x.recv && days(x.sent, x.recv) > 1; };
+  // رتم ما ينحسب في حركة الشهر لين أول استلام مسجّل فيه، وإلا طلعت كل تحويلاته ناقصة استلام
+  var first = tr.reduce(function (a, x) { return x.sys === 'retm' && x.recv && (!a || x.recv < a) ? x.recv : a; }, '');
+  var months = {};
+  tr.forEach(function (x) {
+    if (x.sys === 'retm' && !first) return;
+    var m = x.sent.slice(0, 7), o = months[m] = months[m] || { sent: 0, ok: 0, late: 0, diff: 0 };
+    o.sent++; if (x.recv) o.ok++; if (late(x)) o.late++; if (x.recv && x.diff) o.diff++;
+  });
+  var op = function (w) { return function (r) { return { sys: pick(INV.SYS, r[0], w), no: r[1], place: r[2], type: pick(INV.TYPE, r[3], w), at: at(r[4], w, true) }; }; };
+  var adj = once(t.Adjustments.map(function (r) { var x = op('Adjustments')(r); x.reason = r[5]; x.n = num(r[6], 'Adjustments'); x.by = r[7]; return x; }), 'Adjustments');
+  var counts = once(t.Counts.map(function (r) { var x = op('Counts')(r); x.n = num(r[5], 'Counts'); x.diff = num(r[6], 'Counts'); x.by = r[7]; return x; }), 'Counts');
+  // full = آخر جرد كامل (5 مواد أو أكثر): عليه تنحسب حالة الموعد الشهري
+  var places = t.Places.map(function (r) {
+    var p = { sys: pick(INV.SYS, r[0], 'Places'), name: r[1], type: pick(INV.TYPE, r[2], 'Places'), last: at(r[3], 'Places').slice(0, 10), n: num(r[4], 'Places') };
+    p.full = p.last && p.n >= INV.FULL_MIN ? p.last : '';
+    counts.forEach(function (c) { if (c.place === p.name && c.n >= INV.FULL_MIN && c.at.slice(0, 10) > p.full) p.full = c.at.slice(0, 10); });
+    return p;
+  });
+  return { from: at(info.From || '', 'Info').slice(0, 10), sys: { foodics: sys('Foodics'), retm: sys('RETM') },
+    pending: tr.filter(function (x) { return !x.recv; }), issues: tr.filter(function (x) { return x.recv && (late(x) || x.diff); }), months: months,
+    retmFirst: first, adj: adj, counts: counts, places: places };
 }
 
 // ── تحليل التسويق: التقرير اليومي لرشف ──

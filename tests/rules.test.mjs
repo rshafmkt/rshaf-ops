@@ -597,6 +597,21 @@ await t('mk: المدير العام يقرا المبيعات', getDoc(D(sup, '
 await t('mk: المدير العام ما يعدّل رقم', setDoc(D(sup, 'mktDaily/2026-12-21'), { data: 'x' }), false);
 await t('mk: السكربت يكتب التحليل', setDoc(D(integ, 'mktDaily/2026-12-22'), { data: '{}' }), true);
 await t('mk: السكربت يكتب المبيعات', setDoc(D(integ, 'mktSales/2026-12-22'), { data: '{}' }), true);
+// ── تقارير المخزون (invReports) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'employees/IVU'), { name: 'iv', modules: ['inv_reports'], supType: 'admin', userType: 'wh' });
+  await setDoc(doc(f, 'roles/U_iv'), { role: 'supervisor', empId: 'IVU' });
+  await setDoc(doc(f, 'invReports/current'), { data: '{}' });
+});
+const iv = db('U_iv');
+await t('iv: عنده القسم يقرا', getDoc(D(iv, 'invReports/current')), true);
+await t('iv: عنده القسم ما يكتب', setDoc(D(iv, 'invReports/current'), { data: 'x' }), false);
+for (const [n, x] of [['قسم ثاني', mk], ['مشرف فروع', a], ['شاشة الفرع', br], ['بدون دخول', anon]])
+  await t('iv: ' + n + ' ما يقرا', getDoc(D(x, 'invReports/current')), false);
+await t('iv: المدير العام يقرا', getDoc(D(sup, 'invReports/current')), true);
+await t('iv: المدير العام ما يعدّل', setDoc(D(sup, 'invReports/current'), { data: 'x' }), false);
+await t('iv: السكربت يكتب', setDoc(D(integ, 'invReports/current'), { data: '{}' }), true);
 // ── تعديل التقويم (calendar_edit) وطلب المدير العام ──
 await env.withSecurityRulesDisabled(async c => {
   const f = c.firestore();
@@ -698,5 +713,41 @@ await t('push: الفرع ما يسجّل', setDoc(D(br, 'pushSubs/x'), PS('')),
 await t('push: غيره ما يحذفه', deleteDoc(D(b, 'pushSubs/A_1')), false);
 await t('push: يحذف جواله', deleteDoc(D(a, 'pushSubs/A_1')), true);
 await t('push: السكربت يحذف المنتهي', deleteDoc(D(integ, 'pushSubs/admin_1')), true);
+// ── بيانات الموظف الشخصية: صاحبها، ومديره المباشر، والمدير العام بس ──
+await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v), at = { enabled: true };
+  for (const [u, e] of [['P1', 'P1'], ['P2', 'P2'], ['P3', 'P3'], ['PH', 'PH']]) await S('roles/U_' + u, { role: 'supervisor', empId: e });
+  await S('employees/P1', { name: 'p1', supType: 'admin', userType: 'pfd', managerId: 'admin', att: at });
+  await S('employees/P2', { name: 'p2', supType: 'admin', userType: 'pfd', managerId: '', att: at });
+  await S('employees/P3', { name: 'p3', supType: 'admin', userType: 'pfd', managerId: 'A' });
+  await S('employees/PH', { name: 'ph', supType: 'admin', userType: 'pfd', deptHead: true, att: at });
+  await S('empProfiles/emp_P3', { subId: 'emp_P3', vals: { a: '1' } }); });
+const PF = (id, x) => ({ subId: id, name: 'n', vals: { natId: '1' }, at: 'x', reopen: false, ...x });
+const p1 = db('U_P1'), p2 = db('U_P2'), p3 = db('U_P3'), ph = db('U_PH'), pst = db('U_st'), pstB = db('U_stB');
+await t('بيانات: يقرا سجله وهو فاضي', getDoc(D(p1, 'empProfiles/emp_P1')), true);
+await t('بيانات: يعبيها أول مرة', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1')), true);
+await t('بيانات: ما يعدّلها بعدها', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'y' })), false);
+await t('بيانات: ما يعبي باسم غيره', setDoc(D(p1, 'empProfiles/emp_P2'), PF('emp_P2')), false);
+await t('بيانات: حقل زيادة مرفوض', setDoc(D(p2, 'empProfiles/emp_P2'), PF('emp_P2', { x: 1 })), false);
+await t('بيانات: الثاني يعبي', setDoc(D(p2, 'empProfiles/emp_P2'), PF('emp_P2')), true);
+await t('بيانات: بدون تفعيل الحضور ما يكتب', setDoc(D(p3, 'empProfiles/emp_P3'), PF('emp_P3')), false);
+await t('بيانات: موظف الفرع يعبي', setDoc(D(pst, 'empProfiles/S1'), PF('S1')), true);
+await t('بيانات: زميله ما يقراها', getDoc(D(p2, 'empProfiles/emp_P1')), false);
+await t('بيانات: موظف فرع ثاني ما يقراها', getDoc(D(pstB, 'empProfiles/S1')), false);
+await t('بيانات: مدير القسم يقرا «تلقائي»', getDoc(D(ph, 'empProfiles/emp_P2')), true);
+await t('بيانات: مدير القسم ما يقرا اللي تحت المدير العام', getDoc(D(ph, 'empProfiles/emp_P1')), false);
+await t('بيانات: مدير القسم ما يقرا اللي له مدير ثاني', getDoc(D(ph, 'empProfiles/emp_P3')), false);
+await t('بيانات: المدير المباشر يقرا', getDoc(D(a, 'empProfiles/emp_P3')), true);
+await t('بيانات: المشرف يقرا موظف فرعه', getDoc(D(a, 'empProfiles/S1')), true);
+await t('بيانات: مشرف ثاني ما يقرا موظف الفرع', getDoc(D(b, 'empProfiles/S1')), false);
+await t('بيانات: مشرف ثاني ما يقرا حساب القسم', getDoc(D(b, 'empProfiles/emp_P1')), false);
+await t('بيانات: المشرف ما يسحب القائمة', getDocs(collection(a, 'empProfiles')), false);
+await t('بيانات: المدير المباشر ما يعدّل', updateDoc(D(a, 'empProfiles/S1'), { reopen: true }), false);
+await t('بيانات: حساب الربط ما يقرا', getDoc(D(integ, 'empProfiles/S1')), false);
+await t('بيانات: حساب الفرع ما يقرا', getDoc(D(br, 'empProfiles/S1')), false);
+await t('بيانات: بدون دخول ما يقرا', getDoc(D(anon, 'empProfiles/S1')), false);
+await t('بيانات: المدير العام يقرا الكل', getDocs(collection(sup, 'empProfiles')), true);
+await t('بيانات: المدير العام يسمح بالتعديل', updateDoc(D(sup, 'empProfiles/emp_P1'), { reopen: true }), true);
+await t('بيانات: يعدّلها بعد السماح', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'z' })), true);
+await t('بيانات: وتقفل بعدها', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'w' })), false);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

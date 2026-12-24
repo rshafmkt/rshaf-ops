@@ -30,6 +30,9 @@ var LISTS={
     defaults:[{id:'product',name:'جودة المنتج'},{id:'service',name:'الخدمة والتعامل'},{id:'delay',name:'تأخير الطلب'},{id:'wrong',name:'طلب ناقص أو غلط'},{id:'clean',name:'النظافة'},{id:'price',name:'السعر أو الدفع'},{id:'other',name:'أخرى'}]},
   labProducts:{title:'منتجات المعمل',hint:'المنتجات اللي يطلبها الفرع من المعمل في يوم طلب الحلويات. «الوحدة» مثل: حبة، علبة، صينية.',en:true,
     extra:[{k:'unit',type:'text',label:'الوحدة'}],defaults:[]},
+  profileFields:{title:'بيانات الموظف الشخصية',hint:'الحقول اللي يعبيها الموظف مرة وحدة قبل أول تسجيل حضور. يشوفها هو ومديره المباشر والمدير العام بس.',en:true,
+    extra:[{k:'kind',type:'select',label:'نوع الحقل',opts:['نص','هوية أو جواز','جوال','تاريخ']},{k:'req',type:'check',label:'إجباري',def:true}],
+    defaults:[{id:'fullName',name:'الاسم الكامل',nameEn:'Full name',kind:'نص',req:true},{id:'nation',name:'الجنسية',nameEn:'Nationality',kind:'نص',req:true},{id:'natId',name:'رقم الهوية أو جواز السفر',nameEn:'National ID or passport number',kind:'هوية أو جواز',req:true},{id:'address',name:'مكان الإقامة',nameEn:'Place of residence',kind:'نص',req:true},{id:'mobile',name:'رقم الجوال',nameEn:'Mobile number',kind:'جوال',req:true}]},
   calKinds:{title:'أنواع التقويم',hint:'أنواع المناسبات في تقويم الشهر، ولكل نوع لونه.',en:true,color:true,
     defaults:[{id:'event',name:'فعالية تسوق',nameEn:'Shopping event',color:'#003B72'},{id:'offer',name:'عرض',nameEn:'Offer',color:'#D97706'}]}
 };

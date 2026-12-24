@@ -24,3 +24,9 @@ node tests/mkt.test.mjs
 ```
 node tests/cal.test.mjs
 ```
+
+## اختبار تقارير المخزون
+
+```
+node tests/inv.test.mjs
+```
