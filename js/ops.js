@@ -100,11 +100,11 @@ function opsItemsFor(date,branches,runsById,now){
 
 // ── القراءة ──
 // fields (اختياري): الحقول المطلوبة بس، عشان ما ننزّل محتوى الملفات
-async function opsQuery(col,filters,fields){
+async function opsQuery(col,filters,fields,limit){
   var f=filters.map(function(x){return {fieldFilter:{field:{fieldPath:x[0]},op:x[1],value:toFVal(x[2])}};});
   var where=f.length===1?f[0]:{compositeFilter:{op:'AND',filters:f}};
   var res=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({structuredQuery:Object.assign({from:[{collectionId:col}],where:where},fields?{select:{fields:fields.map(function(k){return {fieldPath:k};})}}:{})})});
+    body:JSON.stringify({structuredQuery:Object.assign({from:[{collectionId:col}],where:where},fields?{select:{fields:fields.map(function(k){return {fieldPath:k};})}}:{},limit?{limit:limit}:{})})});
   return (res||[]).filter(function(x){return x&&x.document;}).map(function(x){return _fbDoc(x.document);});
 }
 async function opsLoadDefs(fresh){
@@ -207,13 +207,23 @@ async function opsShowRun(id){
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(h);
 }
-// حذف الصور الأقدم من 14 يوم (يشتغل لما المدير يفتح الصفحة)
+// حذف صور وملفات المهام الأقدم من مدة الحفظ (opsKeepDays في الإعدادات، وأقلها 14 يوم). يشتغل لما المدير العام يفتح الصفحة.
+// يمس opsPhotos بس: تنفيذ المهمة نفسه (opsRuns) والصور المرجعية وصور الحضور والدخل ما تنحذف.
+// يقرا التاريخ بس (بدون الصورة) على دفعات، ويحذف لين OPS_PURGE_MAX في الفتحة الواحدة، والباقي في الفتحة الجاية.
+var OPS_PURGE_PAGE=300,OPS_PURGE_MAX=5000,_opsPurging=false;
 async function opsPurgeOld(){
+  if(curRole!=='super'||_opsPurging)return;_opsPurging=true;
   try{
-    var cut=opsAddDays(opsNow().date,-Math.max(14,amt('opsKeepDays')));
-    var old=await opsQuery('opsPhotos',[['date','LESS_THAN',cut]]);
-    for(var i=0;i<old.length&&i<200;i++)await fbDel('opsPhotos',old[i].id);
+    _lists=(await attDoc('appLists','main'))||{}; // مدة الحفظ لازم تنقرأ من الإعدادات الحين: لو القراءة فشلت ما ينحذف شي (بدل ما نرجع لـ14)
+    var cut=opsAddDays(opsNow().date,-Math.max(14,amt('opsKeepDays'))),n=0;
+    while(n<OPS_PURGE_MAX){
+      var old=(await opsQuery('opsPhotos',[['date','LESS_THAN',cut]],['date'],OPS_PURGE_PAGE)).filter(function(p){return p.date&&p.date<cut;});
+      if(!old.length)break;
+      for(var i=0;i<old.length;i+=20)await Promise.all(old.slice(i,i+20).map(function(p){return fbDel('opsPhotos',p.id);}));
+      n+=old.length;
+    }
   }catch(e){}
+  finally{_opsPurging=false;}
 }
 
 // ── التقرير ──
