@@ -384,7 +384,7 @@ async function attPunch(){
       await fbUp('attLogs',s.subId+'_'+date,{out:rec});}
     opsCelebrate(kind==='in'?L('الحضور','Check-in'):L('الانصراف','Check-out'));
     attMeInit();
-  }catch(e){attMsg((e&&e.message)||L('تعذّر التسجيل','Could not record'),true);if(btn)btn.disabled=false;}
+  }catch(e){if(e&&e.status===403)e={message:L('ما انقبل التسجيل. تأكد إن وقت وتاريخ جوالك «تلقائي» من الإعدادات، وحاول مرة ثانية.','Not accepted. Set your phone date and time to automatic and try again.')};attMsg((e&&e.message)||L('تعذّر التسجيل','Could not record'),true);if(btn)btn.disabled=false;}
 }
 
 // ══ الإجازات: الموظف يطلب من جواله، ومديره يوافق أو يرفض ══
