@@ -1,7 +1,7 @@
 // ── HOME (SUPER) ──
 var MOD_GROUPS=[
   ['التشغيل اليومي',['ops_tasks','branch_ops','income','calendar','daily','visits','tasks','requests','purchasing','equipment','ops_kpi','licenses','app_stock']],
-  ['الفريق',['team_tasks','circulars','emp_board','employees','emp_data','attendance','issues','whatsapp','housing']],
+  ['الفريق',['team_tasks','circulars','manual','emp_board','employees','emp_data','attendance','issues','whatsapp','housing']],
   ['الفروع والجودة',['inv_reports','lab','warehouse']],
   ['التسويق',['mkt_dash','budget','complaints','advertisers']],
   ['المبيعات والمكافآت',['sales_target','bonus','monthly_review','pdf_records']]
@@ -17,7 +17,7 @@ function buildHome(){
     h+='<section class="mgroup"><div class="mgroup-h">'+g[0]+'</div><div class="mgrid">'+ms.map(function(m){used[m.id]=1;return _modCard(m,k++);}).join('')+'</div></section>';
   });
   // تقييمات الموظفين والفروع انتقلت للإعدادات ← الفريق
-  var rest=MODS.filter(function(m){return !used[m.id]&&m.id!=='emp_rating'&&m.id!=='branch_rate'&&m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try';});
+  var rest=MODS.filter(function(m){return !used[m.id]&&m.id!=='emp_rating'&&m.id!=='branch_rate'&&m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&m.id!=='att_all';});
   h+='<section class="mgroup"><div class="mgroup-h">الإدارة</div><div class="mgrid">'+rest.map(function(m){return _modCard(m,k++);}).join('')+
     '<div class="mcard rs-in" style="--i:'+(k++)+'" data-sec="leaves" onclick="initLeavesAdmin()"><div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">إجازات الموظفين</div></div>'+
     '<div class="mcard rs-in" style="--i:'+(k++)+'" onclick="go(\'pg-supnotes\');initSupNotesPage();"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات المشرف</div></div>'+

@@ -660,6 +660,74 @@ await t('att: ما يعتمد إجازته', addDoc(collection(at, 'attLeaves'),
 await t('att: ما يقرا إجازة زميله', getDoc(D(at, 'attLeaves/LA2')), false);
 await t('att: ما يغيّر إعدادات حضوره', updateDoc(D(at, 'employees/AT1'), { att: { enabled: true, start: '12:00' } }), false);
 await t('att: حساب قسم بدون تفعيل ما يسجّل', setDoc(D(m, 'attLogs/emp_M_2026-12-22'), { subId: 'emp_M', date: '2026-12-22', in: {} }), false);
+// ── دوام كل الموظفين (att_all: الموارد البشرية) ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await setDoc(doc(f, 'roles/U_HA'), { role: 'supervisor', empId: 'HA' });
+  await setDoc(doc(f, 'employees/HA'), { name: 'ha', modules: ['att_all'], supType: 'admin', userType: 'hr', att: { enabled: true, start: '08:00' } });
+  await setDoc(doc(f, 'employees/HW'), { name: 'hw', modules: [], supType: 'admin', userType: 'mkt' });
+  await setDoc(doc(f, 'subEmployees/HS'), { name: 'hs', supervisorId: 'B', att: { enabled: true, uid: 'U_hs', start: '08:00' } });
+  await setDoc(doc(f, 'roles/U_hs'), { role: 'staff', subId: 'HS', supervisorId: 'B', branchId: 'BR1' });
+  await setDoc(doc(f, 'attDevices/U_hs'), { credId: 'x' });
+  await setDoc(doc(f, 'attLeaves/HL'), { subId: 'HS', status: 'pending' });
+  await setDoc(doc(f, 'attPhotos/HP'), { subId: 'HS' });
+});
+const hr2 = db('U_HA'), ATT = { enabled: true, branchId: 'BR2', branchName: 'x', start: '09:00', end: '17:00', off: [5] };
+for (const c of ['subEmployees', 'employees', 'attLogs', 'attLeaves', 'attGeo']) await t('hr: يقرا ' + c, getDocs(collection(hr2, c)), true);
+for (const c of ['attPhotos', 'attDevices', 'empProfiles', 'roles', 'salesActual', 'bonusData', 'incomeShifts', 'visits2']) await t('hr: ما يقرا ' + c, getDocs(collection(hr2, c)), false);
+await t('hr: يضبط دوام موظف فرع', updateDoc(D(hr2, 'subEmployees/HS'), { att: { ...ATT, uid: 'U_hs' } }), true);
+await t('hr: يضبط دوام موظف بدون كلمة سر', updateDoc(D(hr2, 'subEmployees/S1'), { att: ATT }), true);
+await t('hr: ما يغيّر حساب دخول الموظف', updateDoc(D(hr2, 'subEmployees/HS'), { att: { ...ATT, uid: 'U_HA' } }), false);
+await t('hr: ما يشيل حساب دخول الموظف', updateDoc(D(hr2, 'subEmployees/HS'), { att: ATT }), false);
+await t('hr: ما يعدّل بيانات ثانية للموظف', updateDoc(D(hr2, 'subEmployees/HS'), { name: 'z' }), false);
+await t('hr: ما ينقل الموظف لمشرف ثاني', updateDoc(D(hr2, 'subEmployees/HS'), { att: { ...ATT, uid: 'U_hs' }, supervisorId: 'A' }), false);
+await t('hr: ما يحذف موظف', deleteDoc(D(hr2, 'subEmployees/HS')), false);
+await t('hr: يضبط دوام حساب قسم', updateDoc(D(hr2, 'employees/HW'), { att: ATT }), true);
+await t('hr: ما يغيّر أقسام حساب', updateDoc(D(hr2, 'employees/HW'), { modules: ['income'] }), false);
+await t('hr: ما يضبط دوامه هو', updateDoc(D(hr2, 'employees/HA'), { att: ATT }), false);
+await t('hr: ما يعطي نفسه قسم', updateDoc(D(hr2, 'employees/HA'), { modules: ['att_all', 'income'] }), false);
+await t('hr: يحدّث مكان ووقت حساب الموظف', updateDoc(D(hr2, 'roles/U_hs'), { branchId: 'BR2', branchName: 'x', start: '09:00', end: '17:00' }), true);
+await t('hr: ما يغيّر دور حساب الموظف', updateDoc(D(hr2, 'roles/U_hs'), { role: 'super' }), false);
+await t('hr: ما يغيّر موظف الحساب', updateDoc(D(hr2, 'roles/U_hs'), { subId: 'S1' }), false);
+await t('hr: ما يعدّل حساب مشرف', updateDoc(D(hr2, 'roles/U_a'), { branchId: 'BR2' }), false);
+await t('hr: ما ينشئ حساب دخول', setDoc(D(hr2, 'roles/U_new9'), { role: 'staff', subId: 'HS', supervisorId: 'B' }), false);
+await t('hr: ما يعتمد إجازة', updateDoc(D(hr2, 'attLeaves/HL'), { status: 'approved', decidedBy: 'x', decidedAt: 'x' }), false);
+await t('hr: ما يعدّل سجل حضور', updateDoc(D(hr2, 'attLogs/emp_AT2_2026-12-22'), { in: { hm: '07:00' } }), false);
+await t('hr: ما يفك ربط جوال', deleteDoc(D(hr2, 'attDevices/U_hs')), false);
+await t('hr: ما يغيّر مواقع الفروع', setDoc(D(hr2, 'attGeo/G'), { lat: 1 }), false);
+await t('hr: قسم بدون الصلاحية ما يقرا الموظفين', getDocs(collection(m, 'subEmployees')), false);
+await t('hr: قسم بدون الصلاحية ما يضبط دوام', updateDoc(D(m, 'subEmployees/HS'), { att: { ...ATT, uid: 'U_hs' } }), false);
+// ── دليل التشغيل (policies): للإدارة بس ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  for (const x of ['all', 'mkt', 'acc', 'branch']) await setDoc(doc(f, 'policies/' + x), { version: 1, sections: [] });
+  await setDoc(doc(f, 'policyArchive/all_v1'), { version: 1 });
+  await setDoc(doc(f, 'policyQuestions/PQ1'), { byId: 'M', question: 'x', status: 'new' });
+  await setDoc(doc(f, 'roles/U_mnS'), { role: 'supervisor', empId: 'MNS' });
+  await setDoc(doc(f, 'employees/MNS'), { name: 's', modules: ['manual'], supType: 'branch' });
+});
+const mnS = db('U_mnS'), PQ = { byId: 'M', byName: 'm', dept: 'mkt', question: 'متى نقفل؟', at: 'x', status: 'new' };
+for (const [n, d] of [['مشرف فروع', a], ['مدير الجودة', q], ['مدير التشغيل', o], ['يوزر الشفت', br], ['موظف الفرع', db('U_st')], ['حساب الربط', integ], ['بدون دخول', anon]]) {
+  await t('دليل: ' + n + ' ما يقرا المشترك', getDoc(D(d, 'policies/all')), false);
+  await t('دليل: ' + n + ' ما يقرا القائمة', getDocs(collection(d, 'policies')), false);
+  await t('دليل: ' + n + ' ما يقرا الأسئلة', getDocs(collection(d, 'policyQuestions')), false);
+  await t('دليل: ' + n + ' ما يرسل سؤال', addDoc(collection(d, 'policyQuestions'), { ...PQ, byId: 'A' }), false);
+}
+await t('دليل: مشرف فروع ما يقرا نسخة «branch»', getDoc(D(a, 'policies/branch')), false);
+await t('دليل: القسم الإداري يقرا المشترك', getDoc(D(m, 'policies/all')), true);
+await t('دليل: القسم الإداري يقرا نسخة قسمه', getDoc(D(m, 'policies/mkt')), true);
+await t('دليل: ما يقرا نسخة قسم ثاني', getDoc(D(m, 'policies/acc')), false);
+await t('دليل: ما يقرا كل النسخ', getDocs(collection(m, 'policies')), false);
+await t('دليل: ما يقرا الأرشيف', getDoc(D(m, 'policyArchive/all_v1')), false);
+await t('دليل: ما يعدّل الدليل', setDoc(D(m, 'policies/all'), { version: 2 }), false);
+await t('دليل: مشرف معلّم له القسم يقرا', getDoc(D(mnS, 'policies/all')), true);
+await t('دليل: يرسل سؤاله', addDoc(collection(m, 'policyQuestions'), PQ), true);
+await t('دليل: ما يرسل باسم غيره', addDoc(collection(m, 'policyQuestions'), { ...PQ, byId: 'C' }), false);
+await t('دليل: ما يرسل سؤال بجوابه', addDoc(collection(m, 'policyQuestions'), { ...PQ, answer: 'x' }), false);
+await t('دليل: يقرا أسئلته', getDocs(query(collection(m, 'policyQuestions'), where('byId', '==', 'M'))), true);
+await t('دليل: ما يقرا أسئلة غيره', getDoc(D(acc, 'policyQuestions/PQ1')), false);
+await t('دليل: ما يعدّل السؤال', updateDoc(D(m, 'policyQuestions/PQ1'), { answer: 'x' }), false);
+await t('دليل: المدير العام يقرا وينشر ويؤرشف ويجاوب', (async () => { await getDocs(collection(sup, 'policies')); await setDoc(D(sup, 'policies/all'), { version: 2 }); await setDoc(D(sup, 'policyArchive/all_v2'), { version: 2 }); await getDocs(collection(sup, 'policyQuestions')); await updateDoc(D(sup, 'policyQuestions/PQ1'), { answer: 'x', status: 'answered' }); })(), true);
 // ── الرسائل (chats): بين أعضائها بس ──
 const CH = (by, o = {}) => ({ type: 'dm', name: '', members: ['A', 'M'], names: {}, createdBy: by, createdAt: 'x', lastAt: '', lastText: '', lastBy: '', lastByName: '', readAt: {}, ...o });
 const chSend = (d, me, o = {}, c = {}, id = 'C1') => { const w = writeBatch(d);

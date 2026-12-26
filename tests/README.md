@@ -42,3 +42,10 @@ node tests/clean.test.mjs
 ```
 node tests/visits.test.mjs
 ```
+
+
+## اختبار دليل التشغيل
+
+```
+node tests/manual.test.mjs
+```
