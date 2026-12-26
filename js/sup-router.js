@@ -18,6 +18,7 @@ function onSupModClick(id,name,ico){
   else if(id==='purchasing'||id==='purchasing_mgr'){purInit(body);}
   else if(id==='budget'){budInit(body);}
   else if(id==='circulars'){ciInit(body);}
+  else if(id==='manual'){mnInit(body);}
   else if(id==='equipment'){eqInit(body);}
   else if(id==='ops_kpi'){kpiInit(body);}
   else if(id==='complaints'){cmInit(body);}
