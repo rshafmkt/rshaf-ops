@@ -36,3 +36,10 @@ node tests/inv.test.mjs
 ```
 node tests/visits.test.mjs
 ```
+
+
+## اختبار دليل التشغيل
+
+```
+node tests/manual.test.mjs
+```

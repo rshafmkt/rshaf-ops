@@ -697,6 +697,37 @@ await t('hr: ما يفك ربط جوال', deleteDoc(D(hr2, 'attDevices/U_hs')),
 await t('hr: ما يغيّر مواقع الفروع', setDoc(D(hr2, 'attGeo/G'), { lat: 1 }), false);
 await t('hr: قسم بدون الصلاحية ما يقرا الموظفين', getDocs(collection(m, 'subEmployees')), false);
 await t('hr: قسم بدون الصلاحية ما يضبط دوام', updateDoc(D(m, 'subEmployees/HS'), { att: { ...ATT, uid: 'U_hs' } }), false);
+// ── دليل التشغيل (policies): للإدارة بس ──
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  for (const x of ['all', 'mkt', 'acc', 'branch']) await setDoc(doc(f, 'policies/' + x), { version: 1, sections: [] });
+  await setDoc(doc(f, 'policyArchive/all_v1'), { version: 1 });
+  await setDoc(doc(f, 'policyQuestions/PQ1'), { byId: 'M', question: 'x', status: 'new' });
+  await setDoc(doc(f, 'roles/U_mnS'), { role: 'supervisor', empId: 'MNS' });
+  await setDoc(doc(f, 'employees/MNS'), { name: 's', modules: ['manual'], supType: 'branch' });
+});
+const mnS = db('U_mnS'), PQ = { byId: 'M', byName: 'm', dept: 'mkt', question: 'متى نقفل؟', at: 'x', status: 'new' };
+for (const [n, d] of [['مشرف فروع', a], ['مدير الجودة', q], ['مدير التشغيل', o], ['يوزر الشفت', br], ['موظف الفرع', db('U_st')], ['حساب الربط', integ], ['بدون دخول', anon]]) {
+  await t('دليل: ' + n + ' ما يقرا المشترك', getDoc(D(d, 'policies/all')), false);
+  await t('دليل: ' + n + ' ما يقرا القائمة', getDocs(collection(d, 'policies')), false);
+  await t('دليل: ' + n + ' ما يقرا الأسئلة', getDocs(collection(d, 'policyQuestions')), false);
+  await t('دليل: ' + n + ' ما يرسل سؤال', addDoc(collection(d, 'policyQuestions'), { ...PQ, byId: 'A' }), false);
+}
+await t('دليل: مشرف فروع ما يقرا نسخة «branch»', getDoc(D(a, 'policies/branch')), false);
+await t('دليل: القسم الإداري يقرا المشترك', getDoc(D(m, 'policies/all')), true);
+await t('دليل: القسم الإداري يقرا نسخة قسمه', getDoc(D(m, 'policies/mkt')), true);
+await t('دليل: ما يقرا نسخة قسم ثاني', getDoc(D(m, 'policies/acc')), false);
+await t('دليل: ما يقرا كل النسخ', getDocs(collection(m, 'policies')), false);
+await t('دليل: ما يقرا الأرشيف', getDoc(D(m, 'policyArchive/all_v1')), false);
+await t('دليل: ما يعدّل الدليل', setDoc(D(m, 'policies/all'), { version: 2 }), false);
+await t('دليل: مشرف معلّم له القسم يقرا', getDoc(D(mnS, 'policies/all')), true);
+await t('دليل: يرسل سؤاله', addDoc(collection(m, 'policyQuestions'), PQ), true);
+await t('دليل: ما يرسل باسم غيره', addDoc(collection(m, 'policyQuestions'), { ...PQ, byId: 'C' }), false);
+await t('دليل: ما يرسل سؤال بجوابه', addDoc(collection(m, 'policyQuestions'), { ...PQ, answer: 'x' }), false);
+await t('دليل: يقرا أسئلته', getDocs(query(collection(m, 'policyQuestions'), where('byId', '==', 'M'))), true);
+await t('دليل: ما يقرا أسئلة غيره', getDoc(D(acc, 'policyQuestions/PQ1')), false);
+await t('دليل: ما يعدّل السؤال', updateDoc(D(m, 'policyQuestions/PQ1'), { answer: 'x' }), false);
+await t('دليل: المدير العام يقرا وينشر ويؤرشف ويجاوب', (async () => { await getDocs(collection(sup, 'policies')); await setDoc(D(sup, 'policies/all'), { version: 2 }); await setDoc(D(sup, 'policyArchive/all_v2'), { version: 2 }); await getDocs(collection(sup, 'policyQuestions')); await updateDoc(D(sup, 'policyQuestions/PQ1'), { answer: 'x', status: 'answered' }); })(), true);
 // ── الرسائل (chats): بين أعضائها بس ──
 const CH = (by, o = {}) => ({ type: 'dm', name: '', members: ['A', 'M'], names: {}, createdBy: by, createdAt: 'x', lastAt: '', lastText: '', lastBy: '', lastByName: '', readAt: {}, ...o });
 const chSend = (d, me, o = {}, c = {}, id = 'C1') => { const w = writeBatch(d);
