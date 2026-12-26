@@ -811,8 +811,8 @@ async function saveBranchEdit2(empId,idx){
   var name=(document.getElementById('eb-name').value||'').trim()||branches[idx].name;
   var region=(document.getElementById('eb-region').value||'').trim();
   var bsd=(document.getElementById('eb-start')||{value:''}).value||branches[idx].startDate||'';
-  var oldBranchId=branches[idx].branchId||'';
-  branches[idx]={name:name,region:region,targetMorning:tm,targetEvening:te,weeklyTarget:tm+te,monthlyTarget:mt,startDate:bsd,branchId:oldBranchId};
+  // نغيّر خانات النموذج بس. باقي إعدادات الفرع (الإشراف، الجودة، المعمل، التقييمات المطلوبة، إخفاء التراخيص) تبقى زي ما هي
+  branches[idx]=Object.assign({},branches[idx],{name:name,region:region,targetMorning:tm,targetEvening:te,weeklyTarget:tm+te,monthlyTarget:mt,startDate:bsd,branchId:branches[idx].branchId||''});
   document.getElementById('fok').disabled=true;
   await fbUp('employees',empId,{branches:branches});
   var i=emps.findIndex(function(x){return x.id===empId;});if(i!==-1)emps[i].branches=branches;

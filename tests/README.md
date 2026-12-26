@@ -36,3 +36,9 @@ node tests/inv.test.mjs
 ```
 node tests/clean.test.mjs
 ```
+
+## اختبار تعديل الفرع
+
+```
+node tests/visits.test.mjs
+```

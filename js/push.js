@@ -14,7 +14,7 @@ async function psStart(){
   var me=_nfMe();if(!me)return;
   if(_ps.me!==me){_ps.me=me;_ps.cfg=null;
     try{var c=(await opsQuery('imports',[['kind','EQUAL','push']]))[0];
-      if(_ps.me===me&&c&&c.key&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.api||'')){_ps.cfg=c;psSync();}}catch(e){console.warn('push',e);}
+      if(_ps.me===me&&c&&c.key&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.api||'')){_ps.cfg=c;psSync();psBox();}}catch(e){console.warn('push',e);}
     var m=/^#o=(\w+)\/([\w%-]+)$/.exec(location.hash),g=_ps.go;_ps.go=null;
     if(m){history.replaceState(null,'',location.pathname+location.search);g={col:m[1],id:decodeURIComponent(m[2])};}
     if(g)psGo(g);
