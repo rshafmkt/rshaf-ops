@@ -447,6 +447,27 @@ service cloud.firestore {
     }
     match /teamTasks/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
 
+    // «دوام كل الموظفين» (att_all: الموارد البشرية): يقرا الموظفين والحضور وطلبات الإجازة للكل، ويضبط مكان الدوام والساعات
+    // وأيام الإجازة الأسبوعية بس. ما يقرا صور الحضور، ولا يغيّر كلمة سر (uid) ولا ربط جوال، ولا يعتمد إجازة، ولا يضبط دوامه هو.
+    function attHr() { return hasMod('att_all'); }
+    function attNew() { return request.resource.data.att; }
+    function attKeys(l) { return attNew() is map && attNew().keys().hasOnly(l); }
+    match /subEmployees/{docId} {
+      allow read: if attHr();
+      allow update: if attHr() && onlyKeys(['att']) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off', 'uid'])
+        && attNew().get('uid', '') == resource.data.get('att', {}).get('uid', '');
+    }
+    match /employees/{empId} {
+      allow read: if attHr();
+      allow update: if attHr() && empId != myEmp() && onlyKeys(['att']) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off']);
+    }
+    match /roles/{uid} {
+      allow update: if attHr() && resource.data.role == 'staff' && onlyKeys(['branchId', 'branchName', 'start', 'end']);
+    }
+    match /attLogs/{docId} { allow read: if attHr(); }
+    match /attLeaves/{docId} { allow read: if attHr(); }
+    match /attGeo/{docId} { allow read: if attHr(); }
+
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
     // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات
     match /subEmployees/{docId} {
