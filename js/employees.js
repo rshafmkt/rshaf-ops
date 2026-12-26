@@ -112,7 +112,7 @@ async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=em
 function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
 function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">فعّل أقساماً لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
 function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=!selM[id];if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);}
-function gpFn(){document.getElementById('m-pin').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join('');}
+function gpFn(){document.getElementById('m-pin').value=tmPin();}
 function empForm(e){
   var pts=e?e.points||{}:{};
   var h='<div class="shtitle">'+(e?'تعديل '+e.name:'إضافة مستخدم')+'</div>';
@@ -120,7 +120,7 @@ function empForm(e){
   h+='<label class="flbl">النوع</label><select class="finp" id="m-utype" onchange="_empTypeChange(this)">'+userTypeOptions(e)+'</select>';
   h+='<div class="ui-hint mb-11">الأنواع (محاسب، تسويق، موارد بشرية...) تنضاف من الإعدادات ← القوائم ← أنواع المستخدمين.</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="m-name" value="'+(e?e.name||'':'')+'" placeholder="مثال: خالد العتيبي"/>';
-  h+='<label class="flbl">الدور</label>'+jtField('m-role',e?e.role||'':'','مثال: مشرف فرع')+'';
+  h+='<label class="flbl">المسمى الوظيفي</label>'+tmTitleField('m-role',e?e.role||'':'');
   h+='<label class="flbl">الجوال</label><input class="finp" id="m-phone" type="tel" value="'+(e?e.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
@@ -198,14 +198,18 @@ async function saveEmp(){
     else if(oldUid){try{await fbUp('roles',oldUid,{inc:mods.indexOf('income')!==-1?'yes':''});}catch(e){}}
     var i=emps.findIndex(function(x){return x.id===editEmpId;});
     if(i!==-1)emps[i]=Object.assign(emps[i],data);
-    closeM();renderEmps();openDet(editEmpId);
+    closeM();renderEmps();
+    if(document.getElementById('pg-pf').classList.contains('on'))tmRefresh();else openDet(editEmpId);
+    if(newUid)tmDone(name,pin);
   } else {
     if(newUid)data.authUid=newUid;
     var res=await fbAdd('employees',Object.assign({},data,{createdAt:new Date().toISOString()}));
     var nid=res.name?res.name.split('/').pop():'';
     if(newUid&&nid)await _linkRole(newUid,nid,'',mods);
-    emps.push(Object.assign({id:nid},data));
+    if(!emps.some(function(x){return x.id===nid;}))emps.push(Object.assign({id:nid},data));
     closeM();renderEmps();
+    if(document.getElementById('pg-pf').classList.contains('on'))tmRefresh();
+    if(newUid&&nid)tmDone(name,pin);
   }
 }
 // يربط حساب الدخول بالمشرف، ويلغي صلاحية كلمة السر القديمة
@@ -241,7 +245,7 @@ function subForm(s){
   var supOpts=emps.map(function(e){return'<option value="'+e.id+'"'+(s&&e.id===s.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var h='<div class="shtitle">'+(s?'تعديل '+s.name:'إضافة موظف فرعي')+'</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="sn" value="'+(s?s.name||'':'')+'" placeholder="مثال: محمد العمري"/>';
-  h+='<label class="flbl">الدور</label>'+jtField('sr',s?s.role||'':'','مثال: موظف كاشير')+'';
+  h+='<label class="flbl">المسمى الوظيفي</label>'+jtField('sr',s?s.role||'':'','مثال: موظف كاشير')+'';
   h+='<label class="flbl">الجوال</label><input class="finp" id="sph" type="tel" value="'+(s?s.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s?s.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s?s.healthCertExpiry||'':'')+'"/></div></div>';

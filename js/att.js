@@ -13,6 +13,7 @@
 //   attLogs/{subId_date} = {subId, name, branchId, branchName, supervisorId, date, start, end, in:{...}, out:{...}}
 //   attPhotos/{id} = {subId, date, kind, data, at}
 //   employees/{id}.att = نفس إعدادات subEmployees.att لحسابات النظام (تسويق، محاسب، مشرفين...): تسجّل من نفس حسابها، ورقمها في السجلات emp_{id}
+//     الحضور شغّال لكل حساب من أول دخول، إلا لو enabled===false. بدون وقت دوام: يتسجّل الحضور بس، وما ينحسب تأخير ولا غياب.
 //   attGeo/{loc_*} = موقع إضافي مو فرع (مكتب) {lat, lng, name, place:true}
 //   attLeaves/{id} = {subId, name, supervisorId, branchName, type, from, to, days, note, status:'pending'|'approved'|'rejected', at, by, decidedAt}
 //   الموافقة تضيف الإجازة في subEmployees.leaves (نفس نظام الإجازات الحالي)
@@ -48,10 +49,12 @@ function attFind(id){
 // الفروع + المواقع الإضافية (المكتب)
 function attPlaces(){return opsAllBranches().concat(Object.keys(_att.geo||{}).filter(function(k){return _att.geo[k].place===true;}).map(function(k){return {id:k,name:_att.geo[k].name||'موقع'};}));}
 // صاحب الحساب: يفتح شاشة تسجيل الحضور من نفس حسابه
-function attMine(){return curRole==='supervisor'&&!!curUser&&!!(curUser.att&&curUser.att.enabled);}
+function attMine(){return curRole==='supervisor'&&!!curUser&&(curUser.att||{}).enabled!==false;}
+// الحضور شغّال له؟ حساب النظام: شغّال للي عنده رمز دخول إلا لو انوقف. موظف الفرع: لازم يتفعّل له.
+function attOn(s){var a=s.att||{};return s.emp?a.enabled===true||(a.enabled!==false&&!!a.uid):!!a.enabled;}
 function attMineCard(){return attMine()?'<div class="mcard" onclick="openMyAtt()"><div class="mico">'+modIco('attendance','🖐️')+'</div><div class="mname">حضوري</div></div>':'';}
 function openMyAtt(){
-  if(!attMine())return;var a=curUser.att;
+  if(!attMine())return;var a=curUser.att||{};
   curStaff={subId:'emp_'+curUser.id,name:curUser.name||'',branchId:a.branchId||'',branchName:a.branchName||'',supervisorId:'',start:a.start||'',end:a.end||''};
   go('pg-att-me');attMeInit();
 }
@@ -97,6 +100,7 @@ function attStatus(sub,log,date,now){
   if(!(log&&log.in)&&typeof isOnLeave==='function'&&isOnLeave(sub,date))return 'leave';
   if(!attIsWork(sub,date))return log&&log.in?(log.out?'out':'on'):'off';
   if(log&&log.in){if(log.out)return 'out';return (log.in.lateMin>0)?'late':'on';}
+  if(sub.emp&&!a.start)return 'wait';
   var st=opsMin(a.start||'08:00')+((_att.cfg&&_att.cfg.grace)||ATT_DEF.grace);
   if(date<now.date||(date===now.date&&now.min>st))return 'absent';
   return 'wait';
@@ -104,7 +108,7 @@ function attStatus(sub,log,date,now){
 async function attRenderToday(){
   var el=document.getElementById('att-tab');
   el.innerHTML='<input type="date" class="finp" value="'+_att.date+'" onchange="_att.date=this.value;attRenderToday();"/><div id="att-day"><div class="load-st">جاري التحميل...</div></div>';
-  var list=attScopeSubs().filter(function(s){return s.att&&s.att.enabled;});
+  var list=attScopeSubs().filter(attOn);
   var day=document.getElementById('att-day');
   if(!list.length){day.innerHTML='<div class="empty-st">ما فيه موظفين مفعّل لهم الحضور. فعّلهم من تبويب «الموظفين».</div>';return;}
   var logs=[];try{logs=await opsQuery('attLogs',[['date','EQUAL',_att.date]]);}catch(e){}
@@ -113,7 +117,7 @@ async function attRenderToday(){
   var rows=list.map(function(s){var lg=byS[s.id],k=attStatus(s,lg,_att.date,now);t[k]++;return {s:s,lg:lg,k:k};});
   var h='<div class="d-grid cols-repeat-4-minmax-0-1fr gap-6 mb-12">'+
     [['on',t.on+t.out],['late',t.late],['absent',t.absent],['wait',t.wait]].map(function(x){var c=ATT_ST[x[0]];return '<div class="ops-stat" style="background:'+c[2]+';color:'+c[1]+';"><b>'+x[1]+'</b><span>'+(x[0]==='on'?'حضروا':c[0])+'</span></div>';}).join('')+'</div>';
-  var byB={};rows.forEach(function(r){var b=(r.s.att.branchName||'بدون فرع');(byB[b]=byB[b]||[]).push(r);});
+  var byB={};rows.forEach(function(r){var b=(r.s.att.branchName||(r.s.emp?'بدون مكان دوام':'بدون فرع'));(byB[b]=byB[b]||[]).push(r);});
   Object.keys(byB).forEach(function(b){
     h+='<div class="p-12 mb-10 card"><b class="fs-14">'+esc(b)+'</b>';
     byB[b].forEach(function(r){
@@ -133,7 +137,7 @@ async function attShowLog(subId){
     return '<div class="p-9-0 bdt-1-solid-border"><b class="fs-13">'+t+' <span class="dir-ltr">'+x.hm+'</span></b>'+
       '<div class="fs-12 c-text-2 m-4-0">'+(x.bio?'✓ بصمة الجوال':'')+(x.dist!=null?' · على بُعد '+x.dist+' م من الفرع':' · موقع الفرع غير محدد')+(x.lateMin>0?' · تأخير '+x.lateMin+' د':'')+(x.earlyMin>0?' · خروج مبكر '+x.earlyMin+' د':'')+'</div>'+
       (pm[x.photoId]?'<img src="'+pm[x.photoId]+'" class="maxw-220 r-10"/>':'')+'</div>';}
-  showM('<div class="shtitle">'+esc(lg.name)+'</div><div class="fs-12 c-text-2 mb-6">'+esc(lg.branchName||'')+' · '+lg.date+' · الدوام '+esc(lg.start||'')+'–'+esc(lg.end||'')+'</div>'+part('in','الحضور')+part('out','الانصراف')+
+  showM('<div class="shtitle">'+esc(lg.name)+'</div><div class="fs-12 c-text-2 mb-6">'+esc(lg.branchName||'')+' · '+lg.date+(lg.start?' · الدوام '+esc(lg.start)+'–'+esc(lg.end||''):' · بدون وقت دوام')+'</div>'+part('in','الحضور')+part('out','الانصراف')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
 }
 // ── الشهر ──
@@ -143,7 +147,7 @@ async function attRenderMonth(){
   var m=_att.month,from=m+'-01',to=opsAddDays(opsAddDays(from,32).slice(0,7)+'-01',-1),now=opsNow();if(to>now.date)to=now.date;
   var logs=[];try{logs=await opsQuery('attLogs',[['date','GREATER_THAN_OR_EQUAL',from],['date','LESS_THAN_OR_EQUAL',m+'-31']]);}catch(e){}
   var idx={};logs.forEach(function(l){idx[l.subId+'_'+l.date]=l;});
-  var list=attScopeSubs().filter(function(s){return s.att&&s.att.enabled;});
+  var list=attScopeSubs().filter(attOn);
   _att.monthRows=list.map(function(s){
     var r={s:s,days:0,late:0,lateMin:0,early:0,absent:0,leave:0};
     for(var d=from;d<=to;d=opsAddDays(d,1)){
@@ -168,10 +172,10 @@ function attCsv(){
 // ── الموظفين: إعدادات الحضور لكل موظف ──
 function attRenderStaff(){
   var el=document.getElementById('att-tab'),list=attScopeSubs();
-  var h='<div class="fs-12 c-text-2 lh-1_7 mb-10">'+(curRole==='super'||attAll()?'كل الموظفين.':'الموظفين اللي تحتك بس.')+(attAll()?' حدد مكان الدوام والساعات وأيام الإجازة الأسبوعية. كلمة سر الموظف وربط جواله عند مديره المباشر أو المدير العام.':' فعّل الحضور وحدد الفرع ووقت الدوام، وبعدها اعطِ الموظف كلمة سر يدخل فيها من جواله ويسجّل حضوره ببصمة جواله.')+'</div>';
+  var h='<div class="fs-12 c-text-2 lh-1_7 mb-10">'+(curRole==='super'||attAll()?'كل الموظفين.':'الموظفين اللي تحتك بس.')+(attAll()?' حدد مكان الدوام والساعات وأيام الإجازة الأسبوعية. كلمة سر الموظف وربط جواله عند مديره المباشر أو المدير العام.':' حسابات الأقسام والمشرفين: الحضور شغّال لهم من أول دخول، حدد لهم المكان والوقت بس. موظف الفرع: فعّل الحضور وحدد الفرع ووقت الدوام، وبعدها اعطِه كلمة سر يدخل فيها من جواله ويسجّل حضوره ببصمة جواله.')+'</div>';
   if(!list.length)h+='<div class="empty-st">ما فيه موظفين</div>';
-  list.forEach(function(s){var a=s.att||{};
-    h+='<div class="mb-8 card rs-in list-row"><span class="list-ico" style="'+(a.enabled?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+(a.enabled?esc(a.branchName||'')+' · <span class="dir-ltr">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>'+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
+  list.forEach(function(s){var a=s.att||{},on=attOn(s);
+    h+='<div class="mb-8 card rs-in list-row"><span class="list-ico" style="'+(on?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+(on?(s.emp&&!a.branchName?'بدون مكان دوام':esc(a.branchName||''))+' · '+(s.emp&&!a.start?'بدون وقت دوام':'<span class="dir-ltr">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>')+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
       (attIsSelf(s)?'<span class="fs-11 c-text-3">يضبطه المدير العام</span>':'<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" class="p-8-13 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">ضبط</button>')+'</div>';
   });
   el.innerHTML=h;
@@ -180,11 +184,11 @@ function attEditStaff(id){
   var s=attFind(id);if(!s||attIsSelf(s))return;var a=s.att||{},dir=attDirect(s);window._attEdit=id;
   var br=attPlaces();
   showM('<div class="shtitle">الحضور — '+esc(s.name)+'</div>'+
-    '<label class="d-flex ai-center gap-8 fs-14 mb-10"><input type="checkbox" id="at-on"'+(a.enabled?' checked':'')+' class="w-20 h-20"/> تفعيل الحضور لهذا الموظف</label>'+
+    '<label class="d-flex ai-center gap-8 fs-14 mb-10"><input type="checkbox" id="at-on"'+((s.emp?a.enabled!==false:a.enabled)?' checked':'')+' class="w-20 h-20"/> تفعيل الحضور لهذا الموظف</label>'+
     '<label class="flbl">'+(s.emp?'مكان الدوام':'الفرع')+'</label><select class="finp" id="at-br"><option value="">— اختر —</option>'+br.map(function(b){return '<option value="'+esc(b.id)+'"'+(a.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>'+
-    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">بداية الدوام</label><input type="time" class="finp" id="at-st" value="'+esc(a.start||'08:00')+'"/></div><div><label class="flbl">نهاية الدوام</label><input type="time" class="finp" id="at-en" value="'+esc(a.end||'16:00')+'"/></div></div>'+
+    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">بداية الدوام</label><input type="time" class="finp" id="at-st" value="'+esc(a.start||(s.emp?'':'08:00'))+'"/></div><div><label class="flbl">نهاية الدوام</label><input type="time" class="finp" id="at-en" value="'+esc(a.end||(s.emp?'':'16:00'))+'"/></div></div>'+
     '<label class="flbl">أيام الإجازة الأسبوعية</label><div class="d-flex wrap-wrap gap-6 mb-12">'+OPS_DAYS.map(function(d,i){return '<label class="fs-12 bg-surface-2 p-6-10 r-8"><input type="checkbox" class="at-off" value="'+i+'"'+((a.off||[]).map(Number).indexOf(i)>-1?' checked':'')+'/> '+d+'</label>';}).join('')+'</div>'+
-    (s.emp?'<div class="fs-12 c-text-2 mb-12">يسجّل من نفس حسابه: يطلع له «حضوري» في الرئيسية. أول مرة يسجّل فيها، جواله وبصمته يرتبطون فيه.</div>':!dir?'':
+    (s.emp?'<div class="fs-12 c-text-2 mb-12">بدون وقت دوام يتسجّل الحضور بس، وما ينحسب تأخير ولا غياب. وبدون مكان ما ينفحص بُعده. يسجّل من نفس حسابه: يطلع له «حضوري» في الرئيسية. أول مرة يسجّل فيها، جواله وبصمته يرتبطون فيه.</div>':!dir?'':
     '<div class="sechd">الدخول من جوال الموظف</div>'+
     '<div class="fs-12 c-text-2 mb-8">'+(a.uid?'الدخول مفعّل. تقدر تغيّر كلمة السر أو تفك ربط الجوال لو غيّر جواله.':'أعطه كلمة سر من 10 أرقام. أول مرة يسجّل فيها حضور، جواله وبصمته يرتبطون فيه.')+'</div>'+
     '<div class="d-flex gap-6 mb-12"><input class="m-0 ff-monospace ls-2 finp" id="at-pin" inputmode="numeric" maxlength="10" placeholder="كلمة سر جديدة (اختياري)" autocomplete="off"/><button type="button" onclick="document.getElementById(\'at-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="flex-none p-0-12 bg-surface-2 bd-none r-10 cur-pointer">'+(window.rsIcon?rsIcon('shuffle',16):'🎲')+'</button></div>')+
@@ -197,8 +201,8 @@ async function attSaveStaff(){
   var on=document.getElementById('at-on').checked,st=document.getElementById('at-st').value,en=document.getElementById('at-en').value;
   var off=[].map.call(document.querySelectorAll('.at-off:checked'),function(c){return parseInt(c.value,10);});
   var pin=s.emp||!dir?'':document.getElementById('at-pin').value.trim();
-  if(on&&!b){alert(s.emp?'اختر مكان الدوام. موقع المكتب ينضاف من تبويب «المواقع والإعدادات».':'اختر الفرع');return;}
-  if(on&&(!/^\d\d:\d\d$/.test(st)||!/^\d\d:\d\d$/.test(en))){alert('حدد وقت الدوام');return;}
+  if(on&&!b&&!s.emp){alert('اختر الفرع');return;}
+  if(on&&!(s.emp&&!st&&!en)&&(!/^\d\d:\d\d$/.test(st)||!/^\d\d:\d\d$/.test(en))){alert('حدد وقت الدوام');return;}
   if(pin&&!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
   var btn=document.getElementById('fok');btn.disabled=true;
   try{
@@ -311,7 +315,7 @@ async function attMeInit(){
     if(!open&&!(lg&&lg.in)&&await pfNeeded(s)){await pfForm(body);return;}
     var h='<div class="att-me card"><div class="att-me-clock" id="att-clock">'+opsHHMM(now.min)+'</div>'+
       '<div class="c-text-2 fs-13">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' · '+now.date+'</div>'+
-      '<div class="fs-13 mt-6">'+esc(s.branchName||'')+' · '+L('الدوام','Shift')+' <span class="dir-ltr">'+esc(s.start||'')+'–'+esc(s.end||'')+'</span></div></div>';
+      '<div class="fs-13 mt-6">'+(s.branchName?esc(s.branchName)+' · ':'')+(s.start?L('الدوام','Shift')+' <span class="dir-ltr">'+esc(s.start)+'–'+esc(s.end||'')+'</span>':L('وقت الدوام ما تحدد لسه','Shift time is not set yet'))+'</div></div>';
     if(lg&&lg.in&&lg.out){
       h+='<div class="att-done">✓ '+L('سجّلت حضورك وانصرافك اليوم','You checked in and out today')+'<div><span dir="ltr">'+lg.in.hm+' – '+lg.out.hm+'</span></div></div>';
     }else{
@@ -361,7 +365,7 @@ async function attPunch(){
     attMsg(L('👆 حط إصبعك على البصمة...','👆 Touch the fingerprint sensor...'));
     try{await attBio();}catch(e){if(e&&e.name==='NotAllowedError')throw new Error(L('البصمة انلغت أو ما تطابقت. هذا لازم يكون الجوال المرتبط فيك.','Fingerprint was cancelled or did not match. This must be your registered phone.'));if(e&&e.name==='SecurityError')throw new Error(L('البصمة تحتاج فتح البرنامج من رابطه الرسمي (https)','Fingerprint needs the app opened from its official https link'));if(e&&e.name==='InvalidStateError')throw new Error(L('هذا الجوال مرتبط من قبل. اطلب من مديرك يفك الربط.','This phone is already registered. Ask your manager to reset it.'));throw e;}
     attMsg(L('📍 جاري التأكد من موقعك...','📍 Checking your location...'));
-    var c=await attPos(),geo=await attDoc('attGeo',s.branchId),cfg=Object.assign({},ATT_DEF,(await attDoc('attGeo','_cfg'))||{});
+    var c=await attPos(),geo=s.branchId?await attDoc('attGeo',s.branchId):null,cfg=Object.assign({},ATT_DEF,(await attDoc('attGeo','_cfg'))||{});
     var dist=null;
     if(geo&&geo.lat!=null){
       dist=attDist(c.latitude,c.longitude,geo.lat,geo.lng);
@@ -374,7 +378,7 @@ async function attPunch(){
     var now=opsNow(),at=attNowIso(),date=kind==='in'?now.date:open.date;
     var ph=await fbAdd('attPhotos',{subId:s.subId,date:date,kind:kind,data:photo,at:at});
     var rec={at:at,hm:opsHHMM(now.min),dist:dist,acc:Math.round(c.accuracy||0),bio:true,photoId:ph&&ph.name?ph.name.split('/').pop():''};
-    if(kind==='in'){var late=now.min-opsMin(s.start||'0:0')-cfg.grace;rec.lateMin=late>0?late+cfg.grace:0;
+    if(kind==='in'){var late=s.start?now.min-opsMin(s.start)-cfg.grace:0;rec.lateMin=late>0?late+cfg.grace:0;
       await fbUp('attLogs',s.subId+'_'+date,{subId:s.subId,name:s.name,branchId:s.branchId,branchName:s.branchName||'',supervisorId:s.supervisorId||'',date:date,start:s.start||'',end:s.end||'',in:rec});}
     else{var em=opsMin(open.end||'0:0')-now.min;if(date!==now.date)em=-1;rec.earlyMin=em>0?em:0;
       await fbUp('attLogs',s.subId+'_'+date,{out:rec});}

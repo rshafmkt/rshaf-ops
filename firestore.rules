@@ -2,7 +2,7 @@ rules_version = '2';
 // قواعد أمان قاعدة «نظام رشف»
 // - ما فيه قراءة ولا كتابة بدون تسجيل دخول.
 // - الدخول وحده ما يكفي: لازم يكون للحساب صلاحية في roles/{uid}.
-// - roles يعدّلها المدير العام، ومدير القسم يضيف ويعدّل حسابات «حضور» لموظفينه بس.
+// - roles يعدّلها المدير العام، والمشرف يضيف ويعدّل حسابات «حضور» لموظفينه بس، ومدير القسم الإداري حسابات قسمه (tm*).
 // - حساب الربط (integration) يقرأ البيانات (للنسخة الاحتياطية)، ويكتب في imports، وقراءة الذكاء الاصطناعي (ai / matches) بس.
 // - حساب الفرع (branch) يقرأ القوائم والجدولة، ويسجّل مهام فرعه، ويرسل إقفال الدخل لفرعه بس.
 // - حساب الموظف (staff) يسجّل حضوره وانصرافه ويطلب إجازة لنفسه بس.
@@ -143,9 +143,9 @@ service cloud.firestore {
       allow create, update: if hasMod('calendar_edit') && docId.matches('[0-9]{4}-[0-9]{2}')
         && request.resource.data.keys().hasOnly(['events', 'notes', 'updatedAt']);
     }
-    // اللي يسجّل حضوره: حساب الموظف (staff)، أو حساب قسم/مشرف فعّل له المدير العام الحضور في بطاقته (employees.att.enabled).
+    // اللي يسجّل حضوره: حساب الموظف (staff)، أو أي حساب قسم/مشرف، إلا لو انوقف الحضور في بطاقته (employees.att.enabled == false).
     // رقمه في السجلات: subId للموظف، و emp_<رقم البطاقة> لحساب القسم. كل واحد في سجلاته هو بس.
-    function canAtt() { return isEmp() || (isSupervisor() && myCard().get('att', {}).get('enabled', false) == true); }
+    function canAtt() { return isEmp() || (isSupervisor() && myCard().get('att', {}).get('enabled', true) != false); }
     function attSelf() { return isEmp() ? mySub() : 'emp_' + myEmp(); }
     match /attGeo/{docId} {
       allow read: if canAtt() || isBranch();
@@ -173,11 +173,13 @@ service cloud.firestore {
     function pfOk() { return request.resource.data.keys().hasOnly(['subId', 'name', 'vals', 'at', 'reopen'])
       && request.resource.data.subId == attSelf() && request.resource.data.vals is map && request.resource.data.vals.size() <= 40
       && request.resource.data.get('reopen', false) == false; }
+    // صاحبها: موظف الفرع، أو أي حساب قسم/مشرف (بدون ما ينتظر تفعيل الحضور)
+    function pfSelf(who) { return (isEmp() || isSupervisor()) && who == attSelf(); }
     match /empProfiles/{who} {
-      allow get: if (canAtt() && who == attSelf()) || pfMgr(who);
+      allow get: if pfSelf(who) || pfMgr(who);
       allow read: if isSuper();
-      allow create: if canAtt() && who == attSelf() && pfOk();
-      allow update: if canAtt() && who == attSelf() && resource.data.get('reopen', false) == true && pfOk();
+      allow create: if pfSelf(who) && pfOk();
+      allow update: if pfSelf(who) && resource.data.get('reopen', false) == true && pfOk();
     }
     match /attLeaves/{docId} {
       allow read: if canAtt() && resource.data.subId == attSelf();
@@ -446,6 +448,33 @@ service cloud.firestore {
           || (resource.data.status == 'done' && dgFor(resource.data.get('confirmBy', '') != '' ? resource.data.confirmBy : resource.data.get('requesterId', ''))));
     }
     match /teamTasks/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
+
+    // ── موظفين القسم (js/team.js): مدير القسم الإداري يضيف لقسمه، ويسمّي، ويعطي من أقسامه هو بس ──
+    // ما يلمس نفسه ولا مدير قسم ولا اللي مديرهم غيره. أقسام tmGmOnly يعطيها المدير العام بس (نفس TM_GM_ONLY في الواجهة).
+    function tmHead() { return isAdmKind() && isDeptHead(); }
+    function tmGmOnly() { return ['income', 'att_all', 'circulars', 'budget', 'purchasing_mgr', 'calendar_edit']; }
+    function tmCard(c) { return c.get('userType', '') == myDept() && c.get('supType', '') == 'admin'
+      && c.get('deptHead', false) != true && c.get('opsMgr', false) != true && pfCardMgr(c); }
+    function tmGrant(added) { return added.hasOnly(myCard().get('modules', [])) && !added.hasAny(tmGmOnly()); }
+    function tmText(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 80 && d.role is string && d.role.size() <= 60 && d.modules is list; }
+    // رمز الدخول يفتح كل أقسام صاحبه: مدير القسم يصدره أو يوقفه بس لو كل أقسام الموظف من أقسامه هو
+    function tmLogin(empId) { return empId != myEmp() && tmCard(empCard(empId)) && tmGrant(empCard(empId).get('modules', []).toSet()); }
+    match /employees/{empId} {
+      allow create: if tmHead() && tmText(request.resource.data) && tmCard(request.resource.data)
+        && request.resource.data.keys().hasOnly(['name', 'role', 'phone', 'modules', 'points', 'pin', 'supType', 'userType', 'deptHead', 'opsMgr', 'bonusSet', 'managerId', 'createdAt', 'createdBy'])
+        && request.resource.data.managerId == myEmp() && newMine('createdBy') && request.resource.data.get('pin', '') == ''
+        && tmGrant(request.resource.data.modules.toSet());
+      allow update: if tmHead() && empId != myEmp() && tmCard(resource.data) && tmText(request.resource.data)
+        && onlyKeys(['name', 'role', 'modules', 'updatedAt', 'updatedBy']) && newMine('updatedBy')
+        && tmGrant(request.resource.data.modules.toSet().difference(resource.data.get('modules', []).toSet()));
+      allow update: if tmHead() && onlyKeys(['authUid']) && tmLogin(empId)
+        && (request.resource.data.authUid == '' || get(/databases/$(database)/documents/roles/$(request.resource.data.authUid)).data.empId == empId);
+    }
+    match /roles/{uid} {
+      allow create: if tmHead() && uid != request.auth.uid && request.resource.data.keys().hasOnly(['role', 'empId', 'inc'])
+        && request.resource.data.role == 'supervisor' && request.resource.data.inc == '' && tmLogin(request.resource.data.empId);
+      allow delete: if tmHead() && resource.data.role == 'supervisor' && tmLogin(resource.data.empId);
+    }
 
     // «دوام كل الموظفين» (att_all: الموارد البشرية): يقرا الموظفين والحضور وطلبات الإجازة للكل، ويضبط مكان الدوام والساعات
     // وأيام الإجازة الأسبوعية بس. ما يقرا صور الحضور، ولا يغيّر كلمة سر (uid) ولا ربط جوال، ولا يعتمد إجازة، ولا يضبط دوامه هو.
