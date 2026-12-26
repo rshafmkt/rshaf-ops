@@ -27,6 +27,7 @@ var MODS=[
   {id:'requests',      n:'الطلبات',              i:'🛠️', pts:false,always:true},
   {id:'ops_tasks',     n:'مهام الفروع اليومية', i:'🗓️', pts:false,adminOnly:true},
   {id:'attendance',    n:'الحضور والإجازات',   i:'🖐️', pts:false,always:true},
+  {id:'att_all',       n:'دوام كل الموظفين',     i:'🕘', pts:false},
   {id:'income',        n:'الدخل اليومي (المحاسبة)', i:'🧾', pts:false},
   {id:'calendar',      n:'تقويم الشهر',          i:'📅', pts:false,always:true},
   {id:'calendar_edit', n:'تعديل التقويم (إضافة فعاليات)', i:'📅', pts:false},
