@@ -31,6 +31,12 @@ node tests/cal.test.mjs
 node tests/inv.test.mjs
 ```
 
+## اختبار حذف صور المهام القديمة والنسخة الأسبوعية
+
+```
+node tests/clean.test.mjs
+```
+
 ## اختبار تعديل الفرع
 
 ```

@@ -55,11 +55,11 @@ var OPS = {
   BACKUP_FOLDER: 'نسخ احتياطية — نظام رشف',
   BACKUP_KEEP: 8,
   // كل المجموعات اللي يستخدمها الموقع (roles ما تنقرأ: صلاحيات الدخول فقط)
-  COLLECTIONS: ['opsLists','opsSchedules','opsRuns','opsPhotos','appConfig','badgeSeen','bonusData','bonusSettings','branchEvals','branchLicenses','branchTransferLog',
+  COLLECTIONS: ['opsLists','opsSchedules','opsRuns','appConfig','badgeSeen','bonusData','bonusSettings','branchEvals','branchLicenses','branchTransferLog',
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales','invReports']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales','invReports']   // صور المهام اليومية والحضور والدخل ما تدخل النسخة (حجمها كبير، والنسخة توقف لو دخلت)
 };
 
 function syncOps() {
@@ -172,10 +172,11 @@ function backupFolder_() {
 }
 
 function listCollection_(token, col) {
-  var out = [], pageToken = '';
-  for (var i = 0; i < 200; i++) {
+  // المستند في هذي المجموعات فيه ملف (لين 900 كيلو)، ورد UrlFetch حده 50 ميجا
+  var out = [], pageToken = '', size = /^(requestPhotos|taskFiles|opsRefs)$/.test(col) ? 40 : 300;
+  for (var i = 0; i < 1000; i++) {
     var url = 'https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col +
-      '?pageSize=300' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+      '?pageSize=' + size + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
     var r = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) throw new Error('فشل قراءة ' + col + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
     var d = JSON.parse(r.getContentText());
