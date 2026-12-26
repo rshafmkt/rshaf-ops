@@ -30,3 +30,9 @@ node tests/cal.test.mjs
 ```
 node tests/inv.test.mjs
 ```
+
+## اختبار تعديل الفرع
+
+```
+node tests/visits.test.mjs
+```
