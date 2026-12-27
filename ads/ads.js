@@ -94,7 +94,7 @@
     cur = v;
     if (v.step === 'pending') pending(v);
     else if (v.step === 'rejected') show(0, [state('ban', 'stop'), H('طلبك ما انقبل في هذه الحملة'), P('لو عندك سؤال كلّم فريق ' + B.name + '.')]);
-    else if (v.step === 'blocked') show(0, [state('ban', 'stop'), H('ما تقدر تشارك في الحملات'), P('أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق ' + B.name + '.')]);
+    else if (v.step === 'blocked') show(0, [state('ban', 'stop'), H(v.text ? 'شاكرين لك اهتمامك' : 'ما تقدر تشارك في الحملات'), P(v.text || 'أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق ' + B.name + '.')]);
     else if (v.step === 'arrive') arrive(v);
     else if (v.step === 'code') code(v);
     else if (v.step === 'review') show(3, [state('clock'), H('وصلنا الفيديو'), P('الفريق يراجعه. ما عليك شي الحين.')].concat(wa('لو تبي تبلّغ الفريق إنه نزل:', 'بلّغنا على واتساب ' + B.name, ['السلام عليكم، نزّلت فيديو ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), refresh()));
@@ -123,7 +123,10 @@
       el('p', { className: 'note', textContent: 'اللي ما ينزّل الفيديو قبل المهلة ما يشارك في الحملات الجاية. نحفظ موقعك وصورة الوصول لين نعتمد الفيديو.' }),
     ].concat(info.pledge ? [el('label', { className: 'pledge' }, [ok, el('span', { textContent: info.pledge })])] : [], [button('وصلت، صوّر الفرع', 'جاري التحقق...', async function () {
         if (info.pledge && !ok.checked) throw new Error('لازم توافق على التعهد أول');
-        var pos = await where(), photo = await camera();
+        var pos = await where();
+        // البعيد يعرف قبل ما نفتح له الكاميرا. وسكربت قديم ما يعرف «near» يكمل عادي
+        try { await api('near', { lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, sim: DEMO ? document.getElementById('sim').value : '' }); } catch (e) { if (e.message !== 'طلب غير معروف') throw e; }
+        var photo = await camera();
         if (!photo) return;
         var sim = DEMO ? document.getElementById('sim').value : '';
         render(await api('claim', { pledge: ok.checked, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, sim: sim }));
@@ -152,11 +155,16 @@
       navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function () { no(new Error('شغّل الموقع (GPS) واسمح للصفحة تستخدمه. لو فتحت الرابط من داخل تطبيق، افتحه من كروم أو سفاري.')); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     });
   }
+  var CAM = {
+    NotAllowedError: 'الكاميرا مقفلة على هذه الصفحة. اسمح لها من إعدادات الموقع في المتصفح (جنب الرابط فوق)، وحاول مرة ثانية.',
+    NotFoundError: 'هذا الجهاز ما فيه كاميرا. افتح نفس الرابط من جوالك.',
+    NotReadableError: 'الكاميرا مشغولة ببرنامج ثاني. قفله وحاول مرة ثانية، أو افتح الرابط من جوالك.'
+  };
   // كاميرا مباشرة بس، ما فيه رفع من الاستديو
   async function camera() {
     var stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
-    catch (e) { throw new Error('ما قدرنا نفتح الكاميرا. اسمح للصفحة تستخدمها، أو افتح الرابط من كروم أو سفاري.'); }
+    catch (e) { throw new Error(CAM[e.name] || 'ما قدرنا نفتح الكاميرا. افتح الرابط من كروم أو سفاري على جوالك.'); }
     return new Promise(function (done) {
       var video = el('video', { muted: true, autoplay: true, playsInline: true }), shot = el('button', { type: 'button', textContent: 'التقط الصورة' }), x = el('button', { type: 'button', className: 'alt', textContent: 'إلغاء' });
       var box = el('section', { className: 'cam', role: 'dialog', 'aria-label': 'تصوير الفرع' }, [el('figure', {}, [video]), el('p', { textContent: 'صوّر ' + B.proof + ' بشكل واضح، بدون وجوه' }), el('div', {}, [shot, x])]);
@@ -198,5 +206,18 @@
     if (!info.open) { show(0, [state('clock'), H('ما فيه حملة شغالة الحين'), P('تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]); return; }
     registerForm();
   }
+  // الجوال يرجّع الصفحة من الذاكرة بدون تحميل: نسأل عن آخر نسخة، ونحدّث حالة اللي ينتظر الاعتماد
+  async function fresh() {
+    if (DEMO || document.hidden || document.querySelector('.cam')) return;
+    try {
+      var now = document.documentElement.getAttribute('data-v'), m = /data-v="(\d+)"/.exec(await (await fetch(location.href.split('#')[0], { cache: 'reload' })).text());
+      var typing = [].some.call(app.querySelectorAll('input'), function (i) { return i.type !== 'checkbox' && i.value; });
+      if (m && +m[1] > +now && !typing && sessionStorage.getItem('ads_v') !== m[1]) { sessionStorage.setItem('ads_v', m[1]); location.reload(); return; }
+    } catch (e) {}
+    if (cur && cur.step === 'pending' && token) { try { var v = await api('status'); if (cur && cur.step === 'pending' && v.step !== 'pending') render(v); } catch (e) {} }
+  }
+  document.addEventListener('visibilitychange', fresh);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) fresh(); });
+  if (!DEMO) fresh();
   start().catch(function (e) { show(0, [state('alert', 'stop'), H('صار خطأ'), P(e.message || 'حاول مرة ثانية.'), button('حاول مرة ثانية', '...', async function () { location.reload(); })]); });
 })();
