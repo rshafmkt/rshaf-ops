@@ -9,6 +9,7 @@ function advB(){return window.ADS_BRANDS[ADV.b];}
 var ADV_TABS=[['pending','طلبات'],['active','معتمدين'],['code','معهم الكود'],['review','فيديوهات'],['closed','مقفلة']];
 var ADV_STEP={pending:['بانتظار الاعتماد','warn','pending'],arrive:['معتمد، ما وصل الفرع','info','active'],code:['أخذ الكود، ننتظر الفيديو','warn','code'],late:['فاتت المهلة','bad','code'],
   review:['الفيديو للمراجعة','info','review'],done:['مكتمل','ok','closed'],rejected:['مرفوض','neutral','closed'],blocked:['مقيد','bad','closed']};
+var ADV_CAMP={on:['شغالة','ok'],ended:['انتهت','neutral'],stopped:['متوقفة','warn']};
 var ADV_EMPTY={pending:'ما فيه طلبات تنتظر الاعتماد',active:'ما فيه معتمدين ينتظرون زيارة الفرع',code:'ما فيه أحد معه كود الحين',review:'ما فيه فيديوهات تنتظر المراجعة',closed:'ما فيه أحد اكتمل أو انرفض'};
 // 2026-12-22 21:00 ← الثلاثاء 22 ديسمبر، 9:00 م
 function advWhen(s){
@@ -43,7 +44,7 @@ function advFilter(d){
   var ms={};d.people.forEach(function(p){if(p.registered)ms[p.registered.slice(0,7)]=1;});if(ADV.month)ms[ADV.month]=1;
   var opt=function(v,t,on){return '<option value="'+UI.attr(v)+'"'+(on?' selected':'')+'>'+esc(t)+'</option>';};
   var mn=function(m){return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(m+'-15T00:00:00Z'));};
-  return '<div class="adv-filter"><label>الحملة<select class="finp" onchange="advPick(\'camp\',this.value)">'+opt('','كل الحملات',!ADV.camp)+d.camps.map(function(c){return opt(c.id,c.name+(c.id===d.current?' (شغالة)':''),c.id===ADV.camp);}).join('')+'</select></label>'+
+  return '<div class="adv-filter"><label>الحملة<select class="finp" onchange="advPick(\'camp\',this.value)">'+opt('','كل الحملات',!ADV.camp)+d.camps.map(function(c){return opt(c.id,c.name+(c.state?' ('+ADV_CAMP[c.state][0]+')':c.id===d.current?' (شغالة)':''),c.id===ADV.camp);}).join('')+'</select></label>'+
     '<label>الشهر<select class="finp" onchange="advPick(\'month\',this.value)">'+opt('','كل الشهور',!ADV.month)+Object.keys(ms).sort().reverse().map(function(m){return opt(m,mn(m),m===ADV.month);}).join('')+'</select></label></div>';
 }
 function advTab(t){ADV.tab=t;ADV.sel={};advRender();}
@@ -55,6 +56,7 @@ function advRender(){
   var h=advBrands()+advAlert(d)+advFilter(d)+'<div class="adv-top" style="--c:'+advB().color+'"><h2>'+esc(sel?sel.name:d.camps?'كل الحملات':d.name)+'</h2><div class="adv-nums">'+num(d.free,'كود متاح',d.free<10?'warn':'')+num(P.filter(function(p){return p.coded;}).length,'أخذوا الكود')+
     num(P.filter(function(p){return p.step==='done';}).length,'فيديو معتمد')+num(P.filter(function(p){return p.step==='late'||p.step==='blocked';}).length,'ما نزّلوا','warn')+'</div>'+
     (d.free<10?'<p>'+UI.icon('alert',16)+'الأكواد قربت تخلص. اطلبوا ملف جديد من دعم أوردر.</p>':'')+'</div>';
+  h+=advCamps(d,sel);
   h+='<div class="adv-tabs" role="tablist">'+ADV_TABS.map(function(t){var k=n(t[0]);return '<button role="tab" aria-selected="'+(t[0]===ADV.tab)+'" onclick="advTab(\''+t[0]+'\')"><b>'+k+'</b>'+t[1]+'</button>';}).join('')+'</div>';
   h+=advBar(P);
   var c=0;
@@ -94,14 +96,20 @@ var ADV_TXT={
   late:'هلا {الاسم}، استلمت كود رصيد {البراند} وانتهت المهلة وما وصلنا الفيديو. نرجو ترسل لنا رابطه هنا أو تتواصل معنا.'
 };
 var ADV_TXT_L=[['accept','بعد الاعتماد'],['code','أخذ الكود وننتظر الفيديو'],['late','فاتت المهلة'],['refuse','اللي يشوفه المستبعد في صفحة التسجيل']];
-function advLink(){return new URL('ads/'+(ADV.b==='rshaf'?'':'?b='+ADV.b),location.href).href;}
+// رابط كل حملة: رقمها يفتحها، واسمها بعده للقراءة بس. فلو تعدّل الاسم الرابط القديم يبقى يفتح
+function advSlug(s){return String(s).replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,40).replace(/-+$/,'');}
+function advLink(id){
+  var c=(ADV.d.camps||[]).filter(function(x){return x.id===id&&x.state;})[0],q=ADV.b==='rshaf'?[]:['b='+ADV.b];
+  if(c)q.push('c='+encodeURIComponent(c.id),'n='+advSlug(c.name));
+  return new URL('ads/',location.href).href+(q.length?'?'+q.join('&'):'');
+}
 function advText(k){return (ADV.d.texts||{})[k]||ADV_TXT[k]||'';}
 function advMsg(p){
   // اللي استبعده الفريق بنفسه ما نذكّره بفيديو
   var k=p.step==='arrive'?'accept':p.step==='code'?'code':p.step==='late'||(p.step==='blocked'&&p.coded&&(!p.ban||p.ban.indexOf('أخذ الكود وما نزّل')===0))?'late':'';
   if(!k)return '';
-  var v={'الاسم':p.name,'البراند':advB().name,'الفرع':p.branch,'الرابط':advLink(),'المهلة':p.deadline?advWhen(p.deadline):''};
-  return advText(k).replace(/\{(الاسم|البراند|الفرع|الرابط|المهلة)\}/g,function(_,x){return v[x];});
+  var v={'الاسم':p.name,'البراند':advB().name,'الفرع':p.branch,'الرابط':advLink(p.camp),'الحملة':((ADV.d.camps||[]).filter(function(c){return c.id===p.camp;})[0]||{}).name||'','المهلة':p.deadline?advWhen(p.deadline):''};
+  return advText(k).replace(/\{(الاسم|البراند|الحملة|الفرع|الرابط|المهلة)\}/g,function(_,x){return v[x];});
 }
 function advOpenWa(p,text){
   window.open('https://wa.me/966'+p.phone.slice(1)+'?text='+encodeURIComponent(text),'_blank','noopener');
@@ -110,6 +118,36 @@ function advOpenWa(p,text){
 }
 function advWa(i){var p=ADV.d.people[i];advOpenWa(p,advMsg(p));}
 function advTold(p){return !!p.told&&p.told.indexOf(p.step+' ')===0;}
+
+// ══ الحملات: حالة كل حملة ورابطها باسمها ══
+// حملة مختارة = سطرها بس، و«كل الحملات» = كلهم. سكربت قديم ما يرسل الحالة فما يطلع شي
+function advCamps(d,sel){
+  var L=(d.camps||[]).filter(function(c){return c.state&&(!sel||c.id===sel.id);});if(!L.length)return '';
+  var on=d.camps.filter(function(c){return c.state==='on';});
+  return '<div class="adv-camps">'+L.map(function(c){
+    var i=d.camps.indexOf(c),n=d.people.filter(function(p){return p.camp===c.id;}).length;
+    return '<div><p><b>'+esc(c.name)+'</b> '+UI.chip(ADV_CAMP[c.state][0],ADV_CAMP[c.state][1])+'<small>'+(c.last?(c.state==='ended'?'كان آخر يوم ':'آخر يوم ')+advDay(c.last):'بدون آخر يوم')+' · سجلوا '+n+'</small></p>'+
+      UI.row(UI.btn({label:'انسخ رابطها',icon:'link',small:true,variant:'soft',onclick:'advCopy('+i+')'})+UI.btn({label:'عدّل الاسم',icon:'edit',small:true,variant:'soft',onclick:'advCampEdit('+i+')'}))+'</div>';
+  }).join('')+(on.length>1&&!sel?UI.note('فيه '+(on.length===2?'حملتين':on.length+' حملات')+' شغالة. أرسلوا لكل حملة رابطها، لأن الرابط القديم بدون اسم يفتح «'+esc(on[0].name)+'».','warn','info'):'')+'</div>';
+}
+function advDay(s){return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(s+'T00:00:00Z'));}
+async function advCopy(i){
+  var u=advLink(ADV.d.camps[i].id);
+  try{await navigator.clipboard.writeText(u);fbToast('انتسخ رابط '+ADV.d.camps[i].name);}
+  catch(e){showM('<div class="shtitle">رابط '+esc(ADV.d.camps[i].name)+'</div><textarea class="finp" rows="3" dir="ltr" readonly onfocus="this.select()">'+esc(u)+'</textarea><div class="fbrow"><button class="fok" onclick="closeM()">تم</button></div>');}
+}
+function advCampEdit(i){
+  var c=ADV.d.camps[i];
+  showM('<div class="shtitle">اسم الحملة</div>'+UI.note('الاسم يطلع في رابطها وأعلى صفحة المعلن، وينكتب في تبويب الحملات. والروابط اللي أرسلتوها قبل تبقى تفتح.','neutral','info')+
+    '<label class="adv-lbl" for="adv-cn">الاسم</label><input id="adv-cn" class="finp" maxlength="60" value="'+UI.attr(c.name)+'"/><div class="fbrow"><button class="fok" onclick="advCampGo('+i+',this)">احفظ</button><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
+}
+async function advCampGo(i,b){
+  var d=ADV.d,c=d.camps[i],v=document.getElementById('adv-cn').value.trim();if(!v){alert('اكتب اسم الحملة');return;}
+  if(v===c.name){closeM();return;}
+  b.disabled=true;
+  try{d.camps=await advApi('team_camp',{camp:c.id,name:v});if(d!==ADV.d)return;closeM();fbToast('انحفظ الاسم');advRender();}
+  catch(e){b.disabled=false;alert(e.message);}
+}
 
 // ══ الاعتماد الجماعي ══
 function advKey(p){return p.camp+'|'+p.phone;}
@@ -215,7 +253,7 @@ async function advOld(b){
   catch(e){b.disabled=false;alert(e.message);}
 }
 function advTexts(){
-  showM('<div class="shtitle">نصوص رسايل '+advB().name+'</div>'+UI.note('هذه الكلمات تتبدّل لكل شخص لحالها: {الاسم} {البراند} {الفرع} {الرابط} {المهلة}. لو مسحت النص كله يرجع الأساسي.','neutral','info')+
+  showM('<div class="shtitle">نصوص رسايل '+advB().name+'</div>'+UI.note('هذه الكلمات تتبدّل لكل شخص لحالها: {الاسم} {البراند} {الحملة} {الفرع} {الرابط} {المهلة}. لو مسحت النص كله يرجع الأساسي.','neutral','info')+
     ADV_TXT_L.map(function(t){return '<label class="adv-lbl" for="adv-t-'+t[0]+'">'+t[1]+'</label><textarea id="adv-t-'+t[0]+'" class="finp" rows="4">'+esc(advText(t[0]))+'</textarea>';}).join('')+
     '<div class="fbrow"><button class="fok" onclick="advTextsGo(this)">احفظ</button><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
 }

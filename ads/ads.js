@@ -1,7 +1,7 @@
 // صفحة معلنين تيك توك لرشف وآرميما وبيرك (?b=). كل التحقق في السكربت (AdvertiserCodes.gs)، والصفحة عرض وإدخال بس.
 (function () {
   'use strict';
-  var Q = new URLSearchParams(location.search), DEMO = Q.get('demo') === '1', ID = Object.prototype.hasOwnProperty.call(window.ADS_BRANDS, Q.get('b')) ? Q.get('b') : 'rshaf', B = window.ADS_BRANDS[ID], KEY = ID + '_ads_token';
+  var Q = new URLSearchParams(location.search), DEMO = Q.get('demo') === '1', ID = Object.prototype.hasOwnProperty.call(window.ADS_BRANDS, Q.get('b')) ? Q.get('b') : 'rshaf', B = window.ADS_BRANDS[ID], C = String(Q.get('c') || '').slice(0, 60), KEY = ID + '_ads_token' + (C ? '_' + C : '');
   (function () {
     var st = document.documentElement.style, logo = document.getElementById('logo');
     st.setProperty('--brand', B.color); st.setProperty('--brand-2', B.dark); st.setProperty('--cream', B.tint); st.setProperty('--sky', B.ring);
@@ -9,7 +9,14 @@
   })();
   var app = document.getElementById('app'), demoBox = document.getElementById('demo'), info = null, token = '', cur = null;
 
-  function store(v) { if (DEMO) return; try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) {} }
+  function store(v) {
+    if (DEMO) return;
+    try {
+      if (v) { localStorage.setItem(KEY, v); return; }
+      var base = ID + '_ads_token'; if (C && localStorage.getItem(base) === localStorage.getItem(KEY)) localStorage.removeItem(base);
+      localStorage.removeItem(KEY);
+    } catch (e) {}
+  }
   function saved() { if (DEMO) return ''; try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function el(tag, props, kids) {
     var e = document.createElement(tag);
@@ -21,7 +28,7 @@
     if (DEMO) return window.ADS_DEMO(action, data || {});
     var r;
     // text/plain عشان المتصفح ما يرسل طلب OPTIONS اللي Apps Script ما يرد عليه
-    try { r = await (await fetch(B.api, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, data)) })).json(); }
+    try { r = await (await fetch(B.api, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token, camp: C }, data)) })).json(); }
     catch (e) { throw new Error('تعذّر الاتصال. تأكد من النت وحاول مرة ثانية.'); }
     if (!r.ok) throw new Error(r.error);
     return r.data;
@@ -67,7 +74,11 @@
   function first() { cur = null; if (info.open) registerForm(); else closed(); }
   function home() { typed = {}; token = ''; store(''); first(); }
   function back(to) { var b = el('button', { type: 'button', className: 'back' }, [icon('chev', 20), 'رجوع']); b.onclick = to || home; return b; }
-  function closed() { show(0, [state('clock'), H('ما فيه حملة شغالة الحين'), P('تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]); }
+  function closed() {
+    var why = info.state === 'unknown' ? ['ما لقينا هذه الحملة', 'الرابط ممكن يكون ناقص. اطلب الرابط من فريق ' + B.name + '.'] : info.state === 'ended' ? ['انتهت هذه الحملة', (info.last ? 'كان آخر يوم لها ' + dayName(info.last) + '. ' : '') + 'تابعونا للحملات الجاية.'] : info.state === 'stopped' ? ['التسجيل في هذه الحملة متوقف', 'تابعونا، ولو عندك سؤال كلّم فريق ' + B.name + '.'] : ['ما فيه حملة شغالة الحين', 'تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'];
+    show(0, [state('clock'), H(why[0]), P(why[1]), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]);
+  }
+  function dayName(s) { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(s + 'T00:00:00Z')); }
   var OLD = 'مسجل من قبل؟ ادخل من هنا';
   var typed = {}; // اللي كتبه يبقى لو راح لصفحة ثانية ورجع
   function registerForm(fix) {
@@ -103,8 +114,10 @@
   function enter(r) { token = r.token; store(token); render(r.view); }
   function refresh() { return button('تحديث الحالة', 'جاري التحديث...', async function () { render(await api('status')); }, true); }
 
+  function campHead(name) { document.getElementById('camp').textContent = name; if (name) document.title = name + ' | معلنين ' + B.name; }
   function render(v) {
     cur = v;
+    if (v.campName) { info.name = v.campName; campHead(v.campName); }
     if (v.step === 'pending') pending(v);
     else if (v.step === 'rejected') show(0, [state('ban', 'stop'), H('طلبك ما انقبل في هذه الحملة'), P('لو عندك سؤال كلّم فريق ' + B.name + '.')]);
     else if (v.step === 'blocked') show(0, [state('ban', 'stop'), H(v.text ? 'شاكرين لك اهتمامك' : 'ما تقدر تشارك في الحملات'), P(v.text || 'أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق ' + B.name + '.')]);
@@ -227,8 +240,12 @@
     info = await api('info');
     // سكربت رشف المنشور أقدم وما يرجّع اسم البراند
     if (!DEMO && (info.brand || 'rshaf') !== ID) throw new Error('الصفحة مربوطة بشيت براند ثاني. كلّم الفريق.');
-    document.getElementById('camp').textContent = info.name;
+    campHead(info.name);
     token = saved();
+    if (C && !token && !DEMO) { // سجّل من الرابط القديم وفتح رابط حملته
+      try { token = localStorage.getItem(ID + '_ads_token') || ''; } catch (e) {}
+      if (token) { try { var had = await api('status'); if (had.camp === C) { store(token); render(had); return; } } catch (e) {} token = ''; }
+    }
     // حملة انتهت وباقي عليه فيديو: يدخل عادي
     if (token) { try { render(await api('status')); return; } catch (e) { if (e.message !== 'LOGIN' && info.open) throw e; token = ''; if (e.message === 'LOGIN') store(''); } }
     if (!info.open) { closed(); return; }

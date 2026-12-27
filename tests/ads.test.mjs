@@ -215,4 +215,20 @@ t('تعديل البيانات قبل الاعتماد: نفس الطلب، بد
   assert.equal(w.call('edit', { token: k, name: 'نورة', phone: '', handle: '@AAA', branch: '' }).data.name, 'نورة'); assert.equal(w.sheets[P].length, 3); assert.equal(w.get(P, 1, 'اليوزر'), 'aaa'); assert.equal(w.get(P, 1, 'الجوال'), '0501234567');
   bad(w.call('edit', { token: k, phone: '0501234568' }), /مسجل من قبل/); bad(w.call('edit', { token: k, handle: 'zz' }), /تجربتنا/); bad(w.call('edit', { token: k, phone: '12' }), /غير صحيح/); bad(w.call('edit', { token: k, branch: 'مقفل' }), /الفرع/); bad(w.call('edit', { token: 'x' }), /LOGIN/);
   w.set(P, 1, 'الاعتماد', 'معتمد'); bad(w.call('edit', { token: k, name: 'هند' }), /انراجع/); assert.equal(w.get(P, 1, 'الاسم'), 'نورة'); });
+t('كذا حملة شغالة مع بعض: كل رابط لحملته، والقديم يفتح، وما يختلطون', () => {
+  const w = world(), C = w.sheets['الحملات'], a = { idToken: jwt('super000001') }; w.docs = { 'roles/super000001': { role: S('super') } };
+  C.push(['C2', 'شتاء رشف', 'شغالة', '2026-12-30', '24', '', '', '', '', ''], ['C3', 'العيد', 'شغالة', '20/12/2026', '', '', '', '', '', ''], ['C4', 'موقفة', 'متوقفة', '', '', '', '', '', '', ''], ['C5', '', 'شغالة', '', '', '', '', '', '', '']);
+  const info = camp => w.call('info', camp === undefined ? {} : { camp }).data, pick = o => [o.open, o.name, o.state, o.last];
+  assert.deepEqual(pick(info()), [true, 'حملة', 'on', '2026-12-31']); assert.deepEqual(pick(info('C2')), [true, 'شتاء رشف', 'on', '2026-12-30']); assert.equal(info('C2').hours, 24); assert.deepEqual(pick(info('C3')), [false, 'العيد', 'ended', '2026-12-20']);
+  assert.deepEqual(pick(info('C4')), [false, 'موقفة', 'stopped', '']); assert.deepEqual(pick(info('C5')), [true, 'C5', 'on', '']); assert.deepEqual(pick(info('=x')), [false, '', 'unknown', '']); assert.deepEqual(info('C3').branches, []);
+  const reg = (camp, phone, handle) => w.call('register', { name: 'سارة', phone, handle, branch: 'بريدة', camp });
+  const r2 = reg('C2', '0501234567', 'aa').data; assert.equal(r2.view.camp, 'C2'); assert.equal(r2.view.campName, 'شتاء رشف'); assert.equal(w.get(P, 1, 'رقم الحملة'), 'C2'); assert.equal(reg(undefined, '0501234568', 'bb').data.view.camp, 'C1');
+  bad(reg('C3', '0501234569', 'cc'), /مقفل/); bad(reg('C9', '0501234569', 'cc'), /مقفل/); bad(reg('C2', '0501234567', 'aa'), /مسجل/); const r1 = reg('C1', '0501234567', 'aa').data; assert.equal(r1.view.camp, 'C1');
+  assert.equal(w.call('status', { token: r2.token }).data.camp, 'C2'); assert.equal(w.call('status', { token: r1.token }).data.camp, 'C1');
+  assert.equal(w.call('login', { phone: '0501234567', handle: 'aa', camp: 'C2' }).data.token, r2.token); assert.equal(w.call('login', { phone: '0501234567', handle: 'aa' }).data.token, r1.token);
+  const only2 = reg('C2', '0501234570', 'dd').data; assert.equal(w.call('login', { phone: '0501234570', handle: 'dd' }).data.token, only2.token); assert.deepEqual(w.call('login', { phone: '0501234570', handle: 'dd', camp: 'C1' }).data, { known: true });
+  w.set(P, 1, 'الاعتماد', 'معتمد'); const k = w.call('claim', { token: r2.token, ...here }).data; assert.equal(k.deadline, '2026-12-24 12:00'); assert.equal(w.get('الأكواد', 2, 'رقم الحملة'), 'C2');
+  const l = w.call('team_list', a).data; assert.deepEqual(l.camps.map(c => c.state), ['on', 'on', 'ended', 'stopped', 'on']); assert.equal(l.camps[2].last, '2026-12-20'); assert.equal(l.current, 'C1');
+  bad(w.call('team_camp', { camp: 'C2', name: 'س س' }), /سجّل دخول/); bad(w.call('team_camp', { ...a, camp: 'C2', name: 'العيد' }), /بنفس الاسم/); bad(w.call('team_camp', { ...a, camp: 'C9', name: 'جديد' }), /ما لقينا/); bad(w.call('team_camp', { ...a, camp: 'C2', name: ' ' }), /اكتب/);
+  assert.equal(w.call('team_camp', { ...a, camp: 'C2', name: '=شتاء 2027' }).data[1].name, 'شتاء 2027'); assert.equal(info('C2').name, 'شتاء 2027'); assert.ok(w.sheets['حملة شتاء 2027']); assert.equal(w.call('status', { token: r2.token }).data.campName, 'شتاء 2027'); });
 console.log(n + ' اختبار نجح');
