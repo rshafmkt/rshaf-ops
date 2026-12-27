@@ -164,7 +164,7 @@ function exportEvalSummaryPDF(){
 
 function adminAddSub(){
   if(!emps.length){alert('لا يوجد مشرفون');return;}
-  var supOpts=emps.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var supOpts=orgSups().map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var html='<div class="shtitle">+ إضافة موظف فرعي</div>';
   html+='<label class="flbl">المشرف</label><select class="finp" id="as-sup">'+supOpts+'</select>';
   html+='<label class="flbl">الاسم</label><input class="finp" id="as-name" placeholder="الاسم الكامل"/>';
@@ -192,7 +192,7 @@ async function saveNewSub(){
 function adminTransferSub(){
   if(!subs.length){alert('لا يوجد موظفون');return;}
   var subOpts=subs.filter(function(s){return !s.isLabEmp;}).map(function(s){return '<option value="'+s.id+'">'+s.name+'</option>';}).join('');
-  var supOpts=emps.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var supOpts=orgSups().map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var html='<div class="shtitle">↔ نقل موظف</div>';
   html+='<label class="flbl">الموظف</label><select class="finp" id="tr-sub">'+subOpts+'</select>';
   html+='<label class="flbl">إلى مشرف</label><select class="finp" id="tr-sup">'+supOpts+'</select>';
@@ -216,7 +216,7 @@ function adminOpenEvalSettings(el){
   var sid=el.getAttribute('data-sid');
   var sub=subs.find(function(s){return s.id===sid;});
   if(!sub){alert('الموظف غير موجود');return;}
-  var supOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===sub.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
+  var supOpts=orgSups(sub.supervisorId).map(function(e){return '<option value="'+e.id+'"'+(e.id===sub.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var html='<div class="shtitle">'+ic('settings')+'تعديل — '+sub.name+'</div>';
   html+='<label class="flbl">الاسم</label><input class="finp" id="aes-name" value="'+sub.name+'"/>';
   html+='<label class="flbl">المسمى</label>'+jtField('aes-role',sub.role||'موظف فرعي')+'';
@@ -398,7 +398,7 @@ function exportBranchSummaryPDF(){
 // ── إضافة فرع (صالح) ──
 function adminAddBranch(){
   if(!emps.length){alert('لا يوجد مشرفون');return;}
-  var supOpts=emps.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var supOpts=orgSups().map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var html='<div class="shtitle">+ إضافة فرع</div>';
   html+='<label class="flbl">المشرف</label><select class="finp" id="ab-sup">'+supOpts+'</select>';
   html+='<label class="flbl">اسم الفرع</label><input class="finp" id="ab-name" placeholder="مثل: بريدة الملك فهد"/>';
@@ -441,7 +441,7 @@ function adminTransferBranch(){
   });
   if(!branchList.length){alert('لا توجد فروع');return;}
   var brOpts=branchList.map(function(b){return '<option value="'+b.bid+'|'+b.empId+'">'+b.name+' ('+b.empName+')</option>';}).join('');
-  var supOpts=emps.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var supOpts=orgSups().map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var html='<div class="shtitle">↔ نقل فرع</div>';
   html+='<label class="flbl">الفرع</label><select class="finp" id="tb-branch">'+brOpts+'</select>';
   html+='<label class="flbl">نقل إلى مشرف</label><select class="finp" id="tb-sup">'+supOpts+'</select>';

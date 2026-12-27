@@ -323,7 +323,7 @@ function renderLabAdminPage(body){
   // Buttons
   h+='<button onclick="openLabEmpMgmt()" class="w-100p p-10 bg-surface-2 c-text bd-none r-10 fs-13 fw-600 cur-pointer mb-14">'+ic('employees')+'إدارة موظفي المعمل</button>';
   // Settings card
-  var supOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(labSup&&e.id===labSup.id?' selected':'')+'>'+e.name+'</option>';}).join('');
+  var supOpts=orgSups(labSup&&labSup.id).map(function(e){return '<option value="'+e.id+'"'+(labSup&&e.id===labSup.id?' selected':'')+'>'+e.name+'</option>';}).join('');
   h+='<div class="bg-brand-soft r-12 p-13 mb-14">';
   h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المعمل</div>';
   h+='<label class="c-brand flbl">مشرف المعمل</label>';

@@ -1,7 +1,7 @@
 // ── ADMIN DAILY REPORT ──
 function renderAdminDailyHome(body){
-  var empOpts=emps.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
-  var curEmpId=emps.length?emps[0].id:'';
+  var sup0=orgSups(),empOpts=sup0.map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var curEmpId=sup0.length?sup0[0].id:'';
   var h='<label class="flbl">المشرف</label>'+
     '<select class="mb-14 finp" id="dr-emp-sel" onchange="refreshAdminDailyList()">'+empOpts+'</select>';
   var savedReports=Object.values(dailyReports).filter(function(d){
@@ -69,8 +69,8 @@ function refreshAdminDailyList(){
 function openNewAdminReport(){
   var body=document.getElementById('daily-body');if(!body)return;
   var empSel=body.querySelector('#dr-emp-sel');
-  var empId=empSel?empSel.value:(emps.length?emps[0].id:'');
-  var empOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===empId?' selected':'')+'>'+e.name+'</option>';}).join('');
+  var empId=empSel?empSel.value:((orgSups()[0]||{}).id||'');
+  var empOpts=orgSups(empId).map(function(e){return '<option value="'+e.id+'"'+(e.id===empId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var today=bizDate();
   body.innerHTML=
     '<button onclick="initDailyPage()" class="bg-none bd-none c-brand fs-13 cur-pointer mb-10">← رجوع</button>'+
@@ -82,7 +82,7 @@ function openNewAdminReport(){
 
 function openExistingAdminReport(empId,date){
   var body=document.getElementById('daily-body');if(!body)return;
-  var empOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===empId?' selected':'')+'>'+e.name+'</option>';}).join('');
+  var empOpts=orgSups(empId).map(function(e){return '<option value="'+e.id+'"'+(e.id===empId?' selected':'')+'>'+e.name+'</option>';}).join('');
   body.innerHTML=
     '<button onclick="initDailyPage()" class="bg-none bd-none c-brand fs-13 cur-pointer mb-10">← رجوع</button>'+
     '<label class="flbl">المشرف</label><select class="finp" id="dr-emp">'+empOpts+'</select>'+

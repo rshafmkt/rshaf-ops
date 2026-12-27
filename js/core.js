@@ -44,6 +44,7 @@ var MODS=[
   {id:'complaints',    n:'شكاوى العملاء',        i:'🗣️', pts:false},
   {id:'emp_board',     n:'لوحة الأداء والتفويض', i:'📊', pts:false,always:true},
   {id:'emp_data',      n:'بيانات الموظفين',      i:'🪪', pts:false,adminOnly:true},
+  {id:'org',           n:'الهيكلة',              i:'🌳', pts:false,adminOnly:true},
   {id:'advertisers',   n:'معلنين تيك توك',       i:'🎬', pts:false},
   {id:'mkt_dash',      n:'تحليل التسويق',        i:'📊', pts:false},
   {id:'inv_reports',   n:'تقارير المخزون',       i:'📦', pts:false},

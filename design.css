@@ -852,3 +852,7 @@ html.ib-on .ib-b{display:grid;} html.ch-off .ib-msg{display:none!important;}
 .ps-card{margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);font-size:13px;}
 .ps-card small{display:block;margin-top:4px;line-height:1.7;color:var(--text-2,inherit);}
 .ps-acts{display:flex;gap:8px;margin-top:10px;}
+
+/* شاشة الهيكلة */
+.org-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 0;padding-inline-start:calc(var(--l,0)*18px);border-top:1px solid var(--border);cursor:pointer;}
+.card>.org-row:first-child{border-top:0;}

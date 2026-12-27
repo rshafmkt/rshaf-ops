@@ -2,7 +2,7 @@
 // داخل شاشة «بيانات الموظفين». المدير العام يضيف لأي قسم من نموذج الإعدادات نفسه (empForm)،
 // ومدير القسم الإداري (deptHead) من النموذج المختصر هنا، والموظف الجديد ينضاف لقسمه ومديره المباشر هو.
 // الحدود (نفسها في firestore.rules: tm*):
-//   - لقسمه بس، وللي مديرهم المباشر هو أو «تلقائي». ما يعدّل نفسه ولا مدير قسم ثاني ولا اللي تحت المدير العام.
+//   - لقسمه بس: اللي مديرهم المباشر هو أو «تلقائي» أو مشرف من قسمه (js/org.js). ما يعدّل نفسه ولا مدير قسم ثاني ولا اللي تحت المدير العام.
 //   - يعطي من الأقسام اللي عنده هو بس، وأقسام TM_GM_ONLY يعطيها المدير العام بس.
 //   - رمز الدخول عشوائي دايماً، ويطلع مرة وحدة.
 var TM_GM_ONLY=['income','att_all','circulars','budget','purchasing_mgr','calendar_edit'];
@@ -14,7 +14,7 @@ function tmMods(){var mine=(curUser&&curUser.modules)||[];return _utModsPick().f
 function tmCanEdit(e){
   if(!e||e.deleted)return false;
   if(curRole==='super')return true;
-  return tmHead()&&e.id!==curUser.id&&isAdminKind(e)&&e.deptHead!==true&&e.opsMgr!==true&&(e.userType||'')===userTypeOf(curUser).id&&(!e.managerId||e.managerId===curUser.id);
+  return tmHead()&&orgUnder(e)&&isAdminKind(e)&&e.deptHead!==true&&e.opsMgr!==true&&(e.userType||'')===userTypeOf(curUser).id;
 }
 // رمز الدخول يفتح كل أقسام صاحبه: ما يغيّره مدير القسم لو عند الموظف أقسام مو عنده
 function tmCanCode(e){var ok=tmMods().map(function(m){return m.id;});return (e.modules||[]).every(function(m){return ok.indexOf(m)!==-1;});}

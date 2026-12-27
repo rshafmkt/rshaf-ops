@@ -76,7 +76,7 @@ function _renderIssueCard(r,isAdmin){
 // ── إضافة مشكلة ──
 function openAddIssue(){
   var today=bizDate();
-  var empOpts=emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var empOpts=orgSups().map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
 
   var html='<div class="shtitle">'+ic('alert')+'تسجيل مشكلة</div>';
   html+='<label class="flbl">المشرف *</label>';

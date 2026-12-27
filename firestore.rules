@@ -56,6 +56,18 @@ service cloud.firestore {
     function myDept() { return myCard().get('userType', myCard().get('supType', 'branch')); }
     function isDeptHead() { return myCard().get('deptHead', false) == true; }
     function subDoc(id) { return get(/databases/$(database)/documents/subEmployees/$(id)).data; }
+    // ── الهيكلة: مدير عام ← مدير قسم ← مشرف (أحياناً ما فيه) ← موظف. نفس تعريف js/org.js ──
+    // تحتي: مديره المباشر أنا (managerId)، أو أنا مدير قسمه ومديره «تلقائي» أو مشرف من قسمي. مدير قسم مثلي مو تحتي، وما أحد تحت نفسه.
+    // كل فحص رخيص أول (onlyKeys)، لأن فايربيس يوقف القاعدة بعد 1000 خطوة.
+    function orgDept(c) { return c.get('userType', c.get('supType', 'branch')); }
+    function orgMine(c) { let m = c.get('managerId', ''); let me = myCard();
+      return m == myEmp() || (me.get('deptHead', false) == true && c.get('deptHead', false) != true && orgDept(c) == orgDept(me) && orgDept(me) != ''
+        && (m == '' || (m != 'admin' && orgMid(m, orgDept(me))))); }
+    function orgMid(m, d) { let c = get(/databases/$(database)/documents/employees/$(m)).data; return orgDept(c) == d && c.get('deptHead', false) != true; }
+    function orgEmp(x) { return isSupervisor() && x is string && x != '' && x != myEmp() && orgMine(empCard(x)); }
+    // موظف فرع مشرفه من قسمي
+    function orgSub(id) { return isSupervisor() && isDeptHead() && orgEmp(subDoc(id).get('supervisorId', '')); }
+    function orgWho(who) { return who.matches('emp_.*') ? orgEmp(who.replace('^emp_', '')) : orgSub(who); }
 
     match /roles/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isSuper()
@@ -158,7 +170,7 @@ service cloud.firestore {
     function canAtt() { return isEmp() || (isSupervisor() && myCard().get('att', {}).get('enabled', true) != false); }
     function attSelf() { return isEmp() ? mySub() : 'emp_' + myEmp(); }
     match /attGeo/{docId} {
-      allow read: if canAtt() || isBranch();
+      allow read: if canAtt() || isBranch() || isSupervisor();
     }
     match /attDevices/{uid} {
       allow get: if canAtt() && request.auth.uid == uid;
@@ -277,7 +289,7 @@ service cloud.firestore {
     function tkFrom() { return resource.data.get('status', ''); }
     function tkTo() { return request.resource.data.get('status', ''); }
     match /tasks/{docId} {
-      allow update: if isFieldSup() && keepMine('empId') && tkLogOk()
+      allow update: if isSupervisor() && keepMine('empId') && tkLogOk()
         && onlyKeys(['status', 'log', 'holdReason', 'completedNote', 'submittedAt', 'startedAt', 'updatedAt', 'proofFid'])
         && (tkTo() == tkFrom()
           || (tkFrom() in ['pending', 'late', 'returned'] && tkTo() in ['in_progress', 'pending_approval'])
@@ -316,6 +328,9 @@ service cloud.firestore {
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*') && request.resource.data.createdBy == 'system';
     }
     match /taskFiles/{docId} {
+      // مرفقات مهمة من المدير العام لمدير قسم إداري: يفتحها المسؤول عن المهمة
+      allow read: if isAdmKind() && 'taskId' in resource.data
+        && get(/databases/$(database)/documents/tasks/$(resource.data.taskId)).data.get('empId', '') == myEmp();
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*');
       // صورة إثبات التصحيح: المسؤول عن المهمة بس يرفعها لمهمته (رقم ثابت proof_<المهمة>_<الوقت>)
       allow create: if isFieldSup() && docId.matches('proof_.*') && request.resource.data.get('kind', '') == 'proof'
@@ -384,23 +399,26 @@ service cloud.firestore {
       allow create: if purMgr() && request.resource.data.get('by', '') == myEmp();
     }
 
-    // مهام الفريق (قسم «team_tasks»): مدير القسم يضيف ويعدّل ويراجع مهام قسمه.
+    // مهام الفريق: مدير القسم يضيف ويعدّل ويراجع مهام قسمه، ويسندها لنفسه أو للي تحته بس (الهيكلة فوق).
     // المسؤول عن المهمة يبدأها ويرسلها للمراجعة ويعلّمها مقروءة بس، وما يعتمدها لنفسه.
     // القراءة: المدير العام، ومدير القسم مهام قسمه، والمسؤول مهامه هو بس (مو كل المشرفين).
-    function ttMgr(d) { return hasMod('team_tasks') && isDeptHead() && d.get('dept', '') == myDept(); }
-    function ttSees(d) { return ttMgr(d) || (hasMod('team_tasks') && d.get('assigneeId', '') == myEmp()); }
+    function ttMgr(d) { return isSupervisor() && isDeptHead() && d.get('dept', '') == myDept(); }
+    function ttSees(d) { return ttMgr(d) || (isSupervisor() && d.get('assigneeId', '') == myEmp()); }
+    function ttTo(x) { return x == myEmp() || orgEmp(x); }
     function ttTask(id) { return get(/databases/$(database)/documents/teamTasks/$(id)).data; }
     match /teamTasks/{docId} {
       allow read: if ttSees(resource.data);
-      allow create: if ttMgr(request.resource.data) && newMine('createdBy') && request.resource.data.get('status', '') == 'new';
+      allow create: if ttMgr(request.resource.data) && newMine('createdBy') && request.resource.data.get('status', '') == 'new'
+        && ttTo(request.resource.data.get('assigneeId', ''));
       // مدير القسم: ما يغيّر حالة مهمة مسندة له أو هو اللي أرسل شغلها، وما ينقل مهمة مسندة له لغيره.
       // كذا ما يقدر يعتمد شغله بنفسه بأي طريق (حتى لو حوّلها لنفسه أو منها). اعتمادها للمدير العام.
       allow update: if ttMgr(resource.data) && ttMgr(request.resource.data)
+        && (request.resource.data.get('assigneeId', '') == resource.data.get('assigneeId', '') || ttTo(request.resource.data.get('assigneeId', '')))
         && (resource.data.get('assigneeId', '') != myEmp() || request.resource.data.get('assigneeId', '') == myEmp())
         && (request.resource.data.get('status', '') == resource.data.get('status', '')
           || (resource.data.get('assigneeId', '') != myEmp() && resource.data.get('submittedBy', '') != myEmp()));
       // المسؤول: يبدأ ويرسل للمراجعة (باسمه) ويعلّم مقروءة. السجل يزيد بس، ما ينمسح.
-      allow update: if hasMod('team_tasks') && keepMine('assigneeId')
+      allow update: if isSupervisor() && keepMine('assigneeId')
         && onlyKeys(['status', 'seen', 'log', 'workLinks', 'submittedAt', 'submittedBy', 'updatedAt'])
         && request.resource.data.get('log', []).size() >= resource.data.get('log', []).size()
         && ((request.resource.data.get('status', '') == resource.data.get('status', '')
@@ -414,7 +432,7 @@ service cloud.firestore {
     // ملفات المهمة: يشوفها ويرفقها اللي يشوف المهمة نفسها بس
     match /teamTaskFiles/{docId} {
       allow read: if ttSees(ttTask(resource.data.taskId));
-      allow create: if hasMod('team_tasks') && newMine('by') && ttSees(ttTask(request.resource.data.get('taskId', '-')));
+      allow create: if isSupervisor() && newMine('by') && ttSees(ttTask(request.resource.data.get('taskId', '-')));
     }
 
     // الميزانية التسويقية: المدير العام بس يعدّل. اللي عنده قسم «budget» يقرا بس، وحساب الربط يقرا للنسخة الاحتياطية.
@@ -528,11 +546,11 @@ service cloud.firestore {
     match /teamTasks/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
 
     // ── موظفين القسم (js/team.js): مدير القسم الإداري يضيف لقسمه، ويسمّي، ويعطي من أقسامه هو بس ──
-    // ما يلمس نفسه ولا مدير قسم ولا اللي مديرهم غيره. أقسام tmGmOnly يعطيها المدير العام بس (نفس TM_GM_ONLY في الواجهة).
+    // ما يلمس نفسه ولا مدير قسم ولا اللي مديرهم من قسم ثاني. أقسام tmGmOnly يعطيها المدير العام بس (نفس TM_GM_ONLY في الواجهة).
     function tmHead() { return isAdmKind() && isDeptHead(); }
     function tmGmOnly() { return ['income', 'att_all', 'circulars', 'budget', 'purchasing_mgr', 'calendar_edit']; }
     function tmCard(c) { return c.get('userType', '') == myDept() && c.get('supType', '') == 'admin'
-      && c.get('deptHead', false) != true && c.get('opsMgr', false) != true && pfCardMgr(c); }
+      && c.get('deptHead', false) != true && c.get('opsMgr', false) != true && orgMine(c); }
     function tmGrant(added) { return added.hasOnly(myCard().get('modules', [])) && !added.hasAny(tmGmOnly()); }
     function tmText(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 80 && d.role is string && d.role.size() <= 60 && d.modules is list; }
     // رمز الدخول يفتح كل أقسام صاحبه: مدير القسم يصدره أو يوقفه بس لو كل أقسام الموظف من أقسامه هو
@@ -542,10 +560,10 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'role', 'phone', 'modules', 'points', 'pin', 'supType', 'userType', 'deptHead', 'opsMgr', 'bonusSet', 'managerId', 'createdAt', 'createdBy'])
         && request.resource.data.managerId == myEmp() && newMine('createdBy') && request.resource.data.get('pin', '') == ''
         && tmGrant(request.resource.data.modules.toSet());
-      allow update: if tmHead() && empId != myEmp() && tmCard(resource.data) && tmText(request.resource.data)
-        && onlyKeys(['name', 'role', 'modules', 'updatedAt', 'updatedBy']) && newMine('updatedBy')
+      allow update: if onlyKeys(['name', 'role', 'modules', 'updatedAt', 'updatedBy']) && tmHead() && empId != myEmp() && newMine('updatedBy')
+        && tmCard(resource.data) && tmText(request.resource.data)
         && tmGrant(request.resource.data.modules.toSet().difference(resource.data.get('modules', []).toSet()));
-      allow update: if tmHead() && onlyKeys(['authUid']) && tmLogin(empId)
+      allow update: if onlyKeys(['authUid']) && tmHead() && tmLogin(empId)
         && (request.resource.data.authUid == '' || get(/databases/$(database)/documents/roles/$(request.resource.data.authUid)).data.empId == empId);
     }
     match /roles/{uid} {
@@ -561,12 +579,12 @@ service cloud.firestore {
     function attKeys(l) { return attNew() is map && attNew().keys().hasOnly(l); }
     match /subEmployees/{docId} {
       allow read: if attHr();
-      allow update: if attHr() && onlyKeys(['att']) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off', 'uid'])
+      allow update: if onlyKeys(['att']) && attHr() && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off', 'uid'])
         && attNew().get('uid', '') == resource.data.get('att', {}).get('uid', '');
     }
     match /employees/{empId} {
       allow read: if attHr();
-      allow update: if attHr() && empId != myEmp() && onlyKeys(['att']) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off']);
+      allow update: if onlyKeys(['att']) && attHr() && empId != myEmp() && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off']);
     }
     match /roles/{uid} {
       allow update: if attHr() && resource.data.role == 'staff' && onlyKeys(['branchId', 'branchName', 'start', 'end']);
@@ -574,6 +592,38 @@ service cloud.firestore {
     match /attLogs/{docId} { allow read: if attHr(); }
     match /attLeaves/{docId} { allow read: if attHr(); }
     match /attGeo/{docId} { allow read: if attHr(); }
+
+    // ── دوام وإجازات اللي تحتي (js/att.js) ── مدير القسم والمدير المباشر، حسب الهيكلة (orgEmp و orgSub):
+    // يضبط مكان الدوام والوقت وأيام الإجازة الأسبوعية، ويشوف الحضور، ويفك ربط الجوال، ويقرر في طلب الإجازة.
+    // ما يضبط دوامه ولا يوافق على إجازته هو (orgEmp ما ترجع صاحبها)، ولا يشوف صور الحضور، ولا يغيّر كلمة سر.
+    // الإجازة تنضاف في البطاقة بس لو فيه طلب من نفس الموظف وانعتمد.
+    function lvAdd(who) { return onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && request.resource.data.leaves is list
+      && request.resource.data.leaves.size() == resource.data.get('leaves', []).size() + 1
+      && lvOk(request.resource.data.leaves[request.resource.data.leaves.size() - 1], who); }
+    function lvOk(l, who) { return lvReq(l.reqId).subId == who && lvReq(l.reqId).status == 'approved' && lvReq(l.reqId).from == l.start && lvReq(l.reqId).to == l.end; }
+    function lvReq(id) { return get(/databases/$(database)/documents/attLeaves/$(id)).data; }
+    match /employees/{empId} {
+      allow update: if onlyKeys(['att']) && orgEmp(empId) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off']);
+      allow update: if onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && orgEmp(empId) && lvAdd('emp_' + empId);
+    }
+    match /subEmployees/{docId} {
+      allow update: if onlyKeys(['att']) && orgSub(docId) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off', 'uid'])
+        && attNew().get('uid', '') == resource.data.get('att', {}).get('uid', '');
+      allow update: if onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && orgSub(docId) && lvAdd(docId);
+    }
+    match /roles/{uid} {
+      allow update: if resource.data.role == 'staff' && onlyKeys(['branchId', 'branchName', 'start', 'end']) && orgSub(resource.data.subId);
+    }
+    match /attLogs/{docId} { allow read: if resource != null && orgWho(resource.data.subId); }
+    match /attLeaves/{docId} {
+      allow read: if orgWho(resource.data.subId);
+      allow update: if onlyKeys(['status', 'decidedBy', 'decidedAt']) && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved', 'rejected'] && orgWho(resource.data.subId);
+    }
+    match /attDevices/{uid} {
+      allow delete: if isSupervisor() && exists(/databases/$(database)/documents/roles/$(uid))
+        && orgEmp(get(/databases/$(database)/documents/roles/$(uid)).data.get('empId', ''));
+    }
 
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
     // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات

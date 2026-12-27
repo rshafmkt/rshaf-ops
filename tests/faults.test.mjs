@@ -8,7 +8,7 @@ const c = vm.createContext({ console, window: {}, document: { addEventListener()
   opsAddDays: (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), supModById: id => c.went.push(id), modClick: id => c.went.push(id),
   opsQuery: async (col, f) => D[col].filter(x => f.every(([k, op, v]) => op === 'EQUAL' ? x[k] === v : x[k] >= v)) });
 const src = f => fs.readFileSync(f, 'utf8');
-vm.runInContext(/function attRiyadhHM[^\n]+/.exec(src('js/att.js'))[0] + '\n' + src('js/inbox.js'), c);
+vm.runInContext(/function attRiyadhHM[^\n]+/.exec(src('js/att.js'))[0] + '\n' + src('js/org.js') + '\n' + src('js/inbox.js'), c);
 assert.equal(c.attRiyadhHM('2026-12-27T16:30:00.000Z'), '19:30'); assert.equal(c.attRiyadhHM('2026-12-27T21:05:00.000Z'), '00:05'); assert.equal(c.attRiyadhHM(''), '');
 let r = await c.IB_SRC.brx('e1'); assert.deepEqual([...r.map(x => x.k)], ['flt:f1', 'wst:w1'], 'المشرف يشوف فروعه بس');
 r[0].open(); assert.equal(c.BX.tab, 'fault'); assert.equal(c.BX.from, '2026-12-01', 'البلاغ القديم يطلع في القائمة'); assert.deepEqual([...c.went], ['branch_ops']);
