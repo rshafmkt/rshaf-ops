@@ -49,3 +49,9 @@ node tests/visits.test.mjs
 ```
 node tests/manual.test.mjs
 ```
+
+## تصليح أعطال 24 ديسمبر
+
+```bash
+node tests/faults.test.mjs
+```

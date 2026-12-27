@@ -299,7 +299,8 @@ function fbInvalidate(col){if(col)delete _fbCache[col];else _fbCache={};}
 function _fbCacheDocs(col){var c=_fbCache[col];return c&&c.docs?c.docs:null;}
 async function fbAdd(col,data){
   _fbTouchDated(col,data&&data.date);
-  var r=await _fbFetch(FB+'/'+col+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:toF(data)})});
+  var fs=toF(data),plain=function(){return _fbFetch(FB+'/'+col+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fs})});};
+  var r=window.auSec&&auSec(col,'','create')?await auAdd(col,data,fs,plain):await plain(); // سجل التعديلات (js/audit.js)
   if(col==='employees')brDirLater();
   var docs=_fbCacheDocs(col);
   if(docs&&r&&r.name)docs.push(_fbDoc({name:r.name,fields:toF(data),createTime:r.createTime}));
@@ -312,7 +313,8 @@ async function fbUp(col,id,data){
   var fs=toF(data);
   var keys=Object.keys(fs);
   var url=FB+'/'+col+'/'+id+'?key='+KEY+(keys.length?'&'+keys.map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k);}).join('&'):'');
-  var r=await _fbFetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fs})});
+  var plain=function(){return _fbFetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fs})});};
+  var r=window.auSec&&keys.length&&auSec(col,id,'update')?await auUp(col,id,data,fs,keys,plain):await plain();
   if(col==='employees')brDirLater();
   if(window.pushPing&&(!data||data.log||data.status))pushPing(col,id);
   var docs=_fbCacheDocs(col);
@@ -326,7 +328,8 @@ async function fbUp(col,id,data){
 }
 async function fbDel(col,id){
   if(FB_DATED[col]){var _o=(_fbCacheDocs(col)||[]).find(function(d){return d.id===id;});_fbTouchDated(col,(_o&&_o.date)||'');}
-  await _fbFetch(FB+'/'+col+'/'+id+'?key='+KEY,{method:'DELETE'});
+  var plain=function(){return _fbFetch(FB+'/'+col+'/'+id+'?key='+KEY,{method:'DELETE'});};
+  if(window.auSec&&auSec(col,id,'delete'))await auDel(col,id,plain);else await plain();
   if(col==='employees')brDirLater();
   var c=_fbCache[col];if(c&&c.docs)c.docs=c.docs.filter(function(d){return d.id!==id;});
 }
