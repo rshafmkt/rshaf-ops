@@ -383,11 +383,13 @@ async function opsStopSched(id){
 function opsRenderLogins(){
   var el=document.getElementById('ops-tab'),auth=(_appCfg&&_appCfg.branchAuth)||{},sa=(_appCfg&&_appCfg.shiftAuth)||{},shifts=opsShifts();
   var ic=function(k,n){return window.rsIcon?rsIcon(k,n):'';};
-  var h='<div class="fs-12 c-text-2 mb-10 lh-1_7">كل شفت في كل فرع له يوزر مستقل (كلمة سر من 5 أرقام أو 10). «إيقاف مؤقت» يمنع الدخول وترجعه بـ«تشغيل»، و«إلغاء» يحذف اليوزر نهائياً. الموظف يدخل بيوزر شفته ويشوف مهام فرعه وشفته بس، والتنفيذ ينحفظ باسم الشفت.</div>';
+  var h='<div class="fs-12 c-text-2 mb-10 lh-1_7">كل شفت في كل فرع له يوزر مستقل (كلمة سر من 10 أرقام). «إيقاف مؤقت» يمنع الدخول وترجعه بـ«تشغيل»، و«إلغاء» يحذف اليوزر نهائياً. الموظف يدخل بيوزر شفته ويشوف مهام فرعه وشفته بس، والتنفيذ ينحفظ باسم الشفت.</div>';
   h+='<div class="mb-12 card rs-in"><div class="d-flex jc-space-between ai-center gap-8"><b class="fs-14 d-inline-flex ai-center gap-6">'+ic('clock',18)+'الشفتات</b>'+
     '<button onclick="opsEditShifts()" class="p-7-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">تعديل</button></div>'+
     '<div class="d-flex wrap-wrap gap-6 mt-9">'+shifts.map(function(x){return '<span class="shift-tag">'+esc(x.name)+(x.nameEn?' · <span dir="ltr">'+esc(x.nameEn)+'</span>':'')+'</span>';}).join('')+'</div></div>';
-  var pz=(_appCfg&&_appCfg.opsPaused)||{};
+  var pz=(_appCfg&&_appCfg.opsPaused)||{},p10=(_appCfg&&_appCfg.shiftPin10)||{},nOld=0;
+  opsAllBranches().forEach(function(b){var m=sa[b.id]||{};shifts.forEach(function(x){if(m[x.id]&&!p10[m[x.id]])nOld++;});});
+  if(nOld)h+=UI.note(nOld+' شفت لسه على كلمة سر قديمة، وممكن تكون 5 أرقام وسهلة التخمين. اضغط «تغيير» وولّد 10 أرقام، وسلّمها للشفت قبل بداية دوامه، لأن القديمة تتوقف مباشرة.','warn','alert');
   opsAllBranches().forEach(function(b){
     var m=sa[b.id]||{},on=shifts.filter(function(x){return m[x.id];}).length,pb=pz[b.id]||{};
     var nPz=shifts.filter(function(x){return m[x.id]&&pb[x.id];}).length;
@@ -396,7 +398,7 @@ function opsRenderLogins(){
       '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="opsCancelBranch(this)" class="flex-1 p-7-10 bg-bad-soft c-bad bd-none r-8 fs-12 fw-700 cur-pointer">إلغاء دخول الفرع</button></div>';
     shifts.forEach(function(x){
       var paused=m[x.id]&&pb[x.id];
-      h+='<div class="cur-default ops-row"><span class="flex-1">'+esc(x.name)+'</span><span style="font-size:12px;color:'+(paused?'#B45309':m[x.id]?'#16A34A':'#8E8E93')+';">'+(paused?'موقوف':m[x.id]?'مفعّل':'بدون يوزر')+'</span>'+
+      h+='<div class="cur-default ops-row"><span class="flex-1">'+esc(x.name)+'</span><span style="font-size:12px;color:'+(paused?'#B45309':m[x.id]?'#16A34A':'#8E8E93')+';">'+(paused?'موقوف':m[x.id]?'مفعّل'+(p10[m[x.id]]?'':' · كلمة قديمة'):'بدون يوزر')+'</span>'+
         (m[x.id]?'<button data-id="'+esc(b.id)+'" data-shift="'+esc(x.id)+'" data-p="'+(paused?'0':'1')+'" onclick="opsPauseShift(this)" class="p-6-10 '+(paused?'bg-ok-soft c-ok':'bg-warn-soft c-warn')+' bd-none r-8 fs-12 fw-700 cur-pointer">'+(paused?'تشغيل':'إيقاف')+'</button>'+
           '<button data-id="'+esc(b.id)+'" data-shift="'+esc(x.id)+'" onclick="opsCancelShift(this)" class="p-6-10 bg-bad-soft c-bad bd-none r-8 fs-12 fw-700 cur-pointer">إلغاء</button>':'')+
         '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" data-shift="'+esc(x.id)+'" onclick="opsBranchPin(this)" class="p-6-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">'+(m[x.id]?'تغيير':'تفعيل')+'</button></div>';
@@ -489,14 +491,14 @@ async function opsStopLegacy(bid){
 function opsBranchPin(btn){
   var sh=btn.getAttribute('data-shift')||'';
   window._opsPinB={id:btn.getAttribute('data-id'),name:btn.getAttribute('data-n'),shift:sh};
-  showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+(sh?' · شفت '+esc(opsShiftName(sh)):'')+'</div><input class="ff-monospace ls-3 fs-16 ta-center finp" id="ob-pin" inputmode="numeric" maxlength="10" placeholder="00000" autocomplete="off"/>'+
-    '<button onclick="document.getElementById(\'ob-pin\').value=Array.from({length:5},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-12 c-brand cur-pointer d-inline-flex ai-center gap-6">'+(window.rsIcon?rsIcon('shuffle',15):'')+'توليد عشوائي</button>'+
-    '<div class="fs-11 c-text-3 mb-10">5 أرقام (أو 10). اكتبها في مكان آمن قبل الحفظ. الكلمة القديمة تتوقف. كل شفت كلمته مختلفة.</div>'+
+  showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+(sh?' · شفت '+esc(opsShiftName(sh)):'')+'</div><input class="ff-monospace ls-3 fs-16 ta-center finp" id="ob-pin" inputmode="numeric" maxlength="10" placeholder="0000000000" autocomplete="off"/>'+
+    '<button onclick="document.getElementById(\'ob-pin\').value=tmPin()" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-12 c-brand cur-pointer d-inline-flex ai-center gap-6">'+(window.rsIcon?rsIcon('shuffle',15):'')+'توليد عشوائي</button>'+
+    '<div class="fs-11 c-text-3 mb-10">10 أرقام. اكتبها في مكان آمن قبل الحفظ. الكلمة القديمة تتوقف. كل شفت كلمته مختلفة.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="opsSaveBranchPin()">حفظ</button></div>');
 }
 async function opsSaveBranchPin(){
   var pin=document.getElementById('ob-pin').value.trim(),b=window._opsPinB;
-  if(!/^(\d{5}|\d{10})$/.test(pin)){alert('كلمة السر 5 أرقام أو 10');return;}
+  if(!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
   var btn=document.getElementById('fok');btn.disabled=true;
   try{
     var uid=await authAccountFor(pin),owner=await authRoleOf(uid);
@@ -509,7 +511,9 @@ async function opsSaveBranchPin(){
     if(b.shift){
       var sa=JSON.parse(JSON.stringify((_appCfg&&_appCfg.shiftAuth)||{})),m=sa[b.id]=sa[b.id]||{},old=m[b.shift];
       if(old&&old!==uid){try{await fbDel('roles',old);}catch(e){}}
-      m[b.shift]=uid;await fbUp('appConfig','main',{shiftAuth:sa});_appCfg.shiftAuth=sa;
+      m[b.shift]=uid;
+      var p10=Object.assign({},(_appCfg&&_appCfg.shiftPin10)||{});if(old)delete p10[old];p10[uid]=true;
+      await fbUp('appConfig','main',{shiftAuth:sa,shiftPin10:p10});_appCfg.shiftAuth=sa;_appCfg.shiftPin10=p10;
     }else{
       var auth=Object.assign({},(_appCfg&&_appCfg.branchAuth)||{}),old2=auth[b.id];
       if(old2&&old2!==uid){try{await fbDel('roles',old2);}catch(e){}}

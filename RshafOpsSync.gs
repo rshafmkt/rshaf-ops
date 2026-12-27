@@ -59,7 +59,8 @@ var OPS = {
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
-    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales','invReports']   // صور الحضور والدخل ما تدخل النسخة (حجمها كبير)
+    'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales','invReports',
+    'teamTasks','purchaseRequests','faultReports','waste','sweetsOrders','deliveryProofs','recurringTasks','companyDocs','appLists']   // صور الحضور والدخل والفروع وملفات المهام والمشتريات ما تدخل النسخة (حجمها كبير). بيانات الموظفين الشخصية والمحادثات ودليل التشغيل ما تدخل (خاصة)
 };
 
 function syncOps() {
@@ -149,9 +150,10 @@ function installTrigger() {
 function backupOps() {
   var token = opsSignIn_();
   var stamp = Utilities.formatDate(new Date(), OPS.TZ, 'yyyy-MM-dd_HHmm');
-  var blobs = [], counts = [];
+  var blobs = [], counts = [], bad = [];
   OPS.COLLECTIONS.forEach(function (col) {
-    var docs = listCollection_(token, col);
+    // مجموعة وحدة تتعطل ما توقف النسخة كلها
+    var docs; try { docs = listCollection_(token, col); } catch (e) { bad.push(col); counts.push(col + ': ' + e.message); return; }
     counts.push(col + ': ' + docs.length);
     blobs.push(Utilities.newBlob(JSON.stringify(docs), 'application/json', col + '.json'));
   });
@@ -164,6 +166,7 @@ function backupOps() {
   files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   files.slice(OPS.BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); });
   Logger.log('backup ' + stamp + '\n' + counts.join('\n'));
+  if (bad.length) throw new Error('النسخة انحفظت، وناقصها: ' + bad.join('، '));
 }
 
 function backupFolder_() {

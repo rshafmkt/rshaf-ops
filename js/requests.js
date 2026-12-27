@@ -41,9 +41,11 @@ function _reqDefaultCfg(){
     sla:{urgent:24,high:72,normal:168}
   };
 }
+var _reqNo=0; // آخر رقم طلب (reqConfig/counter)
 async function _reqLoadCfg(fresh){
   var d=await fbGet('reqConfig',fresh?{fresh:true}:null);
   var m=(d||[]).find(function(x){return x.id==='main';});
+  var ct=(d||[]).find(function(x){return x.id==='counter';});_reqNo=Math.max(_reqNo,ct&&+ct.n||0);
   var def=_reqDefaultCfg();
   _reqCfg=m&&Array.isArray(m.levels)&&m.levels.length?{levels:m.levels,types:Array.isArray(m.types)&&m.types.length?m.types:def.types,sla:Object.assign({},def.sla,m.sla||{})}:def;
   // نوع «طلب لقسم» يظهر دايماً حتى لو المدير حفظ أنواعه قبل إضافته
@@ -54,6 +56,28 @@ async function _reqLoadCfg(fresh){
 }
 async function _reqSaveCfg(){
   await fbUp('reqConfig','main',{levels:_reqCfg.levels,types:_reqCfg.types,sla:_reqCfg.sla,updatedAt:new Date().toISOString()});
+}
+// القسم الإداري يقرا طلباته بس (قواعد الأمان تمنع الباقي): كل استعلام لوحده، والنتيجة بدون تكرار. يناديها fbGet
+function _reqScoped(){return curRole==='supervisor'&&_isAdmUser();}
+async function _reqListScoped(){
+  if(typeof dgLoad==='function')await dgLoad();
+  var me=_reqMe(),dp=_reqMyDept(),q=[['requesterId',me],['executor.who',me],['executor.who','dept:'+dp]];
+  if(_reqIsDeptHead())q.push(['fromDept',dp],['toDept',dp]);
+  if(typeof DG!=='undefined')DG.forMe.forEach(function(d){if(dgIsFor(d.fromId))['curWho','executor.who','requesterId','confirmBy'].forEach(function(f){q.push([f,d.fromId]);});});
+  var seen={};
+  return [].concat.apply([],await Promise.all(q.map(function(x){return opsQuery('requests',[[x[0],'EQUAL',x[1]]]);}))).filter(function(r){if(seen[r.id])return false;seen[r.id]=1;return true;});
+}
+// كل تحديث يحفظ معه عند مين الطلب (curWho)، عشان البديل يلقاه
+function _reqUp(r,upd){
+  if(upd.status||upd.executor||upd.chain)upd.curWho=_reqCurrentWho(Object.assign({},r,upd));
+  return fbUp('requests',r.id,upd);
+}
+// من جهاز المدير العام: يكمّل curWho للطلبات المفتوحة القديمة، ويثبّت آخر رقم
+async function _reqBackfill(){
+  if(!_reqIsAdmin())return;
+  var mx=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},0);
+  if(mx>_reqNo){await fbUp('reqConfig','counter',{n:mx});_reqNo=mx;}
+  for(var i=0;i<_reqList.length;i++){var r=_reqList[i],w=_reqCurrentWho(r);if(w&&r.curWho!==w){await fbUp('requests',r.id,{curWho:w});r.curWho=w;}}
 }
 async function _reqLoad(fresh){
   var r=await Promise.all([fbGet('requests',fresh?{fresh:true}:null),_reqCfg&&!fresh?Promise.resolve(_reqCfg):_reqLoadCfg(fresh)]);
@@ -444,7 +468,7 @@ function _reqRenderFiles(){
 }
 async function _reqSaveFiles(reqId,arr){
   for(var i=0;i<arr.length;i++){
-    await fileAdd('requestPhotos',{reqId:reqId,kind:'file',name:arr[i].name,mime:arr[i].type,at:new Date().toISOString(),by:_reqMe()},arr[i].data,{by:_reqMe()});
+    await fileAdd('requestPhotos',{reqId:reqId,kind:'file',name:arr[i].name,mime:arr[i].type,at:new Date().toISOString(),by:_reqMe()},arr[i].data,{by:_reqMe(),reqId:reqId});
   }
   delete _reqPhotoCache[reqId];
 }
@@ -559,13 +583,14 @@ function _reqRoutePreview(){
   box.innerHTML=s;
 }
 // إنشاء طلب (من النموذج أو من زر «رفع» السريع)
+function _reqBumpNo(no){_reqNo=Math.max(_reqNo,no);fbUp('reqConfig','counter',{n:no}).catch(function(e){console.warn('req no',e);});}
 async function _reqCreate(o){
   await _reqLoad(true);
   var t=o.t,levelId=_reqLevelForCost(t.level,o.cost||0);
   var rt=_reqBuildRoute(levelId,o.branchId||'',_reqMe());
   if(t.dept){o.cost=0;var dx=_reqDeptExec(o.toDept);rt={level:{id:'dept',name:o.toDept===REQ_GM?'طلب للمدير العام':'طلب لقسم'},chain:[],executor:{who:dx,name:_reqWhoName(dx)}};}
   var br=_reqBranchInfo(o.branchId);
-  var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},0)+1;
+  var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},_reqNo)+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
   var r={
     no:no,typeId:t.id,typeName:t.name,typeIcon:t.icon,
@@ -583,7 +608,9 @@ async function _reqCreate(o){
   // الإضافة 8: بلاغ الصيانة ما يقفل إلا لما مشرف الفرع يأكد إنه تصلّح (لو هو المنفّذ نفسه، التأكيد للمدير العام)
   var cb=_reqConfirmerFor(r);if(cb)r.confirmBy=cb;
   r.log=[{at:now,by:_reqMe(),byName:_reqMeName(),act:'إنشاء الطلب'+(o.quick?' (رفع سريع)':''),note:rt.chain.length?('بانتظار موافقة '+rt.chain[0].name):('أُرسل مباشرة إلى '+rt.executor.name)}];
+  r.curWho=_reqCurrentWho(r);
   var res=await fbAdd('requests',r);
+  _reqBumpNo(no);
   r.id=res&&res.name?res.name.split('/').pop():'';
   return{r:r,next:rt.chain.length?rt.chain[0].who:rt.executor.who};
 }
@@ -701,6 +728,7 @@ async function reqAutoRenewals(){
     subs.filter(function(sb){return !sb.isLabEmp&&!(sb.supervisorId&&emps.some(function(e){return e.id===sb.supervisorId;}));}).forEach(function(sb){
       REQ_CERTS.forEach(function(c){var d=certDaysLeft(sb[c.field]);if(d!==null&&d<=30)items.push({kind:'cert',key:c.code+':'+sb.id,branchId:'',title:'تجديد '+c.label+' — '+sb.name,label:c.label,who:sb.name,days:d,date:sb[c.field],supId:'admin'});});
     });
+    try{await _reqBackfill();}catch(e){console.warn('req backfill',e);}
     await _reqAutoCloseRenewed(docs);
     for(var i=0;i<items.length;i++){
       var it=items[i],id=_reqAutoId(it);
@@ -759,7 +787,7 @@ async function reqCertUploadedSave(){
       log:_reqLog(r,'تم رفع الطلب'+behalf,(note?note+'\n':'')+(_certUpFile?'📎 '+_certUpFile.name+'\n':'')+(taskId?'أُنشئت مهمة للمشرف: تجديد شهادة صحية (5 أيام، خصم 5) — يُغلق الطلب عند إتمامها':'⚠️ لم تُنشأ مهمة — الموظف بدون مشرف'))};
     if(!taskId){upd.status='closed';upd.doneAt=now;upd.closedAt=now;}
     if(!r.seenAt)upd.seenAt=now;if(!r.workAt)upd.workAt=now;
-    await fbUp('requests',r.id,upd);
+    await _reqUp(r,upd);
     Object.assign(r,upd);
     closeM();_reqAfterChange();
     alert(taskId?'✓ أُرسلت مهمة «تجديد شهادة صحية» للمشرف — يُغلق الطلب عند إتمامها':'✓ أُغلق الطلب (الموظف بدون مشرف، فلم تُنشأ مهمة)');
@@ -825,7 +853,7 @@ async function certTaskSave(taskId){
       if(r&&REQ_ST[r.status]&&(REQ_ST[r.status].open||r.status==='done')){
         var ru={status:'closed',closedAt:now,updatedAt:now,doneAt:r.doneAt||now,newCertDate:d,
           log:_reqLog(r,'إغلاق — أتمّ المشرف المهمة',cnote)};
-        await fbUp('requests',r.id,ru);Object.assign(r,ru);
+        await _reqUp(r,ru);Object.assign(r,ru);
       }
     }catch(e){console.warn('close cert req',e);}
     closeM();
@@ -851,7 +879,7 @@ async function _reqAutoCloseRenewed(licDocs){
     var now=new Date().toISOString(),log=Array.isArray(r.log)?r.log.slice():[];
     log.push({at:now,by:'system',byName:'النظام',act:'إغلاق تلقائي — تم التجديد',note:'تاريخ الانتهاء الجديد '+cur});
     var upd={status:'closed',closedAt:now,updatedAt:now,log:log};
-    try{await fbUp('requests',r.id,upd);Object.assign(r,upd);}catch(e){console.warn('auto close',e);}
+    try{await _reqUp(r,upd);Object.assign(r,upd);}catch(e){console.warn('auto close',e);}
   }
 }
 async function _reqCreateAuto(t,it,id){
@@ -860,14 +888,14 @@ async function _reqCreateAuto(t,it,id){
   var ex=rt.executor&&rt.executor.who&&rt.executor.who!==sup?rt.executor:{who:'admin',name:_reqWhoName('admin')};
   if(sup==='admin')ex=rt.executor&&rt.executor.who?rt.executor:ex;
   var br=_reqBranchInfo(it.branchId),c=it.kind==='cert'?_reqCertOf(it.key):null;
-  var no=_reqList.reduce(function(m,x){return Math.max(m,parseInt(x.no)||0);},0)+1;
+  var no=_reqList.reduce(function(m,x){return Math.max(m,parseInt(x.no)||0);},_reqNo)+1;
   var now=new Date().toISOString();
   var r={
     no:no,typeId:t.id,typeName:t.name,typeIcon:t.icon,auto:true,expiry:it.date||'',
     branchId:it.branchId||'',branchName:br?br.name:(it.kind==='lic'?it.who:''),
     title:it.title,desc:'طلب تلقائي: '+it.label+' — '+it.who+' (تاريخ الانتهاء '+(it.date||'')+')',
     priority:it.days<0?'urgent':'high',estCost:0,neededBy:it.date&&it.days>=0?it.date:'',
-    licenseKey:it.kind==='lic'?it.key:'',
+    licenseKey:it.kind==='lic'?it.key:'',toDept:'',
     certSubId:c?c.subId:'',certField:c?c.field:'',certLabel:c?c.label:'',certSubName:c?c.subName:'',
     levelId:rt.level.id,levelName:rt.level.name,
     chain:[{who:sup,name:supName,status:'pending',at:'',note:''}],step:0,executor:ex,
@@ -877,11 +905,12 @@ async function _reqCreateAuto(t,it,id){
     actualCost:0,doneNote:'',doneAt:'',closedAt:''
   };
   r.log=[{at:now,by:'system',byName:'النظام',act:'إنشاء طلب تجديد تلقائي',note:'بانتظار اعتماد '+supName}];
+  r.curWho=sup;
   try{
     // documentId ثابت: لو أنشأه مستخدم آخر قبلنا يرجع 409 ونتجاهله
     var res=await fetch(FB+'/requests?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF(r)})});
     if(!res.ok)return;
-    r.id=id;_reqList.push(r);
+    r.id=id;_reqList.push(r);_reqBumpNo(no);
     var docs=_fbCacheDocs('requests');if(docs)docs.push(_fbDoc({name:FB+'/requests/'+id,fields:toF(r),createTime:now}));
   }catch(e){console.warn('auto req',e);}
 }
@@ -971,7 +1000,7 @@ async function reqAddComment(){
     _reqCmtTargets(r,me).forEach(function(x){if(unread.indexOf(x)===-1)unread.push(x);});
     unread=unread.filter(function(x){return x!==me;});
     var upd={comments:comments,cmtUnread:unread,lastCommentAt:now,updatedAt:now,log:_reqLog(r,'💬 تعليق',text)};
-    await fbUp('requests',r.id,upd);Object.assign(r,upd);
+    await _reqUp(r,upd);Object.assign(r,upd);
     openRequest(r.id);
     renderRequests();
   }catch(e){if(btn){btn.disabled=false;btn.textContent='إرسال';}throw e;}
@@ -1087,7 +1116,8 @@ function _reqActionsHtml(r,me,admin){
   var b=[];
   var onBehalf=admin&&!isCur?' (بالنيابة)':'';
   if(r.status==='pending'&&(isCur||admin)){
-    b.push(_reqBtn('✅ موافقة'+onBehalf,'reqAct(\'approve\')','#16A34A'));
+    if(isReq&&!admin)b.push('<div class="w-100p fs-12 c-text-2 bg-surface-2 r-10 p-10 ta-center">هذا طلبك، والموافقة عليه من شخص ثاني</div>');
+    else b.push(_reqBtn('✅ موافقة'+onBehalf,'reqAct(\'approve\')','#16A34A'));
     // طلب التجديد التلقائي: المشرف يعتمد فقط
     if(!(r.auto&&!admin)){
       b.push(_reqBtn('❓ طلب توضيح','reqAct(\'info\')','#7C3AED'));
@@ -1137,7 +1167,7 @@ async function reqStage(stage){
   var behalf=_reqIsAdmin()&&_reqCurrentWho(f)!==_reqMe()?' (بالنيابة)':'';
   if(stage==='seen'){if(f.seenAt)return openRequest(f.id);upd.seenAt=now;if(!f.execAt)upd.execAt=_reqExecAt(f);upd.log=_reqLog(f,'تم الاطلاع'+behalf,'');}
   else{if(!f.seenAt)upd.seenAt=now;upd.workAt=now;upd.log=_reqLog(f,'جاري التنفيذ'+behalf,'');}
-  await fbUp('requests',f.id,upd);Object.assign(f,upd);
+  await _reqUp(f,upd);Object.assign(f,upd);
   _reqAfterChange();openRequest(f.id);
 }
 // وقت وصول الطلب للمنفّذ (للطلبات القديمة: آخر موافقة أو وقت الإنشاء)
@@ -1248,7 +1278,7 @@ async function reqActSave(act){
       _reqCmtTargets(r,me).forEach(function(x){if(cu.indexOf(x)===-1)cu.push(x);});
       upd.cmtUnread=cu.filter(function(x){return x!==me;});upd.lastCommentAt=now;
     }
-    await fbUp('requests',r.id,upd);
+    await _reqUp(r,upd);
     if(_reqActPhotos.length)await _reqSavePhotos(r.id,_reqActPhotos,act==='done'?'after':'info');
     Object.assign(r,upd);
     _reqAfterChange();
@@ -1283,7 +1313,7 @@ async function reqChangeLevelSave(lid){
   var upd={levelId:rt.level.id,levelName:rt.level.name,chain:rt.chain,step:0,executor:rt.executor,
     status:rt.chain.length?'pending':'in_progress',updatedAt:new Date().toISOString(),
     log:_reqLog(r,'تغيير المستوى إلى '+rt.level.name,'')};
-  await fbUp('requests',r.id,upd);Object.assign(r,upd);
+  await _reqUp(r,upd);Object.assign(r,upd);
   _reqAfterChange();openRequest(r.id);
 }
 function reqChangeExecutor(){
@@ -1298,7 +1328,7 @@ async function reqChangeExecutorSave(){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   var who=document.getElementById('rq-ex').value;
   var upd={executor:{who:who,name:_reqWhoName(who)},updatedAt:new Date().toISOString(),log:_reqLog(r,'تغيير المنفّذ إلى '+_reqWhoName(who),'')};
-  await fbUp('requests',r.id,upd);Object.assign(r,upd);
+  await _reqUp(r,upd);Object.assign(r,upd);
   _reqAfterChange();openRequest(r.id);
 }
 async function reqDelete(){
