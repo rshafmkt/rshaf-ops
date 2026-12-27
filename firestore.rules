@@ -428,6 +428,26 @@ service cloud.firestore {
       allow create: if isSuper() && request.resource.data.get('by', '') == 'super';
     }
 
+    // سجل التعديلات: يزيد بس. ما فيه تعديل ولا حذف لأي أحد، وكل واحد يكتب باسمه هو وبوقت الخادم.
+    // يقراه المدير العام، ومدير القسم الإداري يشوف تعديلات قسمه بس.
+    match /auditLog/{docId} {
+      allow read: if isSuper() || isInteg()
+        || (isAdmKind() && isDeptHead() && myDept() != '' && resource.data.byDept == myDept());
+      allow create: if hasRole() && role() in ['super', 'supervisor', 'accountant']
+        && request.resource.data.keys().hasOnly(['uid', 'by', 'byName', 'byDept', 'act', 'col', 'doc', 'label', 'ch', 'day', 'at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+        && dateOk(request.resource.data.day) && isToday(request.resource.data.day)
+        && ((isSuper() && request.resource.data.by == 'admin' && request.resource.data.byDept == '')
+          || (role() == 'accountant' && request.resource.data.by == 'acc' && request.resource.data.byDept == '')
+          || (isSupervisor() && request.resource.data.by == myEmp() && request.resource.data.byDept == myDept()))
+        && request.resource.data.act in ['create', 'update', 'delete']
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 80
+        && request.resource.data.col is string && request.resource.data.col.size() <= 40
+        && request.resource.data.doc is string && request.resource.data.doc.size() <= 200
+        && request.resource.data.label is string && request.resource.data.label.size() <= 160
+        && request.resource.data.ch is list && request.resource.data.ch.size() <= 20;
+    }
+
     // التراخيص والطلبات: قسم ثابت لكل المشرفين (بدون حذف)
     match /branchLicenses/{docId} {
       allow create, update: if isFieldSup();
@@ -722,12 +742,12 @@ service cloud.firestore {
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
         && (role() in ['super', 'integration'] || (isFieldSup() && collection != 'attPhotos'));
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
-      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs']) && isSuper();
+      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'auditLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs']) && isSuper();
     }
   }
 }

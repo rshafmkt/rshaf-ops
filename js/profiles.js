@@ -92,6 +92,7 @@ async function pfInit(body){
 function _pfDone(id){var d=PF.docs[id];return !!d&&d.reopen!==true;}
 function pfRender(){
   var add=curRole==='super'||tmHead()?UI.btn({label:'إضافة موظف',icon:'plus',block:true,onclick:'tmAdd()'})+'<div class="mb-10"></div>':'';
+  if(curRole!=='super'&&tmHead())add+=UI.btn({label:'سجل تعديلات القسم',icon:'clock',variant:'soft',small:true,onclick:"onSupModClick('audit','سجل التعديلات')"})+'<div class="mb-10"></div>';
   if(!PF.list.length){PF.body.innerHTML=add+UI.empty('user','ما فيه موظفين تحتك');return;}
   var n=PF.list.filter(function(x){return _pfDone(x.id);}).length;
   PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">عبّى بياناته '+n+' من '+PF.list.length+'. الموظف يعبيها من «أكمل بياناتك» أول ما يدخل، أو أول مرة يسجّل فيها حضوره.</div>'+

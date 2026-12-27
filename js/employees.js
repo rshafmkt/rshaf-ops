@@ -31,6 +31,7 @@ function modClick(id,n,ico){
   else if(id==='ops_kpi'){go('pg-kpi');kpiInit(document.getElementById('kpi-body'));}
   else if(id==='complaints'){go('pg-cm');cmInit(document.getElementById('cm-body'));}
   else if(id==='emp_data'){go('pg-pf');pfInit(document.getElementById('pf-body'));}
+  else if(id==='audit'){go('pg-au');auInit(document.getElementById('au-body'));}
   else if(id==='emp_board'){go('pg-eb');ebInit(document.getElementById('eb-body'));}
   else if(id==='advertisers'){go('pg-adv');advInit(document.getElementById('adv-body'));}
   else if(id==='mkt_dash'){go('pg-mkt');mkInit(document.getElementById('mkt-body'));}
