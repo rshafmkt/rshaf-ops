@@ -27,7 +27,7 @@ async function pfForm(body){
   await loadLists();
   var old=(curStaff._pf&&curStaff._pf.vals)||{};
   body.innerHTML='<div class="card"><b class="fs-16">'+L('بياناتك الشخصية','Your details')+'</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('تعبيها مرة وحدة بس، وبعدها تسجّل حضورك. يشوفها مديرك المباشر والمدير العام بس.','You fill this in once, then you can check in. Only your direct manager and the general manager can see it.')+'</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('تعبيها مرة وحدة بس، فراجعها قبل الحفظ. يشوفها مديرك المباشر والمدير العام بس.','You fill this in once, so check it before saving. Only your direct manager and the general manager can see it.')+'</div>'+
     listItems('profileFields').map(function(f){
       var t=f.kind==='تاريخ'?'type="date"':f.kind==='جوال'?'type="tel" maxlength="20" dir="ltr"':f.kind==='هوية أو جواز'?'type="text" maxlength="20" dir="ltr"':'type="text" maxlength="200"';
       return '<label class="flbl" for="pf-'+UI.attr(f.id)+'">'+esc(L(f.name,f.nameEn||f.name))+(f.req===false?' <span class="c-text-3">('+L('اختياري','optional')+')</span>':'')+'</label><input class="finp" id="pf-'+UI.attr(f.id)+'" '+t+' autocomplete="off" value="'+UI.attr(old[f.id]||'')+'"/>';
@@ -43,10 +43,11 @@ async function pfSave(){
   });
   box.textContent=err;if(err)return;
   btn.disabled=true;
-  try{await fbUp('empProfiles',s.subId,{subId:s.subId,name:s.name||'',vals:vals,at:attNowIso(),reopen:false});s._pfOk=true;attMeInit();}
+  try{await fbUp('empProfiles',s.subId,{subId:s.subId,name:s.name||'',vals:vals,at:attNowIso(),reopen:false});s._pfOk=true;if(s.only)pfMineDone();else attMeInit();}
   catch(e){
     btn.disabled=false;
     // عطل في الحفظ ما يمنع تسجيل الحضور
+    if(s.only){box.textContent='ما انحفظت البيانات. حاول مرة ثانية.';return;}
     box.innerHTML=L('ما انحفظت البيانات. حاول مرة ثانية، أو ','Could not save. Try again, or ')+'<button type="button" class="bd-none c-brand fw-700 cur-pointer" style="background:none" onclick="curStaff._pfOk=true;attMeInit()">'+L('سجّل حضورك وعبّيها بعدين','check in now and fill it in later')+'</button>';
   }
 }
@@ -57,10 +58,10 @@ async function pfPeople(){
   if(curRole==='super'){
     var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('subEmployees',{fresh:true})]);
     var nm={};r[0].forEach(function(e){nm[e.id]=e.name;});
-    return r[0].filter(function(e){return !e.deleted;}).map(function(e){return {id:'emp_'+e.id,name:e.name||'',sub:e.role||userTypeName(e),mgr:e.managerId==='admin'?'المدير العام':nm[e.managerId]||'تلقائي'};})
+    return r[0].filter(function(e){return !e.deleted;}).map(function(e){return {id:'emp_'+e.id,name:e.name||'',emp:e,sub:e.role||userTypeName(e),by:nm[e.createdBy]||'',mgr:e.managerId==='admin'?'المدير العام':nm[e.managerId]||'تلقائي'};})
       .concat(r[1].filter(function(s){return !s.deleted;}).map(function(s){return {id:s.id,name:s.name||'',sub:s.role||'',mgr:nm[s.supervisorId]||''};}));
   }
-  var me=curUser.id,out=[],add=function(e){if(e.id!==me&&!e.deleted&&!out.some(function(x){return x.id==='emp_'+e.id;}))out.push({id:'emp_'+e.id,name:e.name||'',sub:e.role||''});};
+  var me=curUser.id,out=[],add=function(e){if(e.id!==me&&!e.deleted&&!out.some(function(x){return x.id==='emp_'+e.id;}))out.push({id:'emp_'+e.id,name:e.name||'',emp:e,sub:e.role||''});};
   var q=await Promise.all([
     opsQuery('employees',[['managerId','EQUAL',me]]).catch(function(){return [];}),
     curUser.deptHead===true?opsQuery('employees',[['userType','EQUAL',curUser.userType||supType(curUser)]]).catch(function(){return [];}):[],
@@ -73,6 +74,8 @@ async function pfPeople(){
 function pfCardHtml(){return '<div class="mcard" id="pf-card" style="display:none" onclick="supModById(\'emp_data\')"><div class="mico">'+modIco('emp_data','🪪')+'</div><div class="mname">بيانات الموظفين</div></div>';}
 async function pfCardShow(){
   if(curRole!=='supervisor'||!curUser)return;
+  pfMineAlert();
+  if(tmHead()){document.getElementById('pf-card').style.display='';return;}
   try{var l=await pfPeople(),c=document.getElementById('pf-card');if(c&&l.length)c.style.display='';}catch(e){}
 }
 async function pfInit(body){
@@ -88,12 +91,13 @@ async function pfInit(body){
 }
 function _pfDone(id){var d=PF.docs[id];return !!d&&d.reopen!==true;}
 function pfRender(){
-  if(!PF.list.length){PF.body.innerHTML=UI.empty('user','ما فيه موظفين تحتك');return;}
+  var add=curRole==='super'||tmHead()?UI.btn({label:'إضافة موظف',icon:'plus',block:true,onclick:'tmAdd()'})+'<div class="mb-10"></div>':'';
+  if(!PF.list.length){PF.body.innerHTML=add+UI.empty('user','ما فيه موظفين تحتك');return;}
   var n=PF.list.filter(function(x){return _pfDone(x.id);}).length;
-  PF.body.innerHTML='<div class="fs-12 c-text-2 lh-1_7 mb-10">عبّى بياناته '+n+' من '+PF.list.length+'. الموظف يعبيها أول مرة يفتح فيها تسجيل الحضور.</div>'+
+  PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">عبّى بياناته '+n+' من '+PF.list.length+'. الموظف يعبيها من «أكمل بياناتك» أول ما يدخل، أو أول مرة يسجّل فيها حضوره.</div>'+
     PF.list.map(function(x){var has=!!PF.docs[x.id];
-      return '<div class="mb-8 card list-row"'+(has?' role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(x.id)+'" onclick="pfShow(this.getAttribute(\'data-id\'))"':'')+'><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.name)+'</b><div class="fs-12 c-text-2 mt-2">'+esc([x.sub,x.mgr?'مديره: '+x.mgr:''].filter(Boolean).join(' · '))+'</div></div>'+
-        (_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+'</div>';}).join('');
+      return '<div class="mb-8 card list-row"'+(has?' role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(x.id)+'" onclick="pfShow(this.getAttribute(\'data-id\'))"':'')+'><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.name)+'</b><div class="fs-12 c-text-2 mt-2">'+esc([x.sub,x.mgr?'مديره: '+x.mgr:'',x.by?'أضافه: '+x.by:''].filter(Boolean).join(' · '))+'</div></div>'+
+        (_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+(x.emp&&tmCanEdit(x.emp)?'<span onclick="event.stopPropagation()">'+UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'})+'</span>':'')+'</div>';}).join('');
 }
 function pfShow(id){
   var d=PF.docs[id],x=PF.list.find(function(p){return p.id===id;});if(!d||!x)return;
