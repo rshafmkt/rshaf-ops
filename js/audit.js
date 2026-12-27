@@ -8,16 +8,16 @@ var AU_ON=true;
 var AU_COLS={employees:'الموظفين',subEmployees:'موظفين الفروع',roles:'حسابات الدخول',appConfig:'الإعدادات',appLists:'القوائم',reqConfig:'إعدادات الطلبات',opsLists:'قوائم التشغيل',opsSchedules:'جدولة القوائم',
   recurringTasks:'المهام المتكررة',attGeo:'أماكن الحضور',attLeaves:'الإجازات',leaveRequests:'الإجازات',incomeCfg:'إعدادات الدخل',incomeShifts:'مراجعة الدخل',equipment:'المعدات',suppliers:'الموردين',
   branchLicenses:'تراخيص الفروع',labSettings:'إعدادات المعمل',warehouseSettings:'إعدادات المستودع',salesTargets:'هدف المبيعات',bonusData:'البونص',opsCalendar:'تقويم الشهر',circulars:'التعاميم',
-  delegations:'التفويض',companyDocs:'أوراق الشركة',formDefs:'النماذج',policies:'دليل التشغيل'};
+  delegations:'التفويض',companyDocs:'أوراق الشركة',staffDocs:'الإقامات والعقود',formDefs:'النماذج',policies:'دليل التشغيل'};
 // هذي ينكتب حذفها بس، لأن سجل خطواتها داخلها
 var AU_DEL={tasks:'المهام',teamTasks:'مهام الفريق',requests:'الطلبات',visits2:'الزيارات',branchEvals:'تقييم الفروع',empIssues:'مشاكل الموظفين',adminVisits:'زيارات الإدارة',waRecords:'الواتساب',attDevices:'ربط جوال الحضور'};
 var AU_F={name:'الاسم',nameEn:'الاسم بالإنجليزي',title:'العنوان',role:'المسمى',modules:'الصلاحيات',deptHead:'مدير القسم',managerId:'المدير المباشر',userType:'النوع',supType:'نوع الإشراف',opsMgr:'مدير التشغيل',active:'مفعّل',
   paused:'إيقاف الدخول',inc:'صلاحية الدخل',status:'الحالة',deleted:'محذوف',steps:'الخطوات',start:'البداية',windowMin:'المدة بالدقائق',listName:'القائمة',branchName:'الفرع',typeName:'النوع',estValue:'القيمة',lifeYears:'العمر',
-  purchaseDate:'تاريخ الشراء',serial:'الرقم التسلسلي',archived:'الأرشفة',events:'الفعاليات',phone:'الجوال',healthCertExpiry:'الشهادة الصحية',healthEduExpiry:'التثقيف الصحي',branches:'الفروع',supervisorId:'المشرف',
+  purchaseDate:'تاريخ الشراء',serial:'الرقم التسلسلي',archived:'الأرشفة',events:'الفعاليات',phone:'الجوال',healthCertExpiry:'الشهادة الصحية',healthEduExpiry:'التثقيف الصحي',iqama:'تاريخ الإقامة',contract:'تاريخ العقد',branches:'الفروع',supervisorId:'المشرف',
   points:'النقاط',att:'الدوام',leaves:'الإجازات',leaveStart:'الإجازات',leaveEnd:'الإجازات',authUid:'رمز الدخول',shiftAuth:'رموز الشفتات',opsPaused:'إيقاف الشفتات',shifts:'الشفتات',review:'المراجعة',moves:'التنقلات',maint:'الصيانة',notes:'الملاحظات',decidedBy:'صاحب القرار',types:'أنواع الطلبات',levels:'مستويات الموافقة'};
 var AU_SHOW={name:1,nameEn:1,title:1,role:1,modules:1,deptHead:1,managerId:1,userType:1,supType:1,opsMgr:1,active:1,paused:1,inc:1,status:1,deleted:1,steps:1,start:1,windowMin:1,listName:1,branchName:1,typeName:1,estValue:1,lifeYears:1,purchaseDate:1,serial:1,archived:1,events:1,types:1,levels:1};
 var AU_W={approved:'معتمد',rejected:'مرفوض',active:'شغّال',repair:'في الصيانة',retired:'خارج الخدمة',supervisor:'موظف إداري أو مشرف',staff:'موظف فرع',branch:'فرع',accountant:'محاسب','new':'جديد',pending:'قيد المراجعة'};
-var AU_SKIP={updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1};
+var AU_SKIP={updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1,who:1,byName:1,by:1};
 function _auCut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;}
 function _auName(id){if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';}
 // هل هالكتابة تنسجل؟ يرجّع اسم القسم أو ''
