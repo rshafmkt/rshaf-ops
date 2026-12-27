@@ -22,4 +22,15 @@ assert.deepEqual([...c.orgMods(emps[0])], ['team_tasks', 'tasks']); assert.deepE
 const ok = [['https://www.google.com/maps/place/x/@24.7,46.6,12z/data=!8m2!3d26.32601!4d43.97502', 'المكان مو وسط الخريطة'], ['https://maps.google.com/?q=26.32601,43.97502', 'واتساب'], ['https://www.google.com/maps/search/?api=1&query=26.32601%2C43.97502', ''], ['26.32601, 43.97502', ''], ['٢٦٫٣٢٦٠١، ٤٣٫٩٧٥٠٢', '']];
 for (const [t, m] of ok) { const r = c.attLocRead(t); assert(Math.abs(r.lat - 26.32601) < 1e-6 && Math.abs(r.lng - 43.97502) < 1e-6, m + ' ' + JSON.stringify(r)); }
 for (const t of ['https://maps.app.goo.gl/AbC', 'https://www.google.com/maps/@26.3,43.9,15z', 'https://www.google.com/maps/dir/26.1,43.9/26.3,43.9/', 'https://x.com/!3d26.3!4d43.9!3d24.7!4d46.6', '26, 43', 'بريدة', '']) assert(c.attLocRead(t).err, 'ما نخمّن: ' + t);
+// مدير القسم اللي فوق الشخص، ومسار «طلب لقسم» (js/requests.js)
+c._ciDeptOf = e => e.userType || e.supType || 'branch'; c._isAdmUser = () => false;
+const above = id => { const h = c.orgHeadAbove(c.orgPerson(emps.find(e => e.id === id))); return h && h.id; };
+assert.deepEqual(['H', 'S', 'K', 'D', 'G', 'A', 'X', 'B', 'Z'].map(above), [null, 'H', 'H', 'H', null, null, 'H', null, 'H']);
+const rq = src('js/requests.js'); c.userTypeOf = e => ({ id: c._ciDeptOf(e) }); c._listAll = () => []; c.dgIsFor = () => false;
+vm.runInContext(rq.slice(rq.indexOf('// ── هوية المستخدم الحالي'), rq.indexOf('function _reqLevel(')), c);
+const route = (me, to) => { c.curUser = emps.find(e => e.id === me); const r = c._reqDeptRoute(to); return [r.fromDept, r.toDept, r.chain.map(x => x.who).join(), r.executor.who].join(' '); };
+assert.equal(route('K', 'acc'), 'mkt acc head:mkt dept:acc', 'قسم ما له مدير: القسم كله'); emps.find(e => e.id === 'A').deptHead = true;
+assert.equal(route('K', 'acc'), 'mkt acc head:mkt head:acc'); assert.equal(route('K', 'my'), 'mkt mkt  head:mkt'); assert.equal(route('K', 'mkt'), 'mkt mkt  head:mkt'); assert.equal(route('K', 'gm'), 'mkt gm head:mkt admin');
+assert.equal(route('H', 'acc'), 'mkt acc  head:acc', 'مدير القسم مباشرة'); assert.equal(route('H', 'mkt'), 'mkt mkt  dept:mkt'); assert.equal(route('G', 'acc'), 'mkt acc  head:acc', 'اللي تحت المدير العام مباشرة'); assert.equal(route('X', 'acc'), 'mkt acc head:mkt head:acc', 'من قسم ثاني ومديره H');
+c.curUser = emps.find(e => e.id === 'D'); assert(!c._reqIsMe('head:mkt') && c._reqIsMe('dept:mkt')); c.curUser = emps[0]; assert(c._reqIsMe('head:mkt') && !c._reqIsMe('head:acc'));
 console.log('org OK');

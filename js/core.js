@@ -411,13 +411,13 @@ function _isAdmUser(){return curRole==='supervisor'&&!!curUser&&isAdminKind(curU
 // الفروع محفوظة داخل بطاقات المشرفين، والقسم الإداري (تسويق...) ما يقرا البطاقات، فكانت قوائم الفروع والمشرفين عنده فاضية.
 // جهاز المدير العام يكتب نسخة مختصرة: اسم الفرع ومشرفه بس، بدون أي بيانات ثانية من البطاقة. تتحدّث لما يدخل أو يعدّل البطاقات.
 // people: أصحاب الحسابات (الاسم والقسم بس)، يختار منهم محرّر التقويم مين تظهر عنده الفعالية.
-// {branches:[{id,name,owner,oversight}], sups:[{id,name}], people:[{id,name,dept}], updatedAt}
+// {branches:[{id,name,owner,oversight}], sups:[{id,name}], people:[{id,name,dept,head,sup,mgr}], updatedAt}
 var _brDir=null,_brDirT=null;
 async function brDirLoad(){try{_brDir=await attDoc('appConfig','branchDir');}catch(e){_brDir=null;}return _brDir;}
 function brDirBuild(){
   return {branches:_reqAllBranches().map(function(b){return {id:b.id,name:b.name,owner:b.owner||'',oversight:b.oversight||''};}),
     sups:(emps||[]).filter(cmCanAssign).map(function(e){return {id:e.id,name:e.name||''};}),
-    people:(emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};})};
+    people:(emps||[]).filter(function(e){return !e.deleted;}).map(orgPerson)};
 }
 async function brDirSync(){
   if(curRole!=='super'||!emps.length)return;
@@ -428,7 +428,7 @@ async function brDirSync(){
   }catch(e){console.warn('branchDir',e);}
 }
 // مقارنة ما تتأثر بترتيب الحقول
-function _brDirKey(l){return (l||[]).map(function(x){return [x.id,x.name,x.owner||'',x.oversight||'',x.dept||''];});}
+function _brDirKey(l){return (l||[]).map(function(x){return [x.id,x.name,x.owner||'',x.oversight||'',x.dept||'',!!x.head,!!x.sup,x.mgr||''];});}
 // بعد أي تعديل على بطاقة: ننتظر شوي لين تخلص العملية (نقل فرع = تعديل بطاقتين)
 function brDirLater(){if(curRole!=='super')return;clearTimeout(_brDirT);_brDirT=setTimeout(async function(){try{emps=await fbGet('employees',{fresh:true});}catch(e){return;}brDirSync();},2500);}
 async function loadAdminKindAll(){

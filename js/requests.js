@@ -80,7 +80,7 @@ async function _reqBackfill(){
   for(var i=0;i<_reqList.length;i++){var r=_reqList[i],w=_reqCurrentWho(r);if(w&&r.curWho!==w){await fbUp('requests',r.id,{curWho:w});r.curWho=w;}}
 }
 async function _reqLoad(fresh){
-  var r=await Promise.all([fbGet('requests',fresh?{fresh:true}:null),_reqCfg&&!fresh?Promise.resolve(_reqCfg):_reqLoadCfg(fresh)]);
+  var r=await Promise.all([fbGet('requests',fresh?{fresh:true}:null),_reqCfg&&!fresh?Promise.resolve(_reqCfg):_reqLoadCfg(fresh),_isAdmUser()&&!_brDir?brDirLoad():null]);
   _reqList=r[0]||[];
   window._reqList=_reqList;
   return _reqList;
@@ -95,15 +95,29 @@ function _reqMyDept(){return curRole==='super'||!curUser?'':userTypeOf(curUser).
 function _reqIsDeptHead(){return curRole!=='super'&&!!curUser&&curUser.deptHead===true;}
 function _reqDeptOf(empId){var e=(emps||[]).find(function(x){return x.id===empId;});return e?userTypeOf(e).id:'';}
 // طلب للمدير العام مباشرة: toDept = 'gm' والمنفّذ 'admin'
-var REQ_GM='gm';
-function _reqDeptExec(id){return id===REQ_GM?'admin':'dept:'+id;}
+// ── مسار «طلب لقسم» (الهيكلة من js/org.js) ──
+//   الموظف ← موافقة مدير قسمه ← مدير القسم المستلم ← يخلّصه أو يعطيه واحد من فريقه أو يحوّله لقسم ثاني («توجيه»).
+//   «مديري المباشر»: يروح لمدير القسم على طول بدون موافقة. ومدير القسم واللي ما فوقه مدير قسم: طلبه يروح مباشرة.
+//   'head:قسم' = مدير القسم بس. 'dept:قسم' = أي واحد في القسم (قسم ما له مدير محدد، والطلبات القديمة).
+//   الهيكلة بالمنصب مو بالاسم: لو تغيّر مدير القسم، الطلب يكمّل عند الجديد.
+// 'sup' = مشرف موظف الفرع (طلب من صفحة «حضوري»، تحت في هذا الملف)
+var REQ_GM='gm',REQ_MY='my',REQ_SUP='sup';
+function _reqDeptExec(id){return id===REQ_GM?'admin':(orgDeptHead(id)?'head:':'dept:')+id;}
+function _reqWhoDept(who){return /^(dept|head):/.test(who||'')?who.slice(5):'';}
+// المسار من اختيار رافع الطلب: {toDept, fromDept, chain, executor}
+function _reqDeptRoute(to){
+  var h=orgMyHead(),st=function(w){return {who:w,name:_reqWhoName(w),status:'pending',at:'',note:''};};
+  if(h&&(to===REQ_MY||to===h.dept)){var w='head:'+h.dept;return {toDept:h.dept,fromDept:h.dept,chain:[],executor:{who:w,name:_reqWhoName(w)}};}
+  var ex=_reqDeptExec(to);if(to===_reqMyDept()&&_reqIsDeptHead())ex='dept:'+to; // مدير القسم لفريقه
+  return {toDept:to,fromDept:h?h.dept:_reqMyDept(),chain:h?[st('head:'+h.dept)]:[],executor:{who:ex,name:_reqWhoName(ex)}};
+}
 // الأنواع المتاحة: القسم الإداري (تسويق، محاسب...) يرفع «طلب لقسم» بس، لأن قواعد الأمان تمنع عنه طلبات الفروع
 function _reqTypesForMe(){return _isAdmUser()?_reqCfg.types.filter(function(t){return t.dept;}):_reqCfg.types;}
-function _reqDeptName(id){if(id===REQ_GM)return 'المدير العام';var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
+function _reqDeptName(id){if(id===REQ_GM)return 'المدير العام';if(id===REQ_SUP)return 'مشرف الموظف';var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
 // «أنا» تشمل القسم: طلب منفّذه «قسم المحاسبة» ينتظر أي موظف في المحاسبة
 function _reqIsMe(who,me){me=me||_reqMe();if(!who||!me)return false;if(who===me)return true;
   if(me===_reqMe()&&typeof dgIsFor==='function'&&dgIsFor(who))return true; // الإضافة 12: بديل خلال التفويض
-  return me!=='admin'&&who.indexOf('dept:')===0&&who.slice(5)===_reqMyDept();}
+  return me!=='admin'&&!!_reqWhoDept(who)&&_reqWhoDept(who)===_reqMyDept()&&(who.indexOf('dept:')===0||_reqIsDeptHead());}
 function _reqWhoName(who){
   if(!who)return '—';
   if(who==='admin')return 'المدير العام';
@@ -111,7 +125,8 @@ function _reqWhoName(who){
   if(who==='owner')return 'مشرف الفرع';
   if(who==='requester')return 'رافع الطلب نفسه';
   if(who.indexOf('dept:')===0)return 'قسم '+_reqDeptName(who.slice(5));
-  return _empName(who);
+  if(who.indexOf('head:')===0)return 'مدير قسم '+_reqDeptName(who.slice(5));
+  var p=(emps||[]).find(function(e){return e.id===who;})||orgAll().find(function(e){return e.id===who;})||(subs||[]).find(function(e){return e.id===who;});return p?p.name:'—';
 }
 function _reqLevel(id){return (_reqCfg.levels||[]).find(function(l){return l.id===id;});}
 function _reqType(id){return (_reqCfg.types||[]).find(function(t){return t.id===id;});}
@@ -245,7 +260,7 @@ function _reqVisible(r){
   // مدير القسم: كل طلبات موظفي قسمه (الطالعة والجاية والداخلية)
   var dp=_reqMyDept();
   if(dp&&_reqIsDeptHead()&&(r.fromDept===dp||r.toDept===dp||_reqDeptOf(r.requesterId)===dp||(r.executor&&_reqDeptOf(r.executor.who)===dp)))return true;
-  if((r.chain||[]).some(function(c){return c.who===me;}))return true;
+  if((r.chain||[]).some(function(c){return c.who===me;})||(r.staffReq&&r.supId===me))return true;
   if(typeof dgIsFor==='function'&&(dgIsFor(_reqCurrentWho(r))||(r.status==='done'&&dgIsFor(r.confirmBy||r.requesterId))))return true;
   // يرى طلبات فروعه حتى لو رفعها غيره (وطلب القسم المربوط بفرع يبقى بين رافعه والمستلم)
   if(r.toDept||_isAdmUser())return false;
@@ -264,7 +279,7 @@ function _reqFmtDT(iso){
 }
 function _reqLog(r,act,note){
   var log=Array.isArray(r.log)?r.log.slice():[];
-  var who=_reqCurrentWho(r),ob=who&&who!==_reqMe()&&who.indexOf('dept:')!==0&&typeof dgIsFor==='function'&&dgIsFor(who)?(dgFromName(who)||_reqWhoName(who)):'';
+  var who=_reqCurrentWho(r),ob=who&&who!==_reqMe()&&!(_reqWhoDept(who)===_reqMyDept()&&(who.indexOf('dept:')===0||_reqIsDeptHead()))&&typeof dgIsFor==='function'&&dgIsFor(who)?(dgFromName(who)||_reqWhoName(who)):'';
   log.push({at:new Date().toISOString(),by:_reqMe(),byName:_reqMeName(),act:act+(ob?' (نيابة عن '+ob+')':''),note:note||''});
   return log;
 }
@@ -372,7 +387,7 @@ function _reqCard(r,me){
   h+='<div class="d-flex wrap-wrap gap-5 ai-center mt-7">';
   h+='<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;background:'+st.bg+';color:'+st.c+';">'+st.n+'</span>';
   var who=_reqCurrentWho(r);
-  if(who&&(REQ_ST[r.status]||{}).open||r.status==='done')h+='<span class="fs-10 c-text-2">عند: <b>'+esc(who===me?'أنت':_reqWhoName(who))+'</b></span>';
+  if(who&&(REQ_ST[r.status]||{}).open||r.status==='done')h+='<span class="fs-10 c-text-2">عند: <b>'+esc(who===me?'أنت':who===r.requesterId?r.requesterName||'':who===(r.executor||{}).who?r.executor.name||'':_reqWhoName(who))+'</b></span>';
   if(od)h+='<span class="fs-10 fw-700 c-bad">'+ic('clock')+'متأخر</span>';
   if(_reqCmtUnreadFor(r,me))h+='<span class="fs-10 fw-800 p-3-8 r-6 bg-dc2626 c-fff">'+ic('message')+'تعليق جديد</span>';
   else if((r.comments||[]).length)h+='<span class="fs-10 c-text-2">'+ic('message')+r.comments.length+'</span>';
@@ -501,10 +516,11 @@ function openNewRequest(pre){
   });
   h+='</div><input type="hidden" id="rq-type" value="'+esc(t0)+'"/>';
   // طلب لقسم أو للمدير العام: المستلم + روابط + ملفات
-  var myDp=_reqMyDept();
+  var myDp=_reqMyDept(),myHead=orgMyHead();
   h+='<div id="rq-dept-wrap" style="display:none;"><label class="flbl">المستلم</label><select class="finp" id="rq-dept" onchange="_reqRoutePreview()">'+
+    (myHead?'<option value="'+REQ_MY+'">مديري المباشر ('+esc(myHead.name)+')</option>':'')+
     (_reqIsAdmin()?'':'<option value="'+REQ_GM+'"'+(pre.toDept===REQ_GM?' selected':'')+'>المدير العام</option>')+
-    userTypes().map(function(t){return '<option value="'+UI.attr(t.id)+'"'+(pre.toDept===t.id?' selected':'')+'>'+esc(t.name)+(t.id===myDp?' (قسمي)':'')+'</option>';}).join('')+'</select>'+
+    userTypes().filter(function(t){return !myHead||t.id!==myHead.dept;}).map(function(t){return '<option value="'+UI.attr(t.id)+'"'+(pre.toDept===t.id?' selected':'')+'>'+esc(t.name)+(t.id===myDp?' (قسمي)':'')+'</option>';}).join('')+'</select>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="rq-links" rows="2" dir="ltr" placeholder="https://..."></textarea>'+
     '<label class="flbl">'+ic('paperclip')+'ملفات (اختياري، حتى 3، كل ملف لين '+RS_FILE_TXT+')</label><div class="mb-11"><div id="rq-files" class="d-flex fd-column gap-5 mb-6"></div>'+
     '<label class="ui-btn ui-soft ui-sm cur-pointer">'+ic('plus')+'إضافة ملف<input type="file" multiple style="display:none;" onchange="_reqPickFiles(this)"/></label></div></div>';
@@ -524,7 +540,7 @@ function openNewRequest(pre){
   }
   h+='<option value="'+REQ_LIC_OTHER+'">وثيقة أخرى</option></select></div>';
   h+='<label class="flbl">العنوان</label><input class="finp" id="rq-title" maxlength="80" placeholder="مثال: مكيف الشباك ما يبرد" value="'+esc(pre.title||'')+'"/>';
-  h+='<label class="flbl">التفاصيل</label><textarea class="finp" id="rq-desc" rows="3" placeholder="اشرح المشكلة أو المطلوب">'+esc(pre.desc||'')+'</textarea>';
+  h+='<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="rq-desc" rows="3" placeholder="اشرح المشكلة أو المطلوب">'+esc(pre.desc||'')+'</textarea>';
   h+='<label class="flbl">الأولوية</label><div class="d-grid cols-repeat-3-1fr gap-7 mb-11">';
   ['urgent','high','normal'].forEach(function(k){
     var on=(pre.priority||'normal')===k;
@@ -576,7 +592,7 @@ function _reqRoutePreview(){
   var cost=parseFloat((document.getElementById('rq-cost')||{}).value)||0;
   var lid=_reqLevelForCost(t.level,cost);
   if(t.dept){var dv=(document.getElementById('rq-dept')||{}).value||'';
-    box.innerHTML=_reqFlowHtml([],_reqWhoName(_reqDeptExec(dv)),_reqMeName(),'مباشرة');return;}
+    var dr=_reqDeptRoute(dv);box.innerHTML=_reqFlowHtml(dr.chain.map(function(c){return c.name;}),dr.executor.name,_reqMeName(),dr.chain.length?'':'مباشرة');return;}
   var rt=_reqBuildRoute(lid,(document.getElementById('rq-branch')||{}).value||'',_reqMe());
   var s='<div class="mb-6">'+ic('compass')+'<b>'+esc(rt.level.name)+'</b>'+(lid!==t.level?' <span class="c-warn">(صُعِّد بسبب التكلفة)</span>':'')+'</div>';
   s+=_reqFlowHtml(rt.chain.map(function(c){return c.name;}),rt.executor.name,_reqMeName(),rt.chain.length?'':'مباشرة');
@@ -588,7 +604,8 @@ async function _reqCreate(o){
   await _reqLoad(true);
   var t=o.t,levelId=_reqLevelForCost(t.level,o.cost||0);
   var rt=_reqBuildRoute(levelId,o.branchId||'',_reqMe());
-  if(t.dept){o.cost=0;var dx=_reqDeptExec(o.toDept);rt={level:{id:'dept',name:o.toDept===REQ_GM?'طلب للمدير العام':'طلب لقسم'},chain:[],executor:{who:dx,name:_reqWhoName(dx)}};}
+  var dr=t.dept?_reqDeptRoute(o.toDept):null;
+  if(dr){o.cost=0;rt={level:{id:'dept',name:dr.toDept===REQ_GM?'طلب للمدير العام':o.toDept===REQ_MY?'طلب لمديري':'طلب لقسم'},chain:dr.chain,executor:dr.executor};}
   var br=_reqBranchInfo(o.branchId);
   var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},_reqNo)+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
@@ -603,7 +620,7 @@ async function _reqCreate(o){
     requesterId:_reqMe(),requesterName:_reqMeName(),
     createdAt:now,updatedAt:now,date:bizDate(),photoCount:(o.photos||[]).length,
     actualCost:0,doneNote:'',doneAt:'',closedAt:'',
-    fromDept:_reqMyDept(),toDept:t.dept?o.toDept:'',links:t.dept?(o.links||[]):[],fileCount:(o.files||[]).length
+    fromDept:dr?dr.fromDept:_reqMyDept(),toDept:dr?dr.toDept:'',links:t.dept?(o.links||[]):[],fileCount:(o.files||[]).length
   };
   // الإضافة 8: بلاغ الصيانة ما يقفل إلا لما مشرف الفرع يأكد إنه تصلّح (لو هو المنفّذ نفسه، التأكيد للمدير العام)
   var cb=_reqConfirmerFor(r);if(cb)r.confirmBy=cb;
@@ -928,8 +945,8 @@ function _reqAfterChange(){
 function _reqPhoneOf(who){
   if(!who||who==='admin')return '';
   // طلب لقسم: التذكير يروح لمدير القسم (لو محدد)
-  if(who.indexOf('dept:')===0){var hd=(emps||[]).find(function(x){return x.deptHead===true&&userTypeOf(x).id===who.slice(5);});who=hd?hd.id:'';if(!who)return '';}
-  var e=(emps||[]).find(function(x){return x.id===who;});
+  if(_reqWhoDept(who)){var hd=(emps||[]).find(function(x){return x.deptHead===true&&userTypeOf(x).id===_reqWhoDept(who);});who=hd?hd.id:'';if(!who)return '';}
+  var e=(emps||[]).find(function(x){return x.id===who;})||(subs||[]).find(function(x){return x.id===who;});
   var p=String(e&&e.phone||'').replace(/\D/g,'');
   if(!p)return '';
   if(p.indexOf('05')===0)p='966'+p.slice(1);
@@ -1053,7 +1070,7 @@ async function openRequest(id){
   h+='<div class="fs-15 fw-700 mb-4">'+esc(r.title||'')+'</div>';
   if(r.desc)h+='<div class="fs-13 c-text ws-pre-wrap mb-10">'+esc(r.desc)+'</div>';
   h+='<div class="infosec">';
-  if(r.toDept){h+=_reqRow('📨','من قسم ← إلى قسم',(r.fromDept?_reqDeptName(r.fromDept):'الإدارة')+' ← '+_reqDeptName(r.toDept));}
+  if(r.toDept){h+=_reqRow('📨','من قسم ← إلى قسم',(r.fromDept?_reqDeptName(r.fromDept):r.staffReq?'موظف الفرع':'الإدارة')+' ← '+_reqDeptName(r.toDept));}
   if(!r.toDept||r.branchName)h+=_reqRow('🏪','الفرع',r.branchName||'عام');
   h+=_reqRow('🏷️','النوع',(r.typeName||'')+(r.licenseKey?' — '+((licField(r.licenseKey)||{}).label||''):'')+(r.certSubId?' — '+(r.certLabel||'')+' ('+(r.certSubName||'')+')':''));
   h+=_reqRow('⚡','الأولوية',(REQ_PRI[r.priority]||{}).n||'');
@@ -1134,6 +1151,7 @@ function _reqActionsHtml(r,me,admin){
     else b.push(_reqBtn('✅ تم التنفيذ'+onBehalf,'reqAct(\'done\')','#0D9488'));
     b.push(_reqBtn('❓ طلب توضيح','reqAct(\'info\')','#7C3AED'));
   }
+  if(_reqCanRoute(r)){b.push(_reqBtn('↪️ توجيه','reqRoute()','#E8EFF8','#003B72'));if(isCur||admin)b.push(_reqBtn('❌ رفض','reqAct(\'reject\')','#DC2626'));}
   if(r.status==='done'&&(_reqIsConfirmer(r,me)||admin)){
     b.push(_reqBtn(_reqIsMaint(r)?'👍 تصلّح — إغلاق':'👍 تأكيد وإغلاق','reqAct(\'close\')','#16A34A'));
     b.push(_reqBtn(_reqIsMaint(r)?'↩️ ما تصلّح — إعادة فتح':'↩️ لم تنحل — إعادة فتح','reqAct(\'reopen\')','#F2F2F7','#DC2626'));
@@ -1148,13 +1166,57 @@ function _reqActionsHtml(r,me,admin){
   if(admin){
     h+='<div class="d-flex gap-7 mb-10">';
     if((REQ_ST[r.status]||{}).open){
-      h+=_reqBtn('🔀 تغيير المستوى','reqChangeLevel()','#E8EFF8','#003B72');
-      h+=_reqBtn('👷 تغيير المنفّذ','reqChangeExecutor()','#E8EFF8','#003B72');
+      // «طلب لقسم» مساره من الهيكلة، ويتغيّر من «توجيه»
+      if(!r.toDept){h+=_reqBtn('🔀 تغيير المستوى','reqChangeLevel()','#E8EFF8','#003B72');
+      h+=_reqBtn('👷 تغيير المنفّذ','reqChangeExecutor()','#E8EFF8','#003B72');}
     }
     h+=_reqBtn('🗑️ حذف','reqDelete()','#FEF2F2','#DC2626');
     h+='</div>';
   }
   return h;
+}
+
+// ── توجيه «طلب لقسم»: يعطيه واحد من فريقه، أو يحوّله لقسم ثاني (نفس rqPass في firestore.rules) ──
+// مدير القسم: الطلب اللي عنده أو على قسمه. مشرف موظف الفرع: طلب موظفه وهو عنده. والمدير العام.
+function _reqCanRoute(r){
+  if(!r.toDept||r.status!=='in_progress')return false;
+  if(_reqIsAdmin())return true;
+  var ex=(r.executor||{}).who||'';
+  if(_reqIsDeptHead())return _reqIsMe(ex)||r.toDept===_reqMyDept();
+  return r.staffReq===true&&ex===_reqMe();
+}
+async function reqRoute(){
+  var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r||!_reqCanRoute(r))return;
+  var ex=(r.executor||{}).who||'',me=_reqMe(),gm=_reqIsAdmin(),hd=_reqIsDeptHead(),up=orgMyHead(),mine=_reqMyDept();
+  if(hd)await orgLoadTeam();
+  var opt=function(v,n){return v===ex?'':'<option value="'+UI.attr(v)+'">'+esc(n)+'</option>';};
+  var team=hd?ORG.team.map(function(e){return opt(e.id,e.name);}).join(''):'',self=hd&&ex!=='head:'+mine&&ex!==me?opt('head:'+mine,'أنا أكمّله'):'';
+  var deps=userTypes().filter(function(t){return !hd||t.id!==mine;}).map(function(t){return opt(_reqDeptExec(t.id),t.name);}).join('');
+  // مشرف فوقه مدير قسم: يرفعه له، ومدير القسم يحوّله
+  if(!gm&&!hd&&up)deps='';
+  showM('<div class="shtitle">↪️ توجيه الطلب #'+r.no+'</div><div class="fs-12 c-text-2 ta-center mb-12">'+esc(r.title||'')+'</div>'+
+    '<label class="flbl" for="rr-w">يكمّل عند مين؟</label><select class="finp" id="rr-w"><option value="">اختر</option>'+self+
+      (team?'<optgroup label="فريقي">'+team+'</optgroup>':'')+
+      (!gm&&!hd&&up?opt('head:'+up.dept,'مدير القسم ('+up.name+')'):'')+
+      (deps?'<optgroup label="قسم ثاني">'+deps+'</optgroup>':'')+(!gm&&!hd&&up?'':opt('admin',gm?'أنا أكمّله':'المدير العام'))+'</select>'+
+    '<label class="flbl" for="rr-n">ملاحظة (اختياري)</label><textarea class="finp" id="rr-n" rows="3"></textarea>'+
+    '<div class="ui-hint mb-11">رافع الطلب يشوف عند مين صار طلبه.</div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="openRequest(\''+r.id+'\')">رجوع</button><button class="fok" id="fok" onclick="reqRouteSave()">توجيه</button></div>');
+}
+async function reqRouteSave(){
+  var r=_reqList.find(function(x){return x.id===window._reqOpenId;}),who=document.getElementById('rr-w').value,note=document.getElementById('rr-n').value.trim();
+  if(!r)return;if(!who){alert('اختر مين يكمّله');return;}
+  var b=document.getElementById('fok');b.disabled=true;
+  try{
+    await _reqLoad(true);var f=_reqList.find(function(x){return x.id===r.id;});
+    if(!f||!_reqCanRoute(f)||(f.executor||{}).who!==(r.executor||{}).who){alert('تم تحديث الطلب من شخص آخر، راجع حالته الجديدة');if(f)openRequest(f.id);else closeM();return;}
+    var now=new Date().toISOString(),nm=_reqWhoName(who),to=who==='admin'?REQ_GM:_reqWhoDept(who)||_reqMyDept();
+    if(who===_reqMe())nm=_reqMeName();
+    var upd={executor:{who:who,name:nm},toDept:to,seenAt:'',workAt:'',execAt:now,updatedAt:now,log:_reqLog(f,'توجيه إلى '+nm,note)};
+    if(f.staffReq&&!f.fromDept){var up=orgMyHead();upd.fromDept=up?up.dept:_reqMyDept();} // عشان مدير القسم يبقى يشوفه
+    await _reqUp(f,upd);Object.assign(f,upd);
+    _reqAfterChange();_reqOfferWA(f,who,'✓ تم توجيه الطلب');
+  }catch(e){b.disabled=false;alert('ما انحفظ: '+(e&&e.message||''));}
 }
 
 // ── مراحل التنفيذ ومدة كل مرحلة ──
@@ -1243,7 +1305,7 @@ async function reqActSave(act){
       upd.log=_reqLog(r,'موافقة'+behalf,note);msg='✓ تمت الموافقة';
     } else if(act==='reject'){
       var ch2=(r.chain||[]).map(function(c){return Object.assign({},c);});
-      var s2=r.step||0;if(ch2[s2]){ch2[s2].status='rejected';ch2[s2].at=now;ch2[s2].note=note;ch2[s2].by=me;}
+      var s2=r.step||0;if(r.status==='pending'&&ch2[s2]){ch2[s2].status='rejected';ch2[s2].at=now;ch2[s2].note=note;ch2[s2].by=me;}
       upd.chain=ch2;upd.status='rejected';upd.closedAt=now;upd.log=_reqLog(r,'رفض'+behalf,note);next=r.requesterId;msg='تم رفض الطلب';
     } else if(act==='info'){
       upd.status='needs_info';upd.infoFrom=r.status;upd.log=_reqLog(r,'طلب توضيح',note);next=r.requesterId;msg='✓ أُرجع الطلب لرافعه للتوضيح';
@@ -1472,4 +1534,65 @@ async function _reqDeleteType(){
 async function _reqSaveSla(){
   ['urgent','high','normal'].forEach(function(k){var v=parseFloat(document.getElementById('sla-'+k).value);if(v>0)_reqCfg.sla[k]=v;});
   await _reqSaveCfg();alert('✓ تم الحفظ');renderSettings();
+}
+
+// ══ «طلباتي لمديري» لموظف الفرع (حساب الحضور، role staff) ══
+// نفس سلسلة «طلب لقسم»: الطلب يروح لمشرفه (toDept='sup')، والمشرف يخلّصه أو يوجّهه لمدير القسم، ومدير القسم لقسم ثاني.
+// يطلع في صفحة حضوره، ويشوف عند مين صار، ويأكد إنه خلص أو يرجّعه. requesterId = رقم موظف الفرع (subEmployees).
+var _rqs={list:[],open:''};
+function rqsCard(){return curUser?'':'<button class="att-leave-btn" onclick="rqsForm()">'+ic('requests')+L('طلب لمديري','Request to my manager')+'</button><div id="att-me-reqs"></div>';}
+async function rqsLoad(){
+  var s=curStaff,box=document.getElementById('att-me-reqs');if(!box||curUser||!s)return;
+  try{_rqs.list=(await opsQuery('requests',[['requesterId','EQUAL',s.subId]])).sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});}
+  catch(e){box.innerHTML='';return;}
+  if(curStaff!==s||!document.body.contains(box))return;
+  box.innerHTML=_rqs.list.length?'<div class="sechd">'+L('طلباتي','My requests')+'</div>'+_rqs.list.slice(0,10).map(function(r){var st=_rqsState(r);
+    return '<div class="ops-row" role="button" tabindex="0" data-id="'+UI.attr(r.id)+'" onclick="rqsOpen(this.getAttribute(\'data-id\'))"><span class="flex-1 minw-0">'+esc(r.title||'')+'<div class="fs-12 c-text-2">'+esc(st[1])+'</div></span><b style="font-size:12px;color:'+st[2]+';">'+esc(st[0])+'</b></div>';}).join(''):'';
+}
+// [الحالة، عند مين، اللون]
+function _rqsState(r){
+  var at=(r.executor&&r.executor.name)||'',w=at?L('عند: ','With: ')+at:'';
+  return r.status==='in_progress'?[r.workAt?L('ينشغل عليه','In progress'):r.seenAt?L('انشاف','Seen'):L('وصل','Sent'),w,'#2563EB']
+    :r.status==='needs_info'?[L('يحتاج ردك','Needs your reply'),w,'#7C3AED']:r.status==='done'?[L('خلص، أكّده','Done, please confirm'),w,'#0D9488']
+    :r.status==='closed'?[L('انقفل','Closed'),'','#16A34A']:r.status==='rejected'?[L('مرفوض','Rejected'),'','#DC2626']:[L('ملغي','Cancelled'),'','#636366'];
+}
+function rqsForm(){
+  showM('<div class="shtitle">'+L('طلب لمديري','Request to my manager')+'</div>'+
+    '<label class="flbl" for="rs-t">'+L('وش تحتاج؟','What do you need?')+'</label><input class="finp" id="rs-t" maxlength="80"/>'+
+    '<label class="flbl" for="rs-d">'+L('التفاصيل (اختياري)','Details (optional)')+'</label><textarea class="finp" id="rs-d" rows="4" maxlength="1000"></textarea>'+
+    '<div class="ui-hint mb-11">'+L('يوصل لمديرك، ويقدر يحوّله لقسم ثاني. تشوف هنا عند مين صار.','It goes to your manager, who can pass it to another department. You can see here who has it.')+'</div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="rqsSend()">'+L('إرسال','Send')+'</button></div>');
+}
+async function rqsSend(){
+  var s=curStaff,t=document.getElementById('rs-t').value.trim(),d=document.getElementById('rs-d').value.trim(),b=document.getElementById('fok');
+  if(!t){alert(L('اكتب وش تحتاج','Write what you need'));return;}b.disabled=true;
+  try{
+    var ct=await attDoc('reqConfig','counter').catch(function(){return null;}),no=((ct&&+ct.n)||0)+1,now=new Date().toISOString(),sup=s.supervisorId||'';
+    await fbAdd('requests',{no:no,typeId:'dept',typeName:'طلب لمديري',typeIcon:'📨',branchId:s.branchId||'',branchName:s.branchName||'',title:t,desc:d,priority:'normal',
+      levelId:'dept',levelName:'طلب لمديري',chain:[],step:0,executor:{who:sup||'admin',name:sup?'مديري المباشر':'المدير العام'},status:'in_progress',execAt:now,curWho:sup||'admin',
+      requesterId:s.subId,requesterName:s.name||'',staffReq:true,supId:sup,fromDept:'',toDept:sup?REQ_SUP:REQ_GM,links:[],photoCount:0,fileCount:0,
+      createdAt:now,updatedAt:now,date:bizDate(),log:[{at:now,by:s.subId,byName:s.name||'',act:'إنشاء الطلب',note:''}]});
+    if(ct)await fbUp('reqConfig','counter',{n:no}).catch(function(){});
+    closeM();opsCelebrate(L('انرسل طلبك','Request sent'));rqsLoad();
+  }catch(e){alert(L('ما انرسل: ','Could not send: ')+(e&&e.message||''));b.disabled=false;}
+}
+function rqsOpen(id){
+  var r=_rqs.list.find(function(x){return x.id===id;});if(!r)return;_rqs.open=id;var st=_rqsState(r),b='';
+  if(r.status==='needs_info')b=UI.btn({label:L('إرسال الرد','Send reply'),onclick:"rqsAct('reply')"});
+  else if(r.status==='done')b=UI.btn({label:L('تمام، خلص','Yes, it is done'),onclick:"rqsAct('close')"})+UI.btn({label:L('ما انحل، رجّعه','Not solved, reopen'),variant:'soft',onclick:"rqsAct('reopen')"});
+  else if(r.status==='in_progress'&&!r.seenAt)b=UI.btn({label:L('إلغاء الطلب','Cancel request'),variant:'soft',onclick:"rqsAct('cancel')"});
+  showM('<div class="shtitle">#'+esc(r.no||'')+' '+esc(r.title||'')+'</div>'+
+    '<div class="card p-12 mb-12"><b style="color:'+st[2]+'">'+esc(st[0])+'</b>'+(st[1]?'<div class="fs-13 mt-4">'+esc(st[1])+'</div>':'')+(r.doneNote?'<div class="fs-13 mt-6 ws-pre-wrap">'+esc(r.doneNote)+'</div>':'')+'</div>'+
+    (r.desc?'<div class="fs-13 mb-12 ws-pre-wrap">'+esc(r.desc)+'</div>':'')+
+    '<div class="sechd">'+L('وين وصل','Where it is')+'</div>'+(r.log||[]).filter(function(l){return !/💬/.test(l.act||'');}).map(function(l){return '<div class="fs-12 p-7-10 bdr-3-solid-c6d7eb bg-surface r-6 mb-6"><b>'+esc(l.act||'')+'</b> '+esc(l.byName||'')+' <span class="c-text-3">'+esc(attRiyadhHM(l.at))+' · '+esc(String(l.at||'').slice(0,10))+'</span>'+(l.note?'<div class="mt-2 ws-pre-wrap">'+esc(l.note)+'</div>':'')+'</div>';}).join('')+
+    (r.status==='needs_info'||r.status==='done'?'<label class="flbl mt-8" for="rs-n">'+(r.status==='done'?L('ملاحظة (اختياري)','Note (optional)'):L('ردك','Your reply'))+'</label><textarea class="finp" id="rs-n" rows="3" maxlength="1000"></textarea>':'')+
+    (b?UI.row(b):'')+'<button class="w-100p fcancel mt-8" onclick="closeM()">'+L('إغلاق','Close')+'</button>');
+}
+async function rqsAct(act){
+  var r=_rqs.list.find(function(x){return x.id===_rqs.open;}),s=curStaff,n=((document.getElementById('rs-n')||{}).value||'').trim();if(!r)return;
+  if((act==='reply'||act==='reopen')&&!n){alert(L('اكتب الملاحظة','Write a note'));return;}
+  var now=new Date().toISOString(),T={reply:'توضيح',close:'تأكيد وإغلاق',reopen:'إعادة فتح',cancel:'إلغاء'},ex=(r.executor||{}).who||'';
+  var u={reply:{status:'in_progress',curWho:ex},reopen:{status:'in_progress',doneAt:'',curWho:ex},close:{status:'closed',closedAt:now,curWho:''},cancel:{status:'cancelled',closedAt:now,curWho:''}}[act];
+  u.updatedAt=now;u.log=(r.log||[]).concat([{at:now,by:s.subId,byName:s.name||'',act:T[act],note:n}]);
+  try{await fbUp('requests',r.id,u);closeM();rqsLoad();}catch(e){alert(L('ما انحفظ: ','Could not save: ')+(e&&e.message||''));}
 }

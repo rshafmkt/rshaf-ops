@@ -4,7 +4,7 @@
 //   employees/{id}.managerId           مديره المباشر: رقم بطاقة، أو 'admin' للمدير العام، أو فاضي = تلقائي (مدير قسمه، وإلا المدير العام)
 //   subEmployees/{id}.supervisorId     مشرف موظف الفرع (الكاشير وغيره)
 // firestore.rules فيها نفس التعريف: orgMine و orgEmp و orgSub. أي تغيير هنا يتغيّر هناك معه.
-// الربط يعدّله المدير العام بس، من شاشة «الهيكلة».
+// الربط يعدّله المدير العام من شاشة «الهيكلة». ومدير القسم ينقل واحد من اللي تحته لمدير قسم ثاني (js/att.js، ضبط).
 var ORG={team:[],body:null};
 function orgDept(e){return !e?'':e.userType!=null?e.userType:(e.supType||'branch');}
 function orgPool(){return (emps||[]).concat(ORG.team).filter(function(e){return e&&!e.deleted;});}
@@ -62,6 +62,27 @@ function orgTaskFilterOpts(tasks){
 // قوائم «المشرف» اللي تخص الفروع (تقرير يومي، زيارات، موظف فرع، مستودع): مشرفين الفروع والجودة بس، بدون حسابات الأقسام الإدارية
 function orgSups(cur){return (emps||[]).filter(function(e){return !e.deleted&&(!isAdminKind(e)||e.id===cur);});}
 
+// بطاقة مختصرة بدرجة الشخص: head مدير قسم، sup مشرف (مشرف فروع أو جودة، أو حساب تحته أحد)، mgr مديره المباشر لو محدد.
+// تنكتب في دليل الفروع (js/core.js) لأن القسم الإداري ما يقرا بطاقات الأقسام الثانية
+function orgPerson(e){
+  var p={id:e.id,name:e.name||'',dept:_ciDeptOf(e)};
+  if(e.deptHead===true)p.head=true;
+  if(!isAdminKind(e)||(e.deptHead!==true&&(emps||[]).some(function(x){return !x.deleted&&x.managerId===e.id;})))p.sup=true;
+  if(e.managerId)p.mgr=e.managerId;
+  return p;
+}
+function orgAll(){return curRole==='supervisor'&&_isAdmUser()?((_brDir&&_brDir.people)||[]):(emps||[]).filter(function(e){return !e.deleted;}).map(orgPerson);}
+// مدير القسم بقسمه، أو null
+function orgDeptHead(d,not){return (d&&orgAll().find(function(p){return p.head&&p.dept===d&&p.id!==not;}))||null;}
+// مدير القسم اللي فوق هذا الشخص (p من orgAll)، أو null لو هو مدير قسم أو تحت المدير العام مباشرة
+function orgHeadAbove(p,n){
+  if(!p||p.head||p.mgr==='admin'||(n=n||0)>10)return null;
+  var m=p.mgr&&p.mgr!==p.id?orgAll().find(function(x){return x.id===p.mgr;}):null;
+  if(m)return m.head?m:orgHeadAbove(m,n+1);
+  return orgDeptHead(p.dept,p.id);
+}
+function orgMyHead(){return curRole==='supervisor'&&curUser?orgHeadAbove(orgPerson(curUser)):null;}
+
 // ── شاشة «الهيكلة» (المدير العام) ──
 function orgKids(id){return (emps||[]).filter(function(e){return !e.deleted&&e.id!==id&&orgMgrId(e)===id;});}
 function orgSubsOf(id){return (subs||[]).filter(function(s){return !s.deleted&&s.supervisorId===id;});}
@@ -73,7 +94,7 @@ function orgLoose(){return (emps||[]).filter(function(e){
 async function orgInit(body){
   ORG.body=body||document.getElementById('org-body');if(curRole!=='super'||!ORG.body)return;
   ORG.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
-  try{var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('subEmployees',{fresh:true}),loadLists()]);emps=r[0];subs=r[1];}
+  try{var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('subEmployees',{fresh:true}),loadLists(),attLvLoad()]);emps=r[0];subs=r[1];}
   catch(e){ORG.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   orgRender();
 }
@@ -88,7 +109,7 @@ function _orgTree(e,lvl,seen){
 }
 function orgRender(){
   var seen={},loose=orgLoose(),ids={};loose.forEach(function(e){ids[e.id]=1;});
-  var h='<div class="fs-13 c-text-2 lh-1_7 mb-10">المدير العام يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. اضغط على أي اسم وحدد مكانه.</div>';
+  var h=orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">المدير العام يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. اضغط على أي اسم وحدد مكانه.</div>';
   if(loose.length)h+='<div class="card p-12 mb-12"><b class="fs-14 c-warn">ما لهم مدير قسم ('+loose.length+')</b><div class="fs-12 c-text-2 mb-6">تحت المدير العام مباشرة لين تحدد لهم.</div>'+
     loose.filter(function(e){return !ids[orgMgrId(e)];}).map(function(e){return _orgTree(e,0,seen);}).join('')+'</div>';
   var hs=orgHeads(),top=hs.filter(function(e){var m=orgMgrId(e);return m==='admin'||ids[m];});
@@ -97,6 +118,16 @@ function orgRender(){
   var un=(subs||[]).filter(function(s){return !s.deleted&&!orgCard(s.supervisorId);}).length;
   if(un)h+='<div class="fs-12 c-warn mb-10">'+un+' من موظفين الفروع بدون مشرف. حدد مشرفهم من الإعدادات، الموظفين.</div>';
   ORG.body.innerHTML=h;
+}
+// الإجازة: مين يعتمدها (js/att.js، attCanLeave)
+function orgLvHtml(){
+  var hr=_att.lvMode==='hr',n=(emps||[]).filter(function(e){return !e.deleted&&(e.modules||[]).indexOf('att_all')>=0;}).length;
+  return '<div class="card p-12 mb-12"><label class="flbl" for="og-lv">مين يعتمد الإجازات؟</label><select class="finp" id="og-lv" onchange="orgLvSave(this)"><option value="gm"'+(hr?'':' selected')+'>المدير العام، وموظف الفرع عند مشرفه</option><option value="hr"'+(hr?' selected':'')+'>مدير القسم، ثم الموارد البشرية</option></select>'+
+    (hr&&!n?'<div class="fs-12 c-warn">ما فيه حساب موارد بشرية لسه، فالموافقة النهائية تبقى عندك. أعطِ حسابهم قسم «دوام كل الموظفين».</div>':'')+'</div>';
+}
+async function orgLvSave(el){
+  var m=el.value;if(!confirm(m==='hr'?'الإجازة تصير: مدير القسم يوافق، وبعده الموارد البشرية توافق نهائي، بدون ما تمر عليك. نغيّرها؟':'الإجازات ترجع لاعتمادك أنت، وموظف الفرع عند مشرفه. نغيّرها؟')){el.value=_att.lvMode||'gm';return;}
+  try{await fbUp('appConfig','orgLeave',{mode:m,at:new Date().toISOString()});_att.lvMode=m;orgRender();}catch(e){el.value=_att.lvMode||'gm';alert('ما انحفظ: '+(e&&e.message||''));}
 }
 function orgEdit(id){
   var e=orgCard(id);if(!e||curRole!=='super')return;ORG.edit=id;

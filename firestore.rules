@@ -165,6 +165,12 @@ service cloud.firestore {
       allow create, update: if hasMod('calendar_edit') && docId.matches('[0-9]{4}-[0-9]{2}')
         && request.resource.data.keys().hasOnly(['events', 'notes', 'updatedAt']);
     }
+    // صور الفعاليات: يرفعها ويمسحها اللي يعدّل التقويم، وتنفتح برقمها للي يشوفون التقويم
+    match /calPhotos/{docId} {
+      allow get: if isBranch() || isSupervisor();
+      allow create: if hasMod('calendar_edit') && newMine('by') && request.resource.data.data is string;
+      allow delete: if hasMod('calendar_edit');
+    }
     // اللي يسجّل حضوره: حساب الموظف (staff)، أو أي حساب قسم/مشرف، إلا لو انوقف الحضور في بطاقته (employees.att.enabled == false).
     // رقمه في السجلات: subId للموظف، و emp_<رقم البطاقة> لحساب القسم. كل واحد في سجلاته هو بس.
     function canAtt() { return isEmp() || (isSupervisor() && myCard().get('att', {}).get('enabled', true) != false); }
@@ -278,7 +284,7 @@ service cloud.firestore {
     // جديدة أو مرجّعة ← قيد التنفيذ ⇄ متوقفة (بسبب) ← بانتظار الاعتماد. الاعتماد والإرجاع والإلغاء للمدير العام
     // (من الكتابة العامة تحت) أو لمراجع الإجراء التصحيحي (reviewerId). سجل المهمة (log) يزيد بس، ما ينمسح.
     // التفويض (الإضافة 12): delegations/{المفوِّض} = {toId, startMs, endMs}. أنا بديل x الحين؟
-    function dgDoc(x) { return /databases/$(database)/documents/delegations/$(x); }
+    function dgDoc(x) { return /databases/$(database)/documents/delegations/$(x.replace(':', '_')); }
     function dgFor(x) { return isSupervisor() && x is string && x != '' && exists(dgDoc(x)) && get(dgDoc(x)).data.get('toId', '') == myEmp()
       && request.time.toMillis() >= get(dgDoc(x)).data.startMs && request.time.toMillis() <= get(dgDoc(x)).data.endMs; }
     // مدير الموظف: مديره المباشر (managerId) أو مدير قسمه
@@ -480,7 +486,8 @@ service cloud.firestore {
       : rq().get('status', '') == 'in_progress' ? rq().executor.who
       : rq().get('status', '') == 'needs_info' ? rq().get('requesterId', '')
       : rq().get('status', '') == 'done' ? (rq().get('confirmBy', '') != '' ? rq().confirmBy : rq().get('requesterId', '')) : ''; }
-    function rqIs(x) { return x != '' && (x == myEmp() || x == 'dept:' + myDept() || dgFor(x)); }
+    // 'dept:قسم' أي واحد في القسم، و'head:قسم' مدير القسم بس
+    function rqIs(x) { return x != '' && (x == myEmp() || x == 'dept:' + myDept() || (x == 'head:' + myDept() && isDeptHead()) || dgFor(x)); }
     // القسم الإداري يقرا بس: طلباته، واللي عليه أو على قسمه، ومدير القسم طلبات قسمه، والبديل طلبات المفوِّض
     function rqSee(r) { return r.get('requesterId', '') == myEmp() || r.get('executor', {}).get('who', '') in [myEmp(), 'dept:' + myDept()]
       || (isDeptHead() && myDept() in [r.get('fromDept', ''), r.get('toDept', '')])
@@ -500,30 +507,55 @@ service cloud.firestore {
     function rqMove() { return rqApprove()
       || (rq().status in ['pending', 'in_progress'] && rqInfo())
       || (rqStill() && (
-        (rq().status == 'in_progress' && (rqn().status in ['in_progress', 'done'] || (rqn().status == 'closed' && rq().get('certSubId', '') != '')))
+        (rq().status == 'in_progress' && (rqn().status in ['in_progress', 'done'] || (rqn().status == 'rejected' && rq().get('toDept', '') != '') || (rqn().status == 'closed' && rq().get('certSubId', '') != '')))
         || (rq().status == 'done' && rqn().status in ['closed', 'in_progress'])
         || (rq().status == 'needs_info' && rqn().status == (rq().get('infoFrom', '') == 'in_progress' ? 'in_progress' : 'pending')))); }
+    function rqPass() { return rq().status == 'in_progress' && rqn().status == 'in_progress' && rq().get('toDept', '') != '' && rqn().toDept != ''
+      && (isDeptHead() ? (rq().toDept == myDept() || rqIs(rq().executor.who)) : (rq().get('staffReq', false) == true && rq().executor.who == myEmp()))
+      && rqn().executor.keys().hasOnly(['who', 'name'])
+      && (rqn().executor.who in (rqn().toDept == 'gm' ? ['admin'] : ['dept:' + rqn().toDept, 'head:' + rqn().toDept])
+        || (isDeptHead() && rqn().toDept == myDept() && orgEmp(rqn().executor.who))); }
+    // طلب موظف الفرع لمديره (js/requests.js، rqs*): باسمه هو ولمشرفه بس، ويشوف طلباته هو، ويرد أو يأكد أو يرجّع أو يلغي
+    function rqSup() { return get(roleDoc()).data.get('supervisorId', ''); }
+    function rqStaff() { return rqn().keys().hasOnly(['no', 'typeId', 'typeName', 'typeIcon', 'branchId', 'branchName', 'title', 'desc', 'priority', 'levelId', 'levelName', 'chain', 'step', 'executor', 'status', 'execAt', 'curWho',
+        'requesterId', 'requesterName', 'staffReq', 'supId', 'fromDept', 'toDept', 'links', 'photoCount', 'fileCount', 'createdAt', 'updatedAt', 'date', 'log'])
+      && rqn().staffReq == true && rqn().requesterId == mySub() && rqn().status == 'in_progress' && rqn().chain.size() == 0 && rqn().fromDept == '' && rqn().supId == rqSup()
+      && rqn().executor.who == (rqSup() == '' ? 'admin' : rqSup()) && rqn().toDept == (rqSup() == '' ? 'gm' : 'sup') && rqn().curWho == rqn().executor.who
+      && rqn().title is string && rqn().title.size() > 0 && rqn().title.size() <= 80 && rqn().desc is string && rqn().desc.size() <= 1000 && rqn().log.size() == 1; }
     match /requests/{docId} {
+      allow read: if isEmp() && rq().requesterId == mySub();
+      allow create: if isEmp() && rqStaff();
+      allow update: if isEmp() && rq().requesterId == mySub() && rq().staffReq == true && rqn().log.size() == rq().log.size() + 1
+        && rqChg().hasOnly(['status', 'curWho', 'doneAt', 'closedAt', 'updatedAt', 'log'])
+        && ((rq().status == 'done' && rqn().status in ['closed', 'in_progress']) || (rq().status == 'needs_info' && rqn().status == 'in_progress')
+          || (rq().status == 'in_progress' && rq().get('seenAt', '') == '' && rqn().status == 'cancelled'));
       allow read: if isAdmKind() && rqSee(rq());
       // الرفع باسمه هو، وما يكون هو الموافق على طلبه. التجديد التلقائي ينرفع باسم النظام وينتظر المشرف
-      allow create: if isSupervisor() && newMine('requesterId') && rqn().get('toDept', '') != ''
-        && rqn().status == 'in_progress' && rqn().executor.who == (rqn().toDept == 'gm' ? 'admin' : 'dept:' + rqn().toDept);
+      // «طلب لقسم»: يروح لموافقة مدير قسمه أول (chain)، أو مباشرة لو هو مدير قسم أو ما فوقه مدير قسم أو الطلب لمديره. وما يختار شخص، قسم بس
+      allow create: if isSupervisor() && newMine('requesterId') && rqn().get('toDept', '') != '' && !rqn().get('staffReq', false)
+        && rqn().executor.who in (rqn().toDept == 'gm' ? ['admin'] : ['dept:' + rqn().toDept, 'head:' + rqn().toDept])
+        && ((rqn().status == 'in_progress' && rqn().get('chain', []).size() == 0) || (rqn().status == 'pending' && rqn().step == 0 && rqn().chain.size() == 1
+          && rqn().chain[0].status == 'pending' && rqn().chain[0].who.matches('head:.+') && !(isDeptHead() && rqn().chain[0].who == 'head:' + myDept())));
       allow create: if isFieldSup() && rqn().get('toDept', '') == '' && rqn().get('step', 0) == 0
         && ((newMine('requesterId') && !rqn().get('auto', false)
             && (rqn().chain.size() == 0 ? rqn().status == 'in_progress' : (rqn().status == 'pending' && rqn().chain[0].who != myEmp()
               && (rqn().chain.size() < 2 || rqn().chain[1].who != myEmp()) && (rqn().chain.size() < 3 || rqn().chain[2].who != myEmp()))))
           || (rqn().get('auto', false) == true && rqn().requesterId == 'admin' && rqn().status == 'pending' && rqn().chain.size() == 1
             && (rqn().get('licenseKey', '') != '' || rqn().get('certSubId', '') != '')));
+      // الأرخص أول: فايربيس يوقف القاعدة بعد 1000 خطوة
+      // تعليق أو «انقرا»
+      allow update: if rqChg().hasOnly(['comments', 'cmtUnread', 'lastCommentAt', 'updatedAt', 'log']) && isSupervisor() && rqLog()
+        && ((isFieldSup() && rq().get('toDept', '') == '') || rqSee(rq()));
+      // رافع الطلب يلغيه قبل الموافقة
+      allow update: if rqn().status == 'cancelled' && rq().status in ['pending', 'needs_info'] && isSupervisor() && rqLog() && rq().get('requesterId', '') == myEmp()
+        && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'log', 'curWho']);
+      // «توجيه»: مدير القسم يعطي الطلب واحد من اللي تحته، أو يحوّله لقسم ثاني. ومشرف موظف الفرع يحوّل طلب موظفه. نفس _reqCanRoute
+      allow update: if rqChg().hasOnly(['executor', 'toDept', 'fromDept', 'curWho', 'seenAt', 'workAt', 'execAt', 'updatedAt', 'log'])
+        && isSupervisor() && rqLog() && rqPass() && (!rqChg().hasAny(['fromDept']) || (rq().get('staffReq', false) == true && rq().get('fromDept', '') == ''));
       // الموافقة والتنفيذ والإغلاق: اللي الطلب عنده الحين بس، وبدون تغيير الطلب نفسه أو مساره
       allow update: if isSupervisor() && rqLog() && rqIs(rqWho()) && rqMove()
         && !rqChg().hasAny(['requesterId', 'requesterName', 'branchId', 'branchName', 'typeId', 'levelId', 'levelName', 'executor', 'estCost', 'fromDept', 'toDept', 'title', 'desc', 'no', 'auto', 'expiry', 'certSubId', 'certField', 'licenseKey', 'createdAt'])
         && (rqn().get('confirmBy', '') == rq().get('confirmBy', '') || (rq().get('confirmBy', '') == '' && rqn().confirmBy != myEmp()));
-      // رافع الطلب يلغيه قبل الموافقة
-      allow update: if isSupervisor() && rqLog() && rq().get('requesterId', '') == myEmp() && rq().status in ['pending', 'needs_info'] && rqn().status == 'cancelled'
-        && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'log', 'curWho']);
-      // تعليق أو «انقرا»
-      allow update: if isSupervisor() && rqLog() && rqChg().hasOnly(['comments', 'cmtUnread', 'lastCommentAt', 'updatedAt', 'log'])
-        && ((isFieldSup() && rq().get('toDept', '') == '') || rqSee(rq()));
       // الشهادة الصحية: مشرف الموظف كمّل مهمتها. والتجديد التلقائي يقفل لحاله لما التاريخ يتحدّث
       allow update: if isFieldSup() && rqLog() && rqn().status == 'closed' && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'doneAt', 'newCertDate', 'log', 'curWho'])
         && (rq().get('certSubId', '') != ''
@@ -532,6 +564,8 @@ service cloud.firestore {
     }
     // آخر رقم طلب: القسم الإداري ما يشوف كل الطلبات، فياخذ الرقم من هنا. يزيد بس
     match /reqConfig/counter {
+      allow get: if isEmp();
+      allow update: if isEmp() && rqn().keys().hasOnly(['n']) && rqn().n is int && rqn().n == rq().n + 1;
       allow create: if isFieldSup() && rqn().keys().hasOnly(['n']) && rqn().n is int;
       allow update: if isSupervisor() && rqn().keys().hasOnly(['n']) && rqn().n is int && rqn().n > rq().n && rqn().n <= rq().n + 20;
     }
@@ -597,6 +631,9 @@ service cloud.firestore {
     // يضبط مكان الدوام والوقت وأيام الإجازة الأسبوعية، ويشوف الحضور، ويفك ربط الجوال، ويقرر في طلب الإجازة.
     // ما يضبط دوامه ولا يوافق على إجازته هو (orgEmp ما ترجع صاحبها)، ولا يشوف صور الحضور، ولا يغيّر كلمة سر.
     // الإجازة تنضاف في البطاقة بس لو فيه طلب من نفس الموظف وانعتمد.
+    // مين يعتمد: appConfig/orgLeave.mode (المدير العام يغيّره من «الهيكلة»). بدونه أو 'gm': المدير العام، وموظف الفرع عند مشرفه، زي أول.
+    // 'hr': المدير يوافق أول ('hr')، وبعده الموارد البشرية (att_all) نهائي وتضيف الإجازة في البطاقة. نفس attCanLeave في js/att.js
+    function lvHr() { return exists(/databases/$(database)/documents/appConfig/orgLeave) && get(/databases/$(database)/documents/appConfig/orgLeave).data.get('mode', '') == 'hr'; }
     function lvAdd(who) { return onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && request.resource.data.leaves is list
       && request.resource.data.leaves.size() == resource.data.get('leaves', []).size() + 1
       && lvOk(request.resource.data.leaves[request.resource.data.leaves.size() - 1], who); }
@@ -604,12 +641,15 @@ service cloud.firestore {
     function lvReq(id) { return get(/databases/$(database)/documents/attLeaves/$(id)).data; }
     match /employees/{empId} {
       allow update: if onlyKeys(['att']) && orgEmp(empId) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off']);
-      allow update: if onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && orgEmp(empId) && lvAdd('emp_' + empId);
+      allow update: if onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && attHr() && empId != myEmp() && lvHr() && lvAdd('emp_' + empId);
+      // مدير القسم ينقل واحد من اللي تحته لمدير قسم ثاني
+      allow update: if onlyKeys(['managerId']) && isSupervisor() && isDeptHead() && orgEmp(empId) && request.resource.data.managerId != empId
+        && empCard(request.resource.data.managerId).get('deptHead', false) == true;
     }
     match /subEmployees/{docId} {
       allow update: if onlyKeys(['att']) && orgSub(docId) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off', 'uid'])
         && attNew().get('uid', '') == resource.data.get('att', {}).get('uid', '');
-      allow update: if onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && orgSub(docId) && lvAdd(docId);
+      allow update: if onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && attHr() && lvHr() && lvAdd(docId);
     }
     match /roles/{uid} {
       allow update: if resource.data.role == 'staff' && onlyKeys(['branchId', 'branchName', 'start', 'end']) && orgSub(resource.data.subId);
@@ -617,8 +657,10 @@ service cloud.firestore {
     match /attLogs/{docId} { allow read: if resource != null && orgWho(resource.data.subId); }
     match /attLeaves/{docId} {
       allow read: if orgWho(resource.data.subId);
-      allow update: if onlyKeys(['status', 'decidedBy', 'decidedAt']) && resource.data.status == 'pending'
-        && request.resource.data.status in ['approved', 'rejected'] && orgWho(resource.data.subId);
+      allow update: if resource.data.status == 'pending' && (request.resource.data.status == 'hr' ? onlyKeys(['status', 'headBy', 'headAt'])
+        : (request.resource.data.status == 'rejected' && onlyKeys(['status', 'decidedBy', 'decidedAt']))) && lvHr() && orgWho(resource.data.subId);
+      allow update: if onlyKeys(['status', 'decidedBy', 'decidedAt']) && resource.data.status == 'hr' && request.resource.data.status in ['approved', 'rejected']
+        && attHr() && resource.data.subId != 'emp_' + myEmp() && lvHr();
     }
     match /attDevices/{uid} {
       allow delete: if isSupervisor() && exists(/databases/$(database)/documents/roles/$(uid))
@@ -641,7 +683,9 @@ service cloud.firestore {
     // إجازات الحضور: مدير الموظف يوافق أو يرفض
     match /attLeaves/{docId} {
       allow update: if isSupervisor() && subDoc(resource.data.subId).get('supervisorId', '') == myEmp()
-        && onlyKeys(['status', 'decidedBy', 'decidedAt']) && request.resource.data.status in ['approved', 'rejected'];
+        && (lvHr() ? (resource.data.status == 'pending' && (request.resource.data.status == 'hr' ? onlyKeys(['status', 'headBy', 'headAt'])
+          : (request.resource.data.status == 'rejected' && onlyKeys(['status', 'decidedBy', 'decidedAt']))))
+          : (onlyKeys(['status', 'decidedBy', 'decidedAt']) && request.resource.data.status in ['approved', 'rejected']));
     }
     // فك ربط جوال موظف من موظفينه (أو جوال حساب انحذف)
     match /attDevices/{uid} {
@@ -673,10 +717,12 @@ service cloud.firestore {
     // تفويض الاعتماد (الإضافة 12): كل واحد يفوّض اعتماداته هو بس (المستند برقمه)، لبديل غيره، بفترة. المدير العام من الكتابة العامة.
     match /delegations/{fromId} {
       allow read: if isSupervisor();
-      allow create, update: if isSupervisor() && fromId == myEmp() && request.resource.data.get('fromId', '') == myEmp()
+      // مدير القسم له نسخة ثانية برقم head_قسمه، لطلبات «مدير القسم» بالمنصب
+      function dgMine() { return fromId == myEmp() || (isDeptHead() && fromId == 'head_' + myDept()); }
+      allow create, update: if isSupervisor() && dgMine() && request.resource.data.get('fromId', '') == (fromId == myEmp() ? myEmp() : 'head:' + myDept())
         && request.resource.data.toId is string && request.resource.data.toId != myEmp() && request.resource.data.toId != ''
         && request.resource.data.startMs is int && request.resource.data.endMs is int && request.resource.data.endMs >= request.resource.data.startMs;
-      allow delete: if isSupervisor() && fromId == myEmp();
+      allow delete: if isSupervisor() && dgMine();
     }
     // المعدات (الإضافة 6): مشرف الفرع يضيف ويعدّل وينقل معدات فروعه (ownerId). النقل يحوّلها لمشرف الفرع الثاني مع سطر في التنقلات.
     // سجل التنقلات والصيانة يزيد بس. المالية والمدير يقرون الكل (قسم «المعدات» للقسم الإداري). الحذف للمدير العام.
