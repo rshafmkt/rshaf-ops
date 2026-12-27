@@ -67,6 +67,8 @@ async function pfPeople(){
     curUser.deptHead===true?opsQuery('employees',[['userType','EQUAL',curUser.userType||supType(curUser)]]).catch(function(){return [];}):[],
     isAdminKind(curUser)?[]:opsQuery('subEmployees',[['supervisorId','EQUAL',me]]).catch(function(){return [];})]);
   q[0].forEach(add);q[1].filter(function(e){return !e.managerId;}).forEach(add);
+  // موظفين تحت مشرف من قسمي: أعدّل صلاحياتهم، وبياناتهم الشخصية عند مشرفهم المباشر والمدير العام بس
+  if(tmHead())(await orgLoadTeam()).forEach(function(e){if(!out.some(function(x){return x.id==='emp_'+e.id;})){add(e);out[out.length-1].np=true;var m=orgCard(e.managerId);out[out.length-1].mgr=m?m.name:'';}});
   q[2].forEach(function(s){if(!s.deleted)out.push({id:s.id,name:s.name||'',sub:s.role||''});});
   return out;
 }
@@ -85,7 +87,7 @@ async function pfInit(body){
     await loadLists();PF.list=await pfPeople();
     PF.list.sort(function(a,b){return a.name.localeCompare(b.name,'ar');});
     if(curRole==='super')(await fbGet('empProfiles',{fresh:true})).forEach(function(d){PF.docs[d.id]=d;});
-    else await Promise.all(PF.list.map(async function(x){var d=await attDoc('empProfiles',x.id);if(d)PF.docs[x.id]=d;}));
+    else await Promise.all(PF.list.filter(function(x){return !x.np;}).map(async function(x){var d=await attDoc('empProfiles',x.id);if(d)PF.docs[x.id]=d;}));
   }catch(e){PF.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   pfRender();
 }
@@ -95,10 +97,10 @@ function pfRender(){
   if(curRole!=='super'&&window.auCan&&auCan())add+=UI.btn({label:'سجل تعديلات القسم',icon:'clock',variant:'soft',small:true,onclick:"onSupModClick('audit','سجل التعديلات')"})+'<div class="mb-10"></div>';
   if(!PF.list.length){PF.body.innerHTML=add+UI.empty('user','ما فيه موظفين تحتك');return;}
   var n=PF.list.filter(function(x){return _pfDone(x.id);}).length;
-  PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">عبّى بياناته '+n+' من '+PF.list.length+'. الموظف يعبيها من «أكمل بياناتك» أول ما يدخل، أو أول مرة يسجّل فيها حضوره.</div>'+
+  PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">عبّى بياناته '+n+' من '+PF.list.filter(function(x){return !x.np;}).length+'. الموظف يعبيها من «أكمل بياناتك» أول ما يدخل، أو أول مرة يسجّل فيها حضوره.</div>'+
     PF.list.map(function(x){var has=!!PF.docs[x.id];
       return '<div class="mb-8 card list-row"'+(has?' role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(x.id)+'" onclick="pfShow(this.getAttribute(\'data-id\'))"':'')+'><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.name)+'</b><div class="fs-12 c-text-2 mt-2">'+esc([x.sub,x.mgr?'مديره: '+x.mgr:'',x.by?'أضافه: '+x.by:''].filter(Boolean).join(' · '))+'</div></div>'+
-        (_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+(x.emp&&tmCanEdit(x.emp)?'<span onclick="event.stopPropagation()">'+UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'})+'</span>':'')+'</div>';}).join('');
+        (x.np?'':_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+(x.emp&&tmCanEdit(x.emp)?'<span onclick="event.stopPropagation()">'+UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'})+'</span>':'')+'</div>';}).join('');
 }
 function pfShow(id){
   var d=PF.docs[id],x=PF.list.find(function(p){return p.id===id;});if(!d||!x)return;

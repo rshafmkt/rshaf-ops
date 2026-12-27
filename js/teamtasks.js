@@ -28,10 +28,12 @@ function _ttCanReview(t){
   return _ttIsMgr()&&t.dept===_ttMyDept()&&t.assigneeId!==_ttMe()&&(t.submittedBy||'')!==_ttMe();
 }
 function _ttCanEdit(t){return curRole==='super'||(_ttIsMgr()&&t.dept===_ttMyDept());}
-// الموظفين اللي تنسند لهم مهام: عندهم قسم «مهام الفريق»، ومدير القسم يشوف قسمه بس
-function _ttPeople(){
-  var dp=_ttMyDept();
-  return (emps||[]).filter(function(e){return (e.modules||[]).indexOf('team_tasks')!==-1&&(curRole==='super'||userTypeOf(e).id===dp);});
+// اللي تنسند لهم مهام (js/org.js): المدير العام يوجّه مدراء الأقسام بس، ومدير القسم يوجّه المشرف أو الموظف مباشرة (وله هو)
+// keep: أرقام ناس يبقون في القائمة (المسؤول الحالي، أو اللي عندهم مهام سابقة في الفلتر)
+function _ttPeople(keep){
+  var L=curRole==='super'?orgHeads():_ttIsMgr()?[curUser].concat(ORG.team):[];
+  (keep||[]).forEach(function(id){if(id&&!L.some(function(e){return e.id===id;})){var e=orgCard(id);if(e)L.push(e);}});
+  return L;
 }
 
 // ── الوقت ──
@@ -54,7 +56,7 @@ function _ttRiyadhYm(){return opsNow().date.slice(0,7);}
 // ── تحميل ──
 async function _ttLoad(){
   var me=_ttMe(),dp=_ttMyDept();
-  var r=await Promise.all([_ttFetch(me,dp),(emps&&emps.length)?Promise.resolve(emps):fbGet('employees'),loadLists()]);
+  var r=await Promise.all([_ttFetch(me,dp),(emps&&emps.length)?Promise.resolve(emps):fbGet('employees'),loadLists(),orgLoadTeam()]);
   if(!(emps&&emps.length))emps=r[1];
   // المدير العام يشوف الكل، مدير القسم مهام قسمه، والموظف مهامه هو
   _tt.list=(r[0]||[]).filter(function(t){
@@ -68,7 +70,7 @@ async function _ttLoad(){
 // قواعد الأمان: المدير العام يقرا الكل، ومدير القسم مهام قسمه، والمسؤول مهامه هو، فنطلبها بالاستعلام
 async function _ttFetch(me,dp){
   if(curRole==='super')return fbGet('teamTasks',{fresh:true});
-  if(!curUser||(curUser.modules||[]).indexOf('team_tasks')===-1)return [];
+  if(!curUser)return [];
   var q=await Promise.all([opsQuery('teamTasks',[['assigneeId','EQUAL',me]]),_ttIsMgr()&&dp?opsQuery('teamTasks',[['dept','EQUAL',dp]]):Promise.resolve([])]);
   var seen={},out=[];q[0].concat(q[1]).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
   return out;
@@ -105,7 +107,7 @@ function ttRender(){
     {value:base.filter(function(t){return t.status==='done'&&_ttYm(t.doneAt)===_ttRiyadhYm();}).length,label:'مكتملة هالشهر',tone:'ok'}
   ]);
   // الفلاتر
-  var people=_ttPeople();
+  var people=_ttPeople(all.map(function(t){return t.assigneeId;}));
   h+='<div class="tt-filters"><select class="finp" id="tt-fb" onchange="ttFilter()"><option value="">كل البراندات</option>'+
     _listAll('brands').filter(function(x){return !x.deleted||all.some(function(t){return t.brand===x.id;});}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(_tt.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     (mgr?'<select class="finp" id="tt-fw" onchange="ttFilter()"><option value="">كل الفريق</option>'+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(_tt.who===e.id?' selected':'')+'>'+esc(e.name)+'</option>';}).join('')+'</select>':'')+'</div>';
@@ -160,15 +162,15 @@ function _ttSummaryHtml(base){
 function ttEdit(id){
   if(!_ttIsMgr())return;
   var t=_tt.list.find(function(x){return x.id===id;})||{title:'',brand:'',assigneeId:'',due:'',details:'',links:[]};
-  var people=_ttPeople();
-  if(!people.length){alert('ما فيه موظفين عندهم قسم «مهام الفريق». فعّليه لهم من الإعدادات ← الموظفين (أو من أنواع المستخدمين).');return;}
+  var people=_ttPeople([t.assigneeId]);
+  if(!people.length){if(curRole==='super'){if(confirm('ما فيه مدير قسم محدد لسه، فالقائمة فاضية. تفتح «الهيكلة» الحين وتحدد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('ما فيه أحد تحتك في «الهيكلة» لسه. اطلب من المدير العام يربط موظفينك فيك.');return;}
   _tt.newFiles=[];
   var due=t.due||opsAddDays(opsNow().date,2)+'T17:00';
   showM('<div class="shtitle">'+(id?'تعديل المهمة':'مهمة جديدة')+'</div>'+
     '<label class="flbl">العنوان</label><input class="finp" id="tt-t" maxlength="140" value="'+UI.attr(t.title)+'" placeholder="مثال: تصميم بوست عرض الجمعة"/>'+
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">البراند</label><select class="finp" id="tt-b">'+
       listItemsFor('brands',function(x){return x.id===t.brand;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(t.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>'+
-    '<div><label class="flbl">المسؤول</label><select class="finp" id="tt-a">'+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+'</option>';}).join('')+'</select></div></div>'+
+    '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(id?'':'<option value="">— اختر —</option>')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+orgHeadHint()+
     '<label class="flbl">موعد التسليم</label><input type="datetime-local" class="finp" id="tt-d" value="'+UI.attr(due)+'"/>'+
     '<label class="flbl">التفاصيل</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
     '<label class="flbl">روابط (كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
@@ -184,11 +186,11 @@ async function ttSave(id){
   var title=g('tt-t').trim(),aid=g('tt-a'),due=g('tt-d');
   if(!title){alert('اكتب عنوان المهمة');return;}
   if(!due){alert('حدّد موعد التسليم');return;}
-  var a=(emps||[]).find(function(e){return e.id===aid;});if(!a){alert('اختر المسؤول');return;}
+  var a=orgCard(aid);if(!a){alert(curRole==='super'?'اختر مدير القسم':'اختر المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});
   if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها لغيرك يكون من الإدارة، عشان ما أحد يعتمد شغله بنفسه.');return;}
-  var data={title:title,brand:g('tt-b'),assigneeId:aid,assigneeName:a.name,dept:userTypeOf(a).id,due:due.slice(0,16),details:g('tt-x').trim(),links:_ttLinks(g('tt-l')),updatedAt:new Date().toISOString()};
+  var data={title:title,brand:g('tt-b'),assigneeId:aid,assigneeName:a.name,dept:curRole==='super'?userTypeOf(a).id:_ttMyDept(),due:due.slice(0,16),details:g('tt-x').trim(),links:_ttLinks(g('tt-l')),updatedAt:new Date().toISOString()};
   try{
     if(old){
       if(old.assigneeId!==aid){data.seen=false;}

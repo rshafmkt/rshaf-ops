@@ -37,7 +37,7 @@ async function initTasksAdminPage(){
   // fill emp selector
   var sel=document.getElementById('tasks-emp-sel');
   if(sel){
-    sel.innerHTML='<option value="">كل المشرفين</option>'+emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+    sel.innerHTML=orgTaskFilterOpts(_tasks);
     sel.onchange=function(){renderTasksAdmin(body);};
   }
   await recGenerate();
@@ -239,9 +239,8 @@ async function saveTaskAttach(){
 }
 // ── إضافة مهمة (صالح) ──
 function openAddTaskModal(){
-  var empOpts=emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var html='<div class="shtitle">إضافة مهمة</div>';
-  html+='<label class="flbl">المشرف</label><select class="finp" id="t-emp"><option value="">— اختر —</option>'+empOpts+'</select>';
+  html+='<label class="flbl">مدير القسم</label><select class="finp" id="t-emp"><option value="">— اختر —</option>'+orgHeadOpts('')+'</select>'+orgHeadHint();
   html+='<label class="flbl">عنوان المهمة *</label><input class="finp" id="t-title" placeholder="عنوان المهمة..."/>';
   html+='<label class="flbl">التفاصيل (اختياري)</label><textarea class="rsz-none h-50 finp" id="t-desc" rows="2" placeholder="وصف إضافي..."></textarea>';
   html+='<div class="d-grid cols-1fr-1fr gap-10 mb-4">';
@@ -263,7 +262,7 @@ async function saveNewTask(){
   var days=parseInt(document.getElementById('t-days').value)||7;
   var impVal=document.getElementById('t-imp').value.trim();
   var importance=impVal===''?0:Math.max(0,parseInt(impVal)||0);
-  if(!empId){alert('اختر المشرف');return;}
+  if(!empId){alert('اختر مدير القسم');return;}
   if(!title){alert('العنوان مطلوب');return;}
   var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
@@ -312,10 +311,12 @@ async function deleteTask(taskId){
   renderTasksAdmin(document.getElementById('tasks-body'));
 }
 
-// ══ صفحة المهام عند المشرف ══
+// ══ صفحة المهام عند المشرف ومدير القسم ══
+// القسم الإداري يقرا مهامه هو بس (قواعد الأمان)، والباقي يقرون الكل
+function tkFetch(fresh){return _isAdmUser()?opsQuery('tasks',[['empId','EQUAL',curUser.id]]):fbGet('tasks',fresh?{fresh:true}:null);}
 async function initSupTasksPage(body){
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
-  _tasks=await fbGet('tasks');
+  _tasks=await tkFetch();
   _tasksLoaded=true;
   renderSupTasksPage(body);
 }
@@ -414,7 +415,7 @@ function openTasksMonthlySummary(){
     var lbl=d.toLocaleDateString('ar',{year:'numeric',month:'long'});
     monthOpts+='<option value="'+mk+'"'+(i===0?' selected':'')+'>'+lbl+'</option>';
   }
-  var empOpts='<option value="">كل المشرفين</option>'+emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var empOpts=orgTaskFilterOpts(_tasks);
   showM('<div class="shtitle">'+ic('chart')+'ملخص المهام الشهري</div>'+
     '<div class="d-grid cols-1fr-1fr gap-8 mb-12">'+
     '<select class="mb-0 finp" id="ms-month">'+monthOpts+'</select>'+
@@ -513,7 +514,7 @@ function renderTasksMonthlySummary(){
 function printTasksSummary(){
   var monthKey=(document.getElementById('ms-month')||{value:''}).value;
   var empId=(document.getElementById('ms-emp')||{value:''}).value;
-  var empName=empId?(emps.find(function(e){return e.id===empId;})||{name:'كل المشرفين'}).name:'كل المشرفين';
+  var empName=empId?(emps.find(function(e){return e.id===empId;})||{name:'كل مدراء الأقسام'}).name:'كل مدراء الأقسام';
   var html=window._taskSummaryHTML||'';
   var w=window.open('','_blank','width=800,height=900');
   w.document.write('<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>ملخص المهام</title>'+
@@ -584,7 +585,7 @@ async function recOpen(){
 }
 function _recRender(){
   var el=document.getElementById('rec-body');if(!el)return;
-  var h=UI.note('كل قالب يفتح مهمة للمشرف كل شهر في اليوم المحدد (من 1 لـ 28). المهمة تنفتح أول ما تفتح الرئيسية بعد اليوم ده، ومرة وحدة بس في الشهر.','info');
+  var h=UI.note('كل قالب يفتح مهمة لمدير القسم كل شهر في اليوم المحدد (من 1 لـ 28). المهمة تنفتح أول ما تفتح الرئيسية بعد اليوم ده، ومرة وحدة بس في الشهر.','info');
   h+=UI.btn({label:'+ قالب شهري جديد',block:true,onclick:'recForm()'});
   if(!_rec.list.length)h+=UI.empty('لا توجد مهام شهرية ثابتة بعد');
   _rec.list.slice().sort(function(a,b){return (+a.day||0)-(+b.day||0);}).forEach(function(t){
@@ -601,9 +602,9 @@ function _recRender(){
 }
 function recForm(id){
   var t=id?_rec.list.find(function(x){return x.id===id;}):{};t=t||{};
-  var opts=emps.map(function(e){return '<option value="'+e.id+'"'+(e.id===t.empId?' selected':'')+'>'+esc(e.name)+'</option>';}).join('');
+  var opts=orgHeadOpts(t.empId);
   var el=document.getElementById('rec-body');if(!el)return;
-  el.innerHTML='<label class="flbl">المشرف *</label><select class="finp" id="rc-emp"><option value="">— اختر —</option>'+opts+'</select>'+
+  el.innerHTML='<label class="flbl">مدير القسم *</label><select class="finp" id="rc-emp"><option value="">— اختر —</option>'+opts+'</select>'+orgHeadHint()+
     '<label class="flbl">عنوان المهمة *</label><input class="finp" id="rc-title" value="'+esc(t.title||'')+'" placeholder="مثال: جرد المستودع الشهري"/>'+
     '<label class="flbl">التفاصيل</label><textarea class="finp rsz-none h-50" id="rc-desc">'+esc(t.description||'')+'</textarea>'+
     '<div class="d-grid cols-1fr-1fr gap-10"><div><label class="flbl">يوم الفتح في الشهر (1-28)</label><input class="finp" id="rc-day" type="number" min="1" max="28" value="'+(+t.day||1)+'"/></div>'+
@@ -614,7 +615,7 @@ function recForm(id){
 async function recSave(id){
   var v=function(k){return (document.getElementById(k).value||'').trim();};
   var empId=v('rc-emp'),title=v('rc-title');
-  if(!empId){alert('اختر المشرف');return;}if(!title){alert('العنوان مطلوب');return;}
+  if(!empId){alert('اختر مدير القسم');return;}if(!title){alert('العنوان مطلوب');return;}
   var data={empId:empId,title:title,description:v('rc-desc'),day:Math.min(28,Math.max(1,parseInt(v('rc-day'))||1)),
     days:Math.max(1,parseInt(v('rc-days'))||7),importance:Math.max(0,parseInt(v('rc-imp'))||0),updatedAt:new Date().toISOString()};
   var b=document.getElementById('rc-ok');if(b){b.disabled=true;b.textContent='جاري...';}

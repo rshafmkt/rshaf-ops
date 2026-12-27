@@ -32,7 +32,7 @@ function _setSubsHtml(){
   var h='<button onclick="openAddSub()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-10">+ إضافة موظف</button>';
   h+='<div class="d-flex gap-6 mb-12">';
   h+='<select class="m-0 flex-1 finp" onchange="window._setSubFilter=this.value;renderSettings();"><option value="">كل المشرفين</option>'+
-    emps.map(function(e){return '<option value="'+e.id+'"'+(f===e.id?' selected':'')+'>'+e.name+'</option>';}).join('')+
+    orgSups(f).map(function(e){return '<option value="'+e.id+'"'+(f===e.id?' selected':'')+'>'+e.name+'</option>';}).join('')+
     '<option value="__none"'+(f==='__none'?' selected':'')+'>غير معيّن</option><option value="__leave"'+(f==='__leave'?' selected':'')+'>في إجازة</option></select>';
   h+='<input class="m-0 flex-1 finp" placeholder="🔍 بحث بالاسم" value="'+esc(q)+'" onchange="window._setSubSearch=this.value;renderSettings();"/></div>';
   var list=subs.filter(function(s){
@@ -462,12 +462,12 @@ function renderQualityHome(body,emp){
   cards.push(['monthly_review','📊','التقييم الشهري'],['licenses','📋','تراخيص الفروع'],['requests','🛠️','الطلبات']);
   // الأقسام الإضافية التي تختارها له من نموذجه في الإعدادات
   var have={};cards.forEach(function(c){have[c[0]]=1;});
-  MODS.forEach(function(m){if(!have[m.id]&&m.id!=='calendar_edit'&&m.id!=='push_try'&&(emp.modules||[]).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
+  MODS.forEach(function(m){if(!have[m.id]&&m.id!=='calendar_edit'&&m.id!=='push_try'&&orgMods(emp).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">مدير الجودة · '+qualityBranches('branch_eval').length+' فرع · '+qualitySubs().length+' موظف</div></div><div class="mgrid">';
-  h+=attMineCard()+pfCardHtml();
+  h+=attMineCard()+pfCardHtml()+attTeamCard();
   cards.forEach(function(c){h+='<div class="mcard"'+(c[0]==='requests'||c[0]==='licenses'?' data-sec="'+c[0]+'"':'')+' onclick="supModById(\''+c[0]+'\')"><div class="mico">'+c[1]+'</div><div class="mname">'+c[2]+'</div></div>';});
   body.innerHTML=h+'</div>';
-  pfCardShow();
+  pfCardShow();attTeamCardShow();
 }
 var EXTRA_MOD_NAMES={q_emp:['تقييم الموظفين — الجودة','🔍'],q_branch:['تقييم الفروع — الجودة','🏪'],forms:['النماذج','📝'],visit_notes:['ملاحظات الزيارات','📝']};
 // أقسام النقاط حسب نوع المشرف + النماذج المضافة

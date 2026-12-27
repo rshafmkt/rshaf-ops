@@ -49,3 +49,9 @@ node tests/manual.test.mjs
 ```bash
 node tests/faults.test.mjs
 ```
+
+## اختبار الهيكلة وروابط المواقع
+
+```
+node tests/org.test.mjs
+```

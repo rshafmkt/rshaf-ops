@@ -31,6 +31,7 @@ function modClick(id,n,ico){
   else if(id==='ops_kpi'){go('pg-kpi');kpiInit(document.getElementById('kpi-body'));}
   else if(id==='complaints'){go('pg-cm');cmInit(document.getElementById('cm-body'));}
   else if(id==='emp_data'){go('pg-pf');pfInit(document.getElementById('pf-body'));}
+  else if(id==='org'){go('pg-org');orgInit(document.getElementById('org-body'));}
   else if(id==='audit'){go('pg-au');auInit(document.getElementById('au-body'));}
   else if(id==='emp_board'){go('pg-eb');ebInit(document.getElementById('eb-body'));}
   else if(id==='advertisers'){go('pg-adv');advInit(document.getElementById('adv-body'));}
@@ -243,7 +244,7 @@ function renderSubs(){
   }).join('');
 }
 function subForm(s){
-  var supOpts=emps.map(function(e){return'<option value="'+e.id+'"'+(s&&e.id===s.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
+  var supOpts=orgSups(s&&s.supervisorId).map(function(e){return'<option value="'+e.id+'"'+(s&&e.id===s.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
   var h='<div class="shtitle">'+(s?'تعديل '+s.name:'إضافة موظف فرعي')+'</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="sn" value="'+(s?s.name||'':'')+'" placeholder="مثال: محمد العمري"/>';
   h+='<label class="flbl">المسمى الوظيفي</label>'+jtField('sr',s?s.role||'':'','مثال: موظف كاشير')+'';
@@ -280,7 +281,7 @@ async function saveSub(id){
 }
 async function delSub(id){if(!confirm('حذف الموظف الفرعي؟'))return;await fbDel('subEmployees',id);subs=subs.filter(function(x){return x.id!==id;});renderSubs();}
 function moveSub(id,name){
-  var opts=emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var opts=orgSups().map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   showM('<div class="shtitle">نقل '+name+'</div>'+
     '<label class="flbl">المشرف الجديد</label>'+
     '<select class="finp" id="ns"><option value="">— اختر —</option>'+opts+'</select>'+
@@ -353,7 +354,7 @@ function renderSupHome(){
   if(isAdminKind(emp)){_renderAdminKindHome(body,emp);return;}
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
-  var mods=emp.modules||[];
+  var mods=orgMods(emp);
   var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
   var extraIds=['visits','daily','tasks','monthly_review','sales_target','equipment'];
   extraIds.forEach(function(eid){if(!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
@@ -379,7 +380,7 @@ function renderSupHome(){
 
 // قسم إداري (محاسب، تسويق، موارد بشرية...): أقسامه المختارة + الطلبات والتقويم، بدون زيارات ولا تقرير يومي
 function _renderAdminKindHome(body,emp){
-  var mods=emp.modules||[];
+  var mods=orgMods(emp);
   var card=function(m){return '<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';};
   var shared=['requests','calendar','emp_board','manual'],isShared=function(m){return shared.indexOf(m.id)!==-1;};
   var own=MODS.filter(function(m){return mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit'&&m.id!=='push_try'&&!isShared(m);});
@@ -387,10 +388,10 @@ function _renderAdminKindHome(body,emp){
   var h='<div class="greet"><div class="gname">مرحباً، '+esc(emp.name)+'</div></div>';
   if(attMine())h+='<section class="mgroup"><div class="mgrid">'+attMineCard()+'</div></section>';
   if(own.length)h+='<section class="mgroup"><div class="mgroup-h">'+esc(userTypeName(emp))+'</div><div class="mgrid">'+own.map(card).join('')+'</div></section>';
-  h+='<section class="mgroup"><div class="mgroup-h">مشترك مع الأقسام</div><div class="mgrid">'+MODS.filter(isShared).map(card).join('')+pfCardHtml();
+  h+='<section class="mgroup"><div class="mgroup-h">مشترك مع الأقسام</div><div class="mgrid">'+MODS.filter(isShared).map(card).join('')+pfCardHtml()+attTeamCard();
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
   body.innerHTML=h+'</div></section>';
-  pfCardShow();
+  pfCardShow();attTeamCardShow();
   setTimeout(renderBadges,50);
 }
 function supModById(id){

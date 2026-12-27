@@ -23,7 +23,7 @@ function renderWarehouseAdminPage(body){
   var h='';
 
   // Settings card
-  var supOpts=emps.map(function(e){return '<option value="'+e.id+'"'+(sup&&e.id===sup.id?' selected':'')+'>'+e.name+'</option>';}).join('');
+  var supOpts=orgSups(sup&&sup.id).map(function(e){return '<option value="'+e.id+'"'+(sup&&e.id===sup.id?' selected':'')+'>'+e.name+'</option>';}).join('');
   h+='<div class="bg-brand-soft r-12 p-13 mb-14">';
   h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المستودع</div>';
   h+='<label class="c-brand flbl">المشرف المسؤول</label>';

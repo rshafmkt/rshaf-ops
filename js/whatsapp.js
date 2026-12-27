@@ -69,7 +69,7 @@ function _renderWARecord(r,isAdmin){
 function openAddWARecord(){
   var today=bizDate();
   var groups=window._waGroupsList||[];
-  var empOpts=emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var empOpts=orgSups().map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var groupOpts=groups.map(function(g){return'<option value="'+g.name+'">'+g.name+'</option>';}).join('');
 
   var html='<div class="shtitle">تسجيل ملاحظة واتس</div>';

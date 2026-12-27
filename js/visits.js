@@ -380,7 +380,7 @@ async function saveAdminVisitCounts(empId,idx){
 // ── INIT VISITS/DAILY ──
 function initVisitsPage(){
   var sel=document.getElementById('visits-emp-sel');
-  if(sel)sel.innerHTML=emps.map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  if(sel)sel.innerHTML=orgSups().map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   window._adminVisitPeriod=null;
   Promise.all([loadExemptions(),fbGet('exemptRequests').then(function(r){window._exemptRequests=r||[];})]).then(function(){
     fbGet('visits2').then(function(r){visitsList=r;visitsLoaded=true;renderVisits();});
@@ -846,7 +846,7 @@ function transferBranch(fromEmpId,branchIdx){
   var fromEmp=emps.find(function(e){return e.id===fromEmpId;});if(!fromEmp)return;
   var b=(fromEmp.branches||[])[branchIdx];if(!b)return;
   window._tfFromId=fromEmpId; window._tfIdx=branchIdx;
-  var opts=emps.filter(function(e){return e.id!==fromEmpId;}).map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
+  var opts=orgSups().filter(function(e){return e.id!==fromEmpId;}).map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   showM('<div class="shtitle">نقل فرع</div>'+
     '<div class="ta-center fs-14 fw-700 c-brand mb-14">'+b.name+'</div>'+
     '<div class="fs-11 c-text-3 ta-center mb-12">سيتم نقل جميع السجلات التاريخية تلقائياً</div>'+

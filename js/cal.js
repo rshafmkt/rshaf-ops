@@ -126,7 +126,7 @@ function calTaskOpen(src){
 }
 // مين يقدر يضيف مهمة من التقويم: المدير العام لأي مشرف أو موظف، ومدير القسم لفريقه في «مهام الفريق»
 function calTaskPeople(){
-  if(curRole!=='super'&&!(_ttIsMgr()&&(curUser.modules||[]).indexOf('team_tasks')>=0))return [];
+  if(curRole!=='super'&&!_ttIsMgr())return [];
   var team=_ttPeople().map(function(e){return {id:e.id,name:e.name||'',src:'team'};});
   if(curRole!=='super')return team;
   var has={};team.forEach(function(x){has[x.id]=1;});

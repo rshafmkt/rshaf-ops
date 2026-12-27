@@ -6,7 +6,7 @@
 var IB_EVERY=15*60*1000, IB_DAYS=14;
 var _ib={me:'',src:{},seen:null,timer:null,last:0,busy:{}};
 function _ibSince(){return new Date(Date.now()-IB_DAYS*864e5).toISOString();}
-function _ibHas(m){return curRole==='super'||(!!curUser&&(curUser.modules||[]).indexOf(m)!==-1);}
+function _ibHas(m){if(m==='team_tasks')return orgTT(curUser);return curRole==='super'||(!!curUser&&(curUser.modules||[]).indexOf(m)!==-1);}
 function _ibIso(ms){return isNaN(ms)?'':new Date(ms).toISOString();}
 function _ibLast(l){return (l&&l.length&&l[l.length-1])||{};}
 
@@ -58,9 +58,8 @@ var IB_SRC={
   },
   // المهام (مشرفين الفروع) والاعتماد للمدير العام
   tk:async function(me){
-    if(_isAdmUser())return [];
     if(typeof dgLoad==='function')await dgLoad();
-    var L=await fbGet('tasks'),out=[];_tasks=L;_tasksLoaded=true;
+    var L=await tkFetch(),out=[];_tasks=L;_tasksLoaded=true;
     L.forEach(function(t){
       if(_taskClosed(t))return;
       var l=_ibLast(t.log),open=function(){ibOpenRef('tasks',t.id);},cor=!!t.needsProof; // التصحيحية لها شريطها في الرئيسية
@@ -105,11 +104,15 @@ var IB_SRC={
     q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'إكسبير أو تالف ينتظر التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
     return out;
   },
-  // طلبات إجازة من الجوال
+  // طلبات إجازة من الجوال: موظفين الفرع لمشرفهم، وموظفين القسم لمديرهم، والكل للمدير العام
   lv:async function(me){
-    if(curRole!=='super'&&_isAdmUser())return [];
-    var L=await opsQuery('attLeaves',curRole==='super'?[['status','EQUAL','pending']]:[['supervisorId','EQUAL',me],['status','EQUAL','pending']]);
-    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:'طلب إجازة ينتظر ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+    var L=[];
+    if(curRole==='super')L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);
+    else{
+      if(!_isAdmUser())L=await opsQuery('attLeaves',[['supervisorId','EQUAL',me],['status','EQUAL','pending']]);
+      (await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
+    }
+    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:'طلب إجازة ينتظر ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },
   // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
   inc:async function(){
@@ -225,7 +228,7 @@ async function ibOpenRef(col,id){
   try{
     if(col==='requests'){if(!_reqList.some(function(r){return r.id===id;})||!_reqCfg)await _reqLoad(true);var r=_reqList.find(function(x){return x.id===id;});return r&&_reqVisible(r)?openRequest(id):no();}
     if(col==='teamTasks'){if(!_ibHas('team_tasks'))return no();if(!_tt.list.some(function(t){return t.id===id;}))await _ttLoad();if(!_tt.list.some(function(t){return t.id===id;}))return no();ttOpenPage();return ttOpen(id);}
-    if(col==='tasks'){if(_isAdmUser())return no();if(!_tfFind(id)){_tasks=await fbGet('tasks',{fresh:true});_tasksLoaded=true;}var t=_tfFind(id);return t&&(curRole==='super'||t.empId===curUser.id||t.reviewerId===curUser.id||_tfMyReview(t))?tfDetails(id):no();}
+    if(col==='tasks'){if(!_tfFind(id)){_tasks=await tkFetch(true);_tasksLoaded=true;}var t=_tfFind(id);return t&&(curRole==='super'||t.empId===curUser.id||t.reviewerId===curUser.id||_tfMyReview(t))?tfDetails(id):no();}
     if(col==='complaints'){
       var c=null;try{c=await attDoc('complaints',id);}catch(e){}
       if(!c)return no();
