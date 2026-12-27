@@ -63,27 +63,40 @@
     });
     return branch;
   }
+  // رجوع لأول الصفحة. الطلب يبقى عندنا، ويرجع له من «مسجل من قبل»
+  function first() { cur = null; if (info.open) registerForm(); else closed(); }
+  function home() { typed = {}; token = ''; store(''); first(); }
+  function back(to) { var b = el('button', { type: 'button', className: 'back' }, [icon('chev', 20), 'رجوع']); b.onclick = to || home; return b; }
+  function closed() { show(0, [state('clock'), H('ما فيه حملة شغالة الحين'), P('تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]); }
   var OLD = 'مسجل من قبل؟ ادخل من هنا';
-  function registerForm() {
-    cur = null;
+  var typed = {}; // اللي كتبه يبقى لو راح لصفحة ثانية ورجع
+  function registerForm(fix) {
+    cur = fix || null;
     var name = field('الاسم', { autocomplete: 'name', maxLength: 60 }), phone = field('رقم الجوال', { type: 'tel', dir: 'ltr', autocomplete: 'tel', placeholder: '05XXXXXXXX' }, 'نفس رقم حسابك في تطبيق ' + B.name),
       handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false, placeholder: '@username' }), lic = field('رقم رخصة موثوق', { dir: 'ltr', maxLength: 30 }, 'لو عندك');
-    var branch = branchPick();
+    var branch = branchPick(), all = { name: name.i, phone: phone.i, handle: handle.i, license: lic.i, branch: branch };
+    Object.keys(all).forEach(function (k) { all[k].value = typed[k] || (fix && (k === 'name' || k === 'branch') ? fix[k] : ''); all[k].addEventListener('input', function () { typed[k] = all[k].value; }); });
+    function vals() { var o = {}; Object.keys(all).forEach(function (k) { o[k] = all[k].value; }); return o; }
+    if (fix) {
+      show(0, [back(function () { render(fix); }), H('عدّل بياناتك'), P('الخانة اللي تتركها فاضية تبقى مثل ما سجلتها. وطلبك يبقى مكانه.'), name.l, phone.l, handle.l, el('label', {}, ['الفرع اللي بتزوره', branch]), lic.l,
+        button('احفظ التعديل', 'جاري الحفظ...', async function () { var v = await api('edit', vals()); typed = {}; render(v); })]);
+      return;
+    }
     show(0, [H('سجّل في الحملة'), P('عبّ بياناتك، وفريق ' + B.name + ' يراجع طلبك.'), el('div', { className: 'again' }, [button(OLD, OLD, async function () { loginForm(); }, true)]), name.l, phone.l, handle.l, el('label', {}, ['الفرع اللي بتزوره', branch]), lic.l,
       el('p', { className: 'note', textContent: 'نحفظ بياناتك وسجل مشاركاتك عند ' + B.name + ' لهذه الحملة والحملات الجاية.' }),
-      button('أرسل الطلب', 'جاري الإرسال...', async function () { enter(await api('register', { name: name.i.value, phone: phone.i.value, handle: handle.i.value, license: lic.i.value, branch: branch.value })); })]);
+      button('أرسل الطلب', 'جاري الإرسال...', async function () { var r = await api('register', vals()); enter(r); })]);
   }
   function loginForm() {
     cur = null;
     var phone = field('رقم الجوال', { type: 'tel', dir: 'ltr', autocomplete: 'tel' }), handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false });
-    show(0, [H('ادخل على طلبك'), P('اكتب نفس الرقم واليوزر اللي سجلت فيهم معنا، في هذه الحملة أو حملة قبلها.'), phone.l, handle.l,
-      button('دخول', 'جاري الدخول...', async function () { var me = { phone: phone.i.value, handle: handle.i.value }, r = await api('login', me); if (r.known) againForm(me); else enter(r); }),
+    show(0, [back(first), H('ادخل على طلبك'), P('اكتب نفس الرقم واليوزر اللي سجلت فيهم معنا، في هذه الحملة أو حملة قبلها.'), phone.l, handle.l,
+      button('دخول', 'جاري الدخول...', async function () { var me = { phone: phone.i.value, handle: handle.i.value }, r = await api('login', me); if (r.known) againForm(me); else { typed = {}; enter(r); } }),
       info.open ? button('تسجيل جديد', 'تسجيل جديد', async function () { registerForm(); }, true) : '']);
   }
   // سجل في حملة سابقة: بياناته محفوظة، ويختار الفرع بس
   function againForm(me) {
     var branch = branchPick();
-    show(0, [state('check', 'good'), H('هلا فيك من جديد'), P('بياناتك محفوظة عندنا من مشاركتك السابقة. اختر الفرع اللي بتزوره وأرسل طلبك.'), el('label', {}, ['الفرع اللي بتزوره', branch]),
+    show(0, [back(loginForm), state('check', 'good'), H('هلا فيك من جديد'), P('بياناتك محفوظة عندنا من مشاركتك السابقة. اختر الفرع اللي بتزوره وأرسل طلبك.'), el('label', {}, ['الفرع اللي بتزوره', branch]),
       button('أرسل الطلب', 'جاري الإرسال...', async function () { enter(await api('register', { again: true, phone: me.phone, handle: me.handle, branch: branch.value })); }),
       button('تغيرت بياناتي، أسجل من جديد', '...', async function () { registerForm(); }, true)]);
   }
@@ -94,12 +107,24 @@
     cur = v;
     if (v.step === 'pending') pending(v);
     else if (v.step === 'rejected') show(0, [state('ban', 'stop'), H('طلبك ما انقبل في هذه الحملة'), P('لو عندك سؤال كلّم فريق ' + B.name + '.')]);
-    else if (v.step === 'blocked') show(0, [state('ban', 'stop'), H('ما تقدر تشارك في الحملات'), P('أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق ' + B.name + '.')]);
+    else if (v.step === 'blocked') show(0, [state('ban', 'stop'), H(v.text ? 'شاكرين لك اهتمامك' : 'ما تقدر تشارك في الحملات'), P(v.text || 'أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق ' + B.name + '.')]);
     else if (v.step === 'arrive') arrive(v);
     else if (v.step === 'code') code(v);
     else if (v.step === 'review') show(3, [state('clock'), H('وصلنا الفيديو'), P('الفريق يراجعه. ما عليك شي الحين.')].concat(wa('لو تبي تبلّغ الفريق إنه نزل:', 'بلّغنا على واتساب ' + B.name, ['السلام عليكم، نزّلت فيديو ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), refresh()));
     else if (v.step === 'done') show(4, [state('check', 'good'), H('شكراً ' + v.name), P('اعتمدنا الفيديو. تقدر تشارك معنا في الحملات الجاية بنفس الرقم.')].concat(level(v)));
     else show(3, [state('clock', 'stop'), H('انتهت مهلة الفيديو'), P('كلّم فريق ' + B.name + '.')]);
+    // كل خطوة ترجع للي قبلها بس. وأول خطوة ترجع لصفحة التسجيل
+    var at = AT[v.step] || 0;
+    app.prepend(back(at ? function () { peek(v, Math.min(at - 1, 2)); } : home));
+  }
+  // خطوة خلصت: يشوفها ويرجع يكمّل. عرض بس، فما يتكرر تسجيل ولا وصول ولا كود
+  var AT = { arrive: 1, code: 2, late: 2, review: 3, done: 3 };
+  function peek(v, k) {
+    var go = button('كمّل من مكانك', '...', async function () { render(v); }), lines = function (o) { return el('ul', { className: 'needs' }, o.map(function (x) { return el('li', {}, [icon(x[0]), x[1]]); })); };
+    if (k === 0) show(0, [state('check', 'good'), H('تسجيلك معتمد'), lines([['user', v.name], ['pin', v.branch]]), P('لو تبي تغيّر الفرع أو بياناتك كلّم فريق ' + B.name + '.'), go, button('تسجيل برقم ثاني', '...', async function () { home(); }, true)]);
+    else if (k === 1) show(1, [state('check', 'good'), H('أكّدنا وصولك'), P(v.branch + '. ما تحتاج تصوّر الفرع مرة ثانية.'), go]);
+    else show(2, [H('هذا كودك'), P('هو نفسه، يشتغل مرة وحدة.'), ticket(v), go]);
+    if (k) app.prepend(back(function () { peek(v, k - 1); }));
   }
   function level(v) {
     if (!v.level) return [];
@@ -113,7 +138,7 @@
   }
   function pending(v) {
     var kids = [state('clock'), H('وصلنا طلبك'), P('فريق ' + B.name + ' يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.')];
-    show(0, kids.concat(wa('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:', 'أرسل على واتساب ' + B.name, ['السلام عليكم، سجلت في ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), level(v), refresh()));
+    show(0, kids.concat(wa('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:', 'أرسل على واتساب ' + B.name, ['السلام عليكم، سجلت في ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), level(v), button('عدّل بياناتي', '...', async function () { registerForm(v); }, true), refresh()));
   }
   function arrive(v) {
     // التعهد انحذف 23/12. يبقى يظهر بس مع سكربت قديم يرفض بدونه
@@ -123,23 +148,29 @@
       el('p', { className: 'note', textContent: 'اللي ما ينزّل الفيديو قبل المهلة ما يشارك في الحملات الجاية. نحفظ موقعك وصورة الوصول لين نعتمد الفيديو.' }),
     ].concat(info.pledge ? [el('label', { className: 'pledge' }, [ok, el('span', { textContent: info.pledge })])] : [], [button('وصلت، صوّر الفرع', 'جاري التحقق...', async function () {
         if (info.pledge && !ok.checked) throw new Error('لازم توافق على التعهد أول');
-        var pos = await where(), photo = await camera();
+        var pos = await where();
+        // البعيد يعرف قبل ما نفتح له الكاميرا. وسكربت قديم ما يعرف «near» يكمل عادي
+        try { await api('near', { lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, sim: DEMO ? document.getElementById('sim').value : '' }); } catch (e) { if (e.message !== 'طلب غير معروف') throw e; }
+        var photo = await camera();
         if (!photo) return;
         var sim = DEMO ? document.getElementById('sim').value : '';
         render(await api('claim', { pledge: ok.checked, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, sim: sim }));
       })]));
   }
+  function ticket(v) {
+    return el('div', { className: 'ticket' }, [el('span', { textContent: 'كود رصيد ' + B.name + '، لك أنت بس ويشتغل مرة وحدة' }), el('div', { className: 'code', textContent: v.code }),
+      button('نسخ الكود', 'انتسخ', async function () {
+        try { await navigator.clipboard.writeText(v.code); } catch (e) { throw new Error('ما قدرنا ننسخه. اضغط على الكود مطوّل وانسخه.'); }
+        await new Promise(function (r) { setTimeout(r, 1200); });
+      })]);
+  }
   function code(v) {
-    var url = field('رابط الفيديو', { type: 'url', dir: 'ltr', placeholder: 'https://www.tiktok.com/...' });
+    var url = field('رابط الفيديو', { type: 'url', dir: 'ltr', placeholder: 'https://www.tiktok.com/...', value: typed.url || '' }); url.i.addEventListener('input', function () { typed.url = url.i.value; });
     show(2, [H('هذا كودك'), P('أضفه في محفظتك في تطبيق ' + B.name + '، واطلب المنتجات وصوّرها.'),
-      el('div', { className: 'ticket' }, [el('span', { textContent: 'كود رصيد ' + B.name + '، لك أنت بس ويشتغل مرة وحدة' }), el('div', { className: 'code', textContent: v.code }),
-        button('نسخ الكود', 'انتسخ', async function () {
-          try { await navigator.clipboard.writeText(v.code); } catch (e) { throw new Error('ما قدرنا ننسخه. اضغط على الكود مطوّل وانسخه.'); }
-          await new Promise(function (r) { setTimeout(r, 1200); });
-        })]),
+      ticket(v),
       el('h2', { textContent: v.videoRejected ? 'الفيديو السابق ما انقبل، نزّل فيديو جديد' : 'بعدها نزّل الفيديو' }), P('خل الفيديو عام، واكتب «' + B.name + '» في وصفه.'),
       el('div', { className: 'due' }, [icon('clock', 28), el('div', {}, [el('span', { textContent: 'آخر موعد للفيديو' }), el('b', { textContent: when(v.deadline) })])]),
-      url.l, button('أرسل الفيديو', 'جاري الإرسال...', async function () { render(await api('video', { url: url.i.value })); })].concat(wa('عندك مشكلة في الكود أو الفيديو؟', 'كلّمنا على واتساب ' + B.name, ['السلام عليكم، عندي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));
+      url.l, button('أرسل الفيديو', 'جاري الإرسال...', async function () { var r = await api('video', { url: url.i.value }); typed.url = ''; render(r); })].concat(wa('عندك مشكلة في الكود أو الفيديو؟', 'كلّمنا على واتساب ' + B.name, ['السلام عليكم، عندي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));
   }
   function when(s) {
     var d = new Date(s.replace(' ', 'T') + ':00+03:00');
@@ -152,11 +183,16 @@
       navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function () { no(new Error('شغّل الموقع (GPS) واسمح للصفحة تستخدمه. لو فتحت الرابط من داخل تطبيق، افتحه من كروم أو سفاري.')); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     });
   }
+  var CAM = {
+    NotAllowedError: 'الكاميرا مقفلة على هذه الصفحة. اسمح لها من إعدادات الموقع في المتصفح (جنب الرابط فوق)، وحاول مرة ثانية.',
+    NotFoundError: 'هذا الجهاز ما فيه كاميرا. افتح نفس الرابط من جوالك.',
+    NotReadableError: 'الكاميرا مشغولة ببرنامج ثاني. قفله وحاول مرة ثانية، أو افتح الرابط من جوالك.'
+  };
   // كاميرا مباشرة بس، ما فيه رفع من الاستديو
   async function camera() {
     var stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
-    catch (e) { throw new Error('ما قدرنا نفتح الكاميرا. اسمح للصفحة تستخدمها، أو افتح الرابط من كروم أو سفاري.'); }
+    catch (e) { throw new Error(CAM[e.name] || 'ما قدرنا نفتح الكاميرا. افتح الرابط من كروم أو سفاري على جوالك.'); }
     return new Promise(function (done) {
       var video = el('video', { muted: true, autoplay: true, playsInline: true }), shot = el('button', { type: 'button', textContent: 'التقط الصورة' }), x = el('button', { type: 'button', className: 'alt', textContent: 'إلغاء' });
       var box = el('section', { className: 'cam', role: 'dialog', 'aria-label': 'تصوير الفرع' }, [el('figure', {}, [video]), el('p', { textContent: 'صوّر ' + B.proof + ' بشكل واضح، بدون وجوه' }), el('div', {}, [shot, x])]);
@@ -195,8 +231,21 @@
     token = saved();
     // حملة انتهت وباقي عليه فيديو: يدخل عادي
     if (token) { try { render(await api('status')); return; } catch (e) { if (e.message !== 'LOGIN' && info.open) throw e; token = ''; if (e.message === 'LOGIN') store(''); } }
-    if (!info.open) { show(0, [state('clock'), H('ما فيه حملة شغالة الحين'), P('تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]); return; }
+    if (!info.open) { closed(); return; }
     registerForm();
   }
+  // الجوال يرجّع الصفحة من الذاكرة بدون تحميل: نسأل عن آخر نسخة، ونحدّث حالة اللي ينتظر الاعتماد
+  async function fresh() {
+    if (DEMO || document.hidden || document.querySelector('.cam')) return;
+    try {
+      var now = document.documentElement.getAttribute('data-v'), m = /data-v="(\d+)"/.exec(await (await fetch(location.href.split('#')[0], { cache: 'reload' })).text());
+      var typing = [].some.call(app.querySelectorAll('input'), function (i) { return i.type !== 'checkbox' && i.value; });
+      if (m && +m[1] > +now && !typing && sessionStorage.getItem('ads_v') !== m[1]) { sessionStorage.setItem('ads_v', m[1]); location.reload(); return; }
+    } catch (e) {}
+    if (cur && cur.step === 'pending' && token) { try { var v = await api('status'); if (cur && cur.step === 'pending' && v.step !== 'pending') render(v); } catch (e) {} }
+  }
+  document.addEventListener('visibilitychange', fresh);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) fresh(); });
+  if (!DEMO) fresh();
   start().catch(function (e) { show(0, [state('alert', 'stop'), H('صار خطأ'), P(e.message || 'حاول مرة ثانية.'), button('حاول مرة ثانية', '...', async function () { location.reload(); })]); });
 })();

@@ -30,13 +30,14 @@ var TABS = {
   camp: ['الحملات', ['رقم الحملة', 'الاسم', 'الحالة', 'آخر يوم', 'مهلة الفيديو بالساعات', 'رقم الواتساب', 'ملغي', 'اعتماد تلقائي للملتزمين', 'اعتماد الفيديو تلقائي', 'التسجيل للكل من']],
   branch: ['الفروع', ['الفرع', 'خط العرض', 'خط الطول', 'النطاق بالمتر', 'مشارك']],
   people: ['المعلنين', ['رقم الحملة', 'الاسم', 'الجوال', 'اليوزر', 'الفرع', 'رخصة موثوق', 'الاعتماد', 'وقت التسجيل', 'ملغي 1', 'وقت الوصول',
-    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح', 'ملغي 2', 'فحص الفيديو', 'المشاهدات', 'آخر فحص للفيديو']],
+    'المسافة بالمتر', 'فحص الصورة', 'صورة الوصول', 'الكود', 'مهلة الفيديو', 'رابط الفيديو', 'وقت الفيديو', 'اعتماد الفيديو', 'تجاوز فحص الصورة', 'ملاحظات', 'المفتاح', 'ملغي 2', 'فحص الفيديو', 'المشاهدات', 'آخر فحص للفيديو', 'آخر تبليغ']],
   codes: ['الأكواد', ['الكود', 'القيمة', 'تاريخ الانتهاء', 'الحالة', 'الجوال', 'رقم الحملة', 'وقت الصرف']],
   log: ['سجل المعلنين', ['الجوال', 'اليوزر', 'الاسم', 'آخر فرع', 'رخصة موثوق', 'حملات سجل فيها', 'أكواد أخذها', 'فيديو معتمد', 'ما نزّل الفيديو', 'نسبة الالتزام', 'المستوى', 'آخر مشاركة', 'آخر فيديو', 'مقيد']],
-  banned: ['المقيدين', ['الجوال', 'اليوزر', 'السبب', 'التاريخ']],
+  banned: ['المقيدين', ['الجوال', 'اليوزر', 'السبب', 'التاريخ', 'محاولات', 'آخر محاولة', 'انفك']],
   sum: ['الملخص', ['رقم الحملة', 'سجلوا', 'معتمدين', 'أخذوا كود', 'فيديو معتمد', 'فاتتهم المهلة', 'نسبة اللي صوّروا', 'أكواد متاحة الآن', 'آخر تحديث']]
 };
 var ST = { WAIT: 'بانتظار', OK: 'معتمد', NO: 'مرفوض', FREE: 'متاح', USED: 'مصروف', ON: 'شغالة' };
+var LATE = 'أخذ الكود وما نزّل الفيديو';
 
 // ══ التركيب والقائمة ══
 function onOpen() {
@@ -138,8 +139,25 @@ function free_(x, today) {
   return !!x['الكود'] && (x['الحالة'] === '' || x['الحالة'] === ST.FREE) && !x['الجوال'] && (!x['تاريخ الانتهاء'] || day_(x['تاريخ الانتهاء']) >= today);
 }
 function num_(v) { v = digits_(v); if (v === '') return null; var n = Number(v); return isFinite(n) ? n : null; }
-function isBanned_(phone, handle, list) {
-  return (list || rows_('banned')).some(function (b) { return (b['الجوال'] && phone_(b['الجوال']) === phone) || (b['اليوزر'] && handle_(b['اليوزر']) === handle); });
+// الاستبعاد بالجوال أو باليوزر، أيهم طابق. الفريق يكتب السطر بيده في الشيت أو من النظام، والسبب للإدارة بس وما يرجع للمعلن أبداً. واللي انفك يبقى سطره في الشيت وما ينحسب
+function banRows_(phone, handle, list) {
+  return (list || rows_('banned')).filter(function (b) { return !b['انفك'] && ((phone && b['الجوال'] && phone_(b['الجوال']) === phone) || (handle && b['اليوزر'] && handle_(b['اليوزر']) === handle)); });
+}
+function isBanned_(phone, handle, list) { return banRows_(phone, handle, list).length > 0; }
+function auto_(b) { return b['السبب'].indexOf(LATE) === 0; }
+// محاولة تسجيل من مستبعد: عدد ووقت على سطره القديم بس، وما نحفظ الرقم أو اليوزر الجديد اللي جرّب فيه
+function tried_(rows) {
+  try { head_('banned'); } catch (e) { return; } // الرفض أهم من العدّ
+  rows.forEach(function (b) { put_('banned', b._row, { 'محاولات': (Number(b['محاولات']) || 0) + 1, 'آخر محاولة': now_() }); });
+}
+// التبويبات الشغالة من قبل ناقصتها العناوين الجديدة في الآخر. لو الفريق كاتب شي مكانها نوقف وما نكتب فوقه
+function head_(tab) {
+  var sh = sheet_(tab), want = TABS[tab][1], now = sh.getRange(1, 1, 1, want.length).getValues()[0];
+  want.forEach(function (h, i) {
+    var v = cell_(now[i]); if (v === h) return;
+    if (v) throw new Error('عناوين تبويب «' + TABS[tab][0] + '» متغيّرة: مكان «' + h + '» مكتوب «' + v + '»');
+    sh.getRange(1, i + 1).setNumberFormat('@').setValue(h);
+  });
 }
 // تاريخ كل معلن في كل الحملات، بالجوال لأنه ثابت واليوزر ممكن يتغير
 function history_(people) {
@@ -170,25 +188,31 @@ function mine_(token) {
 }
 function campOf_(p) { return rows_('camp').filter(function (c) { return c['رقم الحملة'] === p['رقم الحملة']; })[0]; }
 function view_(p, banned) {
-  var step = 'pending', video = p['اعتماد الفيديو'];
+  var step = 'pending', video = p['اعتماد الفيديو'], ban;
   if (video === ST.OK) step = 'done';
-  else if (isBanned_(p['الجوال'], p['اليوزر'], banned)) step = 'blocked';
+  else if ((ban = banRows_(p['الجوال'], p['اليوزر'], banned)).length) step = 'blocked';
   else if (p['الكود']) step = p['رابط الفيديو'] && video !== ST.NO ? 'review' : (p['مهلة الفيديو'] < now_() ? 'late' : 'code');
   else if (p['الاعتماد'] === ST.OK) step = 'arrive';
   else if (p['الاعتماد'] === ST.NO) step = 'rejected';
-  return { step: step, name: p['الاسم'], branch: p['الفرع'], code: step === 'blocked' ? '' : p['الكود'], deadline: p['مهلة الفيديو'], videoRejected: video === ST.NO };
+  return { step: step, name: p['الاسم'], branch: p['الفرع'], code: step === 'blocked' ? '' : p['الكود'], deadline: p['مهلة الفيديو'], videoRejected: video === ST.NO,
+    text: step === 'blocked' && !ban.every(auto_) ? text_('refuse') : '' };
 }
+// نصوص الرسايل: الفريق يعدّلها من نظام التشغيل وتنحفظ لكل براند في خصائص سكربته. رسايل الواتساب نصها الأساسي في js/advertisers.js
+var REFUSE = 'نعتذر منك، بناءً على تجربتنا السابقة معك ما تقدر تشارك في هذه الحملة. شاكرين لك اهتمامك.';
+function text_(k) { return PropertiesService.getScriptProperties().getProperty('TXT_' + k) || (k === 'refuse' ? REFUSE : ''); }
 
 // ══ الصفحة تكلّم السكربت من هنا ══
 function doGet() { return out_({ ok: true }); }
 function doPost(e) {
+  var d;
   try {
     brand_(); // قيمة غلط توقف كل شي بدل ما تصرف أكواد باسم براند ثاني
-    var d = JSON.parse(e.postData.contents), f = { info: info_, register: register_, login: login_, status: status_, claim: claim_, video: video_,
-      team_list: teamList_, team_set: teamSet_, team_photo: teamPhoto_ };
+    d = JSON.parse(e.postData.contents); var f = { info: info_, register: register_, login: login_, status: status_, claim: claim_, video: video_, near: near_, edit: edit_,
+      team_list: teamList_, team_set: teamSet_, team_photo: teamPhoto_,
+      team_bulk: teamBulk_, team_ban: teamBan_, team_unban: teamUnban_, team_text: teamText_, team_told: teamTold_ };
     if (!Object.prototype.hasOwnProperty.call(f, d.action)) throw new Error('طلب غير معروف');
     return out_({ ok: true, data: f[d.action](d) });
-  } catch (err) { return out_({ ok: false, error: String(err && err.message || 'صار خطأ، حاول مرة ثانية') }); }
+  } catch (err) { console.log('ما مشى', d && d.action, String(err && err.message)); return out_({ ok: false, error: String(err && err.message || 'صار خطأ، حاول مرة ثانية') }); }
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
@@ -213,7 +237,8 @@ function register_(d) {
   if (!branches_().some(function (b) { return b['الفرع'] === branch; })) throw new Error('اختر الفرع');
   return locked_(function () {
     var c = needCampaign_(), ever = rows_('people'), old = history_(ever)[phone], all = ever.filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; });
-    if (isBanned_(phone, handle)) throw new Error('ما نقدر نسجلك في هذه الحملة. كلّم فريق ' + brand_().ar + '.');
+    var ban = banRows_(phone, handle);
+    if (ban.length) { tried_(ban); throw new Error(ban.every(auto_) ? 'ما نقدر نسجلك في هذه الحملة. كلّم فريق ' + brand_().ar + '.' : text_('refuse')); }
     if (all.some(function (p) { return p['الجوال'] === phone || p['اليوزر'] === handle; })) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
     var open = c['التسجيل للكل من'], from = day_(open) + (open.match(/ \d{1,2}:\d{2}/) || [' 00:00'])[0].replace(/ (\d):/, ' 0$1:');
     if (day_(open) && from > now_() && !level_(old)) throw new Error('التسجيل الحين للمعلنين الملتزمين معنا من قبل، ويفتح للكل ' + from + ' بتوقيت الرياض.');
@@ -237,18 +262,50 @@ function login_(d) {
   return { known: true };
 }
 function status_(d) { return own_(mine_(d.token).p); }
+// يصحّح بياناته قبل الاعتماد على نفس طلبه، فما يتكرر ولا يضيع. الخانة الفاضية تبقى مثل ما هي
+function edit_(d) {
+  hit_('edit_' + String(d.token).slice(0, 36), 10);
+  return locked_(function () {
+    var p = mine_(d.token).p, set = {};
+    if (view_(p).step !== 'pending') throw new Error('طلبك انراجع خلاص. لو تبي تغيّر شي كلّم فريق ' + brand_().ar + '.');
+    if (d.name) { set['الاسم'] = safe_(d.name).slice(0, 60); if (set['الاسم'].length < 2) throw new Error('اكتب اسمك'); }
+    if (d.phone) { set['الجوال'] = phone_(d.phone); if (!set['الجوال']) throw new Error('رقم الجوال غير صحيح، مثال: 05XXXXXXXX'); }
+    if (d.handle) { set['اليوزر'] = handle_(d.handle); if (!set['اليوزر']) throw new Error('يوزر تيك توك غير صحيح'); }
+    if (d.license) set['رخصة موثوق'] = safe_(d.license).slice(0, 30);
+    if (d.branch) { set['الفرع'] = String(d.branch); if (!branches_().some(function (b) { return b['الفرع'] === set['الفرع']; })) throw new Error('اختر الفرع'); }
+    var ban = banRows_(set['الجوال'] || '', set['اليوزر'] || '');
+    if (ban.length) { tried_(ban); throw new Error(text_('refuse')); }
+    if (rows_('people').some(function (x) { return x._row !== p._row && x['رقم الحملة'] === p['رقم الحملة'] && ((set['الجوال'] && x['الجوال'] === set['الجوال']) || (set['اليوزر'] && x['اليوزر'] === set['اليوزر'])); })) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
+    put_('people', p._row, set);
+    SpreadsheetApp.flush(); campTab_(campOf_(p));
+    return own_(mine_(d.token).p);
+  });
+}
 
-// الوصول: الموقع + الصورة، وبعدها كود واحد تحت قفل
-function claim_(d) {
-  var m = mine_(d.token), p = m.p;
-  if (p['الكود']) return view_(p);
-  if (view_(p).step !== 'arrive') throw new Error('طلبك ما انعتمد للحين');
+// المسافة عن الفرع، أو رسالة واضحة لو بعيد
+function place_(p, d) {
   var br = branches_().filter(function (b) { return b['الفرع'] === p['الفرع']; })[0];
   if (!br) throw new Error('الفرع غير متاح في الحملة. كلّم فريق ' + brand_().ar + '.');
   if (typeof d.lat !== 'number' || typeof d.lng !== 'number' || !isFinite(d.lat) || !isFinite(d.lng)) throw new Error('ما وصلنا موقعك. شغّل الموقع وحاول مرة ثانية.');
   var away = dist_(d.lat, d.lng, num_(br['خط العرض']), num_(br['خط الطول']));
   var slack = Math.min(Math.max(Number(d.acc) || 0, 0), 100);
   if (away > (num_(br['النطاق بالمتر']) || ADS.RADIUS) + slack) throw new Error('أنت بعيد عن الفرع حوالي ' + away + ' متر. لازم تكون داخل الفرع.');
+  return away;
+}
+// قبل ما نفتح له الكاميرا: هل هو عند الفرع؟
+function near_(d) {
+  var p = mine_(d.token).p;
+  if (view_(p).step !== 'arrive') throw new Error('طلبك ما انعتمد للحين');
+  hit_('near_' + p['المفتاح'], 30);
+  return { away: place_(p, d) };
+}
+
+// الوصول: الموقع + الصورة، وبعدها كود واحد تحت قفل
+function claim_(d) {
+  var m = mine_(d.token), p = m.p;
+  if (p['الكود']) return view_(p);
+  if (view_(p).step !== 'arrive') throw new Error('طلبك ما انعتمد للحين');
+  var away = place_(p, d);
   var photo = String(d.photo || '');
   if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(photo) || photo.length > ADS.MAX_PHOTO) throw new Error('الصورة ما وصلت صح، صوّر مرة ثانية');
   hit_('claim_' + p['المفتاح'], ADS.TRIES);
@@ -373,7 +430,7 @@ function teamList_(d) {
     past[x['رقم الحملة']] = history_(all.filter(function (p) { return p['رقم الحملة'] !== x['رقم الحملة']; }));
     return { id: x['رقم الحملة'], name: x['الاسم'] || x['رقم الحملة'] };
   });
-  return { open: !!c, current: c ? c['رقم الحملة'] : '', name: c ? c['الاسم'] : '', camps: camps, free: rows_('codes').filter(function (x) { return free_(x, today); }).length,
+  return { open: !!c, current: c ? c['رقم الحملة'] : '', name: c ? c['الاسم'] : '', camps: camps, banned: bannedOut_(banned), texts: { accept: text_('accept'), code: text_('code'), late: text_('late'), refuse: text_('refuse') }, free: rows_('codes').filter(function (x) { return free_(x, today); }).length,
     people: all.filter(function (p) { return past[p['رقم الحملة']]; }).map(function (p) {
       var o = person_(p, banned), old = past[p['رقم الحملة']][p['الجوال']];
       o.past = old ? { codes: old.codes, videos: old.videos, missed: old.missed } : null;
@@ -383,7 +440,8 @@ function teamList_(d) {
 }
 function person_(p, banned) {
   return { camp: p['رقم الحملة'], phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: view_(p, banned).step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
-    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], views: p['المشاهدات'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: p['ملاحظات'] };
+    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], views: p['المشاهدات'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: p['ملاحظات'], told: p['آخر تبليغ'],
+    ban: banRows_(p['الجوال'], p['اليوزر'], banned).map(function (b) { return b['السبب']; }).join(' · ') };
 }
 function teamPerson_(d) {
   var id = d.camp ? String(d.camp) : needCampaign_()['رقم الحملة'], p = rows_('people').filter(function (x) { return x['رقم الحملة'] === id && x['الجوال'] === String(d.phone); })[0];
@@ -406,6 +464,82 @@ function teamSet_(d) {
     return person_(p);
   });
 }
+// اعتماد كذا معلن مرة وحدة. اللي حالته تغيّرت يرجع ok:false وما يوقف الباقي
+function teamBulk_(d) {
+  team_(d);
+  if (d.what !== 'accept') throw new Error('طلب غير معروف');
+  var list = Array.isArray(d.list) ? d.list.slice(0, 100) : [];
+  return locked_(function () {
+    var people = rows_('people'), banned = rows_('banned'), camps = {};
+    var out = list.map(function (k) {
+      var id = String(k && k.camp), phone = String(k && k.phone), p = people.filter(function (x) { return x['رقم الحملة'] === id && x['الجوال'] === phone; })[0];
+      if (!p || view_(p, banned).step !== 'pending') return { camp: id, phone: phone, ok: false };
+      put_('people', p._row, { 'الاعتماد': ST.OK }); p['الاعتماد'] = ST.OK; camps[id] = p;
+      return { camp: id, phone: phone, ok: true, person: person_(p, banned) };
+    });
+    SpreadsheetApp.flush();
+    Object.keys(camps).forEach(function (id) { campTab_(campOf_(camps[id])); });
+    return out;
+  });
+}
+function bannedOut_(rows) {
+  return rows.filter(function (b) { return !b['انفك'] && (b['الجوال'] || b['اليوزر']); }).map(function (b) {
+    return { phone: b['الجوال'], handle: b['اليوزر'], reason: b['السبب'], date: b['التاريخ'], tries: Number(b['محاولات']) || 0, last: b['آخر محاولة'], auto: auto_(b), bad: !phone_(b['الجوال']) && !handle_(b['اليوزر']) };
+  });
+}
+// استبعاد واحد من بطاقته، أو قايمة قديمة ينسخها الفريق. كل سطر لازم فيه جوال أو يوزر صحيح
+function teamBan_(d) {
+  team_(d);
+  var list = Array.isArray(d.list) ? d.list.slice(0, 300) : [];
+  return locked_(function () {
+    head_('banned');
+    var rows = rows_('banned'), res = { added: 0, already: 0, bad: 0 }, t = now_();
+    list.forEach(function (x) {
+      var phone = phone_(x && x.phone), handle = handle_(x && x.handle);
+      if (!phone && !handle) { res.bad++; return; }
+      if ((!phone || isBanned_(phone, '', rows)) && (!handle || isBanned_('', handle, rows))) { res.already++; return; }
+      var b = { 'الجوال': phone, 'اليوزر': handle, 'السبب': safe_(x.reason).slice(0, 150) || 'استبعده الفريق', 'التاريخ': t, 'محاولات': '', 'آخر محاولة': '', 'انفك': '' };
+      add_('banned', b); rows.push(b); res.added++;
+    });
+    return afterBan_(res);
+  });
+}
+function teamUnban_(d) {
+  team_(d);
+  return locked_(function () {
+    head_('banned');
+    var hit = banRows_(phone_(d.phone), handle_(d.handle));
+    if (!hit.length) throw new Error('ما لقيناه في المستبعدين، حدّث القائمة');
+    hit.forEach(function (b) { put_('banned', b._row, { 'انفك': now_() }); });
+    return afterBan_({ freed: hit.length });
+  });
+}
+function afterBan_(res) {
+  SpreadsheetApp.flush();
+  rows_('camp').forEach(campTab_);
+  res.banned = bannedOut_(rows_('banned'));
+  return res;
+}
+// فتحنا له رسالة الواتساب: الحالة والوقت، عشان ما يبلّغه موظفين مرتين. الواتساب ما يعلمنا هل انرسلت فعلاً
+function teamTold_(d) {
+  team_(d);
+  return locked_(function () {
+    head_('people');
+    var p = teamPerson_(d), v = view_(p).step + ' ' + now_();
+    put_('people', p._row, { 'آخر تبليغ': v });
+    return v;
+  });
+}
+// نص فاضي يرجّع النص الأساسي
+function teamText_(d) {
+  team_(d);
+  var k = String(d.key), v = String(d.text || '').trim();
+  if (['accept', 'code', 'late', 'refuse'].indexOf(k) < 0) throw new Error('طلب غير معروف');
+  if (v.length > 700) throw new Error('النص طويل، اختصره');
+  if (v && (k === 'accept' || k === 'code') && v.indexOf('{الرابط}') < 0) throw new Error('خلّ {الرابط} في النص، عشان المعلن يفتح صفحته');
+  PropertiesService.getScriptProperties().setProperty('TXT_' + k, v);
+  return text_(k);
+}
 function teamPhoto_(d) {
   team_(d);
   var id = teamPerson_(d)['صورة الوصول'];
@@ -423,7 +557,7 @@ function hourly() {
       }
       var noVideo = !p['رابط الفيديو'] || p['اعتماد الفيديو'] === ST.NO;
       if (p['الكود'] && noVideo && p['اعتماد الفيديو'] !== ST.OK && p['مهلة الفيديو'] && p['مهلة الفيديو'] < t && p['ملاحظات'].indexOf('فاتت المهلة') < 0) {
-        if (!isBanned_(p['الجوال'], p['اليوزر'])) add_('banned', { 'الجوال': p['الجوال'], 'اليوزر': p['اليوزر'], 'السبب': 'أخذ الكود وما نزّل الفيديو — ' + p['رقم الحملة'], 'التاريخ': t });
+        if (!isBanned_(p['الجوال'], p['اليوزر'])) add_('banned', { 'الجوال': p['الجوال'], 'اليوزر': p['اليوزر'], 'السبب': LATE + ' — ' + p['رقم الحملة'], 'التاريخ': t });
         put_('people', p._row, { 'ملاحظات': [p['ملاحظات'], 'فاتت المهلة'].filter(String).join(' · ') });
       }
     });

@@ -173,4 +173,46 @@ t('كل براند برسائله وفحص وصفه، وقيمة BRAND الغل�
   p.page['8'] = { who: 'bb', desc: 'super perky', views: 1 }; p.call('video', { token: q, url: 'https://www.tiktok.com/@bb/video/8' }); assert.match(p.get(P, 1, 'فحص الفيديو'), /ما يذكر بيرك/);
   bad(world('x').call('info'), /BRAND/); assert.equal(world('perk').call('info').data.brand, 'perk'); assert.equal(world().call('info').data.brand, 'rshaf');
 });
+t('اعتماد جماعي: كل واحد بنتيجته، والمستبعد والمعتمد من قبل ما يوقفون الباقي', () => {
+  const w = world(), A = { idToken: jwt('super000001') }; bad(w.call('team_bulk', { ...A, what: 'accept', list: [] }), /سجّل دخول/); w.docs = { 'roles/super000001': { role: S('super') } };
+  ['0501234567', '0501234568', '0501234569'].forEach((p, i) => w.join(p, 'u' + i + 'x', i === 2)); w.sheets['المقيدين'].push(['0501234568', '', 'سبب', '']);
+  const list = ['0501234567', '0501234568', '0501234569', '0509999999'].map(phone => ({ camp: 'C1', phone }));
+  const r = w.call('team_bulk', { ...A, what: 'accept', list }).data; assert.deepEqual(r.map(x => x.ok), [true, false, false, false]); assert.equal(r[0].person.step, 'arrive');
+  assert.deepEqual([1, 2, 3].map(i => w.get(P, i, 'الاعتماد')), ['معتمد', 'بانتظار', 'معتمد']); bad(w.call('team_bulk', { ...A, what: 'reject', list }), /غير معروف/);
+  assert.match(w.sheets['حملة حملة']?.[1]?.join() || JSON.stringify(w.sheets), /معتمد/);
+  const l = w.sheets[P][0].pop(); assert.equal(l, 'آخر تبليغ'); assert.match(w.call('team_told', { ...A, camp: 'C1', phone: '0501234567' }).data, /^arrive 2026-12-23/); assert.equal(w.sheets[P][0].at(-1), 'آخر تبليغ'); assert.match(w.call('team_list', A).data.people[0].told, /^arrive/);
+  w.sheets[P][0][w.sheets[P][0].length - 1] = 'عمود الفريق'; bad(w.call('team_told', { ...A, camp: 'C1', phone: '0501234567' }), /متغيّرة/); });
+t('الاستبعاد بالجوال أو اليوزر، والمحاولة تنعد بدون بيانات جديدة، والرجوع ما يمسح السطر', () => {
+  const w = world(), A = { idToken: jwt('super000001') }, B = 'المقيدين', reg = (phone, handle) => w.call('register', { name: 'سارة', phone, handle, branch: 'بريدة' }); w.docs = { 'roles/super000001': { role: S('super') } };
+  w.sheets[B][0].length = 4; // شيت شغال من قبل
+  const k = w.join('0501234567', 'aa.b'), one = w.call('team_ban', { ...A, list: [{ phone: '0501234567', handle: 'aa.b', reason: '=ما التزم' }] }).data; assert.deepEqual([one.added, one.already, one.bad], [1, 0, 0]);
+  assert.equal(w.sheets[B][0].length, 7); assert.equal(w.get(B, 1, 'السبب'), 'ما التزم'); const v = w.call('status', { token: k }).data; assert.equal(v.step, 'blocked'); assert.match(v.text, /تجربتنا السابقة/);
+  bad(reg('0507777777', '@AA.B'), /تجربتنا السابقة/); bad(reg('0501234567', 'new.one'), /تجربتنا السابقة/); assert.equal(w.get(B, 1, 'محاولات'), '2'); assert.ok(!JSON.stringify(w.sheets).includes('0507777777')); assert.ok(!JSON.stringify(w.sheets).includes('new.one'));
+  let l = w.call('team_list', A).data; assert.equal(l.banned[0].tries, 2); assert.equal(l.people[0].ban, 'ما التزم'); assert.equal(l.people[0].step, 'blocked');
+  const many = w.call('team_ban', { ...A, list: [{ handle: '@old_1', reason: 'من حملة قبل' }, { phone: '966 55 123 4567' }, { handle: 'old_1' }, { reason: 'بدون شي' }] }).data; assert.deepEqual([many.added, many.already, many.bad], [2, 1, 1]);
+  bad(reg('0508888888', 'old_1'), /تجربتنا/); bad(reg('0551234567', 'zz_9'), /تجربتنا/);
+  w.call('team_unban', { ...A, phone: '0501234567', handle: 'aa.b' }); assert.equal(w.sheets[B].length, 4); assert.ok(w.get(B, 1, 'انفك')); assert.equal(w.call('status', { token: k }).data.step, 'arrive'); bad(w.call('team_unban', { ...A, phone: '0501234567' }), /ما لقيناه/);
+  assert.equal(w.call('team_ban', { ...A, list: [{ phone: '0501234567' }] }).data.added, 1);
+  bad(w.call('team_ban', { list: [{ phone: '0501234567' }] }), /سجّل دخول/); });
+t('اللي فوّت المهلة وانفك ما يرجع يتقيد لحاله، ورسالته القديمة ما تتغيّر', () => {
+  const w = world(), A = { idToken: jwt('super000001') }, k = w.join('0501234567', 'aa'); w.docs = { 'roles/super000001': { role: S('super') } }; w.call('claim', { token: k, ...here }); w.tick(60); w.hourly();
+  const v = w.call('status', { token: k }).data; assert.equal(v.step, 'blocked'); assert.equal(v.text, ''); w.call('team_unban', { ...A, phone: '0501234567', handle: 'aa' }); w.hourly(); assert.equal(w.call('status', { token: k }).data.step, 'late'); assert.equal(w.sheets['المقيدين'].length, 2); });
+t('نصوص الرسايل: لازم الرابط، والفاضي يرجّع الأساسي', () => {
+  const w = world(), A = { idToken: jwt('super000001') }; w.docs = { 'roles/super000001': { role: S('super') } };
+  bad(w.call('team_text', { ...A, key: 'accept', text: 'هلا' }), /الرابط/); bad(w.call('team_text', { ...A, key: 'BRAND', text: 'x' }), /غير معروف/); bad(w.call('team_text', { ...A, key: 'refuse', text: 'س'.repeat(701) }), /طويل/);
+  w.call('team_text', { ...A, key: 'refuse', text: 'غير مخول للمشاركة بهذه الحملة' }); w.sheets['المقيدين'].push(['', 'aa', 'سبب', '']); bad(w.call('register', { name: 'سارة', phone: '0501234567', handle: 'aa', branch: 'بريدة' }), /غير مخول/);
+  assert.match(w.call('team_text', { ...A, key: 'refuse', text: '' }).data, /تجربتنا/); });
+t('فحص المسافة قبل الكاميرا', () => {
+  const w = world(), k = w.join('0501234567', 'aa', false); bad(w.call('near', { token: k, ...here }), /ما انعتمد/); w.set(P, 1, 'الاعتماد', 'معتمد'); assert.equal(w.call('near', { token: k, ...here }).data.away, 0); bad(w.call('near', { token: k, ...here, lat: 26.4 }), /بعيد عن الفرع/); bad(w.call('near', {}), /LOGIN/); assert.equal(w.get('الأكواد', 2, 'الجوال'), ''); });
+t('سطر مكتوب باليد في الشيت: يوزر وسبب بس يكفي، والسبب ما يرجع للمعلن من أي طلب', () => {
+  const w = world(), k = w.join('0501234567', 'aa'), B = 'المقيدين', why = 'سبب سري للإدارة'; w.sheets[B][0].length = 4;
+  w.sheets[B].push(['', '@AA', why], ['', 'https://www.tiktok.com/@old.one?lang=ar', why], ['', 'اسم عربي', why]);
+  const me = { phone: '0501234567', handle: 'aa' }, all = [['info'], ['register', { name: 'سارة', phone: '0509999999', handle: 'Old.One', branch: 'بريدة' }], ['register', { ...me, again: true, branch: 'بريدة' }], ['login', me], ['status', { token: k }], ['claim', { token: k, ...here }], ['near', { token: k, ...here }], ['video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }]].map(([a, d]) => w.call(a, d));
+  all.forEach(r => assert.ok(!JSON.stringify(r).includes('سري'), JSON.stringify(r))); bad(all[1], /تجربتنا السابقة/); assert.equal(all[4].data.step, 'blocked'); assert.equal(all[5].ok, false);
+  w.docs = { 'roles/super000001': { role: S('super') } }; const l = w.call('team_list', { idToken: jwt('super000001') }).data; assert.deepEqual(l.banned.map(b => b.bad), [false, false, true]); assert.equal(l.banned[1].tries, 1); });
+t('تعديل البيانات قبل الاعتماد: نفس الطلب، بدون تكرار، ومقفول بعده', () => {
+  const w = world(), k = w.join('0501234567', 'aa', false); w.join('0501234568', 'bb', false); w.sheets['المقيدين'].push(['', 'zz', 'س', '']);
+  assert.equal(w.call('edit', { token: k, name: 'نورة', phone: '', handle: '@AAA', branch: '' }).data.name, 'نورة'); assert.equal(w.sheets[P].length, 3); assert.equal(w.get(P, 1, 'اليوزر'), 'aaa'); assert.equal(w.get(P, 1, 'الجوال'), '0501234567');
+  bad(w.call('edit', { token: k, phone: '0501234568' }), /مسجل من قبل/); bad(w.call('edit', { token: k, handle: 'zz' }), /تجربتنا/); bad(w.call('edit', { token: k, phone: '12' }), /غير صحيح/); bad(w.call('edit', { token: k, branch: 'مقفل' }), /الفرع/); bad(w.call('edit', { token: 'x' }), /LOGIN/);
+  w.set(P, 1, 'الاعتماد', 'معتمد'); bad(w.call('edit', { token: k, name: 'هند' }), /انراجع/); assert.equal(w.get(P, 1, 'الاسم'), 'نورة'); });
 console.log(n + ' اختبار نجح');
