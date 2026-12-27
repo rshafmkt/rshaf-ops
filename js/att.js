@@ -113,10 +113,10 @@ function _attBodyEl(){return window._attBody||document.getElementById('att-body'
 function attTab(t){_att.tab=t;attRender();}
 function attRender(){
   var pend=(_att.leaves||[]).filter(attCanLeave).length;
-  var tabs=[['today','اليوم'],['leaves','الإجازات'+(pend?' ('+pend+')':'')],['month','الشهر'],['staff','الموظفين']];if(curRole==='super')tabs.push(['settings','المواقع والإعدادات']);
+  var tabs=[['today','اليوم'],['leaves','الإجازات'+(pend?' ('+pend+')':'')],['month','الشهر'],['staff','الموظفين']];if(attAll())tabs.push(['docs','الإقامات والعقود']);if(curRole==='super')tabs.push(['settings','المواقع والإعدادات']);
   if(!tabs.some(function(t){return t[0]===_att.tab;}))_att.tab='today';
   _attBodyEl().innerHTML='<div class="seg" role="tablist">'+tabs.map(function(t){return '<button role="tab" class="'+(_att.tab===t[0]?'on':'')+'" onclick="attTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div><div id="att-tab" class="rs-in"></div>';
-  ({today:attRenderToday,leaves:attRenderLeaves,month:attRenderMonth,staff:attRenderStaff,settings:attRenderSettings})[_att.tab]();
+  ({today:attRenderToday,leaves:attRenderLeaves,month:attRenderMonth,staff:attRenderStaff,settings:attRenderSettings,docs:function(){sdRender(document.getElementById('att-tab'));}})[_att.tab]();
 }
 var ATT_ST={leave:['إجازة','#7C3AED','#F5F3FF'],on:['حاضر','#16A34A','#ECFDF5'],late:['متأخر','#D97706','#FFF7ED'],out:['انصرف','#003B72','#E8EFF8'],absent:['غايب','#DC2626','#FEF2F2'],wait:['لسه','#636366','#F2F2F7'],off:['إجازة','#636366','#F2F2F7']};
 function attChip(k,extra){var c=ATT_ST[k];return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+c[0]+(extra||'')+'</span>';}

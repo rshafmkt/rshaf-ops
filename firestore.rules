@@ -825,6 +825,21 @@ service cloud.firestore {
       }
     }
 
+    // الإقامات وعقود العمل (js/licenses.js): تاريخ الانتهاء بس. المدير العام والموارد البشرية (att_all) بس،
+    // ومستثناة من القاعدة العامة تحت: مشرفين الفروع وحساب الربط ما يقرونها. الموارد البشرية ما تعدّل وثائقها هي. الحذف للمدير العام.
+    function sdVal(v) { return v is string && (v == '' || v == 'na' || dateOk(v)); }
+    match /staffDocs/{who} {
+      allow read: if isSuper() || attHr();
+      allow create, update: if (isSuper() || (attHr() && who != 'emp_' + myEmp()))
+        && request.resource.data.keys().hasOnly(['who', 'name', 'iqama', 'contract', 'by', 'byName', 'at'])
+        && request.resource.data.who == who && sdVal(request.resource.data.iqama) && sdVal(request.resource.data.contract)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 80
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40
+        && request.resource.data.by == (isSuper() ? 'admin' : myEmp());
+      allow delete: if isSuper();
+    }
+
     // إشعارات الجوال: كل واحد يسجّل جواله هو ويشيله. ما يقرا العناوين غيره إلا حساب الربط (السكربت اللي يرسل، ويشيل المنتهي)
     match /pushSubs/{docId} {
       allow read: if isInteg() || (chMe() != '' && resource.data.who == chMe());
@@ -838,12 +853,12 @@ service cloud.firestore {
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
         && (role() in ['super', 'integration'] || (isFieldSup() && collection != 'attPhotos'));
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
-      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'auditLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs']) && isSuper();
+      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'auditLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs']) && isSuper();
     }
   }
 }

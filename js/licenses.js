@@ -4,14 +4,15 @@ function licFields(){return listItems('licenses').map(function(x){return {key:x.
 // يشمل المحذوف، عشان الطلبات القديمة تبقى باسم الترخيص
 function licField(key){var x=_listAll('licenses').find(function(i){return i.id===key;});return x?{key:x.id,label:x.name}:null;}
 
-// تبويبات «التراخيص والوثائق» للمدير العام: الفروع / الشركة / الموظفون
+// تبويبات «التراخيص والوثائق» للمدير العام: الفروع / الشركة / الموظفون / الإقامات والعقود
 var _licTab='branches';
 function licTab(t){_licTab=t;initLicensesAdmin();}
 async function initLicensesAdmin(){
   var body=document.getElementById('licenses-body');if(!body)return;
-  var tabs=UI.tabs([['branches','رخص الفروع'],['company','وثائق الشركة'],['staff','شهادات الموظفين']],_licTab,'licTab');
+  var tabs=UI.tabs([['branches','رخص الفروع'],['company','وثائق الشركة'],['staff','شهادات الموظفين'],['sdoc','الإقامات والعقود']],_licTab,'licTab');
   if(_licTab==='company'){body.innerHTML=tabs+'<div id="lic-tab"></div>';return licRenderCompany();}
   if(_licTab==='staff'){body.innerHTML=tabs+'<div id="lic-tab"></div>';return licRenderStaff();}
+  if(_licTab==='sdoc'){body.innerHTML=tabs+'<div id="lic-tab"></div>';return sdRender(document.getElementById('lic-tab'));}
   return _initLicBranches(body,tabs);
 }
 async function _initLicBranches(body,tabs){
@@ -258,9 +259,9 @@ async function licCoSave(id){
   var d={brandId:document.getElementById('lc-b').value,name:document.getElementById('lc-n').value.trim(),number:document.getElementById('lc-no').value.trim(),
     expiry:document.getElementById('lc-e').value,link:document.getElementById('lc-l').value.trim(),note:document.getElementById('lc-note').value.trim()};
   if(!d.name){alert('اكتب اسم الوثيقة');return;}
-  try{if(id)await fbUp('companyDocs',id,d);else await fbAdd('companyDocs',d);closeM();licRenderCompany();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+  try{if(id)await fbUp('companyDocs',id,d);else await fbAdd('companyDocs',d);closeM();licRenderCompany();if(window.ibRefresh)ibRefresh('doc');}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
 }
-async function licCoDel(id){if(!confirm('حذف الوثيقة؟'))return;try{await fbDel('companyDocs',id);closeM();licRenderCompany();}catch(e){alert('تعذّر الحذف');}}
+async function licCoDel(id){if(!confirm('حذف الوثيقة؟'))return;try{await fbDel('companyDocs',id);closeM();licRenderCompany();if(window.ibRefresh)ibRefresh('doc');}catch(e){alert('تعذّر الحذف');}}
 // شهادات الموظفين (الشهادة الصحية والتثقيف) في مكان واحد، الأقرب انتهاءً أول
 function licRenderStaff(){
   var el=document.getElementById('lic-tab'),rows=[];
@@ -270,4 +271,97 @@ function licRenderStaff(){
   el.innerHTML=licStats(rows.map(function(r){return r.d;}))+
     (soon.length?soon.map(function(r,i){return UI.card(UI.head(esc(r.name),esc(r.label)+(r.sup?' · المشرف: '+esc(r.sup):''),licStateChip(r.d))+UI.meta('تنتهي: <span class="dir-ltr">'+esc(r.d)+'</span>'),{i:i});}).join(''):UI.empty('licenses','ما فيه شهادات منتهية أو تنتهي خلال 30 يوم'))+
     UI.note('التجديد يصير من «الطلبات» بنوع «رخص ووثائق»، وتاريخ الشهادة يتحدّث لما الطلب يخلص.','info');
+}
+
+// ══ الإقامات وعقود العمل: تاريخ الانتهاء بس ══
+// staffDocs/{رقمه في الحضور} = {who, name, iqama, contract, by, byName, at}
+//   رقمه: subId لموظف الفرع، و emp_<رقم البطاقة> لحسابات الأقسام والمشرفين (نفس سجلات الحضور).
+//   iqama و contract: 'YYYY-MM-DD'، أو 'na' (ما عليه إقامة / عقده بدون نهاية)، أو '' (ما انكتب).
+// بدون رقم وثيقة ولا ملف ولا ملاحظة. يقراها ويكتبها اثنين بس: المدير العام واللي عنده «دوام كل الموظفين» (الموارد البشرية)،
+// والموارد البشرية ما تعدّل وثائقها هي (firestore.rules ← staffDocs). ما تدخل النسخة الاحتياطية ولا يقراها حساب الربط.
+var SD_F=[{k:'iqama',n:'الإقامة',na:'ما عليه إقامة'},{k:'contract',n:'عقد العمل',na:'العقد بدون تاريخ نهاية'}];
+var SD={el:null,docs:{},q:'',flt:'all'};
+function sdCan(){return curRole==='super'||attAll();}
+// أيام الحقل: رقم، أو null لو ما ينحسب
+function sdMin(d){var m=null;SD_F.forEach(function(f){var l=licDaysLeft(_sdDate(d&&d[f.k]));if(l!=null&&(m==null||l<m))m=l;});return m;}
+function _sdDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:'';}
+function _sdDays(n){return n===1?'يوم واحد':n===2?'يومين':n+(n%100>=3&&n%100<=10?' أيام':' يوم');}
+function _sdMiss(d){return SD_F.some(function(f){return !(d&&d[f.k]);});}
+function _sdChip(f,v){
+  if(v==='na')return UI.chip(f.na,'neutral');
+  if(!v)return UI.chip(f.n+': ما انكتب','neutral');
+  var l=licDaysLeft(v);return UI.chip(f.n+': '+(l<0?'منتهية من '+_sdDays(-l):l===0?'آخر يوم اليوم':'باقي '+_sdDays(l)),l<0?'bad':l<=30?'warn':'ok');
+}
+async function sdRender(el){
+  if(!sdCan())return;SD.el=el;el.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{
+    var r=await Promise.all([fbGet('staffDocs',{fresh:true}),emps&&emps.length&&curRole==='super'?null:fbGet('employees'),subs&&subs.length?null:fbGet('subEmployees')]);
+    if(r[1])emps=r[1];if(r[2])subs=r[2];
+    SD.docs={};r[0].forEach(function(d){SD.docs[d.id]=d;});
+  }catch(e){el.innerHTML=UI.empty('licenses','تعذّر التحميل');return;}
+  sdPaint();
+}
+function _sdNorm(s){return String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();}
+function sdPaint(){
+  var el=SD.el;if(!el||!el.isConnected)return;
+  var all=attScopeSubs().map(function(s){var d=SD.docs[s.id]||null;return {s:s,d:d,m:sdMin(d),miss:_sdMiss(d)};});
+  var n={bad:0,warn:0,miss:0};all.forEach(function(x){if(x.m!=null&&x.m<0)n.bad++;else if(x.m!=null&&x.m<=30)n.warn++;if(x.miss)n.miss++;});
+  el.innerHTML=UI.stats([{label:'منتهية',value:n.bad,tone:'bad'},{label:'خلال 30 يوم',value:n.warn,tone:'warn'},{label:'ناقص تاريخها',value:n.miss,tone:'info'}])+
+    UI.note('نكتب تاريخ الانتهاء بس، بدون رقم ولا صورة. يشوف هذي الصفحة المدير العام والموارد البشرية بس، ويوصلهم التنبيه قبل 30 يوم، ثم قبل 7، ثم لما تنتهي.','info')+
+    '<div class="d-grid cols-1fr-1fr gap-8"><input class="finp" type="search" aria-label="بحث بالاسم" placeholder="بحث بالاسم" value="'+UI.attr(SD.q)+'" oninput="SD.q=this.value;sdList()"/>'+
+    '<select class="finp" aria-label="عرض" onchange="SD.flt=this.value;sdList()">'+[['all','كل الموظفين'],['soon','منتهية أو قريبة'],['miss','ناقص تاريخها']].map(function(o){return '<option value="'+o[0]+'"'+(SD.flt===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div><div id="sd-list"></div>';
+  SD.rows=all.sort(function(a,b){return (a.m==null?1e9:a.m)-(b.m==null?1e9:b.m)||String(a.s.name).localeCompare(String(b.s.name),'ar');});sdList();
+}
+function sdList(){
+  var box=document.getElementById('sd-list');if(!box)return;var q=_sdNorm(SD.q);
+  var L=(SD.rows||[]).filter(function(x){return (!q||_sdNorm(x.s.name).indexOf(q)>=0)&&(SD.flt==='soon'?x.m!=null&&x.m<=30:SD.flt==='miss'?x.miss:true);});
+  box.innerHTML=L.length?L.map(function(x,i){var s=x.s,d=x.d||{};
+    return UI.card(UI.head(esc(s.name),esc(s.emp?(s.emp.role||'حساب إداري'):((s.att||{}).branchName||s.branchName||'موظف فرع')),attIsSelf(s)?'<span class="fs-11 c-text-3">يعدّلها المدير العام</span>':
+        '<button type="button" class="ui-btn ui-btn-ghost ui-sm" data-id="'+UI.attr(s.id)+'" onclick="sdForm(this.getAttribute(\'data-id\'))">'+UI.icon('edit',15)+'<span>'+(x.d?'تعديل':'كتابة التواريخ')+'</span></button>')+
+      '<div class="d-flex wrap-wrap gap-6">'+SD_F.map(function(f){return _sdChip(f,d[f.k]);}).join('')+'</div>',{i:Math.min(i,12)});}).join(''):UI.empty('licenses','ما فيه أحد بهالبحث');
+}
+function sdForm(id){
+  var s=attFind(id);if(!s||!sdCan()||attIsSelf(s))return;var d=SD.docs[id]||{};
+  showM('<div class="shtitle">'+esc(s.name)+'</div>'+SD_F.map(function(f){var na=d[f.k]==='na';
+      return '<label class="flbl" for="sd-'+f.k+'">تاريخ انتهاء '+f.n+'</label><input class="finp mb-4" type="date" id="sd-'+f.k+'" value="'+_sdDate(d[f.k])+'"'+(na?' disabled':'')+'/>'+
+        '<label class="d-flex ai-center gap-8 fs-13 mb-14"><input type="checkbox" class="w-20 h-20" id="sd-'+f.k+'-na"'+(na?' checked':'')+' onchange="var i=document.getElementById(\'sd-'+f.k+'\');i.disabled=this.checked;if(this.checked)i.value=\'\'"/> '+f.na+'</label>';}).join('')+
+    '<div class="fs-12 c-text-2 mb-10">التاريخ ميلادي. لا تكتبون رقم الإقامة أو العقد هنا.</div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="sdSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
+}
+async function sdSave(id){
+  var s=attFind(id);if(!s||!sdCan()||attIsSelf(s))return;
+  var d={who:id,name:String(s.name||'').slice(0,80)},old=[],b=document.getElementById('fok');
+  for(var i=0;i<SD_F.length;i++){var f=SD_F[i],v=document.getElementById('sd-'+f.k+'-na').checked?'na':document.getElementById('sd-'+f.k).value;
+    if(v&&v!=='na'&&!(_sdDate(v)&&v>='2015-01-01'&&v<='2060-12-31')){alert('راجعوا سنة '+f.n+': لازم تكون ميلادية');return;}
+    if(v!=='na'&&licDaysLeft(v)!=null&&licDaysLeft(v)<0)old.push(f.n);d[f.k]=v;}
+  if(!d.iqama&&!d.contract&&!SD.docs[id]){alert('اكتبوا تاريخ واحد على الأقل');return;}
+  if(old.length&&!confirm('التاريخ المكتوب فات في: '+old.join('، ')+'. متأكدين؟'))return;
+  d.by=curRole==='super'?'admin':curUser.id;d.byName=curRole==='super'?'المدير العام':String(curUser.name||'').slice(0,80);d.at=new Date().toISOString();
+  b.disabled=true;b.textContent='جاري...';
+  try{await fbUp('staffDocs',id,d);SD.docs[id]=Object.assign({id:id},d);closeM();sdPaint();if(window.ibRefresh)ibRefresh('doc');}
+  catch(e){b.disabled=false;b.textContent='حفظ';alert('تعذّر الحفظ: '+(e&&e.message||''));}
+}
+// ── التنبيه (js/inbox.js ← IB_SRC.doc): وثائق الشركة للمدير العام، والإقامات والعقود له وللموارد البشرية ──
+// ثلاث مراحل لكل تاريخ: 30 يوم، ثم 7 أيام، ثم انتهت. كل مرحلة تنبيه جديد، والتجديد (تاريخ جديد) يشيلها لحاله.
+// في الجرس من 30 يوم، وفي بطاقة الرئيسية: وثائق الشركة من 30، والموظفين من 7 (عشان ما تزحم اللي ينتظرك).
+// الاستعلام بالتاريخ، فما ينقرا إلا القريب والمنتهي.
+function docAlert(kind,id,date,title,text,open){
+  var l=licDaysLeft(date);if(l==null||l>30)return null;
+  var st=l<0?'x':l<=7?'7':'30',at=Date.parse(date+'T00:00:00+03:00')+(st==='x'?864e5:-(+st)*864e5);
+  return {k:'doc:'+kind+':'+id+':'+date+':'+st,at:new Date(at).toISOString(),title:title+(l<0?' انتهت من '+_sdDays(-l):l===0?' آخر يوم لها اليوم':' تنتهي خلال '+_sdDays(l)),text:text+' · '+date,
+    tone:l<=7?'bad':'warn',home:l<0?'late':kind==='co'||l<=7?'wait':'',open:open};
+}
+async function docAlerts(){
+  if(!sdCan())return [];
+  var lim=opsAddDays(bizDate(),30),out=[],q=function(col,f){return opsQuery(col,[[f,'GREATER_THAN_OR_EQUAL','2000-01-01'],[f,'LESS_THAN_OR_EQUAL',lim]]);};
+  var r=await Promise.all([curRole==='super'?q('companyDocs','expiry'):[]].concat(SD_F.map(function(f){return q('staffDocs',f.k);})));
+  r[0].forEach(function(x){out.push(docAlert('co',x.id,x.expiry,'وثيقة الشركة',(x.name||'')+(listName('brands',x.brandId)?' · '+listName('brands',x.brandId):''),function(){_licTab='company';modClick('licenses','تراخيص الفروع','');}));});
+  if(r[1].length||r[2].length){
+    // اللي انحذف من النظام ما ينبّه عنه
+    var P=await Promise.all([fbGet('employees'),fbGet('subEmployees')]),live={};
+    P[0].forEach(function(e){if(!e.deleted)live['emp_'+e.id]=e;});P[1].forEach(function(s){if(!s.deleted)live[s.id]=s;});
+    SD_F.forEach(function(f,i){r[i+1].forEach(function(x){var s=live[x.id];if(s)out.push(docAlert(f.k,x.id,x[f.k],f.k==='iqama'?'إقامة':'مدة عقد',s.name||x.name||'',function(){
+      if(curRole==='super'){_licTab='sdoc';modClick('licenses','تراخيص الفروع','');}else{_att.tab='docs';supModById('attendance');}}));});});
+  }
+  return out.filter(Boolean);
 }

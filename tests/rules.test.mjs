@@ -1193,5 +1193,26 @@ await t('صور التقويم: المحرّر يمسح', deleteDoc(D(sCe, 'calP
 const gs = new URL('RshafOpsSync.gs', 'file://' + (process.argv[2] || 'firestore.rules').replace(/^(?!\/)/, process.cwd() + '/'));
 const cols = [...fs.readFileSync(gs, 'utf8').match(/COLLECTIONS: \[([\s\S]*?)\]/)[1].matchAll(/'(\w+)'/g)].map(x => x[1]);
 for (const c of cols) await t('نسخة: ' + c, getDocs(collection(integ, c)), true);
+// ── الإقامات والعقود (staffDocs): التاريخ بس، للمدير العام والموارد البشرية (HA عنده att_all) ──
+await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+  await setDoc(doc(f, 'employees/SDH'), { name: 'sdh', modules: ['att_all'], supType: 'admin', userType: 'sdhr' }); await setDoc(doc(f, 'roles/U_sdh'), { role: 'supervisor', empId: 'SDH' });
+  await setDoc(doc(f, 'employees/SDM'), { name: 'sdm', modules: [], supType: 'admin', userType: 'sdhr', deptHead: true }); await setDoc(doc(f, 'roles/U_sdm'), { role: 'supervisor', empId: 'SDM' });
+  await setDoc(doc(f, 'staffDocs/S1'), { who: 'S1', name: 's1', iqama: '2027-01-10', contract: 'na', by: 'admin', byName: 'x', at: 'x' }); });
+const sdh = db('U_sdh'), sdm = db('U_sdm'), SDQ = x => query(collection(x, 'staffDocs'), where('iqama', '>=', '2000-01-01'), where('iqama', '<=', '2027-01-27'));
+const sd = (who, by, o = {}) => ({ who, name: 'n', iqama: '2027-05-01', contract: '', by, byName: 'n', at: '2026-12-28T00:00:00Z', ...o });
+for (const [n, x] of [['المدير العام', sup], ['الموارد البشرية', sdh]]) { await t('وثائق: ' + n + ' يقرا', getDocs(collection(x, 'staffDocs')), true); await t('وثائق: ' + n + ' استعلام القريب', getDocs(SDQ(x)), true); }
+for (const [n, x] of [['مشرف الفرع', a], ['الجودة', q], ['مدير التشغيل', o], ['المحاسب', acc], ['مدير قسم التسويق', mh], ['مدير قسم الموارد بدون الصلاحية', sdm], ['الشفت', br], ['الموظف نفسه', db('U_st')], ['حساب الربط', integ], ['بدون دخول', anon]]) {
+  await t('وثائق: ' + n + ' ما يقرا', getDoc(D(x, 'staffDocs/S1')), false); await t('وثائق: ' + n + ' ما يستعلم', getDocs(SDQ(x)), false); await t('وثائق: ' + n + ' ما يكتب', setDoc(D(x, 'staffDocs/S2'), sd('S2', 'A')), false); }
+await t('وثائق: المدير العام يكتب', setDoc(D(sup, 'staffDocs/S2'), sd('S2', 'admin')), true);
+await t('وثائق: الموارد البشرية تكتب', setDoc(D(sdh, 'staffDocs/S3'), sd('S3', 'SDH', { iqama: 'na' })), true);
+await t('وثائق: الموارد البشرية تعدّل', updateDoc(D(sdh, 'staffDocs/S2'), { iqama: '2028-05-01', by: 'SDH' }), true);
+await t('وثائق: الموارد البشرية ما تكتب وثائقها', setDoc(D(sdh, 'staffDocs/emp_SDH'), sd('emp_SDH', 'SDH')), false);
+await t('وثائق: المدير العام يكتب وثائقها', setDoc(D(sup, 'staffDocs/emp_SDH'), sd('emp_SDH', 'admin')), true);
+await t('وثائق: ما تنكتب باسم غيره', setDoc(D(sdh, 'staffDocs/S4'), sd('S4', 'admin')), false);
+await t('وثائق: رقم المستند لازم يطابق', setDoc(D(sup, 'staffDocs/S4'), sd('S5', 'admin')), false);
+await t('وثائق: رقم إقامة ما ينقبل', setDoc(D(sup, 'staffDocs/S4'), sd('S4', 'admin', { iqama: '2412345678' })), false);
+await t('وثائق: خانة زيادة ما تنقبل', setDoc(D(sup, 'staffDocs/S4'), sd('S4', 'admin', { file: 'x' })), false);
+await t('وثائق: الموارد البشرية ما تحذف', deleteDoc(D(sdh, 'staffDocs/S2')), false);
+await t('وثائق: المدير العام يحذف', deleteDoc(D(sup, 'staffDocs/S2')), true);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

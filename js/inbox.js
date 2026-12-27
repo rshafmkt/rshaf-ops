@@ -127,6 +127,8 @@ var IB_SRC={
     var mx=L.reduce(function(a,x){return (x.at||'')>a?x.at:a;},'');
     return [{k:'inc:'+mx,at:mx,title:'إقفالات دخل تنتظر المراجعة',text:L.length+' إقفال من أمس واليوم',tone:'info',home:'',open:function(){if(curRole==='super')modClick('income','الدخل اليومي','');else supModById('income');}}];
   },
+  // انتهاء وثائق الشركة والإقامات والعقود (js/licenses.js)
+  doc:function(){return docAlerts();},
   // طلبات الشراء للمدير العام
   pur:async function(){
     if(curRole!=='super')return [];
