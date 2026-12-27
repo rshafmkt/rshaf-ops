@@ -62,8 +62,10 @@ async function incCloseForm(){
   showM('<div class="shtitle">'+L('إقفال الشفت','Close shift')+'</div><div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>');
   await incLoadCfg();
   var now=opsNow();window._incCur={photos:{foodics:[],cash:[],network:[]}};
+  // شفت المساء يقفل بعد نص الليل: تاريخه يوم أمس (لين 11 الصبح)
+  var dDef=/مسا|even|pm/i.test((curBranch.shiftName||'')+' '+(curBranch.shiftNameEn||'')+' '+(curBranch.shiftId||''))&&attRiyadhHM(attNowIso())<'11:00'?opsAddDays(now.date,-1):now.date;
   var h='<div class="run-head"><div class="mb-4 shtitle">'+L('إقفال الشفت','Close shift')+'</div><div class="run-meta">'+esc(curBranch.name)+(curBranch.shiftName?' · '+esc(L(curBranch.shiftName,curBranch.shiftNameEn)):'')+'</div></div>'+
-    '<label class="flbl">'+L('تاريخ الشفت','Shift date')+'</label><input type="date" class="finp" id="ic-date" value="'+now.date+'" max="'+now.date+'" min="'+opsAddDays(now.date,-2)+'"/>'+
+    '<label class="flbl">'+L('تاريخ الشفت','Shift date')+'</label><input type="date" class="finp" id="ic-date" value="'+dDef+'" max="'+now.date+'" min="'+opsAddDays(now.date,-2)+'"/>'+
     '<label class="flbl">'+L('اسمك','Your name')+' <span class="c-bad">*</span></label><input class="finp" id="ic-by" value="'+esc((_opsNames()[0])||'')+'" autocomplete="off"/>'+
     '<div class="sechd">'+L('المبالغ حسب طريقة الدفع','Amounts by payment method')+'</div><div class="inc-grid">'+
     incMethods().map(function(m){return '<label class="inc-m"><span>'+esc(incMName(m))+'</span><input type="number" inputmode="decimal" min="0" step="0.01" class="finp ic-amt" data-id="'+esc(m.id)+'" placeholder="0" oninput="incTotal()"/></label>';}).join('')+
@@ -74,6 +76,16 @@ async function incCloseForm(){
     '<label class="flbl">'+L('ملاحظات (اختياري)','Notes (optional)')+'</label><textarea class="finp" id="ic-notes" rows="2" maxlength="500"></textarea>'+
     '<div class="fbrow run-foot"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="incSubmit()">'+L('إرسال الإقفال','Submit')+'</button></div>';
   showM(h);var sh=document.querySelector('#ov .sheet');if(sh)sh.classList.add('run-sheet');
+}
+// رجوع المحاسب «يحتاج تعديل»: يطلع للفرع مع ملاحظته. القواعد تسمح للفرع يقرا إقفاله برقمه بس، فنقرا آخر 3 أيام لشفته
+async function incBranchFix(){
+  var host=document.getElementById('br-body');if(!host||!curBranch)return;
+  var t=opsNow().date,ds=[t,opsAddDays(t,-1),opsAddDays(t,-2)],old=document.getElementById('ic-fix');
+  var L1=(await Promise.all(ds.map(function(d){return attDoc('incomeShifts',curBranch.id+'_'+(curBranch.shiftId||'all')+'_'+d).catch(function(){return null;});}))).filter(function(x){return x&&x.status==='needs_fix';});
+  if(old)old.remove();if(!L1.length)return;
+  var el=document.createElement('div');el.id='ic-fix';el.className='cal-alert';el.setAttribute('role','button');el.onclick=async function(){await incCloseForm();var i=document.getElementById('ic-date');if(i)i.value=L1[0].date;};
+  el.innerHTML='<b>'+L('إقفال يحتاج تعديل','Shift close needs a fix')+'</b>'+L1.map(function(x){return '<div>'+esc(x.date)+(x.review&&x.review.note?': '+esc(x.review.note):'')+'</div>';}).join('');
+  host.parentNode.insertBefore(el,host);
 }
 function incTotal(){var t=0;document.querySelectorAll('.ic-amt').forEach(function(i){t+=Number(i.value)||0;});var e=document.getElementById('ic-total');if(e)e.textContent=incFmt(t);}
 async function incShot(cat){

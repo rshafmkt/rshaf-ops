@@ -25,6 +25,8 @@ var ATT_DEF={radius:150,grace:10};
 var _att={tab:'today',date:'',month:'',cfg:null,geo:{},logs:{}};
 var curStaff=null;
 
+// الوقت بتوقيت الرياض HH:MM من تاريخ ISO
+function attRiyadhHM(iso){var t=Date.parse(iso||'');return isNaN(t)?'':new Date(t+3*36e5).toISOString().slice(11,16);}
 function attNowIso(){return window.RS_NOW?new Date(window.RS_NOW).toISOString():new Date().toISOString();}
 async function attDoc(col,id){var d=await attRaw(col,id);return d?_fbDoc(d):null;}
 // المستند الخام من Firestore بدون parseDoc
