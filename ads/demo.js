@@ -11,6 +11,7 @@ window.ADS_DEMO = (function () {
     if (action === 'login') return s ? { token: 'demo', view: s } : { known: true };
     if (!s) throw new Error('LOGIN');
     if (action === 'approve') s = Object.assign({}, s, { step: 'arrive' });
+    if (action === 'edit') { s = Object.assign({}, s, { name: d.name || s.name, branch: d.branch || s.branch, handle: d.handle ? d.handle.replace(/^@/, '').toLowerCase() : s.handle }); return s; }
     if (action === 'near') { if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.'); return { away: 0 }; }
     if (action === 'claim') {
       if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.');

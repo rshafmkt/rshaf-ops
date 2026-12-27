@@ -207,7 +207,7 @@ function doPost(e) {
   var d;
   try {
     brand_(); // قيمة غلط توقف كل شي بدل ما تصرف أكواد باسم براند ثاني
-    d = JSON.parse(e.postData.contents); var f = { info: info_, register: register_, login: login_, status: status_, claim: claim_, video: video_, near: near_,
+    d = JSON.parse(e.postData.contents); var f = { info: info_, register: register_, login: login_, status: status_, claim: claim_, video: video_, near: near_, edit: edit_,
       team_list: teamList_, team_set: teamSet_, team_photo: teamPhoto_,
       team_bulk: teamBulk_, team_ban: teamBan_, team_unban: teamUnban_, team_text: teamText_, team_told: teamTold_ };
     if (!Object.prototype.hasOwnProperty.call(f, d.action)) throw new Error('طلب غير معروف');
@@ -262,6 +262,25 @@ function login_(d) {
   return { known: true };
 }
 function status_(d) { return own_(mine_(d.token).p); }
+// يصحّح بياناته قبل الاعتماد على نفس طلبه، فما يتكرر ولا يضيع. الخانة الفاضية تبقى مثل ما هي
+function edit_(d) {
+  hit_('edit_' + String(d.token).slice(0, 36), 10);
+  return locked_(function () {
+    var p = mine_(d.token).p, set = {};
+    if (view_(p).step !== 'pending') throw new Error('طلبك انراجع خلاص. لو تبي تغيّر شي كلّم فريق ' + brand_().ar + '.');
+    if (d.name) { set['الاسم'] = safe_(d.name).slice(0, 60); if (set['الاسم'].length < 2) throw new Error('اكتب اسمك'); }
+    if (d.phone) { set['الجوال'] = phone_(d.phone); if (!set['الجوال']) throw new Error('رقم الجوال غير صحيح، مثال: 05XXXXXXXX'); }
+    if (d.handle) { set['اليوزر'] = handle_(d.handle); if (!set['اليوزر']) throw new Error('يوزر تيك توك غير صحيح'); }
+    if (d.license) set['رخصة موثوق'] = safe_(d.license).slice(0, 30);
+    if (d.branch) { set['الفرع'] = String(d.branch); if (!branches_().some(function (b) { return b['الفرع'] === set['الفرع']; })) throw new Error('اختر الفرع'); }
+    var ban = banRows_(set['الجوال'] || '', set['اليوزر'] || '');
+    if (ban.length) { tried_(ban); throw new Error(text_('refuse')); }
+    if (rows_('people').some(function (x) { return x._row !== p._row && x['رقم الحملة'] === p['رقم الحملة'] && ((set['الجوال'] && x['الجوال'] === set['الجوال']) || (set['اليوزر'] && x['اليوزر'] === set['اليوزر'])); })) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
+    put_('people', p._row, set);
+    SpreadsheetApp.flush(); campTab_(campOf_(p));
+    return own_(mine_(d.token).p);
+  });
+}
 
 // المسافة عن الفرع، أو رسالة واضحة لو بعيد
 function place_(p, d) {

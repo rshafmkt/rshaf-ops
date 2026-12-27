@@ -210,4 +210,9 @@ t('سطر مكتوب باليد في الشيت: يوزر وسبب بس يكفي
   const me = { phone: '0501234567', handle: 'aa' }, all = [['info'], ['register', { name: 'سارة', phone: '0509999999', handle: 'Old.One', branch: 'بريدة' }], ['register', { ...me, again: true, branch: 'بريدة' }], ['login', me], ['status', { token: k }], ['claim', { token: k, ...here }], ['near', { token: k, ...here }], ['video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }]].map(([a, d]) => w.call(a, d));
   all.forEach(r => assert.ok(!JSON.stringify(r).includes('سري'), JSON.stringify(r))); bad(all[1], /تجربتنا السابقة/); assert.equal(all[4].data.step, 'blocked'); assert.equal(all[5].ok, false);
   w.docs = { 'roles/super000001': { role: S('super') } }; const l = w.call('team_list', { idToken: jwt('super000001') }).data; assert.deepEqual(l.banned.map(b => b.bad), [false, false, true]); assert.equal(l.banned[1].tries, 1); });
+t('تعديل البيانات قبل الاعتماد: نفس الطلب، بدون تكرار، ومقفول بعده', () => {
+  const w = world(), k = w.join('0501234567', 'aa', false); w.join('0501234568', 'bb', false); w.sheets['المقيدين'].push(['', 'zz', 'س', '']);
+  assert.equal(w.call('edit', { token: k, name: 'نورة', phone: '', handle: '@AAA', branch: '' }).data.name, 'نورة'); assert.equal(w.sheets[P].length, 3); assert.equal(w.get(P, 1, 'اليوزر'), 'aaa'); assert.equal(w.get(P, 1, 'الجوال'), '0501234567');
+  bad(w.call('edit', { token: k, phone: '0501234568' }), /مسجل من قبل/); bad(w.call('edit', { token: k, handle: 'zz' }), /تجربتنا/); bad(w.call('edit', { token: k, phone: '12' }), /غير صحيح/); bad(w.call('edit', { token: k, branch: 'مقفل' }), /الفرع/); bad(w.call('edit', { token: 'x' }), /LOGIN/);
+  w.set(P, 1, 'الاعتماد', 'معتمد'); bad(w.call('edit', { token: k, name: 'هند' }), /انراجع/); assert.equal(w.get(P, 1, 'الاسم'), 'نورة'); });
 console.log(n + ' اختبار نجح');
