@@ -280,7 +280,7 @@ function opsStepRow(st,i){
     '<label class="fs-12 ws-nowrap"><input type="checkbox" class="os-req"'+(st.required!==false?' checked':'')+'/> إجبارية</label></div>'+
     '<input class="finp os-extra" value="'+esc(extra)+'" placeholder="'+(st.type==='number'?'المدى والوحدة مثل 0-10 درجة':'الخيارات، بينها فاصلة')+'" style="margin:6px 0 0;display:'+(st.type==='select'||st.type==='number'?'block':'none')+';"/>'+
     (OPS_CAM[st.type]?(window._opsEditId&&st.id?'<button type="button" class="ref-btn" data-sid="'+esc(st.id)+'" onclick="opsRefs(this.getAttribute(\'data-sid\'))">'+(window.rsIcon?rsIcon('camera',15):'')+'الصور المرجعية ('+(st.refCount||0)+' من '+OPS_REF_MAX+')</button>':'<div class="fs-11 c-text-3 mt-6">احفظ القائمة أول عشان تضيف صور مرجعية لهذي الخطوة</div>'):'')+
-    '<input type="hidden" class="os-refc" value="'+(st.refCount||0)+'"/><input type="hidden" class="os-refn" value="'+esc(st.refNote||'')+'"/>'+
+    '<input type="hidden" class="os-refc" value="'+(st.refCount||0)+'"/><input type="hidden" class="os-refn" value="'+esc(st.refNote||'')+'"/><input type="hidden" class="os-desc" value="'+esc(st.desc||'')+'"/>'+
     '<input type="hidden" class="os-id" value="'+esc(st.id||('s'+Date.now().toString(36)+i))+'"/></div>';
 }
 function opsEditList(id){
@@ -303,6 +303,7 @@ async function opsSaveList(){
     var en=row.querySelector('.os-name-en');if(en&&en.value.trim())st.nameEn=en.value.trim();
     var rc=parseInt((row.querySelector('.os-refc')||{}).value,10)||0;if(rc)st.refCount=rc;
     var rn=((row.querySelector('.os-refn')||{}).value||'').trim();if(rn)st.refNote=rn;
+    var ds=(row.querySelector('.os-desc')||{}).value||'';if(ds)st.desc=ds;
     var ex=row.querySelector('.os-extra').value.trim();
     if(!st.name)bad='كل خطوة تحتاج اسم';
     if(st.type==='select'){st.options=ex.split(/[،,]/).map(function(x){return x.trim();}).filter(Boolean);if(st.options.length<2)bad='خطوة الاختيار تحتاج خيارين على الأقل';}
@@ -553,7 +554,7 @@ async function opsBranchInit(){
     if(window.calOpenBranch)h+='<button class="inc-close-btn cal-open-btn" onclick="calOpenBranch()">'+(window.rsIcon?rsIcon('calendar',20):'📅')+'<span>'+L('تقويم الشهر (الفعاليات والعروض)','Monthly calendar (events & offers)')+'</span></button>';
     if(window.bxBranchButtons)h+=bxBranchButtons();
     h+='<button onclick="opsBranchInit()" class="w-100p p-10 bg-surface-2 bd-none r-10 fs-12 cur-pointer mt-6">↻ '+L('تحديث','Refresh')+'</button>';
-    body.innerHTML=h;if(window.calHomeAlert)calHomeAlert();if(window.ciHomeAlert)ciHomeAlert();if(window.stkBranchAlert)stkBranchAlert();
+    body.innerHTML=h;if(window.calHomeAlert)calHomeAlert();if(window.ciHomeAlert)ciHomeAlert();if(window.stkBranchAlert)stkBranchAlert();if(window.incBranchFix)incBranchFix();
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، اضغط تحديث','Could not load. Tap refresh')+'</div><button onclick="opsBranchInit()" class="w-100p p-10">↻ '+L('تحديث','Refresh')+'</button>';}
 }
 function _opsNames(){try{return JSON.parse(localStorage.getItem('opsNames_'+curBranch.id)||'[]');}catch(e){return [];}}

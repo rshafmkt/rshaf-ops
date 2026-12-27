@@ -95,6 +95,29 @@ var IB_SRC={
     return r.fresh.map(function(e){return {k:'cal:'+e.id+':'+e.at,at:e.at,title:'جديد في التقويم',text:e.title||'',tone:'info',open:calOpenAny};})
       .concat(r.coming.filter(function(e){return e.type==='event';}).map(function(e){return {k:'cald:'+e.date+':'+e.title,at:_ibIso(Date.parse(e.date+'T00:00:00+03:00')-2*864e5),title:e.date===t?'اليوم في التقويم':e.date===opsAddDays(t,1)?'بكرة في التقويم':'بعد يومين في التقويم',text:e.title||'',tone:'info',open:calOpenAny};}));
   },
+  // حركات الفروع: الأعطال والإكسبير والتالف (لمشرف الفرع والمدير العام)
+  brx:async function(me){
+    if(curRole!=='super'&&(_isAdmUser()||supType(curUser)==='quality'))return [];
+    var mine=function(x){if(curRole==='super')return true;var b=_reqBranchInfo(x.branchId);return !!b&&b.owner===me;};
+    var q=await Promise.all([opsQuery('faultReports',[['status','EQUAL','new']]),opsQuery('waste',[['status','EQUAL','pending']])]),out=[];
+    var open=function(tab,x){return function(){BX.tab=tab;if(x.date&&x.date<(BX.from||opsAddDays(opsNow().date,-6)))BX.from=x.date;if(curRole==='super')modClick('branch_ops','بلاغات الفروع','');else supModById('branch_ops');};};
+    q[0].filter(mine).forEach(function(x){out.push({k:'flt:'+x.id,at:x.at||'',title:'بلاغ عطل جديد',text:(x.title||'')+' · '+(x.branchName||''),tone:'bad',home:'wait',open:open('fault',x)});});
+    q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'إكسبير أو تالف ينتظر التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
+    return out;
+  },
+  // طلبات إجازة من الجوال
+  lv:async function(me){
+    if(curRole!=='super'&&_isAdmUser())return [];
+    var L=await opsQuery('attLeaves',curRole==='super'?[['status','EQUAL','pending']]:[['supervisorId','EQUAL',me],['status','EQUAL','pending']]);
+    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:'طلب إجازة ينتظر ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+  },
+  // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
+  inc:async function(){
+    if(!_ibHas('income'))return [];
+    var L=(await opsQuery('incomeShifts',[['date','GREATER_THAN_OR_EQUAL',opsAddDays(opsNow().date,-1)]])).filter(function(x){return x.status==='new'||x.status==='read';});if(!L.length)return [];
+    var mx=L.reduce(function(a,x){return (x.at||'')>a?x.at:a;},'');
+    return [{k:'inc:'+mx,at:mx,title:'إقفالات دخل تنتظر المراجعة',text:L.length+' إقفال من أمس واليوم',tone:'info',home:'',open:function(){if(curRole==='super')modClick('income','الدخل اليومي','');else supModById('income');}}];
+  },
   // طلبات الشراء للمدير العام
   pur:async function(){
     if(curRole!=='super')return [];

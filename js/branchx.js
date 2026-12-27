@@ -186,7 +186,7 @@ async function bxFetch(col){
   var r=await opsQuery(col,[['date','GREATER_THAN_OR_EQUAL',BX.from],['date','LESS_THAN_OR_EQUAL',BX.to]]);
   return r.sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});
 }
-function bxWhen(x){return esc(x.date)+' · '+esc((x.at||'').slice(11,16))+(x.shiftName?' · '+esc(x.shiftName):'');}
+function bxWhen(x){return esc(x.date)+' · '+esc(attRiyadhHM(x.at))+(x.shiftName?' · '+esc(x.shiftName):'');}
 async function bxShowPhoto(id){
   if(!id){alert('ما فيه صورة');return;}
   showM('<div class="load-st">جاري تحميل الصورة...</div>');
@@ -303,7 +303,7 @@ async function bxRenderSweets(){
     (missing.length?UI.note('ما أرسلت طلبها: '+missing.map(function(b){return esc(b.name);}).join('، '),'warn'):'')+
     (Object.keys(tot).length?UI.card(UI.head('إجمالي كل منتج لكل الفروع','للتجهيز والإنتاج')+'<table class="w-100p fs-14">'+Object.keys(tot).map(function(k){var t=tot[k];return '<tr><td>'+esc(t.name)+'</td><td class="ta-left fw-700">'+t.qty+(t.unit?' '+esc(t.unit):'')+'</td></tr>';}).join('')+'</table>'):'')+
     list.map(function(o,i){var s=st[o.status]||st.submitted;
-      return UI.card(UI.head(esc(o.branchName),'أرسله '+esc(o.by||'—')+' · '+esc((o.at||'').slice(11,16)),UI.chip(s[0],s[1]))+
+      return UI.card(UI.head(esc(o.branchName),'أرسله '+esc(o.by||'—')+' · '+esc(attRiyadhHM(o.at)),UI.chip(s[0],s[1]))+
         '<table class="w-100p fs-13">'+(o.items||[]).map(function(it){return '<tr><td>'+esc(it.name)+'</td><td class="ta-left">'+esc(it.qty)+(it.unit?' '+esc(it.unit):'')+'</td></tr>';}).join('')+'</table>'+
         UI.row((o.status==='submitted'?UI.btn({label:'تم التجهيز',icon:'check',small:true,onclick:"bxSweetsSt('"+o.id+"','prepared')"}):'')+
           (o.status!=='sent'?UI.btn({label:'انرسل للفرع',variant:'soft',small:true,onclick:"bxSweetsSt('"+o.id+"','sent')"}):'')),{i:i});}).join('')+
