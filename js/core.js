@@ -289,7 +289,7 @@ async function fbGet(col,opt){
   var c=_fbCache[col];
   if(c&&c.docs&&!(opt&&opt.fresh)&&Date.now()-c.t<FB_TTL)return c.docs.slice();
   if(c&&c.p)return (await c.p).slice();
-  var p=(FB_DATED[col]?_fbQueryDated(col):_fbList(col)).then(function(docs){
+  var p=(FB_DATED[col]?_fbQueryDated(col):col==='requests'&&_reqScoped()?_reqListScoped():_fbList(col)).then(function(docs){
     _fbCache[col]={t:Date.now(),docs:docs};return docs;
   },function(e){if(_fbCache[col])delete _fbCache[col].p;throw e;});
   _fbCache[col]=Object.assign({},c||{},{p:p});
