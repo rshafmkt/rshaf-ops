@@ -113,7 +113,18 @@
     else if (v.step === 'review') show(3, [state('clock'), H('وصلنا الفيديو'), P('الفريق يراجعه. ما عليك شي الحين.')].concat(wa('لو تبي تبلّغ الفريق إنه نزل:', 'بلّغنا على واتساب ' + B.name, ['السلام عليكم، نزّلت فيديو ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), refresh()));
     else if (v.step === 'done') show(4, [state('check', 'good'), H('شكراً ' + v.name), P('اعتمدنا الفيديو. تقدر تشارك معنا في الحملات الجاية بنفس الرقم.')].concat(level(v)));
     else show(3, [state('clock', 'stop'), H('انتهت مهلة الفيديو'), P('كلّم فريق ' + B.name + '.')]);
-    app.prepend(back());
+    // كل خطوة ترجع للي قبلها بس. وأول خطوة ترجع لصفحة التسجيل
+    var at = AT[v.step] || 0;
+    app.prepend(back(at ? function () { peek(v, Math.min(at - 1, 2)); } : home));
+  }
+  // خطوة خلصت: يشوفها ويرجع يكمّل. عرض بس، فما يتكرر تسجيل ولا وصول ولا كود
+  var AT = { arrive: 1, code: 2, late: 2, review: 3, done: 3 };
+  function peek(v, k) {
+    var go = button('كمّل من مكانك', '...', async function () { render(v); }), lines = function (o) { return el('ul', { className: 'needs' }, o.map(function (x) { return el('li', {}, [icon(x[0]), x[1]]); })); };
+    if (k === 0) show(0, [state('check', 'good'), H('تسجيلك معتمد'), lines([['user', v.name], ['pin', v.branch]]), P('لو تبي تغيّر الفرع أو بياناتك كلّم فريق ' + B.name + '.'), go, button('تسجيل برقم ثاني', '...', async function () { home(); }, true)]);
+    else if (k === 1) show(1, [state('check', 'good'), H('أكّدنا وصولك'), P(v.branch + '. ما تحتاج تصوّر الفرع مرة ثانية.'), go]);
+    else show(2, [H('هذا كودك'), P('هو نفسه، يشتغل مرة وحدة.'), ticket(v), go]);
+    if (k) app.prepend(back(function () { peek(v, k - 1); }));
   }
   function level(v) {
     if (!v.level) return [];
@@ -146,17 +157,20 @@
         render(await api('claim', { pledge: ok.checked, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, sim: sim }));
       })]));
   }
+  function ticket(v) {
+    return el('div', { className: 'ticket' }, [el('span', { textContent: 'كود رصيد ' + B.name + '، لك أنت بس ويشتغل مرة وحدة' }), el('div', { className: 'code', textContent: v.code }),
+      button('نسخ الكود', 'انتسخ', async function () {
+        try { await navigator.clipboard.writeText(v.code); } catch (e) { throw new Error('ما قدرنا ننسخه. اضغط على الكود مطوّل وانسخه.'); }
+        await new Promise(function (r) { setTimeout(r, 1200); });
+      })]);
+  }
   function code(v) {
-    var url = field('رابط الفيديو', { type: 'url', dir: 'ltr', placeholder: 'https://www.tiktok.com/...' });
+    var url = field('رابط الفيديو', { type: 'url', dir: 'ltr', placeholder: 'https://www.tiktok.com/...', value: typed.url || '' }); url.i.addEventListener('input', function () { typed.url = url.i.value; });
     show(2, [H('هذا كودك'), P('أضفه في محفظتك في تطبيق ' + B.name + '، واطلب المنتجات وصوّرها.'),
-      el('div', { className: 'ticket' }, [el('span', { textContent: 'كود رصيد ' + B.name + '، لك أنت بس ويشتغل مرة وحدة' }), el('div', { className: 'code', textContent: v.code }),
-        button('نسخ الكود', 'انتسخ', async function () {
-          try { await navigator.clipboard.writeText(v.code); } catch (e) { throw new Error('ما قدرنا ننسخه. اضغط على الكود مطوّل وانسخه.'); }
-          await new Promise(function (r) { setTimeout(r, 1200); });
-        })]),
+      ticket(v),
       el('h2', { textContent: v.videoRejected ? 'الفيديو السابق ما انقبل، نزّل فيديو جديد' : 'بعدها نزّل الفيديو' }), P('خل الفيديو عام، واكتب «' + B.name + '» في وصفه.'),
       el('div', { className: 'due' }, [icon('clock', 28), el('div', {}, [el('span', { textContent: 'آخر موعد للفيديو' }), el('b', { textContent: when(v.deadline) })])]),
-      url.l, button('أرسل الفيديو', 'جاري الإرسال...', async function () { render(await api('video', { url: url.i.value })); })].concat(wa('عندك مشكلة في الكود أو الفيديو؟', 'كلّمنا على واتساب ' + B.name, ['السلام عليكم، عندي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));
+      url.l, button('أرسل الفيديو', 'جاري الإرسال...', async function () { var r = await api('video', { url: url.i.value }); typed.url = ''; render(r); })].concat(wa('عندك مشكلة في الكود أو الفيديو؟', 'كلّمنا على واتساب ' + B.name, ['السلام عليكم، عندي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));
   }
   function when(s) {
     var d = new Date(s.replace(' ', 'T') + ':00+03:00');
