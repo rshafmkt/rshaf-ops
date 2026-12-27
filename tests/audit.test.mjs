@@ -3,6 +3,7 @@ import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
 const R = f => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
 const c = { console, window: {}, curRole: 'super', curUser: null, _auth: { uid: 'U' }, emps: [{ id: 'e1', name: 'موظف' }], LISTS: { labProducts: { title: 'منتجات المعمل' } }, MODS: [{ id: 'income', n: 'الدخل' }], opsNow: () => ({ date: '2026-12-27' }), crypto };
 c.window = c; vm.createContext(c); vm.runInContext(R('xlsxsafe.js') + '\n' + R('audit.js'), c);
+assert.equal(c.auSec('employees', 'x', 'update'), '', 'مطفي: ما ينكتب شي'); c.AU_ON = true;
 const E = (col, b, d, act = 'update') => c.auEntry(col, 'x', act, b, d);
 let e = E('employees', { name: 'ا', role: 'قديم', phone: '1' }, { role: 'جديد', phone: '0555123456', pin: '1234567890', authUid: 'tok', modules: ['income'] });
 assert.equal(e.by, 'admin'); assert(!/0555123456|1234567890|tok/.test(JSON.stringify(e)));

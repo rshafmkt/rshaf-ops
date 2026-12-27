@@ -3,6 +3,9 @@
 // ينكتب مع التعديل نفسه في عملية وحدة: يا ينحفظون الاثنين يا ولا واحد. القواعد: يزيد بس، ما أحد يعدّله أو يمسحه حتى المدير العام،
 // وما أحد يكتب باسم غيره. يقراه المدير العام، ومدير القسم الإداري يشوف تعديلات قسمه بس.
 // الخصوصية: القيم تنكتب للحقول اللي في AU_SHOW بس. الباقي (الجوال، الهوية، رموز الدخول، الشهادات...) ينكتب إنه تغيّر بدون قيمته.
+// مفتاح السجل. مطفي لين تنتشر قواعد auditLog في فايربيس (firestore.rules): بدونها السجل ما يكون محمي من التعديل، فما نكتب فيه شي ولا نعرضه.
+// بعد نشر القواعد: خلّه true، وارفع رقم النسخة في sw.js.
+var AU_ON=false;
 var AU_COLS={employees:'الموظفين',subEmployees:'موظفين الفروع',roles:'حسابات الدخول',appConfig:'الإعدادات',appLists:'القوائم',reqConfig:'إعدادات الطلبات',opsLists:'قوائم التشغيل',opsSchedules:'جدولة القوائم',
   recurringTasks:'المهام المتكررة',attGeo:'أماكن الحضور',attLeaves:'الإجازات',leaveRequests:'الإجازات',incomeCfg:'إعدادات الدخل',incomeShifts:'مراجعة الدخل',equipment:'المعدات',suppliers:'الموردين',
   branchLicenses:'تراخيص الفروع',labSettings:'إعدادات المعمل',warehouseSettings:'إعدادات المستودع',salesTargets:'هدف المبيعات',bonusData:'البونص',opsCalendar:'تقويم الشهر',circulars:'التعاميم',
@@ -20,6 +23,7 @@ function _auCut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.
 function _auName(id){if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';}
 // هل هالكتابة تنسجل؟ يرجّع اسم القسم أو ''
 function auSec(col,id,act){
+  if(!AU_ON)return '';
   if(curRole!=='super'&&curRole!=='supervisor'&&curRole!=='accountant')return '';
   if(!_auth.uid)return '';
   if(id==='branchDir'||id==='counter'||id==='_run')return ''; // يكتبها النظام لحاله
@@ -112,9 +116,10 @@ async function auDel(col,id,plain){
 }
 
 // ── الشاشة ──
+if(AU_ON&&window.MODS)MODS.push({id:'audit',n:'سجل التعديلات',i:'🕓',pts:false,adminOnly:true});
 var AU={body:null,days:7,who:'',sec:'',list:[],max:100};
 if(window.RS_ICONS&&!RS_ICONS.audit)RS_ICONS.audit=RS_ICONS.clock;
-function auCan(){return curRole==='super'||tmHead();}
+function auCan(){return AU_ON&&(curRole==='super'||tmHead());}
 async function auInit(body){
   if(body)AU.body=body;if(!auCan()){AU.body.innerHTML=UI.empty('lock','السجل للمدير العام ومدير القسم بس');return;}
   AU.body.innerHTML='<div class="load-st">جاري التحميل...</div>';AU.max=100;
