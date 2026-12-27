@@ -342,6 +342,45 @@ await t('المدير العام يعدّل الميزانية', setDoc(D(sup, '
 await t('المدير العام يضيف سطر في السجل', addDoc(collection(sup, 'budgetLog'), { budgetId: 'rshaf_2026-12', field: 'x', by: 'super' }), true);
 await t('ما أحد يعدّل السجل (حتى المدير العام)', updateDoc(D(sup, 'budgetLog/L1'), { after: '1' }), false);
 await t('ما أحد يحذف من السجل', deleteDoc(D(sup, 'budgetLog/L1')), false);
+// ── سجل التعديلات: يزيد بس، وكل واحد باسمه وبوقت الخادم ──
+const rdy = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+const au = (uid, by, dept, x) => Object.assign({ uid, by, byName: 'س', byDept: dept, act: 'update', col: 'employees', doc: 'A', label: 'a', ch: [{ f: 'المسمى', b: '', a: 'x' }], day: rdy, at: serverTimestamp() }, x || {});
+await env.withSecurityRulesDisabled(async c => {
+  const f = c.firestore();
+  await S2(f, 'roles/U_accA', { role: 'accountant', name: 'محاسب' });
+  await S2(f, 'auditLog/G1', { uid: 'U_super', by: 'admin', byDept: '', act: 'update', col: 'employees', day: rdy });
+  await S2(f, 'auditLog/M1', { uid: 'U_mh', by: 'MH', byDept: 'mkt', act: 'update', col: 'employees', day: rdy });
+});
+const accA = db('U_accA'), AL = d => collection(d, 'auditLog');
+await t('سجل: المدير العام يزيد سطر', addDoc(AL(sup), au('U_super', 'admin', '')), true);
+await t('سجل: مدير القسم يزيد سطر باسمه', addDoc(AL(mh), au('U_mh', 'MH', 'mkt')), true);
+await t('سجل: المحاسب يزيد سطر', addDoc(AL(accA), au('U_accA', 'acc', '')), true);
+await t('سجل: ما أحد يكتب باسم المدير العام', addDoc(AL(mh), au('U_mh', 'admin', '')), false);
+await t('سجل: ما أحد يكتب باسم زميله', addDoc(AL(m), au('U_m', 'MH', 'mkt')), false);
+await t('سجل: ما أحد يكتب بحساب غيره', addDoc(AL(m), au('U_mh', 'M', 'mkt')), false);
+await t('سجل: ما أحد يكتب على قسم ثاني', addDoc(AL(m), au('U_m', 'M', 'acc')), false);
+await t('سجل: وقت من الجهاز مرفوض', addDoc(AL(sup), au('U_super', 'admin', '', { at: Timestamp.fromMillis(Date.now() - 864e5) })), false);
+await t('سجل: يوم قديم مرفوض', addDoc(AL(sup), au('U_super', 'admin', '', { day: '2026-01-01' })), false);
+await t('سجل: حقل زيادة مرفوض', addDoc(AL(sup), au('U_super', 'admin', '', { pin: '1' })), false);
+await t('سجل: شفت الفرع ما يكتب', addDoc(AL(br), au('U_br', 'BR1', '')), false);
+await t('سجل: موظف الحضور ما يكتب', addDoc(AL(db('U_st')), au('U_st', 'S1', '')), false);
+await t('سجل: بدون دخول ما يكتب', addDoc(AL(anon), au('x', 'admin', '')), false);
+for (const [n, d] of [['المدير العام', sup], ['مدير القسم', mh], ['الموظف', m], ['المحاسب', accA], ['الفرع', br]]) {
+  await t('سجل: ' + n + ' ما يعدّل', updateDoc(D(d, 'auditLog/M1'), { label: 'غيرته' }), false);
+  await t('سجل: ' + n + ' ما يحذف', deleteDoc(D(d, 'auditLog/M1')), false);
+}
+await t('سجل: المدير العام يقرا الكل', getDocs(AL(sup)), true);
+await t('سجل: مدير القسم يقرا قسمه', getDocs(query(AL(mh), where('byDept', '==', 'mkt'))), true);
+await t('سجل: مدير القسم ما يقرا الكل', getDocs(AL(mh)), false);
+await t('سجل: مدير القسم ما يقرا قسم ثاني', getDocs(query(AL(acch), where('byDept', '==', 'mkt'))), false);
+await t('سجل: مدير القسم ما يقرا تعديلات المدير العام', getDoc(D(mh, 'auditLog/G1')), false);
+await t('سجل: الموظف ما يقرا حتى قسمه', getDocs(query(AL(m), where('byDept', '==', 'mkt'))), false);
+await t('سجل: مشرف الفروع ما يقرا', getDocs(AL(a)), false);
+await t('سجل: المحاسب ما يقرا', getDocs(AL(accA)), false);
+await t('سجل: الفرع ما يقرا', getDocs(AL(br)), false);
+await t('سجل: بدون دخول ما يقرا', getDocs(AL(anon)), false);
+await t('تعديل وسجله مع بعض ينحفظون', (() => { const w = writeBatch(sup); w.update(D(sup, 'employees/B'), { name: 'bb' }); w.set(doc(AL(sup)), au('U_super', 'admin', '')); return w.commit(); })(), true);
+await t('تعديل ممنوع ما يمر مع السجل', (() => { const w = writeBatch(m); w.update(D(m, 'employees/B'), { name: 'zz' }); w.set(doc(AL(m)), au('U_m', 'M', 'mkt')); return w.commit(); })(), false);
 await t('عنده قسم الميزانية يقرا', getDoc(D(mb, 'budgets/rshaf_2026-12')), true);
 await t('عنده قسم الميزانية يقرا السجل', getDocs(query(collection(mb, 'budgetLog'), where('budgetId', '==', 'rshaf_2026-12'))), true);
 await t('عنده قسم الميزانية ما يعدّل', setDoc(D(mb, 'budgets/rshaf_2026-12'), { items: [] }, { merge: true }), false);

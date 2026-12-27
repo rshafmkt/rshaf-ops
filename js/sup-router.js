@@ -24,6 +24,7 @@ function onSupModClick(id,name,ico){
   else if(id==='complaints'){cmInit(body);}
   else if(id==='emp_board'){ebInit(body);}
   else if(id==='emp_data'){pfInit(body);}
+  else if(id==='audit'){auInit(body);}
   else if(id==='advertisers'){advInit(body);}
   else if(id==='mkt_dash'){mkInit(body);}
   else if(id==='inv_reports'){ivInit(body);}
