@@ -433,34 +433,78 @@ service cloud.firestore {
       allow create, update: if isFieldSup();
     }
     // طلبات الفروع: لكل المشرفين. «طلب لقسم» (toDept): رافعه، وموظفين القسم المستلم، ومدير القسمين بس
+    // ── الطلبات: كل خطوة لصاحبها بس (نفس _reqCurrentWho و_reqActionsHtml في js/requests.js) ──
+    // المدير العام من القاعدة العامة. التعليق مسموح لكل من يشوف الطلب.
+    function rq() { return resource.data; }
+    function rqn() { return request.resource.data; }
+    // عند مين الطلب الحين
+    function rqWho() { return rq().get('status', '') == 'pending' ? rq().chain[rq().get('step', 0)].who
+      : rq().get('status', '') == 'in_progress' ? rq().executor.who
+      : rq().get('status', '') == 'needs_info' ? rq().get('requesterId', '')
+      : rq().get('status', '') == 'done' ? (rq().get('confirmBy', '') != '' ? rq().confirmBy : rq().get('requesterId', '')) : ''; }
+    function rqIs(x) { return x != '' && (x == myEmp() || x == 'dept:' + myDept() || dgFor(x)); }
+    // القسم الإداري يقرا بس: طلباته، واللي عليه أو على قسمه، ومدير القسم طلبات قسمه، والبديل طلبات المفوِّض
+    function rqSee(r) { return r.get('requesterId', '') == myEmp() || r.get('executor', {}).get('who', '') in [myEmp(), 'dept:' + myDept()]
+      || (isDeptHead() && myDept() in [r.get('fromDept', ''), r.get('toDept', '')])
+      || dgFor(r.get('curWho', '')) || dgFor(r.get('executor', {}).get('who', '')) || dgFor(r.get('requesterId', '')) || dgFor(r.get('confirmBy', '')); }
+    function rqChg() { return rqn().diff(rq()).affectedKeys(); }
+    function rqLog() { return rqn().get('log', []).size() >= rq().get('log', []).size(); }
+    // مسار الموافقة نفسه: ما يتبدل ولا شخص فيه
+    function rqAt(i) { return rq().chain.size() <= i || rqn().chain[i].who == rq().chain[i].who; }
+    function rqRoute() { return rqn().chain.size() == rq().chain.size() && rqAt(0) && rqAt(1) && rqAt(2) && rqAt(3); }
+    function rqStill() { return !rqChg().hasAny(['chain', 'step', 'infoFrom']); }
+    function rqInfo() { return rqn().status == 'needs_info' && rqn().infoFrom == rq().status && !rqChg().hasAny(['chain', 'step']); }
+    function rqApprove() { return rq().status == 'pending' && rqRoute() && !rqChg().hasAny(['infoFrom'])
+      && (rqn().status == 'rejected' && !rqChg().hasAny(['step'])
+        || (rq().get('requesterId', '') != myEmp()
+          && (rqn().status == 'pending' && rqn().step == rq().get('step', 0) + 1 && rqn().step < rq().chain.size()
+            || rqn().status == 'in_progress' && rq().get('step', 0) + 1 == rq().chain.size()))); }
+    function rqMove() { return rqApprove()
+      || (rq().status in ['pending', 'in_progress'] && rqInfo())
+      || (rqStill() && (
+        (rq().status == 'in_progress' && (rqn().status in ['in_progress', 'done'] || (rqn().status == 'closed' && rq().get('certSubId', '') != '')))
+        || (rq().status == 'done' && rqn().status in ['closed', 'in_progress'])
+        || (rq().status == 'needs_info' && rqn().status == (rq().get('infoFrom', '') == 'in_progress' ? 'in_progress' : 'pending')))); }
     match /requests/{docId} {
-      allow create: if (isFieldSup() && request.resource.data.get('toDept', '') == '')
-        || (isSupervisor() && request.resource.data.get('toDept', '') != '' && newMine('requesterId'));
-      allow update: if isSupervisor() && request.resource.data.get('toDept', '') == resource.data.get('toDept', '')
-        // الإضافة 8: بلاغ الصيانة بعد «تم الإصلاح» ما يقفل ولا يرجع إلا من مشرف الفرع (confirmBy)
-        && (resource.data.get('status', '') != 'done' || request.resource.data.get('status', '') == 'done'
-          || resource.data.get('confirmBy', '') in ['', myEmp()])
-        && request.resource.data.get('confirmBy', '') == resource.data.get('confirmBy', request.resource.data.get('confirmBy', ''))
-        && ((isFieldSup() && resource.data.get('toDept', '') == '')
-          || resource.data.get('requesterId', '') == myEmp()
-          || myDept() == resource.data.toDept
-          || (isDeptHead() && myDept() in [resource.data.get('fromDept', ''), resource.data.toDept]));
+      allow read: if isAdmKind() && rqSee(rq());
+      // الرفع باسمه هو، وما يكون هو الموافق على طلبه. التجديد التلقائي ينرفع باسم النظام وينتظر المشرف
+      allow create: if isSupervisor() && newMine('requesterId') && rqn().get('toDept', '') != ''
+        && rqn().status == 'in_progress' && rqn().executor.who == (rqn().toDept == 'gm' ? 'admin' : 'dept:' + rqn().toDept);
+      allow create: if isFieldSup() && rqn().get('toDept', '') == '' && rqn().get('step', 0) == 0
+        && ((newMine('requesterId') && !rqn().get('auto', false)
+            && (rqn().chain.size() == 0 ? rqn().status == 'in_progress' : (rqn().status == 'pending' && rqn().chain[0].who != myEmp()
+              && (rqn().chain.size() < 2 || rqn().chain[1].who != myEmp()) && (rqn().chain.size() < 3 || rqn().chain[2].who != myEmp()))))
+          || (rqn().get('auto', false) == true && rqn().requesterId == 'admin' && rqn().status == 'pending' && rqn().chain.size() == 1
+            && (rqn().get('licenseKey', '') != '' || rqn().get('certSubId', '') != '')));
+      // الموافقة والتنفيذ والإغلاق: اللي الطلب عنده الحين بس، وبدون تغيير الطلب نفسه أو مساره
+      allow update: if isSupervisor() && rqLog() && rqIs(rqWho()) && rqMove()
+        && !rqChg().hasAny(['requesterId', 'requesterName', 'branchId', 'branchName', 'typeId', 'levelId', 'levelName', 'executor', 'estCost', 'fromDept', 'toDept', 'title', 'desc', 'no', 'auto', 'expiry', 'certSubId', 'certField', 'licenseKey', 'createdAt'])
+        && (rqn().get('confirmBy', '') == rq().get('confirmBy', '') || (rq().get('confirmBy', '') == '' && rqn().confirmBy != myEmp()));
+      // رافع الطلب يلغيه قبل الموافقة
+      allow update: if isSupervisor() && rqLog() && rq().get('requesterId', '') == myEmp() && rq().status in ['pending', 'needs_info'] && rqn().status == 'cancelled'
+        && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'log', 'curWho']);
+      // تعليق أو «انقرا»
+      allow update: if isSupervisor() && rqLog() && rqChg().hasOnly(['comments', 'cmtUnread', 'lastCommentAt', 'updatedAt', 'log'])
+        && ((isFieldSup() && rq().get('toDept', '') == '') || rqSee(rq()));
+      // الشهادة الصحية: مشرف الموظف كمّل مهمتها. والتجديد التلقائي يقفل لحاله لما التاريخ يتحدّث
+      allow update: if isFieldSup() && rqLog() && rqn().status == 'closed' && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'doneAt', 'newCertDate', 'log', 'curWho'])
+        && (rq().get('certSubId', '') != ''
+          ? (subDoc(rq().certSubId).get('supervisorId', '') == myEmp() || (rq().get('auto', false) == true && subDoc(rq().certSubId).get(rq().certField, '') != rq().get('expiry', '')))
+          : (rq().get('auto', false) == true && rq().get('licenseKey', '') != ''));
+    }
+    // آخر رقم طلب: القسم الإداري ما يشوف كل الطلبات، فياخذ الرقم من هنا. يزيد بس
+    match /reqConfig/counter {
+      allow create: if isFieldSup() && rqn().keys().hasOnly(['n']) && rqn().n is int;
+      allow update: if isSupervisor() && rqn().keys().hasOnly(['n']) && rqn().n is int && rqn().n > rq().n && rqn().n <= rq().n + 20;
     }
     match /requestPhotos/{docId} {
       allow create: if isSupervisor();
+      // المرفق يتبع طلبه. وأجزاء الملفات القديمة بدون رقم طلب تنفتح برقمها العشوائي بس
+      allow read: if isAdmKind() && 'reqId' in resource.data && rqSee(get(/databases/$(database)/documents/requests/$(resource.data.reqId)).data);
+      allow get: if isAdmKind() && !('reqId' in resource.data);
     }
     // التصعيد التلقائي (الإضافة 3) للطلبات ومهام الفريق: السكربت يعلّم المتأخر بس
     match /requests/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
-    // تفويض الاعتماد (الإضافة 12): البديل يتصرف في الطلب اللي ينتظر المفوِّض الحين (خطوة الموافقة، أو التنفيذ، أو تأكيد الإغلاق)
-    match /requests/{docId} {
-      allow update: if isSupervisor()
-        && request.resource.data.get('toDept', '') == resource.data.get('toDept', '')
-        && request.resource.data.get('confirmBy', '') == resource.data.get('confirmBy', '')
-        && request.resource.data.get('requesterId', '') == resource.data.get('requesterId', '')
-        && ((resource.data.status == 'pending' && dgFor(resource.data.chain[resource.data.get('step', 0)].who))
-          || (resource.data.status == 'in_progress' && dgFor(resource.data.executor.who))
-          || (resource.data.status == 'done' && dgFor(resource.data.get('confirmBy', '') != '' ? resource.data.confirmBy : resource.data.get('requesterId', ''))));
-    }
     match /teamTasks/{docId} { allow update: if isInteg() && onlyKeys(['escalatedAt', 'escalatedTo']); }
 
     // ── موظفين القسم (js/team.js): مدير القسم الإداري يضيف لقسمه، ويسمّي، ويعطي من أقسامه هو بس ──
@@ -681,7 +725,7 @@ service cloud.firestore {
       allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
         && (role() in ['super', 'integration'] || (isFieldSup() && collection != 'attPhotos'));
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
-      allow read: if collection in ['appConfig', 'reqConfig', 'requests', 'requestPhotos', 'opsCalendar'] && isAdmKind();
+      allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
       allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs']) && isSuper();
     }

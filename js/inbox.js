@@ -40,7 +40,8 @@ var IB_SRC={
     if(typeof dgLoad==='function')await dgLoad();
     var docs=_fbCacheDocs('requests');
     if(!docs||!_reqCfg||_reqList.length!==docs.length)await _reqLoad();
-    if(docs){
+    if(docs&&_reqScoped())await _reqLoad(true); // القسم الإداري: طلباته بس، وعددها قليل
+    else if(docs){
       var mx=docs.reduce(function(a,r){return (r.updatedAt||'')>a?r.updatedAt:a;},''),t=Date.parse(mx);
       var nw=await opsQuery('requests',[['updatedAt','GREATER_THAN',_ibIso(isNaN(t)?0:t-10*60000)]]);
       docs=_fbCacheDocs('requests')||docs;
