@@ -172,8 +172,8 @@ function ttEdit(id){
       listItemsFor('brands',function(x){return x.id===t.brand;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(t.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>'+
     '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(id?'':'<option value="">— اختر —</option>')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+orgHeadHint()+
     '<label class="flbl">موعد التسليم</label><input type="datetime-local" class="finp" id="tt-d" value="'+UI.attr(due)+'"/>'+
-    '<label class="flbl">التفاصيل</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
-    '<label class="flbl">روابط (كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
+    '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
+    '<label class="flbl">روابط (اختياري، كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
     _ttFilePickHtml()+
     '<div class="fbrow">'+(id?'<button class="fcancel c-bad" data-id="'+UI.attr(id)+'" onclick="ttDelete(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
     '<button class="fok" id="tt-save" data-id="'+UI.attr(id||'')+'" onclick="ttSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
@@ -212,9 +212,9 @@ async function ttDelete(id){
 
 // ── المرفقات: ملفات (js/files.js) أو روابط درايف ──
 function _ttFilePickHtml(){
-  return '<label class="flbl">مرفقات (لين 3 ملفات، كل ملف لين '+RS_FILE_TXT+'. الأكبر ارفعه على درايف وحط رابطه)</label>'+
+  return '<label class="flbl">صور أو ملفات (اختياري، لين 3، كل ملف لين '+RS_FILE_TXT+'. الأكبر ارفعه على درايف وحط رابطه)</label>'+
     '<div id="tt-files" class="d-flex wrap-wrap gap-8 mb-8"></div>'+
-    '<label class="ui-btn ui-btn-soft ui-sm mb-11">'+UI.icon('paperclip',15)+'<span>إرفاق ملف</span><input type="file" multiple style="display:none;" onchange="ttPickFiles(this)"/></label>';
+    '<label class="ui-btn ui-btn-soft ui-sm mb-11">'+UI.icon('paperclip',15)+'<span>إضافة صورة أو ملف</span><input type="file" multiple style="display:none;" onchange="ttPickFiles(this)"/></label>';
 }
 function ttPickFiles(input){
   Array.prototype.slice.call(input.files||[]).forEach(function(f){

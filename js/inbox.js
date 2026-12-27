@@ -107,10 +107,16 @@ var IB_SRC={
   // طلبات إجازة من الجوال: موظفين الفرع لمشرفهم، وموظفين القسم لمديرهم، والكل للمدير العام
   lv:async function(me){
     var L=[];
-    if(curRole==='super')L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);
+    var hr=(await attLvLoad())==='hr',q=function(f){return opsQuery('attLeaves',f).catch(function(){return [];});};
+    // المدير العام في مسار الموارد البشرية: اللي ما فوقه مدير، والنهائي لو ما فيه حساب موارد بشرية أو الطلب لصاحبه
+    if(curRole==='super'){L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);
+      if(hr){var H=(emps||[]).filter(function(e){return !e.deleted&&(e.modules||[]).indexOf('att_all')>=0;}).map(function(e){return 'emp_'+e.id;}),P=orgAll();
+        L=L.filter(function(x){var p=String(x.subId).indexOf('emp_')===0?P.find(function(y){return 'emp_'+y.id===x.subId;}):null;return p?!orgHeadAbove(p):!x.supervisorId;})
+          .concat((await q([['status','EQUAL','hr']])).filter(function(x){return !H.some(function(i){return i!==x.subId;});}));}}
     else{
       if(!_isAdmUser())L=await opsQuery('attLeaves',[['supervisorId','EQUAL',me],['status','EQUAL','pending']]);
-      (await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
+      if(hr&&attAll())L=L.concat((await q([['status','EQUAL','hr']])).filter(function(x){return x.subId!=='emp_'+me;}));
+      if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
     }
     return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:'طلب إجازة ينتظر ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },

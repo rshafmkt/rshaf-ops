@@ -297,7 +297,9 @@ async function doMove(id){
   var btn=document.getElementById('fok');if(btn)btn.disabled=true;
   // نقل الموظف
   await fbUp('subEmployees',id,{supervisorId:nid||'',supervisorName:sup?sup.name:''});
-  var i=subs.findIndex(function(x){return x.id===id;});
+  var i=subs.findIndex(function(x){return x.id===id;}),mu=((subs[i]||{}).att||{}).uid;
+  // حساب حضوره يتبع مشرفه الجديد: إجازاته وطلباته توصل له هو
+  if(mu&&curRole==='super')try{await fbUp('roles',mu,{supervisorId:nid});}catch(e){console.warn('move role',e);}
   if(i!==-1){subs[i].supervisorId=nid;subs[i].supervisorName=sup?sup.name:'';}
   // سجل النقل — التقييمات السابقة تبقى للمشرف القديم ولا تُعدَّل
   var logRec={subId:id,subName:(subs[i]||{}).name||'',fromSupId:prevSup,toSupId:nid||'',date:bizDate(),ts:Date.now()};

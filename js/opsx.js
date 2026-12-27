@@ -27,7 +27,7 @@ function dgCardHtml(){
   if(on)h+=UI.card(UI.head('اعتماداتك مفوّضة لـ '+esc(d.toName||''),'من '+esc(d.startDate)+' إلى '+esc(d.endDate)+(_dgActive(d)?'':' (لسه ما بدأ)'),UI.chip(_dgActive(d)?'ساري':'مجدول',_dgActive(d)?'ok':'info'))+
     (d.note?UI.meta(esc(d.note)):'')+UI.row(UI.btn({label:'إلغاء التفويض',variant:'danger-soft',small:true,onclick:'dgCancel()'})));
   else h+=UI.btn({label:'تفويض اعتماداتي لبديل',variant:'soft',block:true,onclick:'dgForm()'});
-  var fm=DG.forMe.filter(function(x){return _dgActive(x);});
+  var fm=DG.forMe.filter(function(x){return _dgActive(x)&&x.fromId.indexOf('head:')!==0;});
   if(fm.length)h+=UI.note('أنت بديل عن: '+fm.map(function(x){return esc(x.fromName)+' (لين '+esc(x.endDate)+')';}).join('، ')+'. اعتماداتهم تطلع لك وتنحفظ «نيابة عن».','info','info');
   return h;
 }
@@ -40,6 +40,8 @@ function dgForm(){
     '<label class="flbl">ملاحظة</label><input class="finp" id="dg-n" placeholder="مثل: إجازة"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="dg-ok" onclick="dgSave()">حفظ</button></div>');
 }
+// مدير القسم: طلبات «مدير القسم» بالمنصب (js/requests.js) تروح لبديله بعد، بنسخة ثانية رقمها head_قسمه (dgDoc في firestore.rules)
+function _dgHead(){return curRole==='supervisor'&&curUser&&curUser.deptHead===true?'head:'+orgDept(curUser):'';}
 async function dgSave(){
   var to=document.getElementById('dg-to').value,s=document.getElementById('dg-s').value,e=document.getElementById('dg-e').value;
   if(!to||!s||!e){alert('اختر البديل والفترة');return;}if(e<s){alert('نهاية الفترة قبل بدايتها');return;}
@@ -47,12 +49,12 @@ async function dgSave(){
   var d={fromId:me,fromName:curRole==='super'?'المدير العام':curUser.name,toId:to,toName:p?p.name:'',startDate:s,endDate:e,
     startMs:_dgDayMs(s),endMs:_dgDayMs(e,true),note:(document.getElementById('dg-n').value||'').trim(),by:me,at:new Date().toISOString()};
   document.getElementById('dg-ok').disabled=true;
-  try{await fbUp('delegations',me,d);DG.mine=d;closeM();fbToast('انحفظ التفويض');ebRender();}
+  try{await fbUp('delegations',me,d);if(_dgHead())await fbUp('delegations',_dgHead().replace(':','_'),Object.assign({},d,{fromId:_dgHead()}));DG.mine=d;closeM();fbToast('انحفظ التفويض');ebRender();}
   catch(x){alert('تعذّر الحفظ: '+(x.message||''));document.getElementById('dg-ok').disabled=false;}
 }
 async function dgCancel(){
   if(!confirm('إلغاء التفويض؟'))return;
-  try{await fbDel('delegations',_dgMe());DG.mine=null;fbToast('انلغى التفويض');ebRender();}catch(x){alert('تعذّر: '+(x.message||''));}
+  try{await fbDel('delegations',_dgMe());if(_dgHead())await fbDel('delegations',_dgHead().replace(':','_'));DG.mine=null;fbToast('انلغى التفويض');ebRender();}catch(x){alert('تعذّر: '+(x.message||''));}
 }
 
 // ── لوحة الأداء لكل موظف إداري (5) ──
