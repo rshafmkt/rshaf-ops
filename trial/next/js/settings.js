@@ -52,7 +52,7 @@ function _setSubsHtml(){
     var onLeave=isOnLeave(s),hc=certDaysLeft(s.healthCertExpiry),he=certDaysLeft(s.healthEduExpiry);
     h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:9px;'+(subCertAlert(s)||bzMiss(s)?RED_BOX:'')+'">';
     h+='<div class="fs-14 fw-700">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+(s.isLabEmp?' <span class="fs-10 c-text-3">'+ic('lab')+'معمل</span>':'')+'</div>';
-    h+='<div class="fs-11 c-text-2 m-3-0-6">'+(s.role||'موظف')+' · '+(s.supervisorId?'المشرف: '+_empName(s.supervisorId):'<span class="c-bad">غير معيّن</span>')+(s.phone?' · '+s.phone:'')+'</div>'+(bzLine(s)?'<div class="mb-6">'+bzLine(s)+'</div>':'');
+    h+='<div class="fs-11 c-text-2 m-3-0-6">'+(s.role||'موظف')+' · '+(s.supervisorId?'المشرف: '+_empName(s.supervisorId):'<span class="c-bad">غير معيّن</span>')+(s.phone?' · '+s.phone:'')+'</div>'+(bzLine(s)?'<div class="mb-6">'+bzLine(s)+fxTag(s)+'</div>':'');
     if(s.healthCertExpiry||s.healthEduExpiry){
       h+='<div class="fs-10 mb-6">'+
         (s.healthCertExpiry?'<span style="color:'+(hc<=30?'#DC2626':'#636366')+';">'+ic('stethoscope')+'الشهادة: '+s.healthCertExpiry+(hc<0?' (منتهية)':hc<=30?' ('+hc+' يوم)':'')+'</span> ':'')+
@@ -398,15 +398,15 @@ function qualityBranches(perm){
   }).map(function(en){return Object.assign({},en.b,{_primaryId:en.owner});});
 }
 // الموظفون الذين يقيّمهم: موظفو المشرفين الذين لديهم فرع واحد على الأقل مفعّل للجودة بصلاحية تقييم الموظفين
-function qualitySubs(){
+function qualitySubs(day){
   var sups={};qualityBranches('emp_eval').forEach(function(b){sups[b._primaryId]=1;});
-  return subs.filter(function(s){return !s.isLabEmp&&sups[s.supervisorId];});
+  return (day?fxSubs(day):subs).filter(function(s){return !s.isLabEmp&&sups[s.supervisorId];});
 }
 function evalQualityEmp(emp,year,month){
   var mk=year+'-'+String(month+1).padStart(2,'0'),per=Math.max(1,parseInt(formDef('q_emp_eval').perMonth)||1);
   var first=fmtDate(new Date(year,month,1)),last=fmtDate(new Date(year,month+1,0));
   var req=0,done=0,rows=[];
-  qualitySubs().forEach(function(s){
+  qualitySubs(last).forEach(function(s){
     var n=(window._empEvals||[]).filter(function(e){return e.subId===s.id&&e.evaluatorRole==='quality'&&e.supervisorId===emp.id&&(e.date||'').indexOf(mk)===0;}).length;
     var onLeave=leaveOverlapsRange(s,first,last);
     if(onLeave&&!n){rows.push({name:s.name,required:false,onLeave:true,done:0});return;}
