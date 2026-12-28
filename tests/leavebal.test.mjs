@@ -19,6 +19,7 @@ const n = K({}, [{ start: '2026-12-27', end: '2026-12-30' }]); assert.deepEqual(
 assert.equal(K({ adj: [{ d: 5 }, { d: -1.5 }] }).left, 7);
 for (const a of [['', '', '', ''], ['2027-01-01', '', '', ''], ['2026-01-01', '91', '', ''], ['2026-01-01', '21', '-1', T], ['2026-01-01', '21', '3', '2025-01-01'], ['2026-01-01', '21', 'x', T]]) assert.ok(c.lbParse(...a).err, a.join());
 assert.deepEqual({ ...c.lbParse('2026-01-01', '', '', T).v }, { start: '2026-01-01', annual: 21, used0: 0, asOf: '' });
-c.curRole = 'supervisor'; c.attDoc = () => assert.fail('كتب'); await c.lbSave({ id: 's' }, 'x', x => x); // غير المدير العام ما يحفظ
+c.curRole = 'supervisor'; c.attDoc = () => assert.fail('كتب'); c.attIsSelf = () => true; await c.lbSave({ id: 's' }, 'x', x => x); // ما يحفظ لنفسه، ولا للي مو تحته
+c.attIsSelf = () => false; c.orgUnder = c.orgUnderSub = () => false; await c.lbSave({ id: 's' }, 'x', x => x); await c.lbSave({ id: 's', emp: {} }, 'x', x => x);
 const live = vm.createContext({ console, window: {} }); vm.runInContext(fs.readFileSync('js/leavebal.js', 'utf8'), live); assert.equal(live.LB_ON, true);
 console.log('رصيد الإجازات: كل الفحوصات نجحت');

@@ -207,11 +207,24 @@ service cloud.firestore {
     function pfMgr(who) { return isSupervisor() && (who.matches('emp_.*') ? pfCardMgr(empCard(who.replace('^emp_', ''))) : subDoc(who).get('supervisorId', '') == myEmp()); }
     function pfCardMgr(c) { return c.get('managerId', '') == myEmp()
       || (c.get('managerId', '') == '' && isDeptHead() && c.get('userType', '') == myDept()); }
-    // رصيد الإجازات (lv، js/leavebal.js) في نفس السجل: يقراه صاحبه ومديره المباشر والمدير العام بس، ويكتبه المدير العام بس (من القاعدة العامة).
+    // رصيد الإجازات (lv، js/leavebal.js) في نفس السجل: يقراه صاحبه ومديره المباشر والمدير العام بس. يكتبه المدير العام (من القاعدة العامة)، ومديره المباشر بقاعدة lbW.
     function pfLv() { return request.resource.data.get('lv', null) == (resource == null ? null : resource.data.get('lv', null)); }
     function pfOk() { return pfLv() && request.resource.data.keys().hasOnly(['subId', 'name', 'vals', 'at', 'reopen', 'lv'])
       && request.resource.data.subId == attSelf() && request.resource.data.vals is map && request.resource.data.vals.size() <= 40
       && request.resource.data.get('reopen', false) == false; }
+    // المدير يعدّل رصيد اللي تحته بس، وما يعدّل رصيده هو. خطوة وحدة في كل مرة، ومعها اسمه والتاريخ والقيم قبل وبعد:
+    //   تعديل البيانات (hist): قبل = المكتوب الحين بالضبط. أو زيادة وخصم (adj) بسبب. والقديم في السجلين ما يتغير ولا ينمسح.
+    function lbWho(who) { return pfMgr(who) && (!who.matches('emp_.*') || orgEmp(who.replace('^emp_', ''))); }
+    function lbF(x) { return [x.get('start', ''), x.get('annual', null), x.get('used0', 0), x.get('asOf', '')]; }
+    function lbBy(e) { return e.byId == myEmp() && e.by == myCard().get('name', '') && dateOk(e.day) && isToday(e.day) && e.at is string && e.at.size() <= 40 && e.id is string && e.id.size() <= 40; }
+    function lbPlus(n, o) { return n is list && n.size() == o.size() + 1 && (o.size() == 0 || n[0:o.size()] == o); }
+    function lbHist(v, o) { let e = v.hist[v.hist.size() - 1]; return v.adj == o.get('adj', []) && lbPlus(v.hist, o.get('hist', [])) && lbBy(e)
+      && e.keys().hasOnly(['id', 'by', 'byId', 'at', 'day', 'b', 'a']) && e.b == lbF(o) && e.a == lbF(v); }
+    function lbAdj(v, o) { let e = v.adj[v.adj.size() - 1]; return v.get('hist', []) == o.get('hist', []) && lbF(v) == lbF(o) && lbPlus(v.adj, o.get('adj', [])) && lbBy(e)
+      && e.keys().hasOnly(['id', 'by', 'byId', 'at', 'day', 'd', 'why']) && e.d is number && e.d != 0 && e.d >= -365 && e.d <= 365 && e.why is string && e.why.size() > 0 && e.why.size() <= 120; }
+    function lbVals(v) { return v.keys().hasOnly(['start', 'annual', 'used0', 'asOf', 'adj', 'hist']) && dateOk(v.start) && v.start >= '1980-01-01' && int(v.start.replace('-', '')) <= dayNum(ruh())
+      && v.annual is number && v.annual >= 0 && v.annual <= 90 && v.used0 is number && v.used0 >= 0 && v.used0 <= 900 && (v.asOf == '' || dateOk(v.asOf)); }
+    function lbW(who, o) { let n = request.resource.data; return n.subId == who && n.name is string && n.name.size() <= 80 && lbVals(n.lv) && (lbHist(n.lv, o) || lbAdj(n.lv, o)); }
     // صاحبها: موظف الفرع، أو أي حساب قسم/مشرف (بدون ما ينتظر تفعيل الحضور)
     function pfSelf(who) { return (isEmp() || isSupervisor()) && who == attSelf(); }
     match /empProfiles/{who} {
@@ -219,6 +232,8 @@ service cloud.firestore {
       allow read: if isSuper();
       allow create: if pfSelf(who) && pfOk();
       allow update: if pfSelf(who) && (resource.data.get('reopen', false) == true || !('vals' in resource.data)) && pfOk();
+      allow create: if request.resource.data.keys().hasOnly(['subId', 'name', 'lv']) && lbWho(who) && lbW(who, {});
+      allow update: if onlyKeys(['lv', 'subId', 'name']) && lbWho(who) && (resource.data.get('name', '') == '' || request.resource.data.name == resource.data.name) && lbW(who, resource.data.get('lv', {}));
     }
     // موظف الفرع يقرا بطاقته هو، عشان ينحسب رصيده من إجازاته المسجّلة
     match /subEmployees/{docId} { allow get: if isEmp() && docId == mySub(); }
