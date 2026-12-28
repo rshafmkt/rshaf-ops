@@ -156,21 +156,22 @@ var IB_SRC={
   adv:async function(){
     if(!_ibHas('advertisers')||!window.ADS_BRANDS||(curRole==='super'&&ntHasMod('advertisers')))return []; // للتسويق
     var out=[],mem={};try{mem=JSON.parse(localStorage.getItem('rs_adv_free')||'{}');}catch(e){}
-    var ks=Object.keys(ADS_BRANDS).filter(function(k){return ADS_BRANDS[k].api;}),go=function(b,id){return function(){ADV.b=b;ADV.focus=id||'';if(curRole==='super')modClick('advertisers','معلنين تيك توك','');else supModById('advertisers');};};
+    var ks=Object.keys(ADS_BRANDS).filter(function(k){return ADS_BRANDS[k].api;}),go=function(b,id){return function(){ADV.b=b;ADV.focus=id||'';ADV.camp=null;ADV.month='';ADV.sel={};if(curRole==='super')modClick('advertisers','معلنين تيك توك','');else supModById('advertisers');};};
     var ask=async function(k,a){try{return await (await fetch(ADS_BRANDS[k].api,{method:'POST',body:JSON.stringify({action:a,idToken:await _authToken()})})).json();}catch(e){return {};}};
     // كل براند له شيته، فالطلبات تنقرا من الثلاثة سوا. طلبات الاعتماد في الذاكرة فقط، ولا تُحفظ الأسماء على الجهاز
     (await Promise.all(ks.map(async function(k){
       var L=[],m=mem[k],B=ADS_BRANDS[k].name,r=await ask(k,'team_alerts');
       if(r.ok)m=mem[k]={t:m&&m.free===r.data.free?m.t:Date.now(),free:r.data.free,open:!!r.data.open};
       else if(r.error==='طلب غير معروف'&&(!m||Date.now()-m.t>6*36e5)){r=await ask(k,'team_list');if(r.ok)m=mem[k]={t:Date.now(),free:r.data.free,open:!!r.data.open};} // سكربت قديم
-      var N=(r.data||{}).news||[],iso=function(t){var d=new Date(String(t||'').replace(' ','T')+':00+03:00');return isNaN(d)?'':d.toISOString();};
+      var N=(r.data||{}).news||[],iso=function(t){var d=new Date(String(t||'').replace(' ','T')+(String(t).length>16?'':':00')+'+03:00');return isNaN(d)?'':d.toISOString();};
       // طلب تغيير الفرع لا يصدر إلا من معلن معتمد، فيظهر كل طلب وحده. التسجيلات قد تكثر (أو تُزوّر)، فما زاد عن 5 يظهر في سطر واحد، ويتجدد مع كل تسجيل
       var regs=N.filter(function(n){return n.kind!=='move';}),many=regs.length>5;
       N.forEach(function(n){if(many&&n.kind!=='move')return;
         L.push({k:'advn:'+k+':'+n.id,at:iso(n.at),title:n.kind==='move'?'معلن '+B+' يطلب تغيير الفرع':n.kind==='self'?'معلن '+B+' اختار فرعاً آخر وينتظر الاعتماد':'معلن سابق سجّل في حملة '+B,
           text:n.name+' · '+(n.from?'من '+n.from+' إلى ':'')+n.branch,tone:'warn',home:'wait',open:go(k,n.id)});});
-      if(many){var last=regs.reduce(function(a,n){return n.at>=a.at?n:a;});
-        L.push({k:'advn:'+k+':all:'+last.id,at:iso(last.at),title:regs.length+' من معلني '+B+' بانتظار الاعتماد',text:'تفتح قائمة الطلبات',tone:'warn',home:'wait',open:go(k,'all')});}
+      // مفتاح السطر هو أحدث تسجيل لم يُقرأ، وفتحه يعلّم الكل كمقروء، فاعتمادهم واحداً واحداً لا يعيد التنبيه
+      if(many){var key=function(n){return 'advn:'+k+':'+n.id;},seen=(_ib.seen||{}).keys||[],by=regs.slice().sort(function(a,b){return a.at<b.at?1:-1;}),last=by.filter(function(n){return seen.indexOf(key(n))<0;})[0]||by[0];
+        L.push({k:key(last),at:iso(last.at),title:regs.length+' من معلني '+B+' بانتظار الاعتماد',text:'تفتح قائمة الطلبات',tone:'warn',home:'wait',open:function(){if(_ib.seen){by.slice(0,150).reverse().forEach(function(n){if(_ib.seen.keys.indexOf(key(n))<0)_ib.seen.keys.push(key(n));});_ibSaveSeen();}go(k,'all')();}});}
       if(m&&m.open&&m.free<10)L.push({k:'adv:'+k+':'+m.free,at:_ibIso(m.t),title:'أكواد معلنين '+B+' على وشك الانتهاء',text:'باقي '+m.free+' كود متاح',tone:'bad',open:go(k)});
       return L;
     }))).forEach(function(L){out=out.concat(L);});

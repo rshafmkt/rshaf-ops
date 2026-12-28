@@ -187,7 +187,7 @@ async function advBulk(b){
     ADV.sel={};
     if(ok.length<L.length)alert('تم اعتماد '+ok.length+' من '+L.length+'. تغيّرت حالة الباقي، يرجى تحديث القائمة.');else fbToast('تم اعتماد '+ok.length);
     if(!ok.length){advRender();return;}
-    ADV.tab='active';advRender();advStartQ(ok);
+    advBell();ADV.tab='active';advRender();advStartQ(ok);
   }catch(e){b.disabled=false;alert(e.message);}
 }
 // ══ طابور الرسايل: ضغطة لكل شخص، والواتساب يفتح برسالته جاهزة ══
@@ -227,7 +227,9 @@ async function advBanGo(i,b){
   catch(e){b.disabled=false;alert(e.message);}
 }
 // نحدّث القائمة ونبقى على نفس التبويب
-async function advReload(){var b=ADV.b;try{var d=await advApi('team_list');if(b===ADV.b){ADV.d=d;advRender();}}catch(e){alert(e.message);}}
+// الطلب المعالج يختفي من الجرس مباشرة
+function advBell(){if(window.ibRefresh)ibRefresh('adv');}
+async function advReload(){advBell();var b=ADV.b;try{var d=await advApi('team_list');if(b===ADV.b){ADV.d=d;advRender();}}catch(e){alert(e.message);}}
 async function advFree(i,fromList,b){
   var x=fromList?ADV.d.banned[i]:ADV.d.people[i];
   if(!confirm('إلغاء الاستبعاد؟ يصبح التسجيل في الحملات متاحاً له من جديد.'))return;
@@ -281,7 +283,7 @@ async function advSet(i,what,b){
   var p=ADV.d.people[i];
   if(/reject|_no$/.test(what)&&!confirm('تأكيد الرفض؟'))return;
   b.disabled=true;var d=ADV.d;
-  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:what,rev:p.rev}),{past:p.past,level:p.level});if(d===ADV.d)advRender();fbToast('تم الحفظ');}
+  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:what,rev:p.rev}),{past:p.past,level:p.level});if(d===ADV.d)advRender();fbToast('تم الحفظ');advBell();}
   catch(e){b.disabled=false;alert(e.message);}
 }
 // الفرع يتغيّر لين ياخذ الكود. المعلن يغيّره بنفسه قبل الاعتماد، وبعده الفريق من هنا
@@ -294,7 +296,7 @@ async function advBranchGo(i,b){
   var d=ADV.d,p=d.people[i],v=document.getElementById('adv-br').value;
   if(v===p.branch){closeM();return;}
   b.disabled=true;
-  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:'branch',branch:v,rev:p.rev}),{past:p.past,level:p.level});if(d!==ADV.d)return;closeM();fbToast('تغيير الفرع إلى '+v);advRender();}
+  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:'branch',branch:v,rev:p.rev}),{past:p.past,level:p.level});if(d!==ADV.d)return;closeM();fbToast('تغيير الفرع إلى '+v);advRender();advBell();}
   catch(e){b.disabled=false;alert(e.message);}
 }
 async function advPhoto(i){

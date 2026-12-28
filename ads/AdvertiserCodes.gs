@@ -387,7 +387,7 @@ function claim_(d) {
     if (!code) throw new Error('الأكواد خلصت الحين. كلّم فريق ' + brand_().ar + '.');
     var t = now_();
     put_('codes', code._row, { 'الحالة': ST.USED, 'الجوال': q['الجوال'], 'رقم الحملة': again.c['رقم الحملة'], 'وقت الصرف': t });
-    var set = { 'وقت الوصول': t, 'المسافة بالمتر': away, 'فحص الصورة': check, 'الكود': code['الكود'], 'مهلة الفيديو': now_(hours_(again.c)), 'ملاحظات': flag = [q['ملاحظات'], flag].filter(String).join(' · ') };
+    var set = { 'وقت الوصول': t, 'المسافة بالمتر': away, 'فحص الصورة': check, 'الكود': code['الكود'], 'مهلة الفيديو': now_(hours_(again.c)), 'ملاحظات': flag = [q['ملاحظات'].replace(/( · )?فاتت المهلة/g, ''), flag].filter(String).join(' · ') };
     if (asked_(q)) set['طلب تغيير الفرع'] = ''; // استلم كوده، فطلب الفرع ما عاد له داعي
     put_('people', q._row, set);
     Object.keys(set).forEach(function (k) { q[k] = String(set[k]); });
@@ -509,7 +509,7 @@ function news_(p, all, banned, on) {
   else if (step === 'pending') kind = all.some(function (x) { return x['الجوال'] === p['الجوال'] && x['اليوزر'] === p['اليوزر'] && x['رقم الحملة'] !== p['رقم الحملة'] && x._row < p._row; }) ? 'again' : a && a.self && a.to === p['الفرع'] ? 'self' : '';
   if (!kind) return null;
   var at = w ? w.at : p['وقت التسجيل'], shown = kind === 'self' ? a.at : at;
-  return { id: hash_((p['المفتاح'] || 'row' + p._row) + '|' + at), kind: kind, camp: p['رقم الحملة'], name: p['الاسم'], from: w ? p['الفرع'] : '', branch: w ? w.to : p['الفرع'], at: (shown.match(/^\d{4}-\d\d-\d\d \d\d:\d\d/) || [''])[0] };
+  return { id: hash_((p['المفتاح'] || 'row' + p._row) + '|' + at), kind: kind, camp: p['رقم الحملة'], name: p['الاسم'], from: w ? p['الفرع'] : '', branch: w ? w.to : p['الفرع'], at: (shown.match(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?/) || [''])[0] };
 }
 // للجرس في نظام التشغيل: خفيف، بدون جوالات
 function teamAlerts_(d) {
@@ -523,7 +523,7 @@ function person_(p, banned) {
     distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], views: p['المشاهدات'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: [ask ? 'طلب تغيير الفرع من «' + p['الفرع'] + '» إلى «' + w.to + '»' : '', p['ملاحظات']].filter(String).join(' · '), told: p['آخر تبليغ'],
     ban: banRows_(p['الجوال'], p['اليوزر'], banned).map(function (b) { return b['السبب']; }).join(' · ') };
   // بصمة اللي شافه الموظف: لو تغيّر شي منها بعد ما انفتحت القائمة، قراره ينرفض ويحدّثها
-  o.rev = hash_([o.camp, o.phone, o.step, o.name, o.handle, o.branch, o.video, ask ? w.to : ''].join('|'));
+  o.rev = hash_([o.camp, o.phone, o.step, o.name, o.handle, o.branch, o.video, o.license, o.notes, ask ? w.to : ''].join('|'));
   return o;
 }
 function hash_(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 16); }
