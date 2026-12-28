@@ -135,7 +135,7 @@ function rlSecSum(m){var s=RL.m[m]||'';return s?acLabel(m,s):'لا يظهر له
 function rlTable(){
   var P=_utModsPick(),full=P.every(function(m){return RL.m[m.id]===acHas(m.id);});
   return '<label class="d-flex ai-center gap-8 fs-13 fw-700 bg-surface-2 r-9 p-9-11 mb-6"><input type="checkbox" class="w-18 h-18" id="rl-all"'+(full?' checked':'')+' onchange="rlAll8(this.checked)"/> تحديد الكل للنظام كاملاً</label>'+
-    P.map(function(m){return '<details class="bdt-1-solid-border" data-sec="'+UI.attr(m.id)+'"'+(RL.open[m.id]?' open':'')+' ontoggle="RL.open[this.getAttribute(\'data-sec\')]=this.open"><summary class="d-flex ai-center gap-8 p-9-0 cur-pointer"><span class="flex-1 minw-0"><b class="fs-13">'+esc(m.n)+'</b><span class="d-block fs-12 c-text-2" data-sum="'+UI.attr(m.id)+'">'+esc(rlSecSum(m.id))+'</span></span>'+UI.icon('chevron',16)+'</summary>'+rlBoxes(m.id)+'</details>';}).join('');
+    P.map(function(m){return '<details class="bdt-1-solid-border" data-sec="'+UI.attr(m.id)+'"'+(RL.open[m.id]?' open':'')+' ontoggle="RL.open[this.getAttribute(\'data-sec\')]=this.open"><summary class="d-flex ai-center gap-8 p-9-0 cur-pointer"><span class="flex-1 minw-0"><b class="fs-13">'+esc(m.n)+'</b><span class="d-block fs-12 c-text-2" data-sum="'+UI.attr(m.id)+'">'+esc(rlSecSum(m.id))+'</span></span>'+'<span class="ui-down">'+UI.icon('chev',16)+'</span>'+'</summary>'+rlBoxes(m.id)+'</details>';}).join('');
 }
 function rlBoxes(m){
   var h=acHas(m),s=RL.m[m]||'',id=UI.attr(m);
