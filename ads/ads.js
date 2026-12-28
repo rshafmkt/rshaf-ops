@@ -162,7 +162,7 @@
   }
   function pending(v) {
     var kids = [state('clock'), H('وصلنا طلبك'), P('فريق ' + B.name + ' يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.'), lines([['pin', 'الفرع اللي بتزوره: ' + v.branch]])];
-    show(0, kids.concat(wa('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:', 'أرسل على واتساب ' + B.name, ['السلام عليكم، سجلت في ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), level(v), button('غيّر الفرع أو بياناتك', '...', async function () { registerForm(v); }, true), refresh()));
+    show(0, kids.concat(wa('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:', 'أرسل على واتساب ' + B.name, ['السلام عليكم، سجلت في ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), level(v), el('div', { className: 'again' }, [button('غيّر الفرع أو بياناتك', '...', async function () { registerForm(v); }, true)]), refresh()));
   }
   function arrive(v) {
     // التعهد انحذف 23/12. يبقى يظهر بس مع سكربت قديم يرفض بدونه
