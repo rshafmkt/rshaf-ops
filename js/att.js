@@ -2,16 +2,16 @@
 // الحضور اليومي (بديل «بصمتك»)
 // ══════════════════════════════════════════════════════════
 // الموظف يسجّل حضوره وانصرافه من جواله هو:
-//   1) بصمة الجوال (أو الوجه) عن طريق WebAuthn، والجوال يرتبط بالموظف أول مرة
+//   1) قفل الجوال نفسه (بصمة الإصبع أو اللي مفعّله صاحبه) عن طريق WebAuthn، والجوال يرتبط بالموظف أول مرة
 //   2) الموقع لازم يكون داخل نطاق الفرع
-//   3) صورة سيلفي مباشرة من الكاميرا (بدون الاستديو)
+//   ما فيه أي تصوير (قرار 28 ديسمبر 2026: الموظفات منتقبات). بصمة الإصبع تكفي، أو رمز قفل الجوال لو ما فيه بصمة إصبع.
 // المجموعات:
 //   subEmployees/{id}.att = {enabled, branchId, branchName, start:'HH:MM', end:'HH:MM', off:[0..6], uid}
 //   roles/{uid}  = {role:'staff', subId, name, branchId, branchName, supervisorId, start, end}
 //   attGeo/{branchId} = {lat, lng, name}، وattGeo/_cfg = {radius, grace}
 //   attDevices/{uid} = {credId, at}
 //   attLogs/{subId_date} = {subId, name, branchId, branchName, supervisorId, date, start, end, in:{...}, out:{...}}
-//   attPhotos/{id} = {subId, date, kind, data, at}
+//   attPhotos/{id} = صور حضور قديمة قبل v70. النظام ما عاد يضيف لها ولا يعرضها
 //   employees/{id}.att = نفس إعدادات subEmployees.att لحسابات النظام (تسويق، محاسب، مشرفين...): تسجّل من نفس حسابها، ورقمها في السجلات emp_{id}
 //     الحضور شغّال لكل حساب من أول دخول، إلا لو enabled===false. بدون وقت دوام: يتسجّل الحضور بس، وما ينحسب تأخير ولا غياب.
 //   attGeo/{loc_*} = موقع إضافي مو فرع (مكتب) {lat, lng, name, place:true}
@@ -19,9 +19,9 @@
 //   الموافقة تضيف الإجازة في subEmployees.leaves (نفس نظام الإجازات الحالي)
 // المدير العام يشوف الكل، ومشرف الفرع يشوف موظفين فروعه ويضبط إعداداتهم.
 // مدير القسم (أو أي مدير مباشر، js/org.js): حسابات موظفينه هو: مكان الدوام والوقت وأيام الإجازة، حضورهم، فك ربط الجوال، وطلبات إجازتهم توصله ويقرر فيها.
-//   ما يضبط دوامه ولا يوافق على إجازته هو، ولا يشوف صور الحضور. الحدود نفسها في firestore.rules (orgEmp و orgSub).
+//   ما يضبط دوامه ولا يوافق على إجازته هو. الحدود نفسها في firestore.rules (orgEmp و orgSub).
 // قسم «دوام كل الموظفين» (att_all: الموارد البشرية): يشوف حضور الكل ويضبط مكان الدوام والساعات وأيام الإجازة الأسبوعية.
-// بدون كلمات السر ولا ربط الجوال ولا صور الحضور ولا اعتماد طلبات الإجازة، وما يضبط دوامه هو.
+// بدون كلمات السر ولا ربط الجوال ولا اعتماد طلبات الإجازة، وما يضبط دوامه هو.
 
 var ATT_DEF={radius:150,grace:10};
 var _att={tab:'today',date:'',month:'',cfg:null,geo:{},logs:{}};
@@ -159,15 +159,11 @@ async function attRenderToday(){
   });
   day.innerHTML=h;
 }
-async function attShowLog(subId){
+function attShowLog(subId){
   var lg=_att.logs[subId];if(!lg)return;
-  showM('<div class="shtitle">'+esc(lg.name)+'</div><div class="load-st">جاري التحميل...</div>');
-  var ph=[],who=attFind(subId),see=curRole==='super'||(attDirect(who)&&!who.emp);if(see)try{ph=await opsQuery('attPhotos',[['subId','EQUAL',subId],['date','EQUAL',lg.date]]);}catch(e){}
-  var pm={};ph.forEach(function(p){pm[p.id]=p.data;});
   function part(k,t){var x=lg[k];if(!x)return '';
     return '<div class="p-9-0 bdt-1-solid-border"><b class="fs-13">'+t+' <span class="dir-ltr">'+x.hm+'</span></b>'+
-      '<div class="fs-12 c-text-2 m-4-0">'+(x.bio?'✓ بصمة الجوال':'')+(x.dist!=null?' · على بُعد '+x.dist+' م من الفرع':' · موقع الفرع غير محدد')+(x.lateMin>0?' · تأخير '+x.lateMin+' د':'')+(x.earlyMin>0?' · خروج مبكر '+x.earlyMin+' د':'')+'</div>'+
-      (pm[x.photoId]?'<img src="'+pm[x.photoId]+'" class="maxw-220 r-10"/>':'')+'</div>';}
+      '<div class="fs-12 c-text-2 m-4-0">'+(x.bio?'✓ بصمة الجوال':'')+(x.dist!=null?' · على بُعد '+x.dist+' م من الفرع':' · موقع الفرع غير محدد')+(x.lateMin>0?' · تأخير '+x.lateMin+' د':'')+(x.earlyMin>0?' · خروج مبكر '+x.earlyMin+' د':'')+'</div></div>';}
   showM('<div class="shtitle">'+esc(lg.name)+'</div><div class="fs-12 c-text-2 mb-6">'+esc(lg.branchName||'')+' · '+lg.date+(lg.start?' · الدوام '+esc(lg.start)+'–'+esc(lg.end||''):' · بدون وقت دوام')+'</div>'+part('in','الحضور')+part('out','الانصراف')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
 }
@@ -417,7 +413,7 @@ async function attMeInit(){
       if(isOut)h+='<div class="ta-center fs-13 c-ok mt-10">'+L('حضورك مسجّل الساعة ','Checked in at ')+'<span dir="ltr">'+open.in.hm+'</span></div>';
     }
     h+='<button class="att-leave-btn" onclick="attLeaveForm()">'+ic('leaves')+L('طلب إجازة','Request leave')+'</button><div id="att-me-leaves"></div>'+rqsCard();
-    h+='<div class="att-steps"><div>👆 '+L('بصمة جوالك','Your phone fingerprint')+'</div><div>'+ic('pin')+L('داخل مكان الدوام','At your workplace')+'</div><div>'+ic('camera')+L('صورة مباشرة','Live selfie')+'</div></div>';
+    h+='<div class="att-steps"><div>👆 '+L('بصمة جوالك','Your phone fingerprint')+'</div><div>'+ic('pin')+L('داخل مكان الدوام','At your workplace')+'</div></div><div class="ta-center fs-12 c-text-2 lh-1_7 mt-10">'+L('بصمة الإصبع تكفي، وما فيه أي تصوير. لو جوالك ما فيه بصمة إصبع، استخدم رمز قفل الجوال.','Your fingerprint is enough, no photo is taken. If your phone has no fingerprint sensor, use its screen lock passcode.')+'</div>';
     body.innerHTML=h;attMeLeaves();rqsLoad();
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، حاول مرة ثانية','Could not load, try again')+'</div><button onclick="attMeInit()" class="w-100p p-10">↻</button>';}
 }
@@ -455,7 +451,7 @@ async function attPunch(){
   var s=curStaff,btn=document.querySelector('.att-big');if(btn)btn.disabled=true;
   try{
     var open=attOpenLog(),kind=open?'out':'in';
-    attMsg(L('👆 حط إصبعك على البصمة...','👆 Touch the fingerprint sensor...'));
+    attMsg(L('👆 حط إصبعك على البصمة، أو اكتب رمز قفل الجوال...','👆 Touch the fingerprint sensor, or enter your phone passcode...'));
     try{await attBio();}catch(e){if(e&&e.name==='NotAllowedError')throw new Error(L('البصمة انلغت أو ما تطابقت. هذا لازم يكون الجوال المرتبط فيك.','Fingerprint was cancelled or did not match. This must be your registered phone.'));if(e&&e.name==='SecurityError')throw new Error(L('البصمة تحتاج فتح البرنامج من رابطه الرسمي (https)','Fingerprint needs the app opened from its official https link'));if(e&&e.name==='InvalidStateError')throw new Error(L('هذا الجوال مرتبط من قبل. اطلب من مديرك يفك الربط.','This phone is already registered. Ask your manager to reset it.'));throw e;}
     attMsg(L('📍 جاري التأكد من موقعك...','📍 Checking your location...'));
     var c=await attPos(),geo=s.branchId?await attDoc('attGeo',s.branchId):null,cfg=Object.assign({},ATT_DEF,(await attDoc('attGeo','_cfg'))||{});
@@ -464,13 +460,9 @@ async function attPunch(){
       dist=attDist(c.latitude,c.longitude,geo.lat,geo.lng);
       if(dist>cfg.radius+Math.min(c.accuracy||0,100))throw new Error(L('أنت بعيد عن مكان الدوام ('+dist+' م). لازم تكون داخله.','You are '+dist+' m away from the branch. You must be inside the branch.'));
     }
-    attMsg(L('🤳 صوّر وجهك...','🤳 Take a selfie...'));
-    var photo=await rsCamera({facing:'user',stamp:s.name+' · '+(s.branchName||''),max:640,maxLen:250000,hint:L('صورة لوجهك','Your face')});
-    if(!photo)throw new Error(L('لازم صورة مباشرة عشان يتسجّل','A live photo is required'));
     attMsg(L('جاري الحفظ...','Saving...'));
     var now=opsNow(),at=attNowIso(),date=kind==='in'?now.date:open.date;
-    var ph=await fbAdd('attPhotos',{subId:s.subId,date:date,kind:kind,data:photo,at:at});
-    var rec={at:at,hm:opsHHMM(now.min),dist:dist,acc:Math.round(c.accuracy||0),bio:true,photoId:ph&&ph.name?ph.name.split('/').pop():''};
+    var rec={at:at,hm:opsHHMM(now.min),dist:dist,acc:Math.round(c.accuracy||0),bio:true};
     if(kind==='in'){var late=s.start?now.min-opsMin(s.start)-cfg.grace:0;rec.lateMin=late>0?late+cfg.grace:0;
       await fbUp('attLogs',s.subId+'_'+date,{subId:s.subId,name:s.name,branchId:s.branchId,branchName:s.branchName||'',supervisorId:s.supervisorId||'',date:date,start:s.start||'',end:s.end||'',in:rec});}
     else{var em=opsMin(open.end||'0:0')-now.min;if(date!==now.date)em=-1;rec.earlyMin=em>0?em:0;
