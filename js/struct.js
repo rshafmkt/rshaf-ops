@@ -94,9 +94,9 @@ async function uxIconAdd(){
   document.getElementById('fok').disabled=true;
   try{await uxSave('أيقونة جديدة: '+n,function(u){u.extra=(u.extra||[]).concat([{id:id,n:n}]);var G=uxGroups();_uxPut(G,id,g);u.groups=G;});closeM();uxRender();uxEdit(id);}catch(e){_uxErr(e);}
 }
-function _uxItems(id,all){return ((uxCfg().items||{})[id]||[]).filter(function(x){return all||!x.deleted;});}
+function _uxItems(id,all){return ((secOn(id)&&SEC[id])||(uxCfg().items||{})[id]||[]).filter(function(x){return all||!x.deleted;});}
 function uxEdit(id){
-  if(curRole!=='super')return;UX.id=id;
+  if(curRole!=='super')return;UX.id=id;if(secOn(id)&&!SEC[id]){secLoad(id).then(function(){uxEdit(id);},_uxErr);return;}
   var lk=UX_LOCK[id],x=/^x_/.test(id),L=_uxItems(id,true),on=L.filter(function(i){return !i.deleted;}),gone=L.filter(function(i){return i.deleted;});
   var inn=(UX_IN[id]||[]).map(function(k){return UI.btn({label:_uxInName(k),icon:'edit',variant:'soft',small:true,onclick:"uxIn('"+k+"')"});}).join('');
   showM('<div class="shtitle">'+esc(_uxN(id))+'</div><label class="flbl" for="ux-n">الاسم اللي يطلع للكل</label><input class="finp" id="ux-n" maxlength="40" value="'+UI.attr(_uxN(id))+'"/>'+
@@ -133,17 +133,19 @@ function uxItem(iid){
     '<label class="flbl" for="ux-x">النص (اختياري)</label><textarea class="finp" id="ux-x" rows="4" maxlength="2000">'+esc(i.x||'')+'</textarea>'+
     '<label class="flbl" for="ux-u">رابط (اختياري)</label><input class="finp dir-ltr" id="ux-u" type="url" inputmode="url" maxlength="500" placeholder="https://" value="'+UI.attr(i.u||'')+'"/>'+
     UI.note('يشوفها كل اللي يفتحون هالأيقونة. لا تكتب كلمات سر ولا بيانات موظفين.','warn','lock')+
-    '<div class="fbrow"><button class="fcancel" onclick="uxEdit(UX.id)">رجوع</button><button class="fok" id="fok" onclick="uxItemSave()">حفظ</button></div>');
+    '<div class="fbrow"><button class="fcancel" onclick="'+(curRole==='super'?'uxEdit(UX.id)':'closeM()')+'">رجوع</button><button class="fok" id="fok" onclick="uxItemSave()">حفظ</button></div>');
 }
 function uxUrl(u){try{var x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password?x.href:'';}catch(e){return '';}}
 async function uxItemSave(){
   var t=document.getElementById('ux-t').value.trim(),x=document.getElementById('ux-x').value.trim(),u0=document.getElementById('ux-u').value.trim(),u1=u0?uxUrl(u0):'',id=UX.id,iid=UX.iid;
   if(!t){alert('اكتب العنوان');return;}if(u0&&!u1){alert('الرابط لازم يبدأ بـ https://');return;}
   document.getElementById('fok').disabled=true;
+  if(secOn(id)){try{await secSave(id,function(L){var o=L.find(function(z){return z.id===iid;});if(!o){o={id:_leNewId()};L.push(o);}o.t=t;o.x=x;o.u=u1;});secDone(id);}catch(e){_uxErr(e);}return;}
   try{await uxSave((iid?'تعديل داخل «':'إضافة داخل «')+_uxN(id)+'»: '+t,function(u){u.items=u.items||{};var L=u.items[id]=u.items[id]||[],o=L.find(function(z){return z.id===iid;});if(!o){o={id:_leNewId()};L.push(o);}o.t=t;o.x=x;o.u=u1;});uxEdit(id);uxBar();}catch(e){_uxErr(e);}
 }
 async function uxItemDel(iid,del){
   var id=UX.id,i=_uxItems(id,true).find(function(x){return x.id===iid;});if(!i)return;
+  if(secOn(id)){try{await secSave(id,function(L){L.forEach(function(z){if(z.id===iid){if(del)z.deleted=true;else delete z.deleted;}});});secDone(id);}catch(e){_uxErr(e);}return;}
   try{await uxSave((del?'حذف من «':'استرجاع في «')+_uxN(id)+'»: '+i.t,function(u){((u.items||{})[id]||[]).forEach(function(z){if(z.id===iid){if(del)z.deleted=true;else delete z.deleted;}});});uxEdit(id);uxBar();}catch(e){_uxErr(e);}
 }
 function _uxInName(k){return k==='amounts'?'المبالغ والنِّسب':k==='requests'?'أنواع الطلبات ومستوياتها':k==='recurring'?'المهام الشهرية الثابتة':k==='depts'?'الأقسام':k==='lists'?'كل القوائم':k==='forms'?'كل النماذج':k.indexOf('f:')===0?'بنود '+(formDef(k.slice(2))||{}).name:LISTS[k].title;}
@@ -153,9 +155,9 @@ function uxIn(k){
   else if(k==='lists')openSettings('lists');else if(k==='forms')openSettings('reports');else if(k.indexOf('f:')===0)openFormEditor(k.slice(2));else openListEditor(k);
 }
 // ── داخل الصفحات: الإضافات تطلع فوق لكل اللي يفتحونها، والمدير العام معها زر «تعديل» ──
-function uxItemsHtml(id){
+function uxItemsHtml(id,can){
   return _uxItems(id).map(function(i,n){return UI.card('<b class="fs-14">'+esc(i.t)+'</b>'+(i.x?'<div class="fs-13 c-text-2 lh-1_7 mt-4" style="white-space:pre-wrap">'+esc(i.x)+'</div>':'')+
-    (uxUrl(i.u||'')?'<a class="ui-btn ui-btn-soft ui-sm mt-8" href="'+UI.attr(uxUrl(i.u))+'" target="_blank" rel="noopener noreferrer">'+UI.icon('link',15)+'<span>فتح الرابط</span></a>':''),{i:n});}).join('');
+    (uxUrl(i.u||'')?'<a class="ui-btn ui-btn-soft ui-sm mt-8" href="'+UI.attr(uxUrl(i.u))+'" target="_blank" rel="noopener noreferrer">'+UI.icon('link',15)+'<span>فتح الرابط</span></a>':'')+(can?'<div class="d-flex gap-6 mt-8">'+UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:"uxItem('"+UI.attr(i.id)+"')"})+UI.btn({label:'حذف',icon:'trash',variant:'danger-soft',small:true,onclick:"uxItemDel('"+UI.attr(i.id)+"',true)"})+'</div>':''),{i:n});}).join('');
 }
 function uxBar(){
   document.querySelectorAll('.ux-bar').forEach(function(x){x.remove();});
@@ -165,9 +167,21 @@ function uxBar(){
   var t=pg.querySelector('.btitle');if(t&&curRole==='super'&&(uxCfg().names||{})[id])t.textContent=_uxN(id);
 }
 // يناديها _go بعد كل انتقال: id الأيقونة اللي انضغطت، أو فاضي
-function uxPage(el){UX.cur=UX.next||'';UX.next='';UX.pg=el.id;uxBar();}
+function uxPage(el){UX.cur=UX.next||'';UX.next='';UX.pg=el.id;uxBar();acPage();}
 // أيقونة جديدة أضافها المدير
 function uxExtraPage(id,body){
   var m=MODS.find(function(x){return x.id===id;});if(!m)return;
+  if(secOn(id)){body.innerHTML='<div class="load-st">جاري التحميل...</div>';secLoad(id).then(function(){secPage(id,body);},function(){body.innerHTML='<div class="empty-st">تعذّر تحميل القسم، حاولوا مرة ثانية</div>';});return;}
   body.innerHTML=(uxItemsHtml(id)||UI.empty('folder','ما فيها شي لسه'))+(curRole==='super'?UI.btn({label:'تعديل الأيقونة',icon:'edit',variant:'soft',block:true,onclick:"uxEdit('"+id+"')"}):'');
+}
+// قسم أساسي بمحتواه (js/userroles.js): اللي له «اطلاع وتعديل» يضيف ويعدّل من نفس الصفحة
+function secPage(id,body){
+  UX.id=id;var can=secCan(id),L=_uxItems(id,true),gone=can?L.filter(function(i){return i.deleted;}):[];
+  body.innerHTML=(uxItemsHtml(id,can)||UI.empty('folder','ما فيها شي لسه'))+(can?UI.btn({label:'إضافة',icon:'plus',block:true,onclick:"uxItem('')"}):'')+
+    gone.map(function(i){return '<div class="inc-gone"><span>'+esc(i.t)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:"uxItemDel('"+UI.attr(i.id)+"',false)"})+'</div>';}).join('')+
+    (curRole==='super'?'<div class="mt-10">'+UI.btn({label:'تعديل الأيقونة',icon:'edit',variant:'soft',block:true,onclick:"uxEdit('"+id+"')"})+'</div>':'');
+}
+function secDone(id){
+  var pg=document.querySelector('.pg.on'),b=pg&&pg.querySelector('.body');if(UX.cur===id&&b)secPage(id,b);
+  if(curRole==='super'&&UX.cur!==id)uxEdit(id);else closeM();
 }

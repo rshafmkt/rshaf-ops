@@ -98,3 +98,9 @@ node tests/leavebal.test.mjs
 ```
 node tests/empbranch.test.mjs
 ```
+
+## اختبار الأدوار والصلاحيات
+
+```
+node tests/userroles.test.mjs
+```

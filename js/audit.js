@@ -5,19 +5,19 @@
 // الخصوصية: القيم تنكتب للحقول اللي في AU_SHOW بس. الباقي (الجوال، الهوية، رموز الدخول، الشهادات...) ينكتب إنه تغيّر بدون قيمته.
 // مفتاح السجل. اشتغل 27 ديسمبر 2026 بعد نشر قواعد auditLog في فايربيس. لو رجعت القواعد لنسخة أقدم، رجّعه false: بدونها السجل ما يكون محمي.
 var AU_ON=true;
-var AU_COLS={employees:'الموظفين',subEmployees:'موظفين الفروع',roles:'حسابات الدخول',appConfig:'الإعدادات',appLists:'القوائم',reqConfig:'إعدادات الطلبات',opsLists:'قوائم التشغيل',opsSchedules:'جدولة القوائم',
+var AU_COLS={sections:'الأقسام الأساسية',employees:'الموظفين',subEmployees:'موظفين الفروع',roles:'حسابات الدخول',appConfig:'الإعدادات',appLists:'القوائم',reqConfig:'إعدادات الطلبات',opsLists:'قوائم التشغيل',opsSchedules:'جدولة القوائم',
   recurringTasks:'المهام المتكررة',attGeo:'أماكن الحضور',attLeaves:'الإجازات',leaveRequests:'الإجازات',empProfiles:'الإجازات',incomeCfg:'إعدادات الدخل',incomeShifts:'مراجعة الدخل',equipment:'المعدات',suppliers:'الموردين',
   branchLicenses:'تراخيص الفروع',labSettings:'إعدادات المعمل',warehouseSettings:'إعدادات المستودع',salesTargets:'هدف المبيعات',bonusData:'البونص',opsCalendar:'تقويم الشهر',circulars:'التعاميم',
   delegations:'التفويض',companyDocs:'أوراق الشركة',staffDocs:'الإقامات والعقود',formDefs:'النماذج',policies:'دليل التشغيل'};
 // هذي ينكتب حذفها بس، لأن سجل خطواتها داخلها
 var AU_DEL={tasks:'المهام',teamTasks:'مهام الفريق',requests:'الطلبات',visits2:'الزيارات',branchEvals:'تقييم الفروع',empIssues:'مشاكل الموظفين',adminVisits:'زيارات الإدارة',waRecords:'الواتساب',attDevices:'ربط جوال الحضور'};
 var AU_F={name:'الاسم',nameEn:'الاسم بالإنجليزي',title:'العنوان',role:'المسمى',modules:'الصلاحيات',deptHead:'مدير القسم',managerId:'المدير المباشر',userType:'النوع',supType:'نوع الإشراف',opsMgr:'مدير التشغيل',active:'مفعّل',
-  paused:'إيقاف الدخول',inc:'صلاحية الدخل',status:'الحالة',deleted:'محذوف',steps:'الخطوات',start:'البداية',windowMin:'المدة بالدقائق',listName:'القائمة',branchName:'الفرع',shift:'الشفت',typeName:'النوع',estValue:'القيمة',lifeYears:'العمر',
+  paused:'إيقاف الدخول',inc:'صلاحية الدخل',status:'الحالة',deleted:'محذوف',steps:'الخطوات',start:'البداية',windowMin:'المدة بالدقائق',listName:'القائمة',roleId:'الدور',userRoles:'الأدوار',viewMods:'اطلاع فقط',items:'المحتوى',branchName:'الفرع',shift:'الشفت',typeName:'النوع',estValue:'القيمة',lifeYears:'العمر',
   purchaseDate:'تاريخ الشراء',serial:'الرقم التسلسلي',archived:'الأرشفة',events:'الفعاليات',phone:'الجوال',healthCertExpiry:'الشهادة الصحية',healthEduExpiry:'التثقيف الصحي',iqama:'تاريخ الإقامة',contract:'تاريخ العقد',branches:'الفروع',supervisorId:'المشرف',
   points:'النقاط',att:'الدوام',leaves:'الإجازات',leaveStart:'الإجازات',leaveEnd:'الإجازات',authUid:'كلمة السر',shiftAuth:'كلمات سر الشفتات',accountants:'المحاسبين',opsPaused:'إيقاف الشفتات',shifts:'الشفتات',review:'المراجعة',moves:'التنقلات',maint:'الصيانة',notes:'الملاحظات',decidedBy:'صاحب القرار',types:'أنواع الطلبات',levels:'مستويات الموافقة'};
-var AU_SHOW={name:1,nameEn:1,title:1,role:1,modules:1,deptHead:1,managerId:1,userType:1,supType:1,opsMgr:1,active:1,paused:1,inc:1,status:1,deleted:1,steps:1,start:1,windowMin:1,listName:1,branchName:1,shift:1,typeName:1,estValue:1,lifeYears:1,purchaseDate:1,serial:1,archived:1,events:1,types:1,levels:1};
+var AU_SHOW={name:1,nameEn:1,title:1,role:1,modules:1,deptHead:1,managerId:1,userType:1,supType:1,opsMgr:1,active:1,paused:1,inc:1,status:1,deleted:1,steps:1,start:1,windowMin:1,listName:1,branchName:1,roleId:1,items:1,shift:1,typeName:1,estValue:1,lifeYears:1,purchaseDate:1,serial:1,archived:1,events:1,types:1,levels:1};
 var AU_W={approved:'معتمد',rejected:'مرفوض',active:'شغّال',repair:'في الصيانة',retired:'خارج الخدمة',supervisor:'موظف إداري أو مشرف',staff:'موظف فرع',branch:'فرع',accountant:'محاسب','new':'جديد',pending:'قيد المراجعة',late:'متأخرة',not_done:'لم تنفذ',done:'مكتملة',pending_approval:'بانتظار الاعتماد',in_progress:'قيد التنفيذ',on_hold:'متوقفة',returned:'مرجّعة',cancelled:'ملغاة'};
-var AU_SKIP={bsHist:1,supervisorName:1,updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1,who:1,byName:1,by:1};
+var AU_SKIP={modSet:1,bonusSet:1,bsHist:1,supervisorName:1,updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1,who:1,byName:1,by:1};
 function _auCut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;}
 function _auName(id){if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';}
 // هل هالكتابة تنسجل؟ يرجّع اسم القسم أو ''
@@ -33,7 +33,8 @@ function auSec(col,id,act){
 function _auVal(k,v){
   if(v===undefined||v===null||v==='')return '';
   if(v===true)return 'نعم';if(v===false)return 'لا';
-  if(k==='modules'&&Array.isArray(v))return v.map(function(m){var x=MODS.find(function(y){return y.id===m;});return x?x.n:m;}).join('، ');
+  if((k==='modules'||k==='viewMods')&&Array.isArray(v))return v.map(function(m){var x=MODS.find(function(y){return y.id===m;});return x?x.n:m;}).join('، ');
+  if(k==='roleId'){var rr=typeof rlRaw==='function'&&rlRaw().find(function(x){return x.id===v;});return rr?rr.name:'دور محذوف';}
   if(k==='managerId')return _auName(v)||'موظف';
   if(k==='userType'||k==='supType')return typeof listName==='function'?listName('userTypes',v)||v:v;
   if(k==='status'||k==='role')return AU_W[v]||String(v);
@@ -51,13 +52,13 @@ function _auDiff(k,b,a){
   var f=AU_F[k]||(AU_LISTS()[k]&&AU_LISTS()[k].title)||'بيانات ثانية';
   // قوائم فيها عناصر بأسماء: وش انضاف وانشال وتعدّل
   if(Array.isArray(a)&&a.length+(Array.isArray(b)?b.length:0)&&[].concat(a,b||[]).every(function(x){return x&&typeof x==='object'&&x.id;})&&(AU_SHOW[k]||AU_LISTS()[k])){
-    var B={},A={},nm=function(L){return L.slice(0,4).map(function(x){return _auCut(x.name||x.title||x.id,30);}).join('، ')+(L.length>4?' و'+(L.length-4)+' غيرها':'');};
+    var B={},A={},nm=function(L){return L.slice(0,4).map(function(x){return _auCut(x.name||x.title||x.t||x.id,30);}).join('، ')+(L.length>4?' و'+(L.length-4)+' غيرها':'');};
     (b||[]).forEach(function(x){B[x.id]=x;});a.forEach(function(x){A[x.id]=x;});
     var add=a.filter(function(x){return !B[x.id];}),rem=(b||[]).filter(function(x){return !A[x.id]||(A[x.id].deleted&&!x.deleted);}),chg=a.filter(function(x){return B[x.id]&&!(x.deleted&&!B[x.id].deleted)&&JSON.stringify(B[x.id])!==JSON.stringify(x);});
     var t=[add.length?'انضاف: '+nm(add):'',rem.length?'انشال: '+nm(rem):'',chg.length?'تعدّل: '+nm(chg):''].filter(Boolean).join(' | ')||'تغيّر الترتيب';
     return {f:_auCut(f,60),b:'',a:_auCut(t,300)};
   }
-  if(k==='modules'){
+  if(k==='modules'||k==='viewMods'){
     var X=Array.isArray(b)?b:[],Y=Array.isArray(a)?a:[],p=Y.filter(function(m){return X.indexOf(m)<0;}),q=X.filter(function(m){return Y.indexOf(m)<0;});
     if(!p.length&&!q.length)return null;
     return {f:_auCut(f,60),b:q.length?_auCut('انشال: '+_auVal(k,q),300):'',a:p.length?_auCut('انضاف: '+_auVal(k,p),300):''};

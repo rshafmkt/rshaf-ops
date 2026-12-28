@@ -11,7 +11,7 @@ function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجر�
   B3={id:'b3',branchId:'b3',name:'فرع النخيل (تجربة)',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:1};
   var AV=function(id,k,b,note,ck,o){return Object.assign({id:id,date:ruh(k),time:'10:20',shift:'morning',branchId:b.branchId,branchName:b.name,supId:'e1',supName:'نورة (تجربة)',checklist:ck||[],score:0,total:0,note:note,deduct:false,photoCount:0,createdAt:dt(k)},o||{});};
   var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:0};return {
-  _v:76,adminVisits:[AV('v1',-9,B,'تنظيف زجاج الواجهة\nإضاءة المدخل ما تشتغل'),AV('v2',-6,B2,'ترتيب الثلاجة'),AV('v3',-1,B,'تنظيف زجاج الواجهة\nملصق السعر ناقص',null,{time:'16:40',shift:'evening'})],
+  _v:77,adminVisits:[AV('v1',-9,B,'تنظيف زجاج الواجهة\nإضاءة المدخل ما تشتغل'),AV('v2',-6,B2,'ترتيب الثلاجة'),AV('v3',-1,B,'تنظيف زجاج الواجهة\nملصق السعر ناقص',null,{time:'16:40',shift:'evening'})],
   visits2:[{id:'w1',empId:'e1',branchId:'b2',branchIdx:1,date:ruh(),time:'morning',note:'الفرع جاهز'},{id:'w2',empId:'e2',branchId:'b2',branchIdx:-1,date:ruh(),time:'morning',note:'فحص الجودة تم'},{id:'w3',empId:'e2',branchId:'b3',branchIdx:-1,date:ruh(),time:'evening',note:''}],
   tasks:[],dailyReports:[],badgeSeen:[],
   _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br','7777777777':'u_h1','8888888888':'u_h2','9999999999':'u_o1','3131313131':'u_e2'},
@@ -23,7 +23,8 @@ function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجر�
     {id:'h1',name:'ماجد (تجربة)',role:'مدير التسويق',supType:'admin',userType:'marketing',deptHead:true,opsMgr:false,managerId:'admin',authUid:'u_h1',modules:['advertisers','attendance'],createdAt:'2026-11-20T06:00:00Z'},
     {id:'h2',name:'لمى (تجربة)',role:'مصممة',supType:'admin',userType:'marketing',deptHead:false,opsMgr:false,managerId:'h1',authUid:'u_h2',modules:['advertisers'],createdAt:'2026-11-21T06:00:00Z'},
     {id:'o1',name:'بدر (تجربة)',role:'محاسب',supType:'admin',userType:'accounting',deptHead:false,opsMgr:false,managerId:'admin',authUid:'u_o1',modules:[],createdAt:'2026-11-21T06:00:00Z'}],
-  appLists:[{id:'main',userTypes:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'quality',name:'الجودة',kind:'quality',mods:[]},{id:'marketing',name:'التسويق',kind:'admin',mods:[]},{id:'accounting',name:'المحاسبة',kind:'admin',mods:[]}]}],
+  appLists:[{id:'main',userTypes:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'quality',name:'الجودة',kind:'quality',mods:[]},{id:'marketing',name:'التسويق',kind:'admin',mods:[]},{id:'accounting',name:'المحاسبة',kind:'admin',mods:[]}],
+    userRoles:[{id:'r1',name:'محاسب',mods:['income','budget','complaints'],view:['complaints']}]}],
   appConfig:[{id:'main',accountants:{u_acc:'محاسب (تجربة)'}}],auditLog:[],
   subEmployees:[{id:'s1',name:'هند (تجربة)',role:'كاشير',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'08:00',end:'16:00',off:[],uid:'u_s1'}},
     {id:'s2',name:'سالم (تجربة)',role:'باريستا',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'16:00',end:'01:00',off:[],uid:'u_s2'},branchId:'b1',branchName:'فرع التجربة',shift:'pm',bsHist:[{d:'2000-01-01',b:'فرع تجربة 2',bid:'b2',sh:'am'},{d:ruh().slice(0,8)+'10',b:'فرع التجربة',bid:'b1',sh:'pm'}]},
@@ -34,7 +35,7 @@ function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجر�
   attGeo:[{id:'_cfg',radius:150,grace:30}],attDevices:[],
   attLogs:[{id:'s2_'+ruh(-1),subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',date:ruh(-1),start:'16:00',end:'01:00',in:{at:ruh(-1)+'T13:04:00.000Z',hm:'16:04',dist:12,acc:9,bio:true,lateMin:0,photoId:'old1'}}],
   attPhotos:[{id:'old1',subId:'s2',date:ruh(-1),kind:'in',data:PH,at:ruh(-1)+'T13:04:00.000Z'}]};}
-var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._v!==76||DB._day!==ruh()){DB=seed();DB._day=ruh();}
+var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._v!==77||DB._day!==ruh()){DB=seed();DB._day=ruh();}
 var save=function(){try{localStorage.setItem(KEYS,JSON.stringify(DB));}catch(e){}};save();
 window.trLog=[];window.RS_AV_FROM=/[?&]av=0/.test(location.search)?'':dt(-8); // ردود نقاط الزيارات شغّالة في التجربة. ?av=0 = مثل النظام قبل تشغيلها
 var enc=function(v){return v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:v.__ts?{timestampValue:v.__ts}:{mapValue:{fields:encF(v)}};};
@@ -62,7 +63,15 @@ var mayRole=function(r,id,x){var o=find('roles',id),mine=function(z){return z.ro
   if(!x)return !!o&&(o.role==='staff'?o.supervisorId===r.empId:o.role==='supervisor'&&tl(r,o.empId));
   if(o)return o.role==='staff'&&mine(o)&&mine(Object.assign({},o,x));
   return x.role==='staff'?mine(x):x.role==='supervisor'&&x.inc===''&&tl(r,x.empId);};
-var may=function(r,c,id,w,x){if(!r)return false;
+// درجات الأقسام: نفس canMod و fsMod و sections في firestore.rules
+var ROC={visits2:['visits'],exemptRequests:['visits'],dailyReports:['daily'],empEvals:['emp_rating','lab'],branchEvals:['branch_rate','lab'],housingEvals:['housing'],warehouseEvals:['warehouse'],tasks:['tasks'],teamTasks:['team_tasks'],teamTaskFiles:['team_tasks'],
+  circulars:['circulars'],complaints:['complaints'],equipment:['equipment'],suppliers:['purchasing_mgr'],purchaseFiles:['purchasing_mgr'],waste:['branch_ops'],faultReports:['branch_ops'],sweetsOrders:['branch_ops'],incomeShifts:['income'],subEmployees:['employees']};
+var NOW=['waRecords','waGroups','empIssues','salesTargets','salesActual','bonusData','bonusSettings','budgets','mktDaily','mktSales','invReports','policies','appLists','appConfig'];
+var lvNo=function(r,c,id,w,x){if(r.role!=='supervisor')return false;var e=find('employees',r.empId)||{},M=e.modules||[],V=e.viewMods||[],ed=function(m){return M.indexOf(m)>=0&&V.indexOf(m)<0;};
+  if(c==='sections')return w?!ed(id)||!e.viewMods:!!id&&M.indexOf(id)<0;if(!w)return false;if(NOW.indexOf(c)>=0)return true;
+  if(c==='subEmployees'){if(x&&Object.keys(x).join()==='att'&&ed('att_all'))return false;}
+  var g=ROC[c];if(!g)return false;return e.modSet&&['tasks','subEmployees','incomeShifts','teamTasks','teamTaskFiles','waste','faultReports','sweetsOrders'].indexOf(c)<0?!g.some(ed):g.some(function(m){return V.indexOf(m)>=0;})&&!g.some(ed);};
+var may=function(r,c,id,w,x){if(!r||lvNo(r,c,id,w,x))return false;
   if(c==='empProfiles'&&r.role!=='super'){var me0=r.role==='staff'?r.subId:'emp_'+r.empId,own=!!id&&id===me0,pd=find(c,id);if(w)return own&&!!x&&!('lv' in x)&&(!pd||pd.reopen===true||!pd.vals);
     return own||(!!id&&r.role==='supervisor'&&(/^emp_/.test(id)?tl(r,id.slice(4)):(find('subEmployees',id)||{}).supervisorId===r.empId));}
   if(c==='subEmployees'&&r.role==='staff'&&!w)return id===r.subId;if(c==='roles')return w?mayRole(r,id,x):r.role==='super'||!!id&&(id===r.id||(find('roles',id)||{}).supervisorId===r.empId);
@@ -144,7 +153,7 @@ window.trDB=function(){return DB;};
 var WHO={gm:'u_gm',sup:'u_e1',q:'u_e2',head:'u_h1',emp:'u_h2',staff:'u_s1'},OPEN={
   notes:function(){UX_go('visit_notes');go('pg-supnotes');initSupNotesPage();},supnotes:function(){supModById('visit_notes');},org:function(){modClick('org','','');},ux:function(){uxOpen();},
   uxedit:function(){uxOpen();uxEdit('complaints');},dept:function(){modClick('org','','');setTimeout(function(){orgDeptEdit('');},500);},audit:function(){modClick('audit','','');},subs:function(){openSettings('subs',true);},
-  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},mysubs:function(){supModById('employees');},allemps:function(){supModById('all_emps');},pass:function(){pcOpen('self');},bal:function(){_att.tab='bal';modClick('attendance','','');},balone:function(){_att.tab='bal';modClick('attendance','','');setTimeout(function(){lbShow('emp_e1');},900);},lvask:function(){attLeaveForm();var t=opsNow().date;document.getElementById('lv-to').value=opsAddDays(t,9);attLvBalShow();},lvreq:function(){_att.tab='leaves';modClick('attendance','','');}};
+  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},mysubs:function(){supModById('employees');},roles:function(){modClick('org','','');},role:function(){modClick('org','','');setTimeout(function(){rlEdit('r1');},700);},rolenew:function(){modClick('org','','');setTimeout(function(){rlEdit('','محاسب');},700);},secnew:function(){modClick('org','','');setTimeout(secNew,700);},allemps:function(){supModById('all_emps');},pass:function(){pcOpen('self');},bal:function(){_att.tab='bal';modClick('attendance','','');},balone:function(){_att.tab='bal';modClick('attendance','','');setTimeout(function(){lbShow('emp_e1');},900);},lvask:function(){attLeaveForm();var t=opsNow().date;document.getElementById('lv-to').value=opsAddDays(t,9);attLvBalShow();},lvreq:function(){_att.tab='leaves';modClick('attendance','','');}};
 function UX_go(id){if(window.UX)UX.next=id;}
 var qw=new URLSearchParams(location.search),q0=WHO[qw.get('who')],q1=OPEN[qw.get('open')];
 if(q0)window.addEventListener('load',function(){setTimeout(async function(){p=Object.keys(DB._pw).find(function(x){return DB._pw[x]===q0;})||'';upd();await doLogin();setTimeout(function(){if(q1)q1();},900);},300);});
