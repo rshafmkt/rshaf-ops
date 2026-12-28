@@ -207,13 +207,38 @@ async function opsShowRun(id){
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(h);
 }
-// حذف الصور الأقدم من 14 يوم (يشتغل لما المدير يفتح الصفحة)
-async function opsPurgeOld(){
+// حذف صور المهام الأقدم من 14 يوم (opsPhotos بس: السجل والصور المرجعية وباقي الصور ما تنلمس). الحذف نهائي.
+// يشتغل لما المدير العام يفتح صفحة المهام، ولين 200 كل مرة. يقرا التاريخ بس وما ينزّل الصور
+// PG_AUTO: حذف يومي لحاله أول ما يدخل المدير العام، ولين PG_MAX. موقف، وما يتشغّل إلا بموافقة صريحة من فاطمة
+var PG_AUTO=false,PG_MAX=5000;
+// اليوم من الخادم، عشان جوال تاريخه غلط ما يحذف صور جديدة. لو ما عرفناه ما نحذف شي
+async function opsSrvDay(){
+  var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsLists'}],select:{fields:[{fieldPath:'active'}]},limit:1}})});
+  var t=Date.parse(((r||[])[0]||{}).readTime||'');return isNaN(t)?'':new Date(t+3*36e5).toISOString().slice(0,10);
+}
+async function opsPurgeCut(){
+  if(typeof _listsOk!=='undefined'&&!_listsOk)return '';
+  var srv=await opsSrvDay(),me=opsNow().date;if(!srv)return '';
+  return opsAddDays(srv<me?srv:me,-Math.max(14,amt('opsKeepDays')));
+}
+async function opsPurgeOld(max){
+  if(curRole!=='super')return 0;
+  var n=0;max=max||200;
   try{
-    var cut=opsAddDays(opsNow().date,-Math.max(14,amt('opsKeepDays')));
-    var old=await opsQuery('opsPhotos',[['date','LESS_THAN',cut]]);
-    for(var i=0;i<old.length&&i<200;i++)await fbDel('opsPhotos',old[i].id);
-  }catch(e){}
+    var cut=await opsPurgeCut();if(!/^\d{4}-\d{2}-\d{2}$/.test(cut))return 0;
+    while(n<max){
+      var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsPhotos'}],select:{fields:[{fieldPath:'date'}]},where:_ltF('date','LESS_THAN',cut),orderBy:[{field:{fieldPath:'date'},direction:'ASCENDING'}],limit:Math.min(200,max-n)}})});
+      var old=(r||[]).filter(function(x){var d=x&&x.document&&_rawDate(x.document);return d&&d<cut;}).map(function(x){return {delete:x.document.name};});
+      if(!old.length)break;
+      await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:old})});n+=old.length;
+    }
+  }catch(e){console.warn('purge',e);}
+  return n;
+}
+async function opsPurgeAuto(){
+  if(!PG_AUTO||curRole!=='super')return 0;
+  var d=opsNow().date;try{if(localStorage.getItem('pgDay')===d)return 0;localStorage.setItem('pgDay',d);}catch(e){}
+  return opsPurgeOld(PG_MAX);
 }
 
 // ── التقرير ──
@@ -522,16 +547,18 @@ async function opsSaveBranchPin(){
 }
 
 // ══ صفحة الفرع ══
-async function opsBranchInit(){
+// keep: بعد ما تخلص مهمة، نرسم الشاشة من اللي عندنا وما نقرا شي من جديد (كان 57 قراءة بعد كل مهمة)
+async function opsBranchInit(keep){
+  keep=keep===true&&_ops.day===opsNow().date&&!!_ops.scheds.length;
   rsApplyLang();
   var sh=curBranch.shiftId?(L(curBranch.shiftName,curBranch.shiftNameEn)||''):'';
   document.getElementById('br-title').textContent=curBranch.name+(sh?' · '+sh:'');
-  var body=document.getElementById('br-body');body.innerHTML='<div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>';
+  var body=document.getElementById('br-body');if(!keep)body.innerHTML='<div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>';
   try{
-    await opsLoadDefs(true);
+    if(!keep)await opsLoadDefs(true);
     var now=opsNow();
-    var runs=await opsQuery('opsRuns',[['branchId','EQUAL',curBranch.id],['date','EQUAL',now.date]]);
-    _ops.runs=opsIndex(runs);
+    if(!keep)_ops.runs=opsIndex(await opsQuery('opsRuns',[['branchId','EQUAL',curBranch.id],['date','EQUAL',now.date]]));
+    _ops.day=now.date;
     var items=opsItemsFor(now.date,[{id:curBranch.id,name:curBranch.name}],_ops.runs,now);
     // يوزر الشفت يشوف مهام شفته والمهام اللي لكل الشفتات
     if(curBranch.shiftId)items=items.filter(function(x){return !x.s.shiftId||x.s.shiftId===curBranch.shiftId;});
@@ -551,7 +578,7 @@ async function opsBranchInit(){
     if(window.calOpenBranch)h+='<button class="inc-close-btn cal-open-btn" onclick="calOpenBranch()">'+(window.rsIcon?rsIcon('calendar',20):'📅')+'<span>'+L('تقويم الشهر (الفعاليات والعروض)','Monthly calendar (events & offers)')+'</span></button>';
     if(window.bxBranchButtons)h+=bxBranchButtons();
     h+='<button onclick="opsBranchInit()" class="w-100p p-10 bg-surface-2 bd-none r-10 fs-12 cur-pointer mt-6">↻ '+L('تحديث','Refresh')+'</button>';
-    body.innerHTML=h;if(window.calHomeAlert)calHomeAlert();if(window.ciHomeAlert)ciHomeAlert();if(window.stkBranchAlert)stkBranchAlert();if(window.incBranchFix)incBranchFix();
+    body.innerHTML=h;if(keep)return;if(window.calHomeAlert)calHomeAlert();if(window.ciHomeAlert)ciHomeAlert();if(window.stkBranchAlert)stkBranchAlert();if(window.incBranchFix)incBranchFix();
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، اضغط تحديث','Could not load. Tap refresh')+'</div><button onclick="opsBranchInit()" class="w-100p p-10">↻ '+L('تحديث','Refresh')+'</button>';}
 }
 function _opsNames(){try{return JSON.parse(localStorage.getItem('opsNames_'+curBranch.id)||'[]');}catch(e){return [];}}
@@ -609,6 +636,14 @@ function opsRunProgress(){
 // ── الكاميرا داخل البرنامج: تصوير مباشر فقط (getUserMedia)، والصورة عليها ختم ──
 // rsCamera({facing:'environment'|'user', stamp:'نص الختم', max:1280}) ← Promise بالصورة (data URL) أو null لو انقفلت
 function opsStamp(){var n=opsNow();return n.date+' '+opsHHMM(n.min);}
+// لو الصورة لسه أكبر من الحد: نصغّر القياس درجتين بالكثير (الختم يبقى مقري)، وبعدها ناخذها كيف ما طلعت
+function rsShrink(cv,data,lim){
+  for(var i=0;i<2&&data.length>lim;i++){
+    var c2=document.createElement('canvas');c2.width=Math.round(cv.width*.85);c2.height=Math.round(cv.height*.85);
+    c2.getContext('2d').drawImage(cv,0,0,c2.width,c2.height);cv=c2;data=cv.toDataURL('image/jpeg',.42);
+  }
+  return data;
+}
 function rsCamera(o){
   o=o||{};
   return new Promise(function(resolve){
@@ -641,15 +676,19 @@ function rsCamera(o){
       try{g.direction='rtl';}catch(e){}g.textAlign='right';g.fillText(stamp,cv.width-Math.round(fs*.7),cv.height-bh/2);
       var q=.72,data=cv.toDataURL('image/jpeg',q);
       while(data.length>(o.maxLen||850000)&&q>.3){q-=.1;data=cv.toDataURL('image/jpeg',q);}
+      if(o.small)data=rsShrink(cv,data,o.maxLen);
       var fl=ov.querySelector('.cam-flash');fl.classList.add('on');try{if(navigator.vibrate)navigator.vibrate(20);}catch(e){}
       setTimeout(function(){finish(data);},160);
     };
     start();
   });
 }
+// صورة المهمة تنحفظ صغيرة: 13 فرع يصورون حوالي 900 صورة باليوم، والمساحة المجانية 1 جيجا.
+// 960 بكسل تكفي الشاشة ومقارنة الصور المرجعية، وفوق 64 ألف حرف (48 ك.ب) تنضغط زيادة
+var OPS_PIC={max:960,maxLen:64000,small:1};
 async function opsCam(sid){
   var c=window._opsCur;if(!c)return;
-  var data=await rsCamera({stamp:curBranch.name+(curBranch.shiftName?' · '+curBranch.shiftName:'')});
+  var data=await rsCamera(Object.assign({stamp:curBranch.name+(curBranch.shiftName?' · '+curBranch.shiftName:'')},OPS_PIC));
   if(!data||window._opsCur!==c)return;
   c.media[sid]=data;(c.live=c.live||{})[sid]=new Date().toISOString();
   var pv=document.getElementById('of-'+sid+'-prev');if(pv)pv.innerHTML='<img src="'+data+'" alt=""/>';
@@ -781,8 +820,10 @@ async function opsSubmit(){
     for(var m=0;m<media.length;m++){
       var doc={runId:i.id,stepId:media[m].step,branchId:curBranch.id,date:i.date,data:media[m].data,at:new Date().toISOString()};
       if(media[m].live){doc.live=true;doc.takenAt=(c.live||{})[media[m].step]||doc.at;}
-      var res=await fbAdd('opsPhotos',doc);
-      answers[media[m].step]={v:'media:'+(res&&res.name?res.name.split('/').pop():'')};
+      // لو انقطع النت وضغط مرة ثانية: الصورة اللي ارتفعت ما تنرفع من جديد
+      var up=(c.up=c.up||{})[doc.stepId];
+      if(!up||up.data!==doc.data){var res=await fbAdd('opsPhotos',doc);up=c.up[doc.stepId]={data:doc.data,id:res&&res.name?res.name.split('/').pop():''};}
+      answers[media[m].step]={v:'media:'+up.id};
       if(media[m].live)answers[media[m].step].live=true;
     }
     var run={scheduleId:i.s.id,listId:list.id,listName:list.name,branchId:curBranch.id,branchName:curBranch.name,date:i.date,
@@ -791,7 +832,8 @@ async function opsSubmit(){
     await fbUp('opsRuns',i.id,run);
     var names=_opsNames().filter(function(n){return n!==by;});names.unshift(by);
     try{localStorage.setItem('opsNames_'+curBranch.id,JSON.stringify(names.slice(0,15)));}catch(e){}
-    closeM();opsCelebrate(opsLName(list));opsBranchInit();
+    _ops.runs[i.id]=Object.assign({id:i.id},run);
+    closeM();opsCelebrate(opsLName(list));opsBranchInit(true);
   }catch(e){btn.disabled=false;btn.textContent=L('إعادة المحاولة','Retry');alert(L('تعذّر الحفظ: ','Could not save: ')+(e&&e.message||''));}
 }
 
@@ -903,17 +945,26 @@ function opsAlertAll(){
 // ══ جرس المهام الفائتة للمدير ══
 // يحسب مهام اليوم اللي فاتت لكل الفروع ويعرض عددها في أعلى الصفحة الرئيسية، ويتحدّث كل 10 دقائق
 var _opsBellT=null;
+// مهام اليوم للجرس: أول مرة كاملة، وبعدها المهام اللي خلصت من آخر مرة بس (بهامش نص ساعة لو ساعة الجوال مختلفة)
+var _opsDay=null;
+async function opsDayRuns(date){
+  var t0=Date.now(),u=_auth.uid,D=_opsDay&&_opsDay.date===date&&_opsDay.uid===u?_opsDay:null;
+  var L=D?await opsQuery('opsRuns',[['doneAt','GREATER_THAN',new Date(D.at-30*60000).toISOString()]]):await opsQuery('opsRuns',[['date','EQUAL',date]]);
+  if(!D)D={date:date,uid:u,runs:{}};
+  L.forEach(function(r){if(r.date===date)D.runs[r.id]=r;});D.at=t0;_opsDay=D;
+  return D.runs;
+}
 async function opsBellRefresh(){
   clearTimeout(_opsBellT);
   var el=document.getElementById('ops-bell');if(!el||curRole!=='super')return;
+  if(document.hidden){_opsBellT=setTimeout(opsBellRefresh,10*60*1000);return;} // الصفحة مو مفتوحة قدامه
   opsAlertsRefresh();
   try{
     var now=opsNow();
     await opsLoadDefs(false);
-    var runs=await opsQuery('opsRuns',[['date','EQUAL',now.date]]);
-    var items=opsItemsFor(now.date,opsAllBranches(),opsIndex(runs),now);
+    var items=opsItemsFor(now.date,opsAllBranches(),await opsDayRuns(now.date),now);
     var n=items.filter(function(x){return x.status==='missed';}).length;
-    el.textContent='🔔 '+n+' مهمة فاتت';
+    el.innerHTML='🔔 '+n+'<span class="ob-t"> مهمة فاتت</span>';el.setAttribute('aria-label',n+' مهمة فاتت');
     el.style.display=n?'inline-block':'none';
     var tc=document.getElementById('ops-today-card');
     if(tc){

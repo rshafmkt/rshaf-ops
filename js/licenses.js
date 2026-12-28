@@ -241,7 +241,7 @@ async function licRenderCompany(){
     (curRole==='super'?UI.btn({label:'إضافة وثيقة',icon:'plus',variant:'soft',block:true,onclick:"licCoForm('')"}):'')+
     (list.length?list.map(function(x,i){return UI.card(UI.head(esc(x.name),esc(listName('brands',x.brandId)||'')+(x.number?' · '+esc(x.number):''),licStateChip(x.expiry))+
       UI.meta('تنتهي: <span class="dir-ltr">'+esc(x.expiry||'—')+'</span>'+(x.note?' · '+esc(x.note):''))+
-      UI.row((x.link?'<a class="ui-btn ui-btn-ghost ui-sm" href="'+UI.attr(x.link)+'" target="_blank" rel="noopener"><span>الملف</span></a>':'')+
+      UI.row((/^https:\/\//i.test(x.link||'')?'<a class="ui-btn ui-btn-ghost ui-sm" href="'+UI.attr(x.link)+'" target="_blank" rel="noopener"><span>الملف</span></a>':'')+
         (curRole==='super'?UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:"licCoForm('"+x.id+"')"}):'')),{i:i});}).join(''):UI.empty('licenses','ما فيه وثائق مسجّلة'));
 }
 function licCoForm(id){
@@ -259,6 +259,7 @@ async function licCoSave(id){
   var d={brandId:document.getElementById('lc-b').value,name:document.getElementById('lc-n').value.trim(),number:document.getElementById('lc-no').value.trim(),
     expiry:document.getElementById('lc-e').value,link:document.getElementById('lc-l').value.trim(),note:document.getElementById('lc-note').value.trim()};
   if(!d.name){alert('اكتب اسم الوثيقة');return;}
+  if(d.link&&!/^https:\/\//i.test(d.link)){alert('الرابط لازم يبدأ بـ https://');return;}
   try{if(id)await fbUp('companyDocs',id,d);else await fbAdd('companyDocs',d);closeM();licRenderCompany();if(window.ibRefresh)ibRefresh('doc');}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
 }
 async function licCoDel(id){if(!confirm('حذف الوثيقة؟'))return;try{await fbDel('companyDocs',id);closeM();licRenderCompany();if(window.ibRefresh)ibRefresh('doc');}catch(e){alert('تعذّر الحذف');}}

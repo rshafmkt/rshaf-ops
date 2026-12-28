@@ -255,7 +255,7 @@ function eqxParse(x,brs,types,have,today){
     if(!t)why.push(s('type')?'النوع «'+s('type').slice(0,40)+'» مو في القائمة':'ناقص النوع');
     if(!name)why.push('ناقص الاسم');
     if(s('date')){date=xsDate(g('date'),x.d1904);if(!date||date<'1990-01-01'||date>today)why.push('تاريخ الشراء غير صحيح');}
-    if(s('value')){val=xsNum(g('value'));if(val==null||val>1e7)why.push('القيمة غير صحيحة');}
+    if(s('value')){val=xsNum(g('value'));if(val==null||val<0||val>1e7)why.push('القيمة غير صحيحة');}
     if(s('life')){life=xsNum(g('life'));if(life==null||life<=0||life>50)why.push('العمر غير صحيح');}
     if(s('status')){st=stOf[xsKey(s('status'))];if(!st)why.push('الحالة لازم تكون من القائمة');}
     if(why.length){out.bad.push({n:r.n,why:why.join('، ')});return;}

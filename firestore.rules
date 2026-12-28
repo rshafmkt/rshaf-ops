@@ -94,12 +94,14 @@ service cloud.firestore {
     match /opsRefs/{docId} { allow read: if isBranch(); }
     match /opsRuns/{docId} {
       allow read: if isBranch() && resource.data.branchId == myBranch();
+      // مهام اليوم بس. الساعة الأولى بعد نص الليل: مهمة انرسلت قبله ووصلت بعده
       allow create, update: if isBranch() && request.resource.data.branchId == myBranch()
-        && dateOk(request.resource.data.date) && docId.matches('.*_' + myBranch() + '_' + request.resource.data.date) && todayOrYday(request.resource.data.date);
+        && dateOk(request.resource.data.date) && docId.matches('.*_' + myBranch() + '_' + request.resource.data.date)
+        && (isToday(request.resource.data.date) || (ruh().hours() == 0 && todayOrYday(request.resource.data.date)));
       allow update: if isInteg() && onlyKeys(['matches', 'aiAt']);
     }
     match /opsPhotos/{docId} {
-      allow create: if isBranch() && request.resource.data.branchId == myBranch();
+      allow create: if isBranch() && request.resource.data.branchId == myBranch() && dateOk(request.resource.data.date) && todayOrYday(request.resource.data.date);
     }
 
     // ── إضافات شاشة الفرع: بلاغ عطل، إثبات توصيل، إكسبير وتالف، طلب حلويات ──
@@ -146,14 +148,21 @@ service cloud.firestore {
     match /incomeCfg/{docId} {
       allow read: if isBranch() || isAcc();
     }
+    // إقفال الشفت: رقمه = الفرع_الشفت_التاريخ (وللجرد المفاجئ بعده _s...)، لشفته هو، واليوم أو أمس أو قبله بس
+    function mySh() { return get(roleDoc()).data.get('shiftId', ''); }
+    function incDoc(id) { let d = request.resource.data; let base = myBranch() + '_' + (mySh() == '' ? 'all' : mySh()) + '_' + d.date;
+      return dateOk(d.date) && d.get('shiftId', '') == mySh() && (id == base || id.matches(base + '_s[0-9a-z]+')); }
+    function inc3(d) { return todayOrYday(d) || int(d.replace('-', '')) == dayNum(ruh() - duration.value(2, 'd')); }
     match /incomeShifts/{docId} {
       allow get: if isBranch() && (resource == null || resource.data.branchId == myBranch());
       allow create: if isBranch() && request.resource.data.branchId == myBranch() && docId.matches(myBranch() + '_.*')
         && request.resource.data.status == 'new' && request.resource.data.ai == null && request.resource.data.review == null
-        && dateOk(request.resource.data.date);
+        && incDoc(docId) && inc3(request.resource.data.date) && monthOpen(request.resource.data);
+      // التعديل قبل الاعتماد: لنفس اليوم والشفت، في نفس الأيام الثلاثة أو لو المحاسب رجّعه
       allow update: if isBranch() && resource.data.branchId == myBranch() && resource.data.status != 'approved'
         && request.resource.data.branchId == myBranch() && request.resource.data.status == 'new'
-        && request.resource.data.ai == null && request.resource.data.review == null;
+        && request.resource.data.ai == null && request.resource.data.review == null
+        && incDoc(docId) && request.resource.data.date == resource.data.date && (inc3(resource.data.date) || resource.data.status == 'needs_fix') && monthOpen(resource.data);
       allow read: if isAcc();
       allow update: if isAcc() && (role() == 'accountant' || noRo('income')) && onlyKeys(['status', 'review']) && request.resource.data.status in ['approved', 'needs_fix', 'read'];
       allow update: if isInteg() && onlyKeys(['ai']);
@@ -187,11 +196,19 @@ service cloud.firestore {
       allow get: if canAtt() && request.auth.uid == uid;
       allow create: if canAtt() && request.auth.uid == uid;
     }
+    // مكان الدوام وبدايته من بطاقته، والمسافة داخل النطاق، والتأخير محسوب صح: ما يكتبها الجوال على كيفه (نفس attPunch في js/att.js)
+    function attMine() { return isEmp() ? get(roleDoc()).data : myCard().get('att', {}); }
+    function attCard(d) { return d.get('branchId', '') == attMine().get('branchId', '') && d.get('start', '') == attMine().get('start', ''); }
+    function attCfg(k, def) { let p = /databases/$(database)/documents/attGeo/_cfg; return exists(p) ? get(p).data.get(k, def) : def; }
+    function attNear(d) { let b = d.get('branchId', ''); let p = /databases/$(database)/documents/attGeo/$(b);
+      return b == '' || !exists(p) || get(p).data.get('lat', null) == null || (d.in.get('dist', null) is number && d.in.dist >= 0 && d.in.dist <= attCfg('radius', 150) + 100); }
+    function hmMin(h) { return int(h.split(':')[0]) * 60 + int(h.split(':')[1]); }
+    function attLate(d) { let s = d.get('start', ''); let m = s == '' ? 0 : hmMin(d.in.hm) - hmMin(s); return d.in.get('lateMin', 0) == (s != '' && m > attCfg('grace', 10) ? m : 0); }
     match /attLogs/{docId} {
       allow get: if canAtt() && (resource == null || resource.data.subId == attSelf());
       allow create: if canAtt() && request.resource.data.subId == attSelf() && docId == attSelf() + '_' + request.resource.data.date
         && dateOk(request.resource.data.date) && isToday(request.resource.data.date) && hmNow(request.resource.data.in.hm)
-        && !('out' in request.resource.data);
+        && !('out' in request.resource.data) && attCard(request.resource.data) && attNear(request.resource.data) && attLate(request.resource.data);
       // الانصراف مرة وحدة، وما يتعدّل الحضور
       allow update: if canAtt() && resource.data.subId == attSelf() && !('out' in resource.data) && onlyKeys(['out'])
         && todayOrYday(resource.data.date) && hmNow(request.resource.data.out.hm);
@@ -316,6 +333,10 @@ service cloud.firestore {
     function empMgr(x) { return x is string && x != '' && exists(/databases/$(database)/documents/employees/$(x))
       && (empCard(x).get('managerId', '') == myEmp() || (isDeptHead() && empCard(x).get('userType', '') == myDept())); }
     function tkLogOk() { return request.resource.data.get('log', []).size() >= resource.data.get('log', []).size(); }
+    function certTask(id, d) { let q = get(/databases/$(database)/documents/requests/$(d.reqId)).data;
+      return id == 'reqtask_' + d.reqId && d.createdBy == 'system' && d.status == 'pending' && d.get('importance', 0) == 5
+        && q.get('certSubId', '') != '' && d.certSubId == q.certSubId && q.status == 'in_progress' && rqIs(q.executor.who)
+        && d.empId == subDoc(d.certSubId).get('supervisorId', ''); }
     function tkFrom() { return resource.data.get('status', ''); }
     function tkTo() { return request.resource.data.get('status', ''); }
     match /tasks/{docId} {
@@ -355,7 +376,11 @@ service cloud.firestore {
         && request.resource.data.source.type == 'preventive'
         && docId.matches('prev_' + request.resource.data.source.eqId + '_[0-9]{8}');
       // مهمة «تجديد شهادة» اللي ينشئها نظام الطلبات لمشرف الموظف
-      allow create, update: if isFieldSup() && docId.matches('reqtask_.*') && request.resource.data.createdBy == 'system';
+      // المنفّذ (اللي الطلب عنده) يفتحها لمشرف الموظف نفسه، برقم الطلب. ومشرف الموظف يقفلها لما يكتب تاريخ الشهادة الجديدة في بطاقته
+      allow create, update: if isFieldSup() && docId.matches('reqtask_.*') && certTask(docId, request.resource.data) && (resource == null || resource.data.get('status', '') != 'done');
+      allow update: if isFieldSup() && docId.matches('reqtask_.*') && resource.data.get('empId', '') == myEmp() && request.resource.data.status == 'done'
+        && onlyKeys(['status', 'completedNote', 'completedAt', 'newCertDate', 'updatedAt', 'log']) && dateOk(request.resource.data.newCertDate)
+        && subDoc(resource.data.certSubId).get(resource.data.get('certField', 'healthCertExpiry'), '') == request.resource.data.newCertDate;
     }
     match /taskFiles/{docId} {
       // مرفقات مهمة من المدير العام لمدير قسم إداري: يفتحها المسؤول عن المهمة
@@ -516,8 +541,23 @@ service cloud.firestore {
     function rqSee(r) { return r.get('requesterId', '') == myEmp() || r.get('executor', {}).get('who', '') in [myEmp(), 'dept:' + myDept()]
       || (isDeptHead() && myDept() in [r.get('fromDept', ''), r.get('toDept', '')])
       || dgFor(r.get('curWho', '')) || dgFor(r.get('executor', {}).get('who', '')) || dgFor(r.get('requesterId', '')) || dgFor(r.get('confirmBy', '')); }
+    // طلب بدون موافقات: لو فيه تكلفة، لازم إعدادات المدير تقول إن نوعه ومستواه بدون موافقة. وبدون إعدادات محفوظة: نفس _reqDefaultCfg في js/requests.js
+    // القائمة ما ينلف عليها في القواعد، فنفحصها بالترتيب: 8 مستويات و12 نوع
+    function rqFree() { let c = rqn().get('estCost', 0); return c is number && c >= 0 && (c == 0 || (exists(rqCfgP()) && get(rqCfgP()).data.get('levels', []).size() > 0 ? rqFreeC(get(rqCfgP()).data, c)
+      : ((rqn().levelId == 'L1' && rqn().typeId == 'maint') || (rqn().levelId == 'L2' && rqn().typeId in ['license', 'other'])))); }
+    function rqCfgP() { return /databases/$(database)/documents/reqConfig/main; }
+    function rqFreeC(m, c) { let L = m.levels; let T = m.get('types', []);
+      return (rqLv(L, 0, c) || rqLv(L, 1, c) || rqLv(L, 2, c) || rqLv(L, 3, c) || rqLv(L, 4, c) || rqLv(L, 5, c) || rqLv(L, 6, c) || rqLv(L, 7, c))
+        && (T.size() == 0 || rqTy(T, 0) || rqTy(T, 1) || rqTy(T, 2) || rqTy(T, 3) || rqTy(T, 4) || rqTy(T, 5) || rqTy(T, 6) || rqTy(T, 7) || rqTy(T, 8) || rqTy(T, 9) || rqTy(T, 10) || rqTy(T, 11)); }
+    // المستوى بدون موافقات، أو موافقاته كلها لصاحب الطلب نفسه (مدير التشغيل)، والتكلفة داخل حده
+    function rqLv(L, i, c) { return L.size() > i && L[i].id == rqn().levelId && (L[i].get('steps', []).size() == 0 || (L[i].steps.hasOnly(['oversight', 'owner', 'requester', myEmp()]) && (isOpsMgr() || L[i].steps.hasOnly(['owner', 'requester', myEmp()]))))
+      && (!(L[i].get('maxCost', 0) is number) || L[i].get('maxCost', 0) <= 0 || c <= L[i].maxCost || i == L.size() - 1); }
+    function rqTy(T, i) { return T.size() > i && T[i].id == rqn().typeId && T[i].level == rqn().levelId; }
     function rqChg() { return rqn().diff(rq()).affectedKeys(); }
-    function rqLog() { return rqn().get('log', []).size() >= rq().get('log', []).size(); }
+    // السجل والتعليقات يزيدون بس: أول سطر وآخر سطر قديم نفسهم (الوقت وصاحبه). ما نقارن النص كامل لأن الشاشة تبدّل علامات التنصيص
+    function rqKeep(k) { let o = rq().get(k, []); let n = rqn().get(k, []); return n.size() >= o.size() && (o.size() == 0 || (rqSame(n[0], o[0]) && rqSame(n[o.size() - 1], o[o.size() - 1]))); }
+    function rqSame(a, b) { return !(b is map) || (a.get('at', '') == b.get('at', '') && a.get('by', '') == b.get('by', '')); }
+    function rqLog() { return rqKeep('log') && rqKeep('comments'); }
     // مسار الموافقة نفسه: ما يتبدل ولا شخص فيه
     function rqAt(i) { return rq().chain.size() <= i || rqn().chain[i].who == rq().chain[i].who; }
     function rqRoute() { return rqn().chain.size() == rq().chain.size() && rqAt(0) && rqAt(1) && rqAt(2) && rqAt(3); }
@@ -562,9 +602,10 @@ service cloud.firestore {
           && rqn().chain[0].status == 'pending' && rqn().chain[0].who.matches('head:.+') && !(isDeptHead() && rqn().chain[0].who == 'head:' + myDept())));
       allow create: if isFieldSup() && rqn().get('toDept', '') == '' && rqn().get('step', 0) == 0
         && ((newMine('requesterId') && !rqn().get('auto', false)
-            && (rqn().chain.size() == 0 ? rqn().status == 'in_progress' : (rqn().status == 'pending' && rqn().chain[0].who != myEmp()
+            && (rqn().chain.size() == 0 ? (rqn().status == 'in_progress' && rqFree()) : (rqn().status == 'pending' && rqn().chain[0].who != myEmp()
               && (rqn().chain.size() < 2 || rqn().chain[1].who != myEmp()) && (rqn().chain.size() < 3 || rqn().chain[2].who != myEmp()))))
           || (rqn().get('auto', false) == true && rqn().requesterId == 'admin' && rqn().status == 'pending' && rqn().chain.size() == 1
+            && rqn().get('estCost', 0) == 0 && rqn().executor.who != rqn().chain[0].who
             && (rqn().get('licenseKey', '') != '' || rqn().get('certSubId', '') != '')));
       // الأرخص أول: فايربيس يوقف القاعدة بعد 1000 خطوة
       // تعليق أو «انقرا»
@@ -730,7 +771,8 @@ service cloud.firestore {
       && request.resource.data.leaves.size() == resource.data.get('leaves', []).size() + 1
       && lvOk(request.resource.data.leaves[request.resource.data.leaves.size() - 1], who); }
     function lvOk(l, who) { return lvReq(l.reqId).subId == who && lvReq(l.reqId).status == 'approved' && lvReq(l.reqId).from == l.start && lvReq(l.reqId).to == l.end; }
-    function lvReq(id) { return get(/databases/$(database)/documents/attLeaves/$(id)).data; }
+    // getAfter: القرار والبطاقة ينكتبون سوا في عملية وحدة
+    function lvReq(id) { return getAfter(/databases/$(database)/documents/attLeaves/$(id)).data; }
     match /employees/{empId} {
       allow update: if onlyKeys(['att']) && orgEmp(empId) && attKeys(['enabled', 'branchId', 'branchName', 'start', 'end', 'off']);
       allow update: if onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && attHrW() && empId != myEmp() && lvHr() && lvAdd('emp_' + empId);
@@ -775,9 +817,16 @@ service cloud.firestore {
 
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
     // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات
+    function subChg() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // إلغاء إجازة (نفس _cancelSubLeave): تنشال أو تنقص، وما تنضاف وحدة جديدة
+    function lvCut() { let o = resource.data.get('leaves', []); let n = request.resource.data.get('leaves', []);
+      return onlyKeys(['leaves', 'leaveStart', 'leaveEnd']) && request.resource.data.leaveStart == '' && request.resource.data.leaveEnd == ''
+        && n is list && n.size() <= (o.size() == 0 && resource.data.get('leaveStart', '') != '' ? 1 : o.size()) && n.toSet().difference(o.toSet()).size() <= 1; }
     match /subEmployees/{docId} {
-      allow update: if isSupervisor() && noRo('employees') && keepMine('supervisorId');
-      allow update: if isOpsMgr() && onlyKeys(['leaveStart', 'leaveEnd', 'leaves']);
+      // الخروج النهائي للمدير العام بس، والإجازة من طلب معتمد بس (lvAdd)، أو إلغاء إجازة مسجلة
+      allow update: if isSupervisor() && noRo('employees') && keepMine('supervisorId') && !subChg().hasAny(['finalExitDate', 'finalExitAt', 'finalExitNote'])
+        && (!subChg().hasAny(['leaves', 'leaveStart', 'leaveEnd']) || lvAdd(docId) || lvCut());
+      allow update: if isOpsMgr() && onlyKeys(['leaveStart', 'leaveEnd', 'leaves']) && (lvAdd(docId) || lvCut());
       allow update: if isFieldSup() && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
     }
     // طلبات الإجازة: مدير التشغيل يرفعها ويعتمدها
@@ -791,7 +840,7 @@ service cloud.firestore {
       allow update: if isSupervisor() && subDoc(resource.data.subId).get('supervisorId', '') == myEmp()
         && (lvHr() ? (resource.data.status == 'pending' && (request.resource.data.status == 'hr' ? onlyKeys(['status', 'headBy', 'headAt'])
           : (request.resource.data.status == 'rejected' && onlyKeys(['status', 'decidedBy', 'decidedAt']))))
-          : (onlyKeys(['status', 'decidedBy', 'decidedAt']) && request.resource.data.status in ['approved', 'rejected']));
+          : (resource.data.status == 'pending' && onlyKeys(['status', 'decidedBy', 'decidedAt']) && request.resource.data.decidedBy == myCard().get('name', '') && request.resource.data.status in ['approved', 'rejected']));
     }
     // فك ربط جوال موظف من موظفينه (أو جوال حساب انحذف)
     match /attDevices/{uid} {
@@ -967,7 +1016,7 @@ service cloud.firestore {
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
       allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs', 'sections', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
-        && (role() in ['super', 'integration'] || (isFieldSup() && collection != 'attPhotos'));
+        && (role() in ['super', 'integration'] || (isFieldSup() && !(collection in ['attPhotos', 'companyDocs', 'purchaseRequests'])));
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];

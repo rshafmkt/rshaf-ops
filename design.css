@@ -225,6 +225,9 @@ html[data-theme="dark"] .mname,html[data-theme="dark"] .gname,html[data-theme="d
   .tb-sub{display:none;}
   .topbar .rtag,.topbar .rtagg{display:none;}
   .topbar,.bbar{padding:10px 12px;}
+  /* الجرس: الرقم بس، عشان الشريط ما يطلع برا الشاشة */
+  #ops-bell .ob-t{display:none;}#ops-bell{padding:4px 8px;}
+  .topbar>div{min-width:0;}.topbar .tb-brand{flex:1 1 auto;overflow:hidden;}.topbar .tb-name,.topbar .tbtitle{overflow:hidden;text-overflow:ellipsis;}.topbar>div:last-child{flex:none;}
   .tb-mark{width:34px;height:34px;}
   .xbtn{padding:7px 10px;}
 }
