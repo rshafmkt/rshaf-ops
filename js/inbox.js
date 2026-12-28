@@ -118,7 +118,7 @@ var IB_SRC={
       if(hr&&attAll())L=L.concat((await q([['status','EQUAL','hr']])).filter(function(x){return x.subId!=='emp_'+me;}));
       if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
     }
-    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:'طلب إجازة ينتظر ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:x.addByName?'إجازة أضافها '+x.addByName+' تنتظر ردك':'طلب إجازة ينتظر ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },
   // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
   inc:async function(){
