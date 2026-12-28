@@ -29,6 +29,9 @@ if (HD) {
     for (const [id, d] of M) if (!since || fv(d) > since) M.delete(id);
     JSON.parse(fs.readFileSync(path.join(p, col + '.json'), 'utf8')).forEach(d => M.set(d.id, d));
   }
+  // ملف ناقص في النص: كل ملف لازم يبدأ (since) قبل تاريخ الملف اللي قبله، لأنه ياخذ من آخر نسخة ناقص أيام الأمان
+  const DAY = t => String(t).slice(0, 10), last = {};
+  for (const { m } of P) for (const col in m.cols) { const c = m.cols[col]; if (c.since && last[col] && c.since > last[col]) console.log(`  انتبه: بين ملف ${last[col]} وملف ${DAY(m.at)} فيه ملف تاريخ ناقص (${col} يبدأ من ${c.since}). نزّلوا كل ملفات rshaf-history_ وأعيدوا`); last[col] = DAY(m.at); }
   if (P[0].m.cols && Object.values(P[0].m.cols).some(c => c.since)) console.log('  انتبه: أقدم ملف تاريخ ناقص، لازم معه الملف الأول اللي فيه كل شي');
 } else console.log('  بدون --history: مهام الفروع والحضور والدخل والزيارات والسجل ما ترجع');
 // الدخول اللي انوقف بعد النسخة: رقمه ما عاد هو المكتوب في بطاقة صاحبه (أو الفرع أو قائمة المحاسبين)، أو صاحبه انحذف

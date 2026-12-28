@@ -197,6 +197,8 @@ async function bxShowPhoto(id){
 function bxPhotoBtn(x){return x.photoId?UI.btn({label:'الصورة',icon:'camera',variant:'ghost',small:true,onclick:"bxShowPhoto('"+UI.attr(x.photoId)+"')"}):'';}
 
 // ── الأعطال ──
+// بلاغ من فرع المشرف نفسه (القاعدة كذلك)، والمدير العام ومدير التشغيل الكل
+function bxMine(x){return curRole==='super'||!!(curUser&&curUser.opsMgr)||((curUser&&curUser.branches)||[]).some(function(b){return b&&b.branchId&&b.branchId===x.branchId;});}
 async function bxRenderFault(keep){
   var el=document.getElementById('bx-tab');
   if(!keep){el.innerHTML='<div class="load-st">جاري التحميل...</div>';try{BX.list=await bxFetch('faultReports');}catch(e){el.innerHTML=UI.empty('requests','تعذّر التحميل');return;}}
@@ -206,7 +208,7 @@ async function bxRenderFault(keep){
     UI.stats([{label:'جديد',value:list.filter(function(x){return x.status==='new';}).length},{label:'تحول إلى طلب',value:list.filter(function(x){return x.status==='converted';}).length},{label:'الكل',value:list.length}])+
     (list.length?list.map(function(x,i){var s=st[x.status]||st.new;
       return UI.card(UI.head(esc(x.title),esc(x.branchName)+' · '+bxWhen(x),UI.chip(s[0],s[1]))+(x.desc?'<div class="fs-13 mb-6">'+esc(x.desc)+'</div>':'')+
-        UI.meta('رفعه: '+esc(x.by||'—'))+UI.row(bxPhotoBtn(x)+(x.status==='new'?UI.btn({label:'حوّله لطلب صيانة',icon:'requests',small:true,onclick:"bxFaultToReq('"+x.id+"',this)"})+
+        UI.meta('رفعه: '+esc(x.by||'—'))+UI.row(bxPhotoBtn(x)+(x.status==='new'&&bxMine(x)?UI.btn({label:'تحويله إلى طلب صيانة',icon:'requests',small:true,onclick:"bxFaultToReq('"+x.id+"',this)"})+
         UI.btn({label:'إقفال بدون طلب',variant:'ghost',small:true,onclick:"bxFaultClose('"+x.id+"')"}):'')),{i:i});}).join(''):UI.empty('requests','لا توجد بلاغات في الفترة'));
 }
 async function bxFaultToReq(id,btn){
