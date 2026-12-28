@@ -47,6 +47,7 @@ async function _reqLoadCfg(fresh){
   var m=(d||[]).find(function(x){return x.id==='main';});
   var ct=(d||[]).find(function(x){return x.id==='counter';});_reqNo=Math.max(_reqNo,ct&&+ct.n||0);
   var def=_reqDefaultCfg();
+  _reqCfgTl=m&&Array.isArray(m.types)&&m.types.length?(m.tl||{}):null; // null = الإعدادات ما انحفظت
   _reqCfg=m&&Array.isArray(m.levels)&&m.levels.length?{levels:m.levels,types:Array.isArray(m.types)&&m.types.length?m.types:def.types,sla:Object.assign({},def.sla,m.sla||{})}:def;
   // نوع «طلب لقسم» يظهر دايماً حتى لو المدير حفظ أنواعه قبل إضافته
   if(!_reqCfg.types.some(function(t){return t.dept;}))_reqCfg.types=_reqCfg.types.concat([def.types.find(function(t){return t.dept;})]);
@@ -54,8 +55,11 @@ async function _reqLoadCfg(fresh){
     l.steps=l.steps.map(_reqToRole).filter(function(x,i,a){return a.indexOf(x)===i;});l.executor=_reqToRole(l.executor||'admin');});
   return _reqCfg;
 }
+// {نوع: مستواه}: قواعد الحماية تقرا منها، لأنها ما تقدر تلف على قائمة الأنواع كلها
+var _reqCfgTl=null;
+function _reqTl(types){var o={};(types||[]).forEach(function(t){if(t&&t.id)o[t.id]=t.level||'';});return o;}
 async function _reqSaveCfg(){
-  await fbUp('reqConfig','main',{levels:_reqCfg.levels,types:_reqCfg.types,sla:_reqCfg.sla,updatedAt:new Date().toISOString()});
+  _reqCfgTl=_reqTl(_reqCfg.types);await fbUp('reqConfig','main',{levels:_reqCfg.levels,types:_reqCfg.types,tl:_reqCfgTl,sla:_reqCfg.sla,updatedAt:new Date().toISOString()});
 }
 // القسم الإداري يقرا طلباته بس (قواعد الأمان تمنع الباقي): كل استعلام لوحده، والنتيجة بدون تكرار. يناديها fbGet
 function _reqScoped(){return curRole==='supervisor'&&_isAdmUser();}
@@ -65,7 +69,7 @@ async function _reqListScoped(){
   if(_reqIsDeptHead())q.push(['fromDept',dp],['toDept',dp]);
   if(typeof DG!=='undefined')DG.forMe.forEach(function(d){if(dgIsFor(d.fromId))['curWho','executor.who','requesterId','confirmBy'].forEach(function(f){q.push([f,d.fromId]);});});
   var seen={};
-  return [].concat.apply([],await Promise.all(q.map(function(x){return opsQuery('requests',[[x[0],'EQUAL',x[1]]]);}))).filter(function(r){if(seen[r.id])return false;seen[r.id]=1;return true;});
+  return [].concat.apply([],await Promise.all(q.map(function(x){return ltOpen('requests',x[0],x[1]).then(function(L){return L.map(_fbDoc);});}))).filter(function(r){if(seen[r.id])return false;seen[r.id]=1;return true;});
 }
 // كل تحديث يحفظ معه عند مين الطلب (curWho)، عشان البديل يلقاه
 function _reqUp(r,upd){
@@ -75,6 +79,8 @@ function _reqUp(r,upd){
 // من جهاز المدير العام: يكمّل curWho للطلبات المفتوحة القديمة، ويثبّت آخر رقم
 async function _reqBackfill(){
   if(!_reqIsAdmin())return;
+  var tl=_reqTl(_reqCfg&&_reqCfg.types),ks=Object.keys(tl);
+  if(_reqCfgTl&&(ks.length!==Object.keys(_reqCfgTl).length||ks.some(function(k){return _reqCfgTl[k]!==tl[k];}))){await fbUp('reqConfig','main',{tl:tl});_reqCfgTl=tl;}
   var mx=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},0);
   if(mx>_reqNo){await fbUp('reqConfig','counter',{n:mx});_reqNo=mx;}
   for(var i=0;i<_reqList.length;i++){var r=_reqList[i],w=_reqCurrentWho(r);if(w&&r.curWho!==w){await fbUp('requests',r.id,{curWho:w});r.curWho=w;}}
@@ -606,7 +612,8 @@ async function _reqTakeNo(mx){
     var raw=null;try{raw=await attRaw('reqConfig','counter');}catch(e){break;}
     if(!raw)break;var no=Math.max(+(_fbDoc(raw).n)||0,mx||0)+1;
     try{await fbTx([{col:'reqConfig',id:'counter',data:{n:no},raw:raw}]);_reqNo=Math.max(_reqNo,no);return no;}
-    catch(e){if(!e||!e.conflict)break;await new Promise(function(r){setTimeout(r,60+Math.random()*240);});}
+    // 403 كمان: لو جهاز ثاني سبق، القاعدة ترفض نفس الرقم قبل ما تفحص الشرط. نقرا العدّاد من جديد ونحاول
+    catch(e){if(!e||(!e.conflict&&e.status!==403))break;await new Promise(function(r){setTimeout(r,60+Math.random()*240);});}
   }
   return 0; // ما قدرنا نحجز: الطريقة القديمة
 }
@@ -936,6 +943,7 @@ async function _reqCreateAuto(t,it,id){
   r.curWho=sup;
   try{
     // documentId ثابت: لو أنشأه مستخدم آخر قبلنا يرجع 409 ونتجاهله
+    r.updatedAt=srvIso();
     var res=await fetch(FB+'/requests?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF(r)})});
     if(!res.ok)return;
     r.id=id;_reqList.push(r);_reqBumpNo(no);

@@ -307,7 +307,7 @@ function openVisitModal(empId,idx,brName,brId,dateDefault){
   window._mornCount=mc; window._eveCount=ec;window._vBase={m:mc,e:ec};
   showM('<div class="shtitle">'+brName+'</div>'+
     '<label class="flbl">تاريخ الزيارة</label>'+
-    '<input class="finp" id="vdate" type="date" value="'+today+'" onchange="updateAdminVisitDate()"/>'+
+    '<input class="finp" id="vdate" type="date" max="'+today+'" value="'+today+'" onchange="updateAdminVisitDate()"/>'+
     '<div class="d-grid cols-1fr-1fr gap-12 mb-14">'+
     '<div class="bg-warn-soft bd-2-solid-warn r-14 p-16 ta-center">'+
     '<div class="fs-28 mb-4">'+ic('sun',0,1)+'</div>'+
@@ -351,6 +351,7 @@ function adjAdminVisit(type,delta){
 function vCounts(L){return {m:L.filter(function(v){return v.time==='morning';}).length,e:L.filter(function(v){return v.time==='evening';}).length};}
 function vOfDay(empId,brId,idx,date){return visitsList.filter(function(v){return String(v.empId)===String(empId)&&vMatchBranch(v,brId,idx)&&v.date===date;});}
 async function vSaveDay(o){
+  if(o.date>bizDate())throw new Error('ما ينفع تسجيل زيارة بتاريخ جاي');
   // آخر نسخة من الخادم، مو اللي في الشاشة
   var srv=(await opsQuery('visits2',[['empId','EQUAL',o.empId],['date','EQUAL',o.date]])).filter(function(v){return vMatchBranch(v,o.brId,o.idx);}),now=vCounts(srv);
   if(now.m!==o.base.m||now.e!==o.base.e){
@@ -704,7 +705,7 @@ function openSupVisitModal(idx,ovBid){
   var ec=todayV.filter(function(v){return v.time==='evening';}).length;
   window._mornCount=mc;window._eveCount=ec;window._vBase={m:mc,e:ec};
   showM('<div class="shtitle">'+brName+'</div>'+
-    '<label class="flbl">تاريخ الزيارة</label><input class="finp" id="svdate" type="date" value="'+today+'" onchange="updateSupVisitDate()"/>'+
+    '<label class="flbl">تاريخ الزيارة</label><input class="finp" id="svdate" type="date" max="'+today+'" value="'+today+'" onchange="updateSupVisitDate()"/>'+
     '<div class="d-grid cols-1fr-1fr gap-12 mb-14">'+
     '<div class="bg-warn-soft bd-2-solid-warn r-14 p-16 ta-center">'+
     '<div class="fs-28">'+ic('sun',0,1)+'</div><div class="fs-12 fw-600 c-warn mb-10">صباحي</div>'+

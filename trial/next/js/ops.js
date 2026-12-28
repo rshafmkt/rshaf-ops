@@ -827,9 +827,15 @@ async function opsSubmit(){
       if(media[m].live)answers[media[m].step].live=true;
     }
     var run={scheduleId:i.s.id,listId:list.id,listName:list.name,branchId:curBranch.id,branchName:curBranch.name,date:i.date,
-      status:'done',by:by,doneAt:new Date().toISOString(),answers:answers};
+      status:'done',by:by,doneAt:srvIso(),answers:answers};
     if(curBranch.shiftId){run.shiftId=curBranch.shiftId;run.shiftName=curBranch.shiftName||'';}
-    await fbUp('opsRuns',i.id,run);
+    try{await fbUp('opsRuns',i.id,run);}
+    catch(e){
+      // جوال ثاني خلصها قبلنا: ما نكتب فوق شغله
+      var was=null;if(e&&e.status===403)try{was=await attDoc('opsRuns',i.id);}catch(_){}
+      if(!was||was.status!=='done')throw e;
+      if(was.by!==run.by||was.doneAt!==run.doneAt){_ops.runs[i.id]=was;closeM();alert(L('هذي المهمة خلصها '+(was.by||'زميلك')+' من جوال ثاني قبلكم، وانحفظ شغله','This task was already completed by '+(was.by||'a colleague')+' on another phone. Their work is saved'));opsBranchInit(true);return;}
+    }
     var names=_opsNames().filter(function(n){return n!==by;});names.unshift(by);
     try{localStorage.setItem('opsNames_'+curBranch.id,JSON.stringify(names.slice(0,15)));}catch(e){}
     _ops.runs[i.id]=Object.assign({id:i.id},run);

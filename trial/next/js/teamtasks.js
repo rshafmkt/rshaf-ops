@@ -71,8 +71,8 @@ async function _ttLoad(){
 async function _ttFetch(me,dp){
   if(curRole==='super')return fbGet('teamTasks',{fresh:true});
   if(!curUser)return [];
-  var q=await Promise.all([opsQuery('teamTasks',[['assigneeId','EQUAL',me]]),_ttIsMgr()&&dp?opsQuery('teamTasks',[['dept','EQUAL',dp]]):Promise.resolve([])]);
-  var seen={},out=[];q[0].concat(q[1]).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
+  var q=await Promise.all([ltOpen('teamTasks','assigneeId',me),_ttIsMgr()&&dp?ltOpen('teamTasks','dept',dp):Promise.resolve([])]);
+  var seen={},out=[];q[0].concat(q[1]).map(_fbDoc).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
   return out;
 }
 

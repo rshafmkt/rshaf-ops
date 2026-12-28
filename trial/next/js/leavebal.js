@@ -75,6 +75,29 @@ async function lbLoad(list){
   if(curRole==='super')(await fbGet('empProfiles',{fresh:true})).forEach(function(d){LB.docs[d.id]=d;});
   else await Promise.all(list.map(async function(s){try{var d=await attDoc('empProfiles',s.id);if(d)LB.docs[s.id]=d;}catch(e){LB.no[s.id]=1;}}));
 }
+// نسخة يومية من الأرصدة بس في lvBak/p0، p1... مع أول دخول للمدير العام في اليوم، عشان تدخل النسخة الاحتياطية الأسبوعية.
+// البيانات الشخصية (vals) ما تنكتب هنا أبداً. لو ما دخل المدير العام، التعديلات نفسها في سجل التعديلات. الاسترجاع: tools/restore.mjs
+var LB_BAK_N=100;
+function lbBakParts(docs,at){
+  var L=docs.filter(function(d){return d.lv;}).map(function(d){return {id:d.id,name:d.name||'',lv:d.lv};}),G=[[]],sz=0;
+  // المستند حده 1 ميجا: نقسم بالحجم كمان، لأن سجل التعديلات يكبر
+  L.forEach(function(x){var b=new TextEncoder().encode(JSON.stringify(x)).length;if(G[G.length-1].length&&(G[G.length-1].length>=LB_BAK_N||sz+b>7e5)){G.push([]);sz=0;}G[G.length-1].push(x);sz+=b;});
+  return G.map(function(g,i){return {at:at,part:i,of:G.length,data:JSON.stringify(g)};});
+}
+async function lbBak(){
+  if(!LB_ON||curRole!=='super')return 0;
+  var d=opsNow().date;
+  try{
+    try{if(localStorage.getItem('lvBak')===d)return 0;}catch(e){}
+    var was=await attDoc('lvBak','p0');if(!was||was.at!==d){
+      var P=lbBakParts(await fbGet('empProfiles',{fresh:true}),d);
+      // p0 آخر وحدة: تاريخها ما يتغير إلا لما تكتمل الباقي
+      for(var i=P.length-1;i>=0;i--)await fbUp('lvBak','p'+i,P[i]);
+    }
+    try{localStorage.setItem('lvBak',d);}catch(e){}
+    return 1;
+  }catch(e){console.warn('lvBak',e);return 0;}
+}
 function lbOf(s){var d=LB.docs[s.id];return d&&d.lv?lbCalc(d.lv,lbSubLeaves(s),(_att.leaves||[]).filter(function(x){return x.subId===s.id;}),opsNow().date):null;}
 async function lbRender(){
   var el=document.getElementById('att-tab');el.innerHTML='<div class="load-st">جاري التحميل...</div>';LB.list=attScopeSubs().filter(attAll()&&curRole!=='super'?laMine:function(s){return !attIsSelf(s);});
