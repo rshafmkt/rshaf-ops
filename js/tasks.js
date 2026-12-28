@@ -420,8 +420,8 @@ function openTasksMonthlySummary(){
   var empOpts=orgTaskFilterOpts(_tasks);
   showM('<div class="shtitle">'+ic('chart')+'ملخص المهام الشهري</div>'+
     '<div class="d-grid cols-1fr-1fr gap-8 mb-12">'+
-    '<select class="mb-0 finp" id="ms-month">'+monthOpts+'</select>'+
-    '<select class="mb-0 finp" id="ms-emp">'+empOpts+'</select>'+
+    '<select data-view class="mb-0 finp" id="ms-month">'+monthOpts+'</select>'+
+    '<select data-view class="mb-0 finp" id="ms-emp">'+empOpts+'</select>'+
     '</div>'+
     '<button onclick="renderTasksMonthlySummary()" class="w-100p p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer mb-12">عرض</button>'+
     '<div id="ms-body"></div>'+

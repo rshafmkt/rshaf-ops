@@ -24,6 +24,8 @@ c.emps = off('MH'); assert.equal(ids(await c.IB_SRC.tt()), 'a,g,h,l,r', 'مدي�
 c.emps = off('SV'); assert.equal(ids(await c.IB_SRC.lv('admin')), 'l1,l2,l3', 'المشرف موقوف: إجازة موظفه للمدير العام'); assert(!c.ntBranchOwned('b1'));
 c.emps = off('OM', 'HR', 'MH'); assert(!c.ntOps() && !c.ntHasMod('att_all') && !c.ntHasMod('advertisers') && !c.ntHead('mkt', ''));
 c.emps = off('M1', 'MH'); assert(c.ntGone('dept:mkt') && c.ntGone('M1') && c.ntGone('GONE') && !c.ntGone('SV') && !c.ntGone('dept:acc') && !c.ntGone('admin') && !c.ntGone(''));
+// 87-10: طلب ينتظر «مدير القسم» بالمنصب
+c.emps = E; assert(!c.ntGone('head:mkt') && !c.ntGone('oversight') && !c.ntGone('owner'), 'المدير شغّال'); assert(c.ntGone('head:acc'), 'قسم بدون مدير'); c.emps = off('MH'); assert(c.ntGone('head:mkt') && !c.ntGone('dept:mkt'), 'المدير موقوف وقسمه شغّال');
 c.emps = off('HR'); c.attLvLoad = async () => 'hr'; D.attLeaves.push({ id: 'l4', subId: 'emp_M1', status: 'hr', at: H(5), headAt: H(1) });
 vm.runInContext("isAdminKind=e=>e.supType==='admin';_ciDeptOf=e=>e.userType||e.supType", c);
 assert.equal(ids(await c.IB_SRC.lv('admin')), 'l3,l4', 'الموارد البشرية موقوفة: القرار النهائي للمدير العام'); c.emps = off('SV', 'MH'); assert.equal(ids(await c.IB_SRC.lv('admin')), 'l1,l2,l3');
@@ -42,7 +44,8 @@ T[0].submittedAt = H(30); assert(J(await c.IB_SRC.tt()).some(x => /^tt:r:rv24/.t
 Object.assign(c, { tkFetch: async () => [{ id: 't1', status: 'pending_approval', reviewerId: 'SV', submittedAt: H(1), empId: 'x' }, { id: 't2', status: 'pending_approval', reviewerId: 'SV', submittedAt: H(30), empId: 'x' }, { id: 't3', status: 'pending_approval', submittedAt: H(1), empId: 'x' }], _taskClosed: () => false, _tfMyReview: () => false, _tfWho: () => '' });
 assert.equal(ids(await c.IB_SRC.tk('admin')), 't2,t3'); c.emps = off('SV'); assert.equal(ids(await c.IB_SRC.tk('admin')), 't1,t2,t3', 'المراجع موقوف'); c.emps = E;
 Object.assign(c, { _fbCacheDocs: () => null, _reqLoad: async () => {}, _reqCfg: {}, _reqScoped: () => false, _reqOverdue: () => false, _reqNeedsMe: () => false, _reqCmtUnreadFor: () => false, _reqCurrentWho: r => r.who, _reqWhoName: x => x, REQ_ST: {}, _reqList: [{ id: 'q1', status: 'pending', who: 'M1' }, { id: 'q2', status: 'in_progress', who: 'dept:mkt' }, { id: 'q3', status: 'done', who: 'M1' }] });
-assert.equal((await c.IB_SRC.req('admin')).length, 0); c.emps = off('M1', 'MH'); assert.equal(ids(await c.IB_SRC.req('admin')), 'q1,q2', 'طلب عند حساب موقوف يظهر للمدير العام'); c.emps = E;
+assert.equal((await c.IB_SRC.req('admin')).length, 0); c._reqList.push({ id: 'q4', status: 'pending', who: 'head:mkt' }, { id: 'q5', status: 'in_progress', who: 'head:mkt' }); assert.equal((await c.IB_SRC.req('admin')).length, 0, 'مدير القسم شغّال: ما يطلع للمدير العام'); c.emps = off('MH'); { const r = await c.IB_SRC.req('admin'); assert.equal(ids(r), 'q4,q5'); assert(/دخول المسؤول عنه موقوف/.test(r[0].title)); } c._reqList.splice(3);
+c.emps = off('M1', 'MH'); assert.equal(ids(await c.IB_SRC.req('admin')), 'q1,q2', 'طلب عند حساب موقوف يظهر للمدير العام'); c.emps = E;
 // ── في السكربت ──
 const out = []; let EM = E, fail = false;
 const g = vm.createContext({ console, JSON, Date, Math, Object, String, Number, Logger: { log() {} } }); vm.runInContext(src('RshafOpsSync.gs'), g);

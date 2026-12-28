@@ -16,9 +16,9 @@ function openEvalSummary(){
   // فترة من — إلى
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-10">';
   html+='<div><label class="fs-10 flbl">من شهر</label>';
-  html+='<select class="mb-0 finp" id="es-from-m">'+monthOpts+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-from-m">'+monthOpts+'</select></div>';
   html+='<div><label class="fs-10 flbl">السنة</label>';
-  html+='<select class="mb-0 finp" id="es-from-y">'+yearOpts+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-from-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-12">';
   html+='<div><label class="fs-10 flbl">إلى شهر</label>';
@@ -29,9 +29,9 @@ function openEvalSummary(){
     var mn2=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][mi2-1];
     monthOpts2+='<option value="'+mi2+'"'+(mi2===curMonth?' selected':'')+'>'+mn2+'</option>';
   }
-  html+='<select class="mb-0 finp" id="es-to-m">'+monthOpts2+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-to-m">'+monthOpts2+'</select></div>';
   html+='<div><label class="fs-10 flbl">السنة</label>';
-  html+='<select class="mb-0 finp" id="es-to-y">'+yearOpts+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-to-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div id="es-results"></div>';
   html+='<div class="fbrow">';
@@ -262,12 +262,12 @@ function openBranchEvalSummary(){
 
   var html='<div class="shtitle">'+ic('chart')+'ملخص تقييمات الفروع</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-10">';
-  html+='<div><label class="fs-10 flbl">من شهر</label><select class="mb-0 finp" id="bs-from-m">'+monthOpts+'</select></div>';
-  html+='<div><label class="fs-10 flbl">السنة</label><select class="mb-0 finp" id="bs-from-y">'+yearOpts+'</select></div>';
+  html+='<div><label class="fs-10 flbl">من شهر</label><select data-view class="mb-0 finp" id="bs-from-m">'+monthOpts+'</select></div>';
+  html+='<div><label class="fs-10 flbl">السنة</label><select data-view class="mb-0 finp" id="bs-from-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-12">';
-  html+='<div><label class="fs-10 flbl">إلى شهر</label><select class="mb-0 finp" id="bs-to-m">'+monthOpts2+'</select></div>';
-  html+='<div><label class="fs-10 flbl">السنة</label><select class="mb-0 finp" id="bs-to-y">'+yearOpts+'</select></div>';
+  html+='<div><label class="fs-10 flbl">إلى شهر</label><select data-view class="mb-0 finp" id="bs-to-m">'+monthOpts2+'</select></div>';
+  html+='<div><label class="fs-10 flbl">السنة</label><select data-view class="mb-0 finp" id="bs-to-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div id="bs-results"></div>';
   html+='<div class="fbrow">';

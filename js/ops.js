@@ -770,12 +770,15 @@ function opsSW(sid){
   var base=parseInt(inp.value,10)||0,t0=Date.now();
   c.sw[sid]={t:setInterval(function(){inp.value=base+Math.floor((Date.now()-t0)/1000);},500)};b.textContent='⏸ '+L('إيقاف','Pause');
 }
+// النافذة انقفلت والتسجيل شغّال: المايك يوقف معها (closeM في js/core.js)
+function opsRecStop(){var c=window._opsCur;if(c&&c.rec&&c.rec.state==='recording')c.rec.stop();}
 // تسجيل الصوت (أقصى دقيقتين)
 async function opsRec(sid){
   var c=window._opsCur,b=document.getElementById('of-'+sid+'-btn'),st=document.getElementById('of-'+sid+'-st');
   if(c.rec&&c.rec.state==='recording'){c.rec.stop();return;}
   try{
     var stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(window._opsCur!==c||document.getElementById('ov').style.display==='none'){stream.getTracks().forEach(function(t){t.stop();});return;} // انقفلت النافذة قبل السماح بالمايك
     var rec=new MediaRecorder(stream),chunks=[];c.rec=rec;
     rec.ondataavailable=function(e){chunks.push(e.data);};
     rec.onstop=function(){stream.getTracks().forEach(function(t){t.stop();});clearTimeout(c.recT);
