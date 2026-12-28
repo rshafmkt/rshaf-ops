@@ -103,7 +103,7 @@ async function doLogin(how){
     catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
     if(r&&r.role==='super'){
       curRole='super';curUser=null;
-      go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();});return;
+      go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();if(window.fxSweep)fxSweep();});return;
     }
     if(r&&r.role==='branch'&&r.paused==='yes'){authSignOut();_loginErr(L('دخول هذا الشفت موقوف مؤقتاً — راجع المدير','This shift login is paused — contact your manager'));return;}
     if(r&&r.role==='branch'&&r.branchId){
@@ -289,13 +289,14 @@ function _fbTouchDated(col,date){
 // fbGet(col) — يعيد نسخة من القائمة (الكائنات نفسها مشتركة مع الكاش). {fresh:true} لتجاوز الكاش.
 async function fbGet(col,opt){
   var c=_fbCache[col];
-  if(c&&c.docs&&!(opt&&opt.fresh)&&Date.now()-c.t<FB_TTL)return c.docs.slice();
-  if(c&&c.p)return (await c.p).slice();
+  var out=function(d){return col==='subEmployees'&&window.fxSplit?fxSplit(d):d.slice();}; // اللي خرجوا نهائي يتفصلون (js/finalexit.js)
+  if(c&&c.docs&&!(opt&&opt.fresh)&&Date.now()-c.t<FB_TTL)return out(c.docs);
+  if(c&&c.p)return out(await c.p);
   var p=(FB_DATED[col]?_fbQueryDated(col):col==='requests'&&_reqScoped()?_reqListScoped():_fbList(col)).then(function(docs){
     _fbCache[col]={t:Date.now(),docs:docs};return docs;
   },function(e){if(_fbCache[col])delete _fbCache[col].p;throw e;});
   _fbCache[col]=Object.assign({},c||{},{p:p});
-  return (await p).slice();
+  return out(await p);
 }
 function fbInvalidate(col){if(col)delete _fbCache[col];else _fbCache={};}
 function _fbCacheDocs(col){var c=_fbCache[col];return c&&c.docs?c.docs:null;}

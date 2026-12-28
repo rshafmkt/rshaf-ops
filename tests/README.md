@@ -104,3 +104,9 @@ node tests/empbranch.test.mjs
 ```
 node tests/userroles.test.mjs
 ```
+
+## اختبار الخروج النهائي وموظفين مدير التشغيل
+
+```
+node tests/finalexit.test.mjs
+```

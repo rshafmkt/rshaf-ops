@@ -306,10 +306,11 @@ async function doMove(id){
   var btn=document.getElementById('fok');if(btn)btn.disabled=true;
   // نقل الموظف
   var up=bzApply(s0,{supervisorId:nid||'',supervisorName:sup?sup.name:''},v,day),na=bzAtt(s0,v);if(na)up.att=na;
-  await fbUp('subEmployees',id,up);await bzAttRole(na);
-  var i=subs.findIndex(function(x){return x.id===id;}),mu=((subs[i]||{}).att||{}).uid;
+  try{await fbUp('subEmployees',id,up);}catch(e){alert('ما انحفظ النقل: '+(e&&e.message||'حاولوا مرة ثانية'));if(btn)btn.disabled=false;return;}
+  var i=subs.findIndex(function(x){return x.id===id;}),mu=((subs[i]||{}).att||{}).uid,rx=mu&&prevSup!==nid&&(curRole==='super'||omCanMove())?{supervisorId:nid}:null;
+  await bzAttRole(na,rx);
   // حساب حضوره يتبع مشرفه الجديد: إجازاته وطلباته توصل له هو
-  if(mu&&prevSup!==nid&&curRole==='super')try{await fbUp('roles',mu,{supervisorId:nid});}catch(e){console.warn('move role',e);}
+  if(rx&&!(na&&na.uid))try{await fbUp('roles',mu,rx);}catch(e){console.warn('move role',e);}
   if(i!==-1)Object.assign(subs[i],up);
   // سجل النقل — التقييمات السابقة تبقى للمشرف القديم ولا تُعدَّل
   if(prevSup!==nid){
@@ -317,7 +318,8 @@ async function doMove(id){
     await fbAdd('subTransferLog',logRec);
     (window._subTransferLog=window._subTransferLog||[]).push(logRec);
   }
-  closeM();renderSubs();if(curEmp)openDet(curEmp);
+  closeM();if(curRole==='supervisor'){renderSupEmployees(document.getElementById('sup-mod-body'));alert('انتقل '+(s0.name||''));return;}
+  renderSubs();if(curEmp)openDet(curEmp);
 }
 
 // ── LEAVE ──

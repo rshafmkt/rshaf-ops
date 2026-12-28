@@ -20,7 +20,7 @@ function _lvConflicts(subId,s,e){
   return out;
 }
 function _lvPendingOverlaps(reqId,s,e){
-  return _lvReqs.filter(function(r){return r.status==='pending'&&r.id!==reqId&&r.start<=e&&r.end>=s;});
+  return _lvReqs.filter(function(r){return r.status==='pending'&&!fxIs(r)&&r.id!==reqId&&r.start<=e&&r.end>=s;});
 }
 // كل الإجازات الحالية والقادمة (محجوزة)
 function _lvBooked(){
@@ -40,11 +40,11 @@ function _lvCard(r,mode,i){
   var st=LV_ST[r.status]||LV_ST.pending;
   var who=function(list,key){return list.map(function(x){return esc(x[key]);}).join('، ');};
   var h=UI.head(esc(r.subName||_lvSubName(r.subId)),'المشرف: '+esc(r.supName||_empName(r.supId))+' · رفعها '+esc(r.requestedByName||'')+' · '+String(r.createdAt||'').slice(0,10),UI.chip(st[0],st[1]))+
-    UI.meta(_lvRange(r.start,r.end),'calendar')+
+    (fxIs(r)?UI.meta('خروج نهائي من '+esc(r.start),'logout'):UI.meta(_lvRange(r.start,r.end),'calendar'))+
     (r.note?UI.note(esc(r.note),'neutral','message'):'')+
     (r.status==='rejected'&&r.decisionNote?UI.note('سبب الرفض: '+esc(r.decisionNote),'bad','x'):'');
   if(r.status==='pending'){
-    var c=_lvConflicts(r.subId,r.start,r.end),po=_lvPendingOverlaps(r.id,r.start,r.end);
+    var c=fxIs(r)?[]:_lvConflicts(r.subId,r.start,r.end),po=fxIs(r)?[]:_lvPendingOverlaps(r.id,r.start,r.end);
     if(c.length)h+=UI.note('تتداخل مع إجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، '),'bad','ban');
     if(po.length)h+=UI.note('طلبات أخرى بانتظار الاعتماد في نفس الفترة: '+who(po,'subName')+' — اعتماد واحد منها يمنع البقية','warn','alert');
     if(mode==='admin')h+=UI.row(
@@ -52,7 +52,7 @@ function _lvCard(r,mode,i){
       UI.btn({label:'رفض',icon:'x',variant:'danger-soft',grow:true,onclick:"lvReject('"+r.id+"')"}));
     else h+=UI.row(UI.btn({label:'سحب الطلب',variant:'ghost',small:true,onclick:"lvCancelReq('"+r.id+"')"}));
   }
-  return UI.card(h,{i:i||0,tone:r.status==='pending'&&_lvConflicts(r.subId,r.start,r.end).length?'bad':''});
+  return UI.card(h,{i:i||0,tone:r.status==='pending'&&!fxIs(r)&&_lvConflicts(r.subId,r.start,r.end).length?'bad':''});
 }
 async function _lvLoad(){
   var r=await fbGet('leaveRequests',{fresh:true});
@@ -67,9 +67,9 @@ async function renderLvOps(body){
   try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذر التحميل — '+esc(e.message||'')+'</div>';return;}
   var mine=_lvReqs.filter(function(r){return r.requestedBy===curUser.id;});
   var h='<div class="greet"><div class="gname">إجازات الموظفين</div><div class="gsub">ترفع الطلب لأي موظف في كل الفروع، والإدارة تعتمده</div></div>'+
-    UI.btn({label:'طلب إجازة لموظف',icon:'plus',block:true,onclick:'openLvForm()'})+
+    UI.btn({label:'طلب إجازة لموظف',icon:'plus',block:true,onclick:'openLvForm()'})+'<div class="mt-8 mb-8">'+UI.btn({label:'خروج نهائي لموظف',icon:'logout',variant:'danger-soft',block:true,onclick:'fxForm()'})+'</div>'+
     '<div class="sechd">الفترات المحجوزة (لا يُطلب فيها لموظف آخر)</div>'+_lvBookedHtml()+
-    '<div class="sechd">طلباتي</div>'+(mine.length?mine.map(function(r,i){return _lvCard(r,'ops',i);}).join(''):UI.empty('list','لا توجد طلبات'));
+    '<div class="sechd">الخروج النهائي</div>'+fxList(false)+'<div class="sechd">طلباتي</div>'+(mine.length?mine.map(function(r,i){return _lvCard(r,'ops',i);}).join(''):UI.empty('list','لا توجد طلبات'));
   body.innerHTML=h;
   setTimeout(function(){markSeen('leaves');},400);
 }
@@ -98,7 +98,7 @@ function _lvCheck(){
     var c=_lvConflicts(sid,s,e);
     if(c.length)bad='الفترة محجوزة بإجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، ');
     else{var po=_lvPendingOverlaps('',s,e).filter(function(r){return r.subId!==sid;});if(po.length)warn='يوجد طلب آخر بانتظار الاعتماد في نفس الفترة ('+po.map(function(r){return esc(r.subName);}).join('، ')+')، المعتمد أولاً يحجز الفترة';}
-    if(!bad&&sid&&_lvReqs.some(function(r){return r.subId===sid&&r.status==='pending'&&r.start<=e&&r.end>=s;}))bad='يوجد طلب لنفس الموظف بانتظار الاعتماد في هذه الفترة';
+    if(!bad&&sid&&_lvReqs.some(function(r){return r.subId===sid&&r.status==='pending'&&!fxIs(r)&&r.start<=e&&r.end>=s;}))bad='يوجد طلب لنفس الموظف بانتظار الاعتماد في هذه الفترة';
   }
   m.innerHTML=bad?UI.note(bad,'bad','ban'):warn?UI.note(warn,'warn','alert'):(s&&e?UI.note('الفترة متاحة · '+_lvDays(s,e)+' يوم','ok','check'):'');
   if(ok)ok.disabled=!!bad;
@@ -139,14 +139,15 @@ function renderLeavesAdmin(){
   var done=_lvReqs.filter(function(r){return r.status!=='pending';});
   var cards=function(list){return list.map(function(r,i){return _lvCard(r,'admin',i);}).join('');};
   var h='<div class="ui-hint">يرفع '+esc(_opsMgrName())+' (مدير التشغيل) الإجازات، وعند اعتمادك تُسجَّل للموظف، ولا يمكن اعتماد إجازة لموظف آخر تتداخل مع فترة معتمدة.</div>'+
-    UI.tabs([['pending','بانتظار الاعتماد ('+pend.length+')'],['booked','المحجوزة'],['history','السجل']],_lvTab,'lvSetTab');
+    UI.tabs([['pending','بانتظار الاعتماد ('+pend.length+')'],['booked','المحجوزة'],['exits','الخروج النهائي'],['history','السجل']],_lvTab,'lvSetTab');
   if(_lvTab==='pending')h+=pend.length?cards(pend):UI.empty('leaves','لا توجد طلبات بانتظار الاعتماد');
   else if(_lvTab==='booked')h+=_lvBookedHtml();
+  else if(_lvTab==='exits')h+='<div class="mb-10">'+UI.btn({label:'خروج نهائي لموظف',icon:'logout',variant:'danger-soft',block:true,onclick:'fxForm()'})+'</div>'+fxList(true);
   else h+=done.length?cards(done):UI.empty('list','لا يوجد سجل');
   body.innerHTML=h;
 }
 async function lvApprove(id){
-  var r=_lvReqs.find(function(x){return x.id===id;});if(!r)return;
+  var r=_lvReqs.find(function(x){return x.id===id;});if(!r)return;if(fxIs(r))return fxApprove(r);
   var c=_lvConflicts(r.subId,r.start,r.end);
   if(c.length){alert('لا يمكن الاعتماد — الفترة محجوزة لـ '+c.map(function(x){return x.name;}).join('، '));return;}
   if(!subs.some(function(x){return x.id===r.subId;})){alert('الموظف غير موجود');return;}
