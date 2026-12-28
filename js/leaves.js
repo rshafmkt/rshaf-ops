@@ -66,7 +66,7 @@ async function renderLvOps(body){
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذر التحميل — '+esc(e.message||'')+'</div>';return;}
   var mine=_lvReqs.filter(function(r){return r.requestedBy===curUser.id;});
-  var h='<div class="greet"><div class="gname">إجازات الموظفين</div><div class="gsub">ترفع الطلب لأي موظف في كل الفروع، والإدارة تعتمده</div></div>'+
+  var h='<div class="greet"><div class="gname">إجازات الموظفين</div><div class="gsub">رفع طلب لأي موظف في كل الفروع، وتعتمده الإدارة</div></div>'+
     UI.btn({label:'طلب إجازة لموظف',icon:'plus',block:true,onclick:'openLvForm()'})+'<div class="mt-8 mb-8">'+UI.btn({label:'خروج نهائي لموظف',icon:'logout',variant:'danger-soft',block:true,onclick:'fxForm()'})+'</div>'+
     '<div class="sechd">الفترات المحجوزة (لا يُطلب فيها لموظف آخر)</div>'+_lvBookedHtml()+
     '<div class="sechd">الخروج النهائي</div>'+fxList(false)+'<div class="sechd">طلباتي</div>'+(mine.length?mine.map(function(r,i){return _lvCard(r,'ops',i);}).join(''):UI.empty('list','لا توجد طلبات'));
@@ -76,7 +76,7 @@ async function renderLvOps(body){
 function openLvForm(subId){
   var list=subs.filter(function(s){return !s.isLabEmp;}).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar');});
   var groups={};list.forEach(function(s){var k=_empName(s.supervisorId);(groups[k]=groups[k]||[]).push(s);});
-  var opts='<option value="">— اختر الموظف —</option>'+Object.keys(groups).map(function(g){
+  var opts='<option value="">— اختيار الموظف —</option>'+Object.keys(groups).map(function(g){
     return '<optgroup label="'+esc(g)+'">'+groups[g].map(function(s){return '<option value="'+s.id+'"'+(s.id===subId?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</optgroup>';
   }).join('');
   var t=bizDate();
@@ -107,8 +107,8 @@ function _lvCheck(){
 async function saveLvReq(){
   var sid=document.getElementById('lv-sub').value,s=document.getElementById('lv-s').value,e=document.getElementById('lv-e').value;
   var note=(document.getElementById('lv-note').value||'').trim();
-  if(!sid){alert('اختر الموظف');return;}
-  if(!s||!e){alert('حدد التاريخين');return;}
+  if(!sid){alert('يرجى اختيار الموظف');return;}
+  if(!s||!e){alert('التاريخان مطلوبان');return;}
   if(!_lvCheck())return;
   var sub=subs.find(function(x){return x.id===sid;})||{};
   var ok=document.getElementById('fok');ok.disabled=true;

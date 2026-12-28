@@ -22,7 +22,7 @@ const punch = async () => { els['att-msg'] = undefined; await c.attMeInit(); awa
 
 // حضور ثم انصراف
 fresh(); at('2026-12-28T08:25:00'); await c.attMeInit();
-assert(!/صورة|تصوير وجه|سيلفي/.test(els['att-me-body'].innerHTML.replace('وما فيه أي تصوير', '')), 'ما فيه طلب صورة'); assert(/بصمة الإصبع تكفي/.test(els['att-me-body'].innerHTML));
+assert(!/صورة|تصوير وجه|سيلفي/.test(els['att-me-body'].innerHTML.replace('وما فيه أي تصوير', '')), 'ما فيه طلب صورة'); assert(/تكفي بصمة الإصبع/.test(els['att-me-body'].innerHTML));
 await punch(); let lg = db['attLogs/s1_2026-12-28'];
 assert.equal(lg.in.hm, '08:25'); assert.equal(lg.in.lateMin, 25); assert.equal(lg.in.bio, true); assert(!('photoId' in lg.in)); assert(db['attDevices/U1'], 'الجوال ارتبط');
 at('2026-12-28T15:40:00'); await punch(); lg = db['attLogs/s1_2026-12-28']; assert.equal(lg.out.hm, '15:40'); assert.equal(lg.out.earlyMin, 20); assert.equal(lg.in.hm, '08:25', 'الحضور ما تغيّر');
@@ -30,7 +30,7 @@ assert.deepEqual([...new Set(writes.map(x => x[0]))].sort(), ['attDevices', 'att
 // جوال ثاني
 fresh(); at('2026-12-28T08:00:00'); db['attDevices/U1'] = { credId: 'b3RoZXI' }; assert.match((await punch()).textContent, /الجوال المرتبط/); assert.equal(writes.length, 0, 'جوال غير مرتبط ما يسجّل');
 // برا الموقع
-fresh(); geo = [26.12, 43.9]; assert.match((await punch()).textContent, /بعيد عن مكان الدوام/); assert(!db['attLogs/s1_2026-12-28'], 'برا الموقع ما يسجّل');
+fresh(); geo = [26.12, 43.9]; assert.match((await punch()).textContent, /المسافة عن مكان الدوام بعيدة \(/); assert(!db['attLogs/s1_2026-12-28'], 'برا الموقع ما يسجّل');
 // شفت يعدّي نص الليل: ينصرف على سجل أمس، وسجله القديم فيه صورة
 fresh({ start: '16:00', end: '01:00' }); db['attLogs/s1_2026-12-27'] = { subId: 's1', date: '2026-12-27', start: '16:00', end: '01:00', name: 'هند', in: { hm: '16:04', photoId: 'old', bio: true } };
 at('2026-12-28T00:30:00'); await punch(); assert.equal(db['attLogs/s1_2026-12-27'].out.hm, '00:30'); assert.equal(db['attLogs/s1_2026-12-27'].in.photoId, 'old'); assert(!db['attLogs/s1_2026-12-28']);

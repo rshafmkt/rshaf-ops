@@ -26,13 +26,13 @@ assert.deepEqual(log, ['up roles/' + u, 'up employees/e1', 'del roles/old1', 'de
 // مستخدمة: ترفض بدون ما نقول لمين
 await assert.rejects(c.pcAccount(A), e => e.pc === true && e.message === c.PC_NO);
 // القديمة ما توقفت بعد 3 محاولات: يطلع الخطأ، مو سكوت
-failDel = 2; await c.pcKill(['x']); failDel = 3; await assert.rejects(c.pcKill(['x']), /القديمة ما توقفت/); failDel = 0;
+failDel = 2; await c.pcKill(['x']); failDel = 3; await assert.rejects(c.pcKill(['x']), /تم تفعيل الكلمة الجديدة، ولم تتوقف القديمة\. يلزم الحفظ مرة أخرى بكلمة مختلفة\./); failDel = 0;
 // المدير العام لنفسه: لازم الحالية، وتكون حقته هو
 known.hcur = 'gm0'; known.hother = 'u9'; log.length = 0;
 await assert.rejects(c._pcSelf('wrong', B), /غير صحيحة/); await assert.rejects(c._pcSelf('other', B), /غير صحيحة/); assert.equal(log.length, 0);
 await c._pcSelf('cur', B); assert.deepEqual(log, ['up roles/' + known['h' + B], 'in', 'del roles/gm0']);
 // مين يفتح: غير المدير العام ما يغيّر للمدير العام
-c.curRole = 'supervisor'; c.curUser = { id: 's1' }; c.tmHead = () => false; c.PF = { list: [] }; c.showM = () => assert.fail('انفتحت'); c.pcOpen('me'); c.pcOpen('acc_ac0');
+c.curRole = 'supervisor'; c.curUser = { id: 's1' }; c.tmHead = () => false; c.PF = { list: [] }; c.showM = () => assert.fail('تم فتح'); c.pcOpen('me'); c.pcOpen('acc_ac0');
 assert.equal(c.pcCanSub({ supervisorId: 's1' }), true); assert.equal(c.pcCanSub({ supervisorId: 's2' }), false); assert.equal(c.pcCanEmp({ id: 'e1' }), false);
 // يغيّرها صاحبها: شغّالة في النظام الفعلي من نسخة 79، وعملية وحدة فيها الصلاحية نفسها والقديمة والبطاقة والجوال والسجل، والحالية الغلط ما تكتب شي
 assert.equal(c.PC_SELF, true); c.curUser = { id: 's1', name: 'مشرف', authUid: 'su' }; assert.equal(c.pcMine(), true); c.curRole = 'branch'; assert.equal(c.pcMine(), false); c.curRole = 'supervisor';

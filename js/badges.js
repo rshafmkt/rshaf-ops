@@ -105,12 +105,12 @@ function _isDupOfOther(b,emp){
 function licOwnBranch(b,emp){
   return !!(b&&b.name&&!_isLabBr(b)&&!b.hiddenFromLic&&branchPerm(b,'primary','licenses')&&!_isOvCopy(b,emp)&&!_isDupOfOther(b,emp));
 }
-function countExpiringLicenses(branches,docs){
+function countExpiringLicenses(branches,docs,max){
   var licMap={};(docs||[]).forEach(function(d){licMap[d.branchId]=d;});
   var n=0;
   (branches||[]).filter(function(b){return b&&b.name&&!_isLabBr(b)&&!b.hiddenFromLic;}).forEach(function(b){
     var lic=licMap[b.branchId||b.name]||{};
-    licFields().forEach(function(f){var d=certDaysLeft(lic[f.key]);if(d!==null&&d<=30)n++;});
+    licFields().forEach(function(f){var d=certDaysLeft(lic[f.key]);if(d!==null&&d<=(max==null?30:max))n++;});
   });
   return n;
 }
@@ -118,7 +118,7 @@ async function loadLicenseBadge(){
   try{
     var docs=await fbGet('branchLicenses');
     var br=curRole==='supervisor'&&curUser?(curUser.branches||[]).filter(function(b){return licOwnBranch(b,curUser);}):[].concat.apply([],(emps||[]).map(function(e){return e.branches||[];}));
-    _badges.licenses=countExpiringLicenses(br,docs);
+    _badges.licenses=countExpiringLicenses(br,docs,curRole==='supervisor'?30:-1); // المدير العام: المنتهية بس، والقريبة عند مشرف الفرع
     renderBadges();
   }catch(e){console.warn('license badge',e);}
 }

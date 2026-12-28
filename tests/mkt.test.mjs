@@ -60,7 +60,7 @@ console.log('mkt: كل الاختبارات ناجحة');
     attDoc: async () => { if (fail) throw new Error('net'); return idx; }, attRaw: async (_, id) => { reads++; return { fields: { data: { stringValue: JSON.stringify({ kpi: {}, sec: [], recs: [], alerts: [] }) } } }; } });
   c.window = { addEventListener: (k, f) => { on[k] = f; } };
   vm.runInContext(fs.readFileSync('js/mktdash.js', 'utf8'), c);
-  const at = t => { now = Date.parse(t + '+03:00'); }, warn = () => body.innerHTML.includes('[warn]'), soon = () => body.innerHTML.includes('[info]تقرير أمس');
+  const at = t => { now = Date.parse(t + '+03:00'); }, warn = () => body.innerHTML.includes('[warn]'), soon = () => body.innerHTML.includes('[info]يصل تقرير اليوم السابق');
   at('2026-12-23T08:00:00'); idx = { dates: ['2026-12-21', '2026-12-20'], at: 'a' }; await c.mkInit(body);
   assert(soon() && !warn(), 'قبل 10 الصبح ما فيه تنبيه أصفر');
   at('2026-12-23T10:01:00'); await c.mkFresh(); assert(warn() && !soon(), 'بعد 10 بدون تقرير: تنبيه أصفر');

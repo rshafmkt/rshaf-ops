@@ -26,9 +26,9 @@ assert.equal(d.pending[0].sent, '2026-11-29 09:05'); assert.equal(d.sys.foodics.
 assert.equal(d.places[0].last, '2026-12-23'); assert.equal(d.places[0].full, '2026-12-17', 'جرد مادة وحدة ما ينحسب كامل'); assert.equal(d.places[2].full, '');
 r.ctx.syncInv(); assert.equal(r.ctx.n, 1, 'ما يعيد الكتابة لو ما تغيّر شي');
 const bad = (f, re, head) => { const t = base(); f(t); const x = run(t, head); assert.throws(() => x.ctx.syncInv(), re); assert.equal(x.ctx.n, 0, 'الغلط ما يكتب'); };
-bad(t => { delete t.Counts; }, /تبويب ناقص/); bad(() => {}, /عمود ناقص/, { ...H, Transfers: H.Transfers.slice(1) });
-bad(t => { t.Transfers[0][4] = '1/12/2026'; }, /تاريخ غلط/); bad(t => { t.Transfers.push(t.Transfers[0]); }, /مكرر/);
-bad(t => { t.Transfers[0][5] = '2026-11-01'; }, /قبل الإرسال/); bad(t => { t.Places[0][2] = 'س'; }, /مو معروفة/); bad(t => { t.Adjustments[0][6] = 'كثير'; }, /رقم غلط/);
+bad(t => { delete t.Counts; }, /inv: تبويب مفقود/); bad(() => {}, /inv: عمود مفقود/, { ...H, Transfers: H.Transfers.slice(1) });
+bad(t => { t.Transfers[0][4] = '1/12/2026'; }, /inv: تاريخ غير صحيح في/); bad(t => { t.Transfers.push(t.Transfers[0]); }, /مكرر/);
+bad(t => { t.Transfers[0][5] = '2026-11-01'; }, /قبل الإرسال/); bad(t => { t.Places[0][2] = 'س'; }, /inv: قيمة غير معروفة في/); bad(t => { t.Adjustments[0][6] = 'كثير'; }, /inv: رقم غير صحيح في/);
 { const t = base(); t.Info = []; const x = run(t); x.ctx.syncInv(); assert.equal(x.ctx.n, 0, 'شيت فاضي ما يكتب'); }
 console.log('syncInv: ناجح');
 
@@ -45,16 +45,16 @@ console.log('syncInv: ناجح');
   const show = async (data, t) => { now = Date.parse(t + ':00+03:00'); c._mkDoc = async () => ({ d: data, updated: 'x' }); const b = { innerHTML: '' }; c.IV.ym = ''; await c.ivInit(b); return b; };
   let b = await show(d, '2026-12-24T09:00');
   assert(b.innerHTML.includes('فروع رتم: بالطريق') && b.innerHTML.includes('000003') && !b.innerHTML.includes('آخر سحب ناجح'));
-  assert(/<b class="ui-warn-t">1<\/b><span>تحويل معلّق الحين/.test(b.innerHTML), 'معلّقات رتم برّا العدد لين أول استلام');
+  assert(/<b class="ui-warn-t">1<\/b><span>تحويل معلّق حالياً/.test(b.innerHTML), 'معلّقات رتم برّا العدد لين أول استلام');
   b = await show({ ...d, retmFirst: '2026-12-24 08:00' }, '2026-12-24T09:00'); assert(/<b class="ui-warn-t">2<\/b>/.test(b.innerHTML) && !b.innerHTML.includes('فروع رتم: بالطريق'));
-  c.ivTab('adj'); assert(b.innerHTML.includes('منفّذ أ') && b.innerHTML.includes('مو محسوبة ضمن مبيعات الفروع'));
-  c.ivTab('cnt'); assert(b.innerHTML.includes('جرد جزئي') && b.innerHTML.includes('ما فيه جرد في 2026'));
+  c.ivTab('adj'); assert(b.innerHTML.includes('منفّذ أ') && b.innerHTML.includes('غير محسوبة ضمن مبيعات الفروع'));
+  c.ivTab('cnt'); assert(b.innerHTML.includes('جرد جزئي') && b.innerHTML.includes('لا يوجد جرد في 2026'));
   assert.equal(c.ivOld({ full: '' }, '2026-12-24'), true); assert.equal(c.ivOld({ full: '2026-11-19' }, '2026-12-24'), false); assert.equal(c.ivOld({ full: '2026-11-18' }, '2026-12-24'), true);
   { const n = d.places.filter(p => c.ivOld(p, '2026-12-24')).length; assert(n && b.innerHTML.includes('>' + n + '</b><span>مكان بدون جرد كامل'), 'الجرد القديم يطلع حتى لو ما فات موعد'); }
   c.ivMonth(-1); assert.equal(c.IV.ym, '2026-11'); c.ivMonth(-1); c.ivMonth(-1); assert.equal(c.IV.ym, '2026-10', 'ما يرجع قبل بداية السحب'); 
   c.ivTab('tr'); b = await show(d, '2026-12-25T10:01'); assert(b.innerHTML.includes('آخر سحب ناجح من فودكس'), 'بعد 10 بدون سحب اليوم');
   b = await show(d, '2026-12-25T08:00'); assert(!b.innerHTML.includes('آخر سحب ناجح'), 'قبل 10 ما فيه تنبيه');
   b = await show({ ...d, sys: { ...d.sys, retm: { at: '2026-12-23 06:31', st: 'ERROR' } } }, '2026-12-24T07:00'); assert(b.innerHTML.includes('آخر سحب ناجح من رتم') && !b.innerHTML.includes('ناجح من فودكس'));
-  assert((await show(null, '2026-12-24T09:00')).innerHTML.includes('ما انقرت'));
+  assert((await show(null, '2026-12-24T09:00')).innerHTML.includes('تعذّرت قراءة البيانات'));
   console.log('صفحة المخزون: ناجحة');
 }

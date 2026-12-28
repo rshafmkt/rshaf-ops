@@ -48,13 +48,13 @@ function chListPaint(){
   _chTitle('الرسائل');var b=_chBody();b.classList.remove('ch-conv');
   b.innerHTML=UI.btn({label:'محادثة جديدة',icon:'plus',block:true,onclick:'chNew()'})+
     (_ch.list.length?'<div class="ch-list">'+_ch.list.map(function(c){var u=chUnread(c);
-      return '<button type="button" class="ch-item'+(u?' un':'')+'" data-id="'+UI.attr(c.id)+'" onclick="chOpen(this.getAttribute(\'data-id\'))"><span class="ch-av">'+UI.icon(c.type==='group'?'employees':'user',19)+'</span><span class="ch-tx"><b>'+esc(chTitle(c))+'</b><small>'+(c.lastBy?(c.lastBy===_ch.me?'أنت: ':c.type==='group'?esc(c.lastByName||'')+': ':'')+esc(c.lastText||''):'ما فيه رسائل لسه')+'</small></span><em>'+(c.lastAt?_tfTime(c.lastAt):'')+'</em>'+(u?'<i class="ib-dot ui-bad-t"></i>':'')+'</button>';}).join('')+'</div>'
-      :UI.empty('message','ما عندك محادثات. ابدأ محادثة مع شخص أو مجموعة.'));
+      return '<button type="button" class="ch-item'+(u?' un':'')+'" data-id="'+UI.attr(c.id)+'" onclick="chOpen(this.getAttribute(\'data-id\'))"><span class="ch-av">'+UI.icon(c.type==='group'?'employees':'user',19)+'</span><span class="ch-tx"><b>'+esc(chTitle(c))+'</b><small>'+(c.lastBy?(c.lastBy===_ch.me?'أنت: ':c.type==='group'?esc(c.lastByName||'')+': ':'')+esc(c.lastText||''):'لا توجد رسائل بعد')+'</small></span><em>'+(c.lastAt?_tfTime(c.lastAt):'')+'</em>'+(u?'<i class="ib-dot ui-bad-t"></i>':'')+'</button>';}).join('')+'</div>'
+      :UI.empty('message','لا توجد محادثات. يمكن بدء محادثة مع شخص أو مجموعة.'));
 }
 
 // ── محادثة جديدة / أعضاء المجموعة ──
 function _chPick(sel){
-  return '<input class="finp" placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" oninput="chFind(this.value)"/><div id="ch-ppl">'+_chPeople().map(function(p){
+  return '<input class="finp" placeholder="بحث بالاسم" aria-label="بحث بالاسم" oninput="chFind(this.value)"/><div id="ch-ppl">'+_chPeople().map(function(p){
     var d=p.dept?listName('userTypes',p.dept):'';
     return '<label class="ch-p" data-n="'+UI.attr(p.name)+'"><input type="checkbox" value="'+UI.attr(p.id)+'" data-name="'+UI.attr(p.name)+'"'+(sel&&sel.indexOf(p.id)>=0?' checked':'')+' onchange="chPicked()"/><span>'+esc(p.name)+(d?'<small>'+esc(d)+'</small>':'')+'</span></label>';}).join('')+'</div>';
 }
@@ -63,16 +63,16 @@ function _chSel(){return Array.prototype.map.call(document.querySelectorAll('#ch
 function chPicked(){var g=document.getElementById('ch-gn');if(g&&!_ch.edit)g.style.display=_chSel().length>1?'':'none';}
 function chNew(){
   _ch.edit='';
-  if(!_chPeople().length){alert('قائمة الأسماء ما وصلت. يدخل المدير العام على النظام مرة، وبعدها سجّل دخول من جديد.');return;}
-  showM('<div class="shtitle">محادثة جديدة</div><div class="ui-hint">اختر شخص لمحادثة فردية، أو أكثر من شخص لمجموعة.</div>'+_chPick()+
+  if(!_chPeople().length){alert('لم تصل قائمة الأسماء. يلزم دخول المدير العام إلى النظام مرة، ثم تسجيل الدخول من جديد.');return;}
+  showM('<div class="shtitle">محادثة جديدة</div><div class="ui-hint">شخص واحد لمحادثة فردية، أو أكثر لمجموعة.</div>'+_chPick()+
     '<div id="ch-gn" style="display:none"><label class="flbl">اسم المجموعة *</label><input class="finp" id="ch-name" maxlength="60"/></div>'+
-    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ch-ok" onclick="chCreate()">ابدأ</button></div>');
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ch-ok" onclick="chCreate()">بدء</button></div>');
 }
 async function chCreate(){
   var s=_chSel(),name=document.getElementById('ch-name').value.trim();
-  if(!s.length){alert('اختر شخص واحد على الأقل');return;}
-  if(s.length>1&&!name){alert('اكتب اسم المجموعة');return;}
-  if(s.length>49){alert('الحد 50 شخص في المجموعة');return;}
+  if(!s.length){alert('يلزم اختيار شخص واحد على الأقل');return;}
+  if(s.length>1&&!name){alert('اسم المجموعة مطلوب');return;}
+  if(s.length>49){alert('الحد 50 شخصاً في المجموعة');return;}
   var b=document.getElementById('ch-ok');b.disabled=true;
   try{
     var id;
@@ -91,7 +91,7 @@ function chMembers(){
 }
 async function chMembersSave(){
   var c=chGet(_ch.edit),s=_chSel(),name=document.getElementById('ch-name').value.trim();
-  if(!name){alert('اكتب اسم المجموعة');return;}if(!s.length){alert('اختر شخص واحد على الأقل');return;}if(s.length>49){alert('الحد 50 شخص في المجموعة');return;}
+  if(!name){alert('اسم المجموعة مطلوب');return;}if(!s.length){alert('يلزم اختيار شخص واحد على الأقل');return;}if(s.length>49){alert('الحد 50 شخصاً في المجموعة');return;}
   var names=Object.assign({},c.names);s.forEach(function(p){names[p.id]=p.name;});
   var u={name:name,members:[_ch.me].concat(s.map(function(p){return p.id;})),names:names},b=document.getElementById('ch-ok');b.disabled=true;
   try{await fbUp('chats',c.id,u);Object.assign(c,u);closeM();_chTitle(chTitle(c));}catch(e){alert('تعذّر الحفظ: '+(e.message||''));b.disabled=false;}
@@ -112,7 +112,7 @@ async function chOpen(id){
   b.innerHTML=(c.type==='group'?'<button type="button" class="ib-more" onclick="chMembers()">'+c.members.length+' أعضاء</button>':'')+'<div id="ch-msgs" class="ch-msgs" aria-live="polite"><div class="load-st">جاري التحميل...</div></div>'+
     '<div class="ch-send"><div id="ch-att"></div><div class="ch-bar"><label class="icon-btn" title="صورة أو ملف" aria-label="صورة أو ملف">'+UI.icon('paperclip',18)+'<input type="file" hidden onchange="chFile(this)"/></label>'+
     '<button type="button" class="icon-btn" title="ربط بمهمة أو طلب أو شكوى" aria-label="ربط بمهمة أو طلب أو شكوى" onclick="chLinkPick()">'+UI.icon('link',18)+'</button>'+
-    '<textarea class="finp m-0" id="ch-t" rows="1" maxlength="3000" placeholder="اكتب رسالة" aria-label="اكتب رسالة"></textarea>'+
+    '<textarea class="finp m-0" id="ch-t" rows="1" maxlength="3000" placeholder="نص الرسالة" aria-label="نص الرسالة"></textarea>'+
     '<button type="button" class="icon-btn ch-go" id="ch-go" title="إرسال" aria-label="إرسال" onclick="chSend()">'+UI.icon('send',18)+'</button></div></div>';
   try{var L=await _chMsgs(id,'','','DESCENDING',40);if(_ch.open!==id)return;_ch.msgs=L.reverse();_ch.more=L.length===40;}
   catch(e){var box=document.getElementById('ch-msgs');if(box)box.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
@@ -143,7 +143,7 @@ function chPaint(end){
     return '<div class="ch-m'+(me?' me':'')+'">'+(!me&&c.type==='group'?'<b>'+esc(m.byName||'')+'</b>':'')+
       (f?(/^image\//.test(f.mime||'')?'<img data-f="'+UI.attr(f.id)+'" alt="صورة مرفقة" onclick="chFileOpen(this.getAttribute(\'data-f\'))"'+(_ch.img[f.id]?' src="'+_ch.img[f.id]+'"':'')+'/>':'<button type="button" class="tt-file" data-f="'+UI.attr(f.id)+'" onclick="chFileOpen(this.getAttribute(\'data-f\'))">'+ic('paperclip')+esc(f.name||'ملف')+'</button>'):'')+
       (l?'<button type="button" class="tt-file" data-c="'+UI.attr(l.col)+'" data-i="'+UI.attr(l.id)+'" onclick="ibOpenRef(this.getAttribute(\'data-c\'),this.getAttribute(\'data-i\'))">'+ic('link')+esc(l.label||'')+'</button>':'')+
-      (m.text?'<div class="ch-t">'+_chUrls(m.text)+'</div>':'')+'<em>'+_tfTime(m.at)+'</em></div>';}).join(''):'<div class="load-st">ابدأ المحادثة</div>');
+      (m.text?'<div class="ch-t">'+_chUrls(m.text)+'</div>':'')+'<em>'+_tfTime(m.at)+'</em></div>';}).join(''):'<div class="load-st">بدء المحادثة</div>');
   if(stick)box.scrollTop=box.scrollHeight;
   chImgs(_ch.open,stick);
 }
@@ -186,7 +186,7 @@ async function chLinkPick(){
   try{var cs=cmIsMgr()?await opsQuery('complaints',[['updatedAt','GREATER_THAN',_ibSince()]]):await opsQuery('complaints',[['assigneeId','EQUAL',_ch.me]]);
     G.push(['الشكاوى','complaints',cs.sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');}).map(function(c){return [c.id,'شكوى #'+(c.no||'')+' '+(c.branchName||'')];})]);}catch(e){}
   var h=G.filter(function(g){return g[2].length;}).map(function(g){return '<div class="sechd">'+g[0]+'</div>'+g[2].slice(0,30).map(function(x){return '<button type="button" class="ib-row" data-c="'+g[1]+'" data-i="'+UI.attr(x[0])+'" data-l="'+UI.attr(x[1])+'" onclick="chLinkSet(this)"><span><b>'+esc(x[1])+'</b></span></button>';}).join('');}).join('');
-  showM('<div class="shtitle">ربط الرسالة</div>'+(h||UI.empty('link','ما عندك طلبات أو مهام أو شكاوى تربطها'))+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
+  showM('<div class="shtitle">ربط الرسالة</div>'+(h||UI.empty('link','لا توجد طلبات أو مهام أو شكاوى للربط'))+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
 }
 function chLinkSet(b){_ch.link={col:b.dataset.c,id:b.dataset.i,label:b.dataset.l.slice(0,120)};closeM();chAttPaint();}
 async function chSend(){
@@ -206,6 +206,6 @@ async function chSend(){
     if(window.pushPing)pushPing('chats',id);
     Object.assign(c,last);if(_ch.open!==id)return;
     t.value='';_ch.file=null;_ch.link=null;chAttPaint();_ch.polling=false;await chPoll();chPaint(true);
-  }catch(e){alert('ما انرسلت: '+(e.message||''));}
+  }catch(e){alert('لم تُرسل: '+(e.message||''));}
   b.disabled=false;
 }

@@ -159,7 +159,7 @@ function _renderTaskCard(t,isAdmin){
 var _tAtt=[];
 function _taskAttachFormHtml(){
   return '<label class="flbl">المرفقات (صور أو ملفات — اختياري)</label>'+
-    '<label class="ui-drop">'+UI.icon('paperclip',16)+'<span>اختر صور أو ملفات</span>'+
+    '<label class="ui-drop">'+UI.icon('paperclip',16)+'<span>اختيار صور أو ملفات</span>'+
     '<input type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden onchange="_taskPickFiles(this)"/></label>'+
     '<div id="t-att-list" class="mb-8"></div>'+
     '<label class="flbl">روابط (اختياري — كل رابط في سطر)</label>'+
@@ -181,7 +181,7 @@ async function _taskPickFiles(input){
       var type=f.type||'application/octet-stream',data;
       if(/^image\//.test(type)&&!/svg/.test(type)){data=await _reqCompress(f);type='image/jpeg';}
       else{
-        if(f.size>RS_FILE_MAX)throw new Error('«'+f.name+'» أكبر من '+RS_FILE_TXT+'. ارفعه على درايف وحط رابطه');
+        if(f.size>RS_FILE_MAX)throw new Error('«'+f.name+'» أكبر من '+RS_FILE_TXT+'. يمكن رفعه على درايف ووضع رابطه');
         data=await _fileToDataUrl(f);
         if(!/^data:[^;]+;base64,/.test(data))data='data:'+type+';base64,'+(data.split(',')[1]||'');
       }
@@ -228,7 +228,7 @@ function openTaskAttachModal(taskId){
 async function saveTaskAttach(){
   var t=_tasks.find(function(x){return x.id===window._tAttTask;});if(!t)return;
   var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
-  if(!_tAtt.length&&!links.length){alert('أضف ملفاً أو رابطاً');return;}
+  if(!_tAtt.length&&!links.length){alert('يلزم إضافة ملف أو رابط');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الرفع...';
   try{
     var att=await _taskUploadAtt(t.id);
@@ -240,7 +240,7 @@ async function saveTaskAttach(){
 // ── إضافة مهمة (صالح) ──
 function openAddTaskModal(){
   var html='<div class="shtitle">إضافة مهمة</div>';
-  html+='<label class="flbl">مدير القسم</label><select class="finp" id="t-emp"><option value="">— اختر —</option>'+orgHeadOpts('')+'</select>'+orgHeadHint();
+  html+='<label class="flbl">مدير القسم</label><select class="finp" id="t-emp"><option value="">— اختيار —</option>'+orgHeadOpts('')+'</select>'+orgHeadHint();
   html+='<label class="flbl">عنوان المهمة *</label><input class="finp" id="t-title" placeholder="عنوان المهمة..."/>';
   html+='<label class="flbl">التفاصيل (اختياري)</label><textarea class="rsz-none h-50 finp" id="t-desc" rows="2" placeholder="وصف إضافي..."></textarea>';
   html+='<div class="d-grid cols-1fr-1fr gap-10 mb-4">';
@@ -262,7 +262,7 @@ async function saveNewTask(){
   var days=parseInt(document.getElementById('t-days').value)||7;
   var impVal=document.getElementById('t-imp').value.trim();
   var importance=impVal===''?0:Math.max(0,parseInt(impVal)||0);
-  if(!empId){alert('اختر مدير القسم');return;}
+  if(!empId){alert('يرجى اختيار مدير القسم');return;}
   if(!title){alert('العنوان مطلوب');return;}
   var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
@@ -281,7 +281,7 @@ async function saveNewTask(){
   if(_tAtt.length&&res&&res.name){
     if(btn)btn.textContent='جاري رفع المرفقات...';
     try{var att=await _taskUploadAtt(newId);if(att.length){await fbUp('tasks',newId,{attachments:att});data.attachments=att;}}
-    catch(e){alert('تمت إضافة المهمة لكن تعذّر رفع بعض المرفقات — '+(e.message||'')+'\nتقدر تضيفها من زر 📎 في المهمة');}
+    catch(e){alert('تمت إضافة المهمة لكن تعذّر رفع بعض المرفقات — '+(e.message||'')+'\nيمكن إضافتها من زر 📎 في المهمة');}
   }
   closeM();
   renderTasksAdmin(document.getElementById('tasks-body'));
@@ -364,20 +364,20 @@ function supConfirmTask(taskId){
   if(ct&&ct.reqId&&ct.certSubId)return certTaskConfirm(taskId);
   showM('<div class="shtitle">تأكيد التنفيذ وإرساله للاعتماد</div>'+
     '<label class="flbl">ملاحظة التنفيذ <span class="c-bad">*</span> إجبارية</label>'+
-    '<textarea class="rsz-none h-80 finp" id="task-note" rows="3" placeholder="اكتب ما تم تنفيذه..."></textarea>'+
+    '<textarea class="rsz-none h-80 finp" id="task-note" rows="3" placeholder="ما تم تنفيذه..."></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="supSaveTaskDone(\''+taskId+'\')">تأكيد ✓</button></div>');
 }
 
 async function supSaveTaskDone(taskId){
   var note=(document.getElementById('task-note').value||'').trim();
-  if(!note){alert('الملاحظة إجبارية — اكتب ما تم تنفيذه');return;}
+  if(!note){alert('الملاحظة إجبارية — يلزم توضيح ما تم تنفيذه');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   var t=_tasks.find(function(x){return x.id===taskId;});
   // الإضافة 4: تأكيد المشرف يرسلها «بانتظار الاعتماد»، والمدير يعتمدها أو يرجّعها
   var now=new Date().toISOString();
   var update={status:'pending_approval',completedNote:note,submittedAt:now,updatedAt:now,log:tfLogAdd(t,'pending_approval',note)};
-  try{await fbUp('tasks',taskId,update);}catch(e){alert('ما انحفظت — '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}return;}
+  try{await fbUp('tasks',taskId,update);}catch(e){alert('لم تُحفظ — '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}return;}
   if(t)Object.assign(t,update);
   if(t&&typeof eqPrevDone==='function')eqPrevDone(t);
   closeM();
@@ -420,8 +420,8 @@ function openTasksMonthlySummary(){
   var empOpts=orgTaskFilterOpts(_tasks);
   showM('<div class="shtitle">'+ic('chart')+'ملخص المهام الشهري</div>'+
     '<div class="d-grid cols-1fr-1fr gap-8 mb-12">'+
-    '<select class="mb-0 finp" id="ms-month">'+monthOpts+'</select>'+
-    '<select class="mb-0 finp" id="ms-emp">'+empOpts+'</select>'+
+    '<select data-view class="mb-0 finp" id="ms-month">'+monthOpts+'</select>'+
+    '<select data-view class="mb-0 finp" id="ms-emp">'+empOpts+'</select>'+
     '</div>'+
     '<button onclick="renderTasksMonthlySummary()" class="w-100p p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer mb-12">عرض</button>'+
     '<div id="ms-body"></div>'+
@@ -577,7 +577,7 @@ async function recGenerate(){
     }
   }catch(e){console.warn('recGenerate',e);}
   finally{_rec.busy=false;}
-  if(made&&window.fbToast)fbToast('انفتحت '+made+' مهمة شهرية ثابتة');
+  if(made&&window.fbToast)fbToast('تم فتح '+made+' مهمة شهرية ثابتة');
   return made;
 }
 async function recOpen(){
@@ -587,14 +587,14 @@ async function recOpen(){
 }
 function _recRender(){
   var el=document.getElementById('rec-body');if(!el)return;
-  var h=UI.note('كل قالب يفتح مهمة لمدير القسم كل شهر في اليوم المحدد (من 1 لـ 28). المهمة تنفتح أول ما تفتح الرئيسية بعد اليوم ده، ومرة وحدة بس في الشهر.','info');
+  var h=UI.note('يفتح كل قالب مهمة لمدير القسم شهرياً في اليوم المحدد (من 1 إلى 28). تُفتح المهمة مع أول فتح للرئيسية بعد هذا اليوم، ومرة واحدة في الشهر.','info');
   h+=UI.btn({label:'+ قالب شهري جديد',block:true,onclick:'recForm()'});
   if(!_rec.list.length)h+=UI.empty('لا توجد مهام شهرية ثابتة بعد');
   _rec.list.slice().sort(function(a,b){return (+a.day||0)-(+b.day||0);}).forEach(function(t){
     var e=emps.find(function(x){return x.id===t.empId;});
     h+='<div class="ui-card mt-8" style="padding:10px 12px"><div class="d-flex jc-between ai-center gap-8"><div><div class="fw-700 fs-13">'+esc(t.title)+'</div>'+
       '<div class="fs-11 c-muted">'+esc(e?e.name:'مشرف غير موجود')+' · يوم '+(+t.day||1)+' كل شهر · مدة '+(+t.days||7)+' أيام'+(t.lastYm?' · آخر فتح '+esc(t.lastYm):'')+'</div></div>'+
-      UI.chip(t.active===false?'موقوف':'شغّال',t.active===false?'neutral':'ok')+'</div>'+
+      UI.chip(t.active===false?'موقوف':'نشط',t.active===false?'neutral':'ok')+'</div>'+
       '<div class="d-flex gap-6 mt-8">'+UI.btn({label:'تعديل',variant:'soft',onclick:"recForm('"+t.id+"')"})+
       UI.btn({label:t.active===false?'تشغيل':'إيقاف',variant:'soft',onclick:"recToggle('"+t.id+"')"})+
       UI.btn({label:'حذف',variant:'soft',onclick:"recDel('"+t.id+"')"})+'</div></div>';
@@ -606,7 +606,7 @@ function recForm(id){
   var t=id?_rec.list.find(function(x){return x.id===id;}):{};t=t||{};
   var opts=orgHeadOpts(t.empId);
   var el=document.getElementById('rec-body');if(!el)return;
-  el.innerHTML='<label class="flbl">مدير القسم *</label><select class="finp" id="rc-emp"><option value="">— اختر —</option>'+opts+'</select>'+orgHeadHint()+
+  el.innerHTML='<label class="flbl">مدير القسم *</label><select class="finp" id="rc-emp"><option value="">— اختيار —</option>'+opts+'</select>'+orgHeadHint()+
     '<label class="flbl">عنوان المهمة *</label><input class="finp" id="rc-title" value="'+esc(t.title||'')+'" placeholder="مثال: جرد المستودع الشهري"/>'+
     '<label class="flbl">التفاصيل</label><textarea class="finp rsz-none h-50" id="rc-desc">'+esc(t.description||'')+'</textarea>'+
     '<div class="d-grid cols-1fr-1fr gap-10"><div><label class="flbl">يوم الفتح في الشهر (1-28)</label><input class="finp" id="rc-day" type="number" min="1" max="28" value="'+(+t.day||1)+'"/></div>'+
@@ -617,7 +617,7 @@ function recForm(id){
 async function recSave(id){
   var v=function(k){return (document.getElementById(k).value||'').trim();};
   var empId=v('rc-emp'),title=v('rc-title');
-  if(!empId){alert('اختر مدير القسم');return;}if(!title){alert('العنوان مطلوب');return;}
+  if(!empId){alert('يرجى اختيار مدير القسم');return;}if(!title){alert('العنوان مطلوب');return;}
   var data={empId:empId,title:title,description:v('rc-desc'),day:Math.min(28,Math.max(1,parseInt(v('rc-day'))||1)),
     days:Math.max(1,parseInt(v('rc-days'))||7),importance:Math.max(0,parseInt(v('rc-imp'))||0),updatedAt:new Date().toISOString()};
   var b=document.getElementById('rc-ok');if(b){b.disabled=true;b.textContent='جاري...';}
@@ -630,5 +630,5 @@ async function recSave(id){
 }
 async function recToggle(id){var t=_rec.list.find(function(x){return x.id===id;});if(!t)return;
   await fbUp('recurringTasks',id,{active:t.active===false});t.active=(t.active===false);_recRender();}
-async function recDel(id){if(!confirm('حذف القالب؟ المهام اللي انفتحت قبل كده تفضل زي ما هي.'))return;
+async function recDel(id){if(!confirm('حذف القالب؟ تبقى المهام المفتوحة سابقاً كما هي.'))return;
   await fbDel('recurringTasks',id);_rec.list=_rec.list.filter(function(x){return x.id!==id;});_recRender();}

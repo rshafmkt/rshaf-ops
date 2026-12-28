@@ -57,8 +57,8 @@ function ciRender(){
   var h='';
   if(_ciCanPub())h+='<button onclick="ciForm()" class="w-100p p-12 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer mb-12">+ تعميم جديد</button>';
   var days=2;try{days=amt('circRemindDays');}catch(e){}
-  h+='<div class="fs-11 c-text-3 mb-10">التذكير التلقائي للي ما قرأ بعد '+days+' يوم (يتعدّل من الإعدادات ← القوائم ← المبالغ والنِّسب).</div>';
-  if(!_ci.list.length){body.innerHTML=h+UI.empty('list','ما فيه تعاميم');return;}
+  h+='<div class="fs-11 c-text-3 mb-10">التذكير التلقائي لمن لم يقرأ بعد '+days+' يوم (يُعدّل من الإعدادات ← القوائم ← المبالغ والنِّسب).</div>';
+  if(!_ci.list.length){body.innerHTML=h+UI.empty('list','لا توجد تعاميم');return;}
   _ci.list.forEach(function(c){
     var s=_ciStats(c),col=s.pct>=90?'#16A34A':s.pct>=50?'#D97706':'#DC2626';
     h+='<div class="card p-12 mb-9"'+(c.archived?' style="opacity:.6"':'')+'>'+
@@ -66,8 +66,8 @@ function ciRender(){
       '<div class="fs-11 c-text-3 mt-3">'+_tfTime(c.at)+' · '+esc(c.publishedByName||'')+' · المستهدفين: '+esc(_ciAudTxt(c))+(c.archived?' · مؤرشف':'')+'</div></div>'+
       '<div class="ta-center shrink-0"><div class="fs-18 fw-800" style="color:'+col+';">'+s.pct+'%</div><div class="fs-10 c-text-3">قرأ '+s.done+' من '+s.total+'</div></div></div>'+
       '<div class="d-flex wrap-wrap gap-6 mt-9">'+
-      UI.btn({label:'مين قرأ',icon:'eye',variant:'soft',small:true,onclick:"ciReaders('"+UI.attr(c.id)+"')"})+
-      (curRole==='super'&&!c.archived&&s.done<s.total?UI.btn({label:'تذكير اللي ما قرأوا',icon:'bell',variant:'soft',small:true,onclick:"ciRemind('"+UI.attr(c.id)+"',this)"}):'')+
+      UI.btn({label:'سجل القراءة',icon:'eye',variant:'soft',small:true,onclick:"ciReaders('"+UI.attr(c.id)+"')"})+
+      (curRole==='super'&&!c.archived&&s.done<s.total?UI.btn({label:'تذكير من لم يقرأ',icon:'bell',variant:'soft',small:true,onclick:"ciRemind('"+UI.attr(c.id)+"',this)"}):'')+
       (_ciCanPub()?UI.btn({label:c.archived?'إرجاع':'أرشفة',variant:'ghost',small:true,onclick:"ciArchive('"+UI.attr(c.id)+"')"}):'')+
       '</div></div>';
   });
@@ -75,17 +75,17 @@ function ciRender(){
 }
 function ciReaders(id){
   var c=_ci.list.find(function(x){return x.id===id;});if(!c)return;
-  var s=_ciStats(c),h='<div class="shtitle">مين قرأ: '+esc(c.title||'')+'</div>';
+  var s=_ciStats(c),h='<div class="shtitle">سجل القراءة: '+esc(c.title||'')+'</div>';
   h+='<div class="fs-12 c-text-2 ta-center mb-10">قرأ '+s.done+' من '+s.total+' ('+s.pct+'%)</div>';
   if(s.t.branches.length){
     h+='<div class="sechd">الفروع</div>'+s.t.branches.map(function(b){var r=s.readBr[b.id];
-      return '<div class="d-flex jc-space-between p-7-0 bdb-1-solid-border fs-12"><span>'+esc(b.name)+'</span>'+(r?'<span class="c-ok fw-700">قرأ'+(r.name?' — '+esc(r.name):'')+' · '+_tfTime(r.at)+'</span>':'<span class="c-bad fw-700">ما قرأ</span>')+'</div>';}).join('');
+      return '<div class="d-flex jc-space-between p-7-0 bdb-1-solid-border fs-12"><span>'+esc(b.name)+'</span>'+(r?'<span class="c-ok fw-700">قرأ'+(r.name?' — '+esc(r.name):'')+' · '+_tfTime(r.at)+'</span>':'<span class="c-bad fw-700">لم يقرأ</span>')+'</div>';}).join('');
   }
   if(s.t.people.length){
     var by={};s.t.people.forEach(function(e){var d=typeof userTypeName==='function'?userTypeName(e):_ciDeptOf(e);(by[d]=by[d]||[]).push(e);});
     Object.keys(by).forEach(function(d){
       h+='<div class="sechd">'+esc(d)+'</div>'+by[d].map(function(e){var r=s.readEmp[e.id];
-        return '<div class="d-flex jc-space-between p-7-0 bdb-1-solid-border fs-12"><span>'+esc(e.name||'')+'</span>'+(r?'<span class="c-ok fw-700">قرأ · '+_tfTime(r.at)+'</span>':'<span class="c-bad fw-700">ما قرأ</span>')+'</div>';}).join('');
+        return '<div class="d-flex jc-space-between p-7-0 bdb-1-solid-border fs-12"><span>'+esc(e.name||'')+'</span>'+(r?'<span class="c-ok fw-700">قرأ · '+_tfTime(r.at)+'</span>':'<span class="c-bad fw-700">لم يقرأ</span>')+'</div>';}).join('');
     });
   }
   showM(h+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
@@ -94,21 +94,21 @@ function ciReaders(id){
 async function ciRemind(id,btn){
   var c=_ci.list.find(function(x){return x.id===id;});if(!c)return;
   var s=_ciStats(c),un=s.t.people.filter(function(e){return !s.readEmp[e.id];});
-  if(!un.length){alert('كل الموظفين المستهدفين قرأوا. الفروع اللي ما قرأت يطلع لها التعميم في شاشتها.');return;}
-  if(!confirm('يوصل تذكير داخل الموقع لـ'+un.length+' موظف ما قرأ؟'))return;
+  if(!un.length){alert('قرأه كل الموظفين المستهدفين. يظهر التعميم على شاشة الفروع التي لم تقرأ.');return;}
+  if(!confirm('يصل تذكير داخل الموقع إلى'+un.length+' موظف لم يقرأ؟'))return;
   if(btn)btn.disabled=true;var n=0,stamp=Date.now();
   for(var i=0;i<un.length;i++){
-    try{await fbUp('notifications','circm_'+id+'_'+un[i].id+'_'+stamp,{toId:un[i].id,kind:'circular',title:'📢 تذكير: تعميم ما قرأته',text:c.title||'',ref:{col:'circulars',id:id},at:new Date().toISOString(),seen:false});n++;}catch(e){}
+    try{await fbUp('notifications','circm_'+id+'_'+un[i].id+'_'+stamp,{toId:un[i].id,kind:'circular',title:'📢 تذكير: تعميم غير مقروء',text:c.title||'',ref:{col:'circulars',id:id},at:new Date().toISOString(),seen:false});n++;}catch(e){}
   }
   if(window.fbToast){fbToast('✓ وصل التذكير لـ'+n+' موظف','ok');setTimeout(function(){fbToast('');},2500);}
 }
 async function ciArchive(id){
   var c=_ci.list.find(function(x){return x.id===id;});if(!c)return;
-  try{await fbUp('circulars',id,{archived:!c.archived,publishedBy:c.publishedBy});c.archived=!c.archived;ciRender();}catch(e){alert('ما انحفظ — '+(e.message||''));}
+  try{await fbUp('circulars',id,{archived:!c.archived,publishedBy:c.publishedBy});c.archived=!c.archived;ciRender();}catch(e){alert('لم يتم الحفظ — '+(e.message||''));}
 }
 function ciForm(){
   var d=_ciDepts(),b=_ciBranches();
-  var chk=function(pref,arr){return arr.map(function(x){return '<label class="d-flex ai-center gap-6 p-5-0 fs-12 cur-pointer"><input type="checkbox" class="'+pref+'" value="'+UI.attr(x.id)+'"/> '+esc(x.name)+'</label>';}).join('')||'<div class="fs-11 c-text-3">ما فيه</div>';};
+  var chk=function(pref,arr){return arr.map(function(x){return '<label class="d-flex ai-center gap-6 p-5-0 fs-12 cur-pointer"><input type="checkbox" class="'+pref+'" value="'+UI.attr(x.id)+'"/> '+esc(x.name)+'</label>';}).join('')||'<div class="fs-11 c-text-3">لا يوجد</div>';};
   showM('<div class="shtitle">تعميم جديد</div>'+
     '<label class="flbl">العنوان *</label><input class="finp" id="ci-t" maxlength="120"/>'+
     '<label class="flbl">نص التعميم *</label><textarea class="finp" id="ci-b" rows="5"></textarea>'+
@@ -122,16 +122,16 @@ function ciAudChange(){var v=document.getElementById('ci-aud').value;document.ge
 async function ciSave(){
   var t=(document.getElementById('ci-t').value||'').trim(),body=(document.getElementById('ci-b').value||'').trim();
   var link=(document.getElementById('ci-l').value||'').trim(),aud=document.getElementById('ci-aud').value;
-  if(!t||!body){alert('العنوان والنص مطلوبين');return;}
+  if(!t||!body){alert('العنوان والنص مطلوبان');return;}
   if(link){if(!/^https?:\/\//i.test(link))link='https://'+link;try{new URL(link);}catch(e){alert('الرابط غير صحيح');return;}}
   var vals=function(cls){return [].slice.call(document.querySelectorAll('.'+cls+':checked')).map(function(x){return x.value;});};
   var deptIds=aud==='dept'?vals('ci-d'):[],branchIds=aud==='branch'?vals('ci-bb'):[];
-  if(aud!=='all'&&!deptIds.length&&!branchIds.length){alert('اختر المستهدفين');return;}
+  if(aud!=='all'&&!deptIds.length&&!branchIds.length){alert('يلزم تحديد المستهدفين');return;}
   var b=document.getElementById('ci-ok');b.disabled=true;
   var data={title:t,body:body,link:link,audAll:aud==='all',deptIds:deptIds,branchIds:branchIds,
     publishedBy:_ciPubId(),publishedByName:curRole==='super'?'المدير العام':(curUser&&curUser.name)||'',at:new Date().toISOString(),archived:false};
-  try{await fbAdd('circulars',data);}catch(e){alert('ما انحفظ — '+(e.message||''));b.disabled=false;return;}
-  closeM();if(window.fbToast){fbToast('✓ انتشر التعميم','ok');setTimeout(function(){fbToast('');},2500);}ciInit(_ci.body);
+  try{await fbAdd('circulars',data);}catch(e){alert('لم يتم الحفظ — '+(e.message||''));b.disabled=false;return;}
+  closeM();if(window.fbToast){fbToast('✓ تم نشر التعميم','ok');setTimeout(function(){fbToast('');},2500);}ciInit(_ci.body);
 }
 
 // ── عند المستهدف: التعاميم اللي ما قرأها في الرئيسية (أو شاشة الفرع) مع زر «قرأت» ──
@@ -155,7 +155,7 @@ async function ciHomeAlert(){
   if(!_ciMine.length){if(old)old.remove();return;}
   var el=old||document.createElement('div');el.id='ci-alert';el.className='alert-red';el.setAttribute('role','alert');
   var en=curRole==='branch'&&typeof L==='function';
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+(en?L('تعميم جديد — اقرأه واضغط «قرأت»','New circular — read it and tap «Read»'):'تعميم جديد — اقرأه واضغط «قرأت»')+'</div>'+
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+(en?L('تعميم جديد — يرجى القراءة ثم الضغط على «قرأت»','New circular — read it and tap «Read»'):'تعميم جديد — يرجى القراءة ثم الضغط على «قرأت»')+'</div>'+
     _ciMine.slice(0,4).map(function(c){return '<div class="ar-i" data-id="'+UI.attr(c.id)+'" onclick="ciOpenOne(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(c.title||'')+'</b><small>'+_tfTime(c.at)+'</small></div></div>';}).join('');
   el.style.display='';
   if(!old)host.parentNode.insertBefore(el,host);
@@ -179,10 +179,10 @@ async function ciOpenOne(id){
 async function ciMarkRead(id){
   var uid=_auth&&_auth.uid;if(!uid)return;
   var data={at:new Date().toISOString()};
-  if(curRole==='branch'){var nm=(document.getElementById('ci-nm')||{}).value||'';nm=nm.trim();if(!nm){alert('اكتب اسمك');return;}
+  if(curRole==='branch'){var nm=(document.getElementById('ci-nm')||{}).value||'';nm=nm.trim();if(!nm){alert('الاسم مطلوب');return;}
     if(typeof bxSaveName==='function')bxSaveName(nm);data.name=nm;data.branchId=curBranch.id;}
   else if(curUser){data.name=curUser.name||'';data.empId=curUser.id;}
   var b=document.getElementById('ci-rd');if(b)b.disabled=true;
-  try{await fbUp('circulars/'+id+'/reads',uid,data);}catch(e){alert('ما انحفظ — '+(e.message||''));if(b)b.disabled=false;return;}
+  try{await fbUp('circulars/'+id+'/reads',uid,data);}catch(e){alert('لم يتم الحفظ — '+(e.message||''));if(b)b.disabled=false;return;}
   closeM();if(window.fbToast){fbToast('✓ تم تسجيل القراءة','ok');setTimeout(function(){fbToast('');},2500);}ciHomeAlert();
 }

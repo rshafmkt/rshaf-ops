@@ -20,7 +20,7 @@ async function psStart(){
     if(g)psGo(g);
   }
 }
-async function _psReg(){return Promise.race([navigator.serviceWorker.ready,new Promise(function(_,no){setTimeout(function(){no(new Error('حدّث الصفحة وجرّب مرة ثانية'));},8000);})]);}
+async function _psReg(){return Promise.race([navigator.serviceWorker.ready,new Promise(function(_,no){setTimeout(function(){no(new Error('يرجى تحديث الصفحة والمحاولة مرة أخرى'));},8000);})]);}
 function _psB64(buf){return btoa(String.fromCharCode.apply(null,new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function _psU8(s){s=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));return Uint8Array.from(s,function(c){return c.charCodeAt(0);});}
 async function _psStore(sub){
@@ -43,7 +43,7 @@ async function psOn(){
     // اشتراك قديم أو لحساب ثاني على نفس الجوال: نلغيه عشان ما توصله إشعارات غيره
     if(old)await old.unsubscribe();
     await _psStore(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:_psU8(_ps.cfg.key)}));
-  }catch(e){alert('ما تفعّلت: '+(e.message||''));}
+  }catch(e){alert('لم يتم التفعيل: '+(e.message||''));}
   finally{_ps.busy='';psBox();}
 }
 async function psOff(){
@@ -54,7 +54,7 @@ async function psOff(){
 async function _psPost(o){return (await fetch(_ps.cfg.api,{method:'POST',keepalive:true,body:JSON.stringify(Object.assign({idToken:await _authToken()},o))})).json();}
 async function psTest(){
   if(_ps.busy)return;_ps.busy='test';psBox();
-  try{var r=await _psPost({action:'test'});if(!r.ok||!r.sent)alert('ما انرسل. انتظر نص دقيقة وجرّب مرة ثانية.');}catch(e){console.warn('push test',e);}
+  try{var r=await _psPost({action:'test'});if(!r.ok||!r.sent)alert('لم يتم الإرسال. يرجى الانتظار نصف دقيقة ثم المحاولة مرة أخرى.');}catch(e){console.warn('push test',e);}
   _ps.busy='';psBox();
 }
 // بعد أي حركة: السكربت يقرا السجل ويقرر مين ينبَّه. لو تعطل ما يأثر على الحفظ
@@ -75,11 +75,11 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 function psBox(){
   var b=document.getElementById('ps-box');if(!b)return;if(!_psShow()){b.innerHTML='';return;}
   var k=_psKey(),on=k.me===_ps.me&&_psCan()&&Notification.permission==='granted',h;
-  if(_psIOS()&&!(navigator.standalone||matchMedia('(display-mode: standalone)').matches))h='<small>على الآيفون: افتح النظام في سفاري، اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»، وافتحه من الأيقونة الجديدة وارجع هنا.</small>';
-  else if(!_psCan())h='<small>هذا المتصفح ما يدعم التنبيهات. حدّث الجوال، أو افتح النظام من كروم.</small>';
-  else if(Notification.permission==='denied')h='<small>التنبيهات مقفلة من إعدادات الجوال. اسمح بها لنظام رشف من الإعدادات ← الإشعارات، وارجع هنا.</small>';
-  else if(on)h='<small>'+(_ps.busy==='test'?'اقفل النظام الآن، التنبيه يوصلك خلال ثواني.':'شغالة على هذا الجوال، حتى لو خرجت من الحساب.')+'</small><div class="ps-acts">'+
-    UI.btn({label:'جرّبها',icon:'bell',variant:'soft',small:true,onclick:'psTest()'})+UI.btn({label:'إيقاف',variant:'ghost',small:true,onclick:'psOff()'})+'</div>';
-  else h='<small>توصلك المهام والطلبات والشكاوى والرسائل حتى والنظام مقفل.'+(k.me&&k.me!==_ps.me?' مفعّلة الآن لحساب ثاني على هذا الجوال، ولو فعّلتها تنتقل لك.':'')+'</small><div class="ps-acts">'+UI.btn({label:_ps.busy?'لحظة…':'تفعيل',icon:'bell',small:true,onclick:'psOn()'})+'</div>';
+  if(_psIOS()&&!(navigator.standalone||matchMedia('(display-mode: standalone)').matches))h='<small>على الآيفون: من سفاري «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»، ثم فتح النظام من الأيقونة الجديدة والرجوع إلى هنا.</small>';
+  else if(!_psCan())h='<small>هذا المتصفح لا يدعم التنبيهات. يمكن تحديث الجوال، أو فتح النظام من كروم.</small>';
+  else if(Notification.permission==='denied')h='<small>التنبيهات محظورة من إعدادات الجوال. يرجى السماح بها لنظام رشف من الإعدادات ← الإشعارات، ثم الرجوع إلى هنا.</small>';
+  else if(on)h='<small>'+(_ps.busy==='test'?'يرجى إغلاق النظام الآن، ويصل التنبيه خلال ثوانٍ.':'مفعّلة على هذا الجوال، حتى بعد الخروج من الحساب.')+'</small><div class="ps-acts">'+
+    UI.btn({label:'تجربة',icon:'bell',variant:'soft',small:true,onclick:'psTest()'})+UI.btn({label:'إيقاف',variant:'ghost',small:true,onclick:'psOff()'})+'</div>';
+  else h='<small>تصلك المهام والطلبات والشكاوى والرسائل حتى والنظام مغلق.'+(k.me&&k.me!==_ps.me?' مفعّلة حالياً لحساب آخر على هذا الجوال، وتفعيلها ينقلها إليك.':'')+'</small><div class="ps-acts">'+UI.btn({label:_ps.busy?'لحظة…':'تفعيل',icon:'bell',small:true,onclick:'psOn()'})+'</div>';
   b.innerHTML='<div class="ps-card"><b>تنبيهات الجوال</b>'+h+'</div>';
 }

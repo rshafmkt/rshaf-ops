@@ -134,7 +134,8 @@ await t('A ما يعدّل موظف B', updateDoc(D(a, 'subEmployees/S2'), { pho
 await t('A ما ينقل موظفه لمشرف ثاني', updateDoc(D(a, 'subEmployees/S1'), { supervisorId: 'B' }), false);
 await t('A ما يضيف موظف فرعي', setDoc(D(a, 'subEmployees/S9'), { supervisorId: 'A' }), false);
 await t('A ما يحذف موظف فرعي', deleteDoc(D(a, 'subEmployees/S1')), false);
-await t('تحديث الشهادة الصحية من الطلبات (موظف غيره)', updateDoc(D(a, 'subEmployees/S2'), { healthCertExpiry: '2027-12-01', healthCertNo: '9' }), true);
+await t('86-7: شهادة موظف غيره ممنوعة', updateDoc(D(a, 'subEmployees/S2'), { healthCertExpiry: '2027-12-01', healthCertNo: '9' }), false);
+await t('86-7: شهادة موظفه هو تمر', updateDoc(D(b, 'subEmployees/S2'), { healthCertExpiry: '2027-12-01', healthCertNo: '9' }), true);
 await t('مدير التشغيل ما يسجّل إجازة بدون طلب معتمد (يرفعها، والمدير العام يعتمد)', updateDoc(D(o, 'subEmployees/S2'), { leaveStart: '2026-12-20', leaveEnd: '2026-12-25', leaves: [{ start: '2026-12-20', end: '2026-12-25' }] }), false);
 await t('مدير التشغيل ما يعدّل باقي البيانات', updateDoc(D(o, 'subEmployees/S2'), { phone: '1' }), false);
 await t('مشرف عادي ما يسجّل إجازة لموظف غيره', updateDoc(D(a, 'subEmployees/S2'), { leaveStart: '2026-12-21' }), false);
@@ -190,6 +191,9 @@ await t('المسؤول ما يغيّر الموعد', updateDoc(D(t1, 'teamTask
 await t('المسؤول ما ينقل المهمة لغيره', updateDoc(D(t1, 'teamTasks/K2'), { assigneeId: 'T2' }), false);
 await t('موظف ثاني ما يعدّل مهمة غيره', updateDoc(D(t2, 'teamTasks/K2'), { seen: true }), false);
 await t('مدير القسم يرجّعها للتعديل', updateDoc(D(th, 'teamTasks/K2'), { status: 'fix', log: [] }), true);
+await t('86-1: مدير القسم يضيف سطر في السجل', updateDoc(D(th, 'teamTasks/K2'), { log: [{ act: 'a' }] }), true);
+await t('86-1: وما يمسح السجل', updateDoc(D(th, 'teamTasks/K2'), { log: [] }), false);
+await t('86-1: وما يغيّر سطر قديم', updateDoc(D(th, 'teamTasks/K2'), { log: [{ act: 'b' }, { act: 'c' }] }), false);
 await t('مدير القسم يعتمد ويقفل', updateDoc(D(th, 'teamTasks/K2'), { status: 'done', doneAt: 'z' }), true);
 await t('مدير القسم ما يعتمد مهمته هو', updateDoc(D(th, 'teamTasks/K4'), { status: 'done' }), false);
 await t('مدير القسم ما ينقل المهمة لقسم ثاني', updateDoc(D(th, 'teamTasks/K2'), { dept: 'acc' }), false);
@@ -262,6 +266,8 @@ await env.withSecurityRulesDisabled(async c => {
   await setDoc(doc(d, 'roles/U_accR'), { role: 'accountant' });
   await setDoc(doc(d, 'roles/U_br2'), { role: 'branch', branchId: 'BR2' });
   await setDoc(doc(d, 'faultReports/F1'), { branchId: 'BR1', date: '2026-12-16', status: 'new' });
+  await setDoc(doc(d, 'faultReports/F2'), { branchId: 'BR2', date: '2026-12-16', status: 'new' });
+  await setDoc(doc(d, 'employees/A'), { branches: [{ name: 'x', branchId: 'BR0' }, { name: 'y', branchId: 'BR1' }] }, { merge: true });
   await setDoc(doc(d, 'waste/W1'), { branchId: 'BR1', date: '2026-12-16', status: 'pending', photoId: 'p' });
   await setDoc(doc(d, 'deliveryProofs/P1'), { branchId: 'BR1', date: '2026-12-16', orderLast4: '1234', photoId: 'p' });
   await setDoc(doc(d, 'branchPhotos/PD'), { kind: 'delivery', branchId: 'BR1', date: '2026-12-16', data: 'x' });
@@ -274,6 +280,7 @@ await t('الفرع يبلّغ عن عطل لفرعه', addDoc(collection(br, 'f
 await t('الفرع ما يبلّغ باسم فرع ثاني', addDoc(collection(br2, 'faultReports'), { ...BX, status: 'new' }), false);
 await t('الشفت الموقوف ما يبلّغ', addDoc(collection(brP, 'faultReports'), { ...BX, status: 'new' }), false);
 await t('الفرع ما يعدّل البلاغ', updateDoc(D(br, 'faultReports/F1'), { status: 'closed' }), false);
+await t('86-7: بلاغ فرع غيره ممنوع', updateDoc(D(a, 'faultReports/F2'), { status: 'closed' }), false);
 await t('المشرف يحوّل البلاغ لطلب', updateDoc(D(a, 'faultReports/F1'), { status: 'converted', requestId: 'R9' }), true);
 await t('المشرف ما يغيّر نص البلاغ', updateDoc(D(b, 'faultReports/F1'), { title: 'y' }), false);
 await t('الفرع يحفظ إثبات توصيل بصورة و4 أرقام', addDoc(collection(br, 'deliveryProofs'), { ...BX, orderLast4: '0042', photoId: 'p1' }), true);
@@ -1022,6 +1029,8 @@ const ohr = db('O_HR');
   await t('إضافة إجازة: مدير القسم لموظفه', add(oh, LA('oH', 'h', 'emp_oHD')), true); await t('إضافة إجازة: ولمشرف تحته', add(oh, LA('oH', 'h', 'emp_oHS')), true); await t('إضافة إجازة: واللي تحت المشرف', add(oh, LA('oH', 'h', 'emp_oHE')), true);
   await t('إضافة إجازة: المشرف لموظفه', add(ohs, LA('oHS', 'hs', 'emp_oHE')), true); await t('إضافة إجازة: مشرف الفرع لموظف فرعه', add(obs, LA('oBS', 'bs', 'oBZ', Z)), true); await t('إضافة إجازة: ومدير قسمه', add(obh, LA('oBH', 'bh', 'oBZ', Z)), true);
   await t('إضافة إجازة: المدير العام معتمدة', add(sup, LA('admin', 'المدير العام', 'emp_oHD', { status: 'approved' })), true);
+  { const nm = 'h' + '"\'<x>\\`', cl = 'h\u201D\u2019\u2039x\u203A\u2216\u02CB', put = v => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'employees/oH'), { name: v }, { merge: true })); await put(nm);
+    await t('86-4: اسم فيه علامات، بشكله في الشاشة', add(oh, LA('oH', cl, 'emp_oHD')), true); await t('86-4: وبشكله الأصلي', add(oh, LA('oH', nm, 'emp_oHD')), true); await t('86-4: واسم ثاني ممنوع', add(oh, LA('oH', cl + 'x', 'emp_oHD')), false); await put('h'); }
   for (const [n, w, d] of [['لنفسه', oh, LA('oH', 'h', 'emp_oH')], ['لمدير قسم ثاني', oh, LA('oH', 'h', 'emp_oH2')], ['لموظف قسم ثاني', oh, LA('oH', 'h', 'emp_oHX')], ['لواحد تحت المدير العام', oh, LA('oH', 'h', 'emp_oHG')], ['موظف عادي لزميله', ohd, LA('oHD', 'hd', 'emp_oHE')], ['لنفسه باسم مديره', ohd, LA('oH', 'h', 'emp_oHD')], ['لنفسه وعليها إضافة', ohd, LA('oHD', 'hd', 'emp_oHD')],
     ['مدير قسم ثاني لموظف فرع', oh, LA('oH', 'h', 'oBZ', Z)], ['بمشرف غلط', obs, LA('oBS', 'bs', 'oBZ')], ['لموظف مو موجود', oh, LA('oH', 'h', 'zz')], ['معتمدة جاهزة', oh, LA('oH', 'h', 'emp_oHD', { status: 'approved' })], ['عند الموارد البشرية على طول', oh, LA('oH', 'h', 'emp_oHD', { status: 'hr' })], ['باسم غيره', oh, LA('oH2', 'h', 'emp_oHD')], ['باسم مزوّر', oh, LA('oH', 'المدير العام', 'emp_oHD')],
     ['النهاية قبل البداية', oh, LA('oH', 'h', 'emp_oHD', { to: '2026-11-30' })], ['تاريخ مو صحيح', oh, LA('oH', 'h', 'emp_oHD', { from: '1' })], ['أيام سالبة', oh, LA('oH', 'h', 'emp_oHD', { days: -3 })], ['خانة زيادة', oh, LA('oH', 'h', 'emp_oHD', { decidedBy: 'h' })], ['ملاحظة طويلة', oh, LA('oH', 'h', 'emp_oHD', { note: 'x'.repeat(301) })]]) await t('إضافة إجازة ممنوعة: ' + n, add(w, d), false);
