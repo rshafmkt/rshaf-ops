@@ -1,0 +1,96 @@
+// نسخة تجريبية من نظام رشف: قاعدة بيانات وهمية داخل الصفحة. ما تتصل بقاعدة النظام ولا بأي خادم.
+// ?sim=1 : جوال وهمي (بصمة وموقع) للاختبار من المتصفح. بدونها تستخدم بصمة جوالك وموقعك الفعليين، وما يطلعون من الصفحة.
+(function(){
+window.RS_TRIAL=true;
+var SIM=/[?&]sim=1/.test(location.search),KEYS='rs_trial_db',BASE='projects/demo/databases/(default)/documents',HOST='https://trial.invalid/v1/',n=0;
+var ruh=function(k){return new Date(Date.now()+3*36e5+(k||0)*864e5).toISOString().slice(0,10);};
+var PH='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+function seed(){var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:''};return {
+  _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','55555':'u_br'},
+  roles:[{id:'u_s1',role:'staff',subId:'s1',name:'هند (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'08:00',end:'16:00'},
+    {id:'u_s2',role:'staff',subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'16:00',end:'01:00'},
+    {id:'u_e1',role:'supervisor',empId:'e1',inc:''},{id:'u_acc',role:'accountant',name:'محاسب (تجربة)'},{id:'u_br',role:'branch',branchId:'b1',branchName:'فرع التجربة',shiftId:'am',shiftName:'الصباحي',shiftNameEn:'Morning'}],
+  employees:[{id:'e1',name:'نورة (تجربة)',role:'مشرفة',supType:'branch',userType:'branch',managerId:'',authUid:'u_e1',modules:['attendance'],branches:[B],createdAt:'2026-11-20T06:00:00Z'}],
+  subEmployees:[{id:'s1',name:'هند (تجربة)',role:'كاشير',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'08:00',end:'16:00',off:[],uid:'u_s1'}},
+    {id:'s2',name:'سالم (تجربة)',role:'باريستا',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'16:00',end:'01:00',off:[],uid:'u_s2'}}],
+  empProfiles:[{id:'s1',subId:'s1',reopen:false,vals:{}},{id:'s2',subId:'s2',reopen:false,vals:{}},{id:'emp_e1',subId:'emp_e1',reopen:false,vals:{}}],
+  attGeo:[{id:'_cfg',radius:150,grace:10}],attDevices:[],
+  attLogs:[{id:'s2_'+ruh(-1),subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',date:ruh(-1),start:'16:00',end:'01:00',in:{at:ruh(-1)+'T13:04:00.000Z',hm:'16:04',dist:12,acc:9,bio:true,lateMin:0,photoId:'old1'}}],
+  attPhotos:[{id:'old1',subId:'s2',date:ruh(-1),kind:'in',data:PH,at:ruh(-1)+'T13:04:00.000Z'}]};}
+var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||DB._day!==ruh()){DB=seed();DB._day=ruh();}
+var save=function(){try{localStorage.setItem(KEYS,JSON.stringify(DB));}catch(e){}};save();
+window.trLog=[];
+var enc=function(v){return v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:v.__ts?{timestampValue:v.__ts}:{mapValue:{fields:encF(v)}};};
+var encF=function(o,top){var r={};for(var k in o)if(!(top&&k==='id'))r[k]=enc(o[k]);return r;};
+var dec=function(v){return 'stringValue' in v?v.stringValue:'integerValue' in v?+v.integerValue:'doubleValue' in v?v.doubleValue:'booleanValue' in v?v.booleanValue:'timestampValue' in v?{__ts:v.timestampValue}:'arrayValue' in v?(v.arrayValue.values||[]).map(dec):'mapValue' in v?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(function(e){return [e[0],dec(e[1])];})):null;};
+var raw=function(v){return v&&v.__ts?v.__ts:v;},get=function(o,p){return p.replace(/`/g,'').split('.').reduce(function(a,k){return a==null?a:a[k];},o);};
+var doc=function(c,o){return {name:BASE+'/'+c+'/'+o.id,fields:encF(o,true),createTime:'2026-12-01T08:00:00Z'};};
+var test=function(o,f){if(!f)return true;if(f.compositeFilter)return f.compositeFilter.filters.every(function(x){return test(o,x);});var q=f.fieldFilter,a=raw(get(o,q.field.fieldPath)),b=raw(dec(q.value));
+  switch(q.op){case 'EQUAL':return a===b;case 'GREATER_THAN_OR_EQUAL':return a!=null&&a>=b;case 'GREATER_THAN':return a!=null&&a>b;case 'LESS_THAN_OR_EQUAL':return a!=null&&a<=b;case 'LESS_THAN':return a!=null&&a<b;case 'ARRAY_CONTAINS':return (a||[]).indexOf(b)>=0;case 'IN':return b.indexOf(a)>=0;}return true;};
+var R=function(j,s){s=s||200;return {ok:s<400,status:s,json:async function(){return j;},text:async function(){return JSON.stringify(j);},clone:function(){return R(j,s);},headers:{get:function(){return null;}}};};
+var ER=function(m,s){return R({error:{code:s||400,message:m}},s||400);};
+var find=function(c,id){return (DB[c]||[]).find(function(y){return y.id===id;});};
+var put=function(c,id,x,mask){var f=find(c,id);if(!f){f={id:id};(DB[c]=DB[c]||[]).push(f);}else if(!mask)Object.keys(f).forEach(function(k){if(k!=='id')delete f[k];});
+  Object.keys(x).forEach(function(k){f[k]=x[k];});trLog.push('w '+c+'/'+id+' '+Object.keys(x).join(','));save();return f;};
+// أهم حدود القواعد الحقيقية: الدخول بصلاحية، وصور الحضور مقفلة، وكل موظف في سجلاته
+var who=function(o){var h=(o.headers||{}).Authorization||'',u=/^Bearer T:(.+)$/.exec(h);return u?find('roles',u[1]):null;};
+var may=function(r,c,id,w){if(c==='roles'&&!w)return true;if(!r)return false;if(c==='attPhotos')return !w;if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
+var tok=function(u){return {T:'T:'+u,R:'R:'+u};};
+window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
+  if(/signInWithPassword/.test(u)){var pw=String(b.password).replace('rshaf-pin-',''),id0=DB._pw[pw];if(!id0)return ER('INVALID_LOGIN_CREDENTIALS');return R({idToken:tok(id0).T,refreshToken:tok(id0).R,expiresIn:'3600',localId:id0});}
+  if(/\/sts/.test(u)){if(window.trOffline)throw new Error('net');var rt=/refresh_token=([^&]+)/.exec(o.body),id2=rt&&decodeURIComponent(rt[1]).slice(2);trLog.push('sts '+id2);return R({id_token:tok(id2).T,refresh_token:tok(id2).R,expires_in:'3600',user_id:id2});}
+  if(u.indexOf(HOST)!==0)return R({},404);
+  var me=who(o),no=function(){return ER('Missing or insufficient permissions.',403);};
+  var p=decodeURIComponent(u.slice((HOST+BASE).length).split('?')[0]);
+  if(/:runQuery$/.test(p)){if(!me)return no();var q=b.structuredQuery,c=q.from[0].collectionId;var L=(DB[c]||[]).filter(function(x){return test(x,q.where);});
+    [].concat(q.orderBy||[]).reverse().forEach(function(s){var k=s.field.fieldPath,d=s.direction==='DESCENDING'?-1:1;L=L.slice().sort(function(a,z){return (raw(get(a,k))>raw(get(z,k))?1:-1)*d;});});if(q.limit)L=L.slice(0,q.limit);trLog.push('q '+c);return R(L.map(function(x){return {document:doc(c,x)};}));}
+  if(/:batchGet$/.test(p)){if(!me)return no();return R(b.documents.map(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/'),f=find(c,id);return f?{found:doc(c,f)}:{missing:x};}));}
+  if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true);});if(bad)return no();
+    b.writes.forEach(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/');if(w.delete){DB[c]=(DB[c]||[]).filter(function(y){return y.id!==id;});save();return;}
+      var x=dec({mapValue:{fields:w.update.fields||{}}});(w.updateTransforms||[]).forEach(function(t){x[t.fieldPath]={__ts:now};});put(c,id,x,!!w.updateMask);});return R({writeResults:b.writes.map(function(){return {updateTime:now};}),commitTime:now});}
+  var s=p.replace(/^\//,'').split('/');
+  if(s.length%2){var c1=s.join('/');if(m==='POST'){var id1=(/documentId=([^&]+)/.exec(u)||[])[1];id1=id1?decodeURIComponent(id1):'n'+Date.now()+(++n);if(!may(me,c1,id1,true))return no();return R(doc(c1,put(c1,id1,dec({mapValue:{fields:b.fields}}))));}if(!me)return no();return R({documents:(DB[c1]||[]).map(function(x){return doc(c1,x);})});}
+  var id=s.pop(),c2=s.join('/');
+  if(!may(me,c2,id,m!=='GET'))return no();
+  if(m==='PATCH')return R(doc(c2,put(c2,id,dec({mapValue:{fields:b.fields}}),true)));
+  if(m==='DELETE'){DB[c2]=(DB[c2]||[]).filter(function(y){return y.id!==id;});save();return R({});}
+  var f=find(c2,id);return f?R(doc(c2,f)):ER('not found',404);};
+window.RS_FB=HOST+BASE;window.RS_KEY='k';window.RS_IDT_URL='https://trial.invalid/idt/';window.RS_STS_URL='https://trial.invalid/sts';
+
+// ── جوال وهمي للاختبار (?sim=1) ──
+if(SIM){
+  window.trSim={bio:'ok',prf:'both',pos:[26.1,43.9],calls:[]};
+  var hm=async function(id,salt){var k=await crypto.subtle.importKey('raw',new TextEncoder().encode('dev:'+id),{name:'HMAC',hash:'SHA-256'},false,['sign']);return crypto.subtle.sign('HMAC',k,salt);};
+  var b64=function(x){return btoa(String.fromCharCode.apply(null,new Uint8Array(x)));};
+  var held=function(){try{return JSON.parse(localStorage.getItem('rs_trial_dev')||'[]');}catch(e){return [];}};
+  var deny=function(){var e=new Error('denied');e.name='NotAllowedError';return e;};
+  var cred=function(rid,prf){return {type:'public-key',rawId:rid,getClientExtensionResults:function(){return prf?{prf:prf}:{};}};};
+  var api={
+    create:async function(o){o=o.publicKey;trSim.calls.push('create');if(trSim.bio!=='ok')throw deny();
+      var un=b64(o.user.id),rid=crypto.getRandomValues(new Uint8Array(16)).buffer,h=held().filter(function(x){return x.u!==un;});h.push({u:un,id:b64(rid)});localStorage.setItem('rs_trial_dev',JSON.stringify(h)); // نفس رقم المستخدم يستبدل المفتاح، زي الجوال الحقيقي
+      var e=o.extensions&&o.extensions.prf;if(!e)return cred(rid);if(trSim.prf==='none')return cred(rid);
+      return cred(rid,trSim.prf==='late'?{enabled:true}:{enabled:true,results:{first:await hm(b64(rid),e.eval.first)}});},
+    get:async function(o){o=o.publicKey;trSim.calls.push('get');var id=b64(o.allowCredentials[0].id);if(trSim.bio!=='ok'||!held().some(function(x){return x.id===id;}))throw deny();
+      var e=o.extensions&&o.extensions.prf;return cred(o.allowCredentials[0].id,e&&trSim.prf!=='none'?{results:{first:await hm(id,e.eval.first)}}:null);}};
+  try{Object.defineProperty(navigator,'credentials',{value:api,configurable:true});}catch(e){}
+  window.PublicKeyCredential={isUserVerifyingPlatformAuthenticatorAvailable:async function(){return true;}};
+  try{Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:function(ok){ok({coords:{latitude:trSim.pos[0],longitude:trSim.pos[1],accuracy:10}});}},configurable:true});}catch(e){}
+  if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=function(){trSim.calls.push('CAMERA');return Promise.reject(new Error('camera'));};
+}
+
+// ── شريط التجربة ──
+var say=window.trSay=function(t){var d=document.getElementById('tr-say');if(!d)return;d.textContent=t;d.style.display='block';clearTimeout(say.t);say.t=setTimeout(function(){d.style.display='none';},6000);};
+var geo=function(lat,lng){put('attGeo','b1',{lat:lat,lng:lng,name:'فرع التجربة'});};
+window.trAct=function(k){
+  var uid=window._auth&&_auth.uid;
+  if(k==='here'||k==='far')return navigator.geolocation.getCurrentPosition(function(p){geo(p.coords.latitude+(k==='far'?.02:0),p.coords.longitude);say(k==='far'?'الفرع صار بعيد عنكم حوالي 2 كم. جرّبوا تسجّلون، المفروض ينرفض.':'مكانكم الحين هو مكان الفرع.');},function(){say('اسمحوا للموقع أول.');},{enableHighAccuracy:true,timeout:20000});
+  if(k==='night'){window.RS_NOW=window.RS_NOW?'':ruh()+'T00:30:00+03:00';say(window.RS_NOW?'الوقت صار 12:30 بعد منتصف الليل. ادخلوا بحساب الشفت الليلي وسجّلوا انصراف.':'رجع الوقت الفعلي.');if(window.curStaff)attMeInit();return;}
+  if(k==='other'){if(!uid||!find('attDevices',uid)){say('سجّلوا حضور أول، وبعدها جرّبوا جوال ثاني.');return;}find('attDevices',uid).credId='b3RoZXItcGhvbmUtY3JlZA';save();say('الحساب صار مرتبط بجوال ثاني. جرّبوا تسجّلون من هذا الجوال، المفروض ينرفض.');return;}
+  if(k==='pass'){var pin='9'+String(Math.floor(1e8+Math.random()*9e8)),old=DB._pw['1111111111']||DB._last,r=find('roles',old);if(!r){say('ابدؤوا من جديد أول.');return;}
+    var nu='u_s1_'+Date.now();put('roles',nu,Object.assign({},r,{id:undefined}));find('roles',nu).id=nu;DB.roles=DB.roles.filter(function(x){return x.id!==old;});Object.keys(DB._pw).forEach(function(x){if(DB._pw[x]===old)delete DB._pw[x];});DB._pw[pin]=nu;DB._last=nu;save();say('كلمة سر هند تغيّرت إلى '+pin+'. اطلعوا وجرّبوا تدخلون بالبصمة، المفروض تنرفض.');window.trPin=pin;return;}
+  if(k==='reset'){['rs_trial_db','rs_trial_dev','rs_bio_trial'].forEach(function(x){localStorage.removeItem(x);});location.reload();}
+};
+window.trDB=function(){return DB;};
+window.trPw=function(x){if(window._auth&&_auth.uid)doLogout();p=x;upd();say('انكتبت كلمة السر. اضغطوا «دخول».');};
+if(SIM){window.alert=function(t){trLog.push('alert '+t);say(t);};window.confirm=function(t){trLog.push('confirm '+t);return true;};}
+})();
