@@ -146,16 +146,16 @@ async function cancelLeaveAndRefresh(id){
 }
 
 function renderSupEmployees(body){
-  if(!curUser)return;
+  if(!curUser)return;var om=_isOpsMgr(curUser);if(om&&window._omAll)return omAll(body);
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id;});
-  var h='<div class="greet"><div class="gname">موظفوني الفرعيون</div><div class="gsub">'+mySubs.length+' موظف</div></div>'+bzBanner(mySubs);
+  var h=(om?omTabs(false):'')+'<div class="greet"><div class="gname">موظفوني الفرعيون</div><div class="gsub">'+mySubs.length+' موظف</div></div>'+bzBanner(mySubs);
   if(!mySubs.length){h+='<div class="empty-st"><div class="fs-40">'+ic('user',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';body.innerHTML=h;return;}
   h+=mySubs.map(function(s){
     var onLeave=isOnLeave(s);
     return '<div class="card"'+(subCertAlert(s)||bzMiss(s)?' style="'+RED_BOX+'"':'')+'>'+
       '<div class="crow"><div class="fs-18 av a1">'+ic('user',0,1)+'</div>'+
       '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'</div>'+
-      '<div class="cs">'+(s.role||'موظف فرعي')+(s.phone?' · '+s.phone:'')+'</div>'+bzLine(s)+
+      '<div class="cs">'+(s.role||'موظف فرعي')+(s.phone?' · '+s.phone:'')+'</div>'+bzLine(s)+fxTag(s)+
       (s.healthCertExpiry?'<div class="fs-10 c-text-3">شهادة: '+s.healthCertExpiry+' '+expBadge(s.healthCertExpiry)+'</div>':'')+
       (s.healthEduExpiry?'<div class="fs-10 c-text-3">تثقيف: '+s.healthEduExpiry+' '+expBadge(s.healthEduExpiry)+'</div>':'')+
       '</div>'+

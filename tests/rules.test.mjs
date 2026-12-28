@@ -1282,7 +1282,7 @@ for (const [k, ok] of [['V', false], ['W', true]]) { const d = db('U_l' + k), me
   await t(n + 'الزيارات', N('visits2', { empId: me, date: '2026-12-14' }), ok); await t(n + 'حذف زيارة', deleteDoc(D(d, 'visits2/LZ' + k)), ok); await t(n + 'التقرير اليومي', N('dailyReports', { empId: me, date: '2026-12-14' }), ok);
   await t(n + 'تقييم الموظفين', N('empEvals', { supervisorId: me }), ok); await t(n + 'تقييم الفروع', N('branchEvals', { supervisorId: me }), ok); await t(n + 'السكن', N('housingEvals', { supervisorId: me }), ok); await t(n + 'المستودع', N('warehouseEvals', { supervisorId: me }), ok);
   await t(n + 'المهام', U('tasks/LT', { status: 'in_progress' }), ok); await t(n + 'موظفينه', U('subEmployees/LS', { name: 'q' }), ok); await t(n + 'التعاميم', N('circulars', { publishedBy: me }), ok); await t(n + 'حذف تعميم', deleteDoc(D(d, 'circulars/LC' + k)), ok);
-  await t(n + 'المعدات', U('equipment/LE', { name: 'y' }), ok); await t(n + 'الشكاوى', N('complaints', { byId: me, status: 'new', log: [] }), ok); await t(n + 'الموردين', N('suppliers', { name: 'm' }), ok); await t(n + 'الدخل', U('incomeShifts/LI', { status: 'read' }), ok);
+  await t(n + 'المعدات', U('equipment/LE', { name: 'y' }), ok); await t(n + 'الشكاوى', N('complaints', { byId: me, status: 'new', log: [], assigneeId: '', desc: 'x' }), ok); await t(n + 'الموردين', N('suppliers', { name: 'm' }), ok); await t(n + 'الدخل', U('incomeShifts/LI', { status: 'read' }), ok);
   await t(n + 'دوام الكل', updateDoc(D(d, 'subEmployees/S2'), { att: { enabled: true, branchId: 'b' } }), ok); await t(n + 'وثائق الموظفين', setDoc(D(d, 'staffDocs/S9'), sd('S9', me)), ok);
   await t(n + 'القسم الأساسي', setDoc(D(d, 'sections/x_tr'), { items: [{ id: '1', t: 'x' }], updatedAt: 't', updatedBy: me }), ok);
   await t('القسم الأساسي: ينقرا ' + k, getDoc(D(d, 'sections/x_tr')), true); await t('الشكاوى: تنقرا ' + k, getDoc(D(d, 'complaints/LQ' + k)), true); await t('قسم أساسي مو عنده ما ينقرا ' + k, getDoc(D(d, 'sections/x_no')), false);
@@ -1292,5 +1292,12 @@ await t('مربوط بدور: قسم مو في دوره ما يكتب فيه', a
 await t('بدون دور: مشرف الفروع زي ما كان', addDoc(collection(a, 'visits2'), { empId: 'A', date: '2026-12-14' }), true);
 const hd = x => updateDoc(D(db('U_lH'), 'employees/LX'), { modules: x, updatedAt: 't', updatedBy: 'LH' }); await t('مدير القسم ما يعطي اللي له فيه اطلاع', hd(['complaints']), false); await t('ويعطي اللي له فيه تعديل', hd(['equipment']), true); await t('وما يكتب الدور ولا الدرجة', updateDoc(D(db('U_lH'), 'employees/LX'), { roleId: 'r' }), false);
 await t('المدير العام يربط بالدور', updateDoc(D(sup, 'employees/LX'), { roleId: 'r', viewMods: ['complaints'], modSet: true, modules: ['complaints'] }), true); await t('المدير العام يكتب القسم الأساسي', setDoc(D(sup, 'sections/x_new'), { items: [], updatedAt: 't', updatedBy: 'admin' }), true);
+// ── الخروج النهائي من المدير العام بس، ونقل مدير التشغيل مقفل في القواعد (قاعدته على فرع claude/ommove) ──
+const omSeed = () => env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v); await S('employees/O', { name: 'o', modules: [], opsMgr: true, supType: 'branch' });
+  await S('subEmployees/M1', { name: 'm', supervisorId: 'A', att: { enabled: true, branchId: 'b1', branchName: 'x', uid: 'U_m1', start: '08:00' } }); await S('roles/U_m1', { role: 'staff', subId: 'M1', supervisorId: 'A', branchId: 'b1' }); await S('subEmployees/M2', { name: 'g', supervisorId: 'A', finalExitDate: '2026-01-01' }); });
+const omU = (d, x = {}, id = 'M1') => updateDoc(D(d, 'subEmployees/' + id), { supervisorId: 'B', supervisorName: 'b', branchId: 'b2', branchName: 'y', shift: 'pm', bsHist: [{ d: '2026-12-28', b: 'y' }], 'att.branchId': 'b2', 'att.branchName': 'y', ...x });
+await omSeed();
+await t('نقل: مدير التشغيل ما ينقل من عنده', omU(o), false);
+await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leaveRequests'), { type: 'final_exit', subId: 'M1', requestedBy: 'O', status: 'pending', start: '2026-12-28' }), true); await t('خروج: المدير العام يسجّل', updateDoc(D(sup, 'subEmployees/M1'), { finalExitDate: '2026-12-28' }), true);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

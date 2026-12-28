@@ -872,7 +872,7 @@ function evalEmpRating(emp, year, month){
   var first=fmtDate(new Date(year,month,1)),last=new Date(year,month+1,0),lastS=fmtDate(last),dim=last.getDate();
   var empEvalReq=(emp.empEvalCount)||1;
   var totalReq=0,totalDone=0,rows=[],any=false;
-  subs.forEach(function(sub){
+  fxSubs(lastS).forEach(function(sub){
     if(sub.isLabEmp)return;
     var owned=0;
     for(var k=1;k<=dim;k++){if(subOwnerOn(sub,monthKey+'-'+String(k).padStart(2,'0'))===emp.id)owned++;}

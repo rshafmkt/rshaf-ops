@@ -8,8 +8,8 @@
 // كلمة السر ما تنحفظ ولا تنكتب في السجل. السجل يكتب مين غيّر لمين ومتى بس (js/audit.js).
 
 var PC_LEN=10,PC_NO='هذا الرقم ما ينفع. اكتب رقم غيره.';
-// يغيّرها صاحبها بنفسه: موقفة في النظام الفعلي لين تنزل قواعد pcSwap (firestore.rules)، ومفتوحة في صفحة التجربة
-var PC_SELF=window.RS_TRIAL?window.RS_PC_SELF!==false:false;
+// يغيّرها صاحبها بنفسه: شغّالة من نسخة 79، وقواعدها pcSwap (firestore.rules) منشورة 28 ديسمبر 2026
+var PC_SELF=window.RS_PC_SELF!==false;
 function pcMine(){return PC_SELF&&((curRole==='supervisor'&&!!curUser)||(curRole==='staff'&&!!curStaff)||curRole==='accountant');}
 function pcMineCard(){return pcMine()?'<div class="mcard" onclick="pcOpen(\'self\')"><div class="mico">'+(window.rsIcon?rsIcon('lock',24):'🔒')+'</div><div class="mname">تغيير كلمة السر</div></div>':'';}
 function pcMineBtn(){return pcMine()?'<div class="mt-10">'+UI.btn({label:L('تغيير كلمة السر','Change passcode'),icon:'lock',variant:'ghost',block:true,onclick:"pcOpen('self')"})+'</div>':'';}

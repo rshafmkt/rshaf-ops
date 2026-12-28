@@ -5,8 +5,8 @@
 //   adj كل زيادة أو خصم من المدير: كم يوم، وليش، ومين، ومتى. ما تنمسح.
 // المتاح الحين = السنوي ÷ 12 × الأشهر المكتملة من المباشرة − المستخدم + التعديلات. الطلب بأيام كاملة، فالكسر ينتظر الشهر الجاي.
 // المستخدم من سجل الإجازات نفسه (leaves في البطاقة، js/employees.js و js/att.js)، مو من سجل ثاني.
-// موقف في النظام الفعلي لين تنزل قواعده (pfLv في firestore.rules)، ومفتوح في صفحة التجربة.
-var LB_ON=!!window.RS_TRIAL;
+// شغّال من نسخة 79، وقواعده pfLv (firestore.rules) منشورة 28 ديسمبر 2026.
+var LB_ON=true;
 var LB={docs:{},q:''},LB_DEF={annual:21,type:'annual'};
 function lbCfg(){return Object.assign({},LB_DEF,(typeof _appCfg!=='undefined'&&_appCfg&&_appCfg.lvBal)||{});}
 function lbN(n){n=Math.round(n*100)/100;return (n<0?'−':'')+String(Math.abs(n));}
