@@ -1,0 +1,17 @@
+// كل حساب × كل مجموعة × (قائمة، قراءة، إضافة، تعديل، حذف): قواعد قديمة مقابل الجديدة. على المحاكي: node tests/access.emu.mjs <قديمة> <جديدة>
+import fs from 'fs';const H='http://127.0.0.1:8080',PR='projects/rshaf-ops/databases/(default)/documents',U=H+'/v1/'+PR,s=v=>({stringValue:v});
+const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),tok=u=>b({alg:'none',typ:'JWT'})+'.'+b({sub:u,user_id:u,iss:'https://securetoken.google.com/rshaf-ops',aud:'rshaf-ops',iat:1,exp:9999999999,firebase:{sign_in_provider:'password'}})+'.';
+const V=v=>typeof v==='string'?s(v):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(V)}}:{mapValue:{fields:F(v)}},F=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,V(v)]));
+const f=async(u,t,m,d)=>(await fetch(u,{method:m||'GET',headers:{...(t?{Authorization:'Bearer '+t}:{}),'content-type':'application/json'},body:d&&JSON.stringify(d)})).status;
+const R={gm:{role:'super'},sv:{role:'supervisor',empId:'E1',inc:''},sv2:{role:'supervisor',empId:'E5',inc:'yes'},q:{role:'supervisor',empId:'E3',inc:''},om:{role:'supervisor',empId:'E4',inc:''},hd:{role:'supervisor',empId:'E2',inc:''},hr:{role:'supervisor',empId:'E6',inc:''},ad:{role:'supervisor',empId:'E7',inc:''},st:{role:'staff',subId:'S1',supervisorId:'E1',name:'س'},est:{role:'staff',subId:'emp_E7',name:'ا'},br:{role:'branch',branchId:'B1'},ac:{role:'accountant',name:'م'},in:{role:'integration'},off:{role:'branch',branchId:'B1',paused:'yes'}};
+const E={E1:{name:'1',modules:['visits','emp_rating']},E5:{name:'5',modules:[]},E3:{name:'3',supType:'quality',modules:[]},E4:{name:'4',opsMgr:true,modules:[]},E2:{name:'2',supType:'admin',userType:'mkt',deptHead:true,modules:['x_a','budget','mkt_dash']},E6:{name:'6',supType:'admin',userType:'hr',modules:['att_all']},E7:{name:'7',supType:'admin',userType:'mkt',modules:['x_a']}};
+const rules=fs.readFileSync(process.argv[3],'utf8'),cols=[...new Set([...rules.matchAll(/match \/([A-Za-z0-9]+)\/\{/g)].map(x=>x[1]).filter(c=>c!=='databases').concat(fs.readFileSync(new URL('../RshafOpsSync.gs',import.meta.url),'utf8').match(/COLLECTIONS: \[([\s\S]*?)\]/)[1].match(/\w+/g),['unknownCol']))];
+const setR=c=>fetch(H+'/emulator/v1/projects/rshaf-ops:securityRules',{method:'PUT',body:JSON.stringify({rules:{files:[{name:'r',content:c}]}})});
+const run=async file=>{await setR(fs.readFileSync(file,'utf8'));const o={};
+ for(const u of [...Object.keys(R),'none','ghost']){const t=u==='none'?'':tok(u);for(const c of cols){
+  await f(U+'/'+c+'/mx','owner','PATCH',{fields:F({empId:'E5',subId:'S9',name:'x',items:[]})});
+  o[u+' '+c]=[await f(U+'/'+c+'?pageSize=5',t),await f(U+'/'+c+'/mx',t),await f(U+'/'+c+'?documentId=n'+Math.random().toString(36).slice(2),t,'POST',{fields:F({name:'z'})}),await f(U+'/'+c+'/mx?updateMask.fieldPaths=zz',t,'PATCH',{fields:F({zz:'1'})}),await f(U+'/'+c+'/mx',t,'DELETE')].map(x=>x===200?'✓':'·').join('');}}
+ return o;};
+for(const u in R)await f(U+'/roles/'+u,'owner','PATCH',{fields:F(R[u])});for(const e in E)await f(U+'/employees/'+e,'owner','PATCH',{fields:F(E[e])});await f(U+'/subEmployees/S1','owner','PATCH',{fields:F({name:'س',supervisorId:'E1'})});
+const A=await run(process.argv[2]),B=await run(process.argv[3]);console.log('خانات مفحوصة',Object.keys(A).length*5,'مجموعات',cols.length);
+for(const k in A)if(A[k]!==B[k])console.log('فرق',k,'(قائمة قراءة إضافة تعديل حذف)',A[k],'→',B[k]);

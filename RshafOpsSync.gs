@@ -54,13 +54,15 @@ var OPS = {
   TZ: 'Asia/Riyadh',
   BACKUP_FOLDER: 'نسخ احتياطية — نظام رشف',
   BACKUP_KEEP: 8,
+  BACKUP_AUDIT_DAYS: 35,   // سجل التعديلات يكبر كل يوم: كل نسخة تاخذ آخر 35 يوم، والنسخ أسبوعية فما يطيح شي بينها
   // كل المجموعات اللي يستخدمها الموقع (roles ما تنقرأ: صلاحيات الدخول فقط)
   COLLECTIONS: ['opsLists','opsSchedules','opsRuns','appConfig','badgeSeen','bonusData','bonusSettings','branchEvals','branchLicenses','branchTransferLog',
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
     'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales','invReports',
-    'teamTasks','purchaseRequests','faultReports','waste','sweetsOrders','deliveryProofs','recurringTasks','companyDocs','appLists','calPhotos'],  // صور المهام اليومية (تنمسح بعد 14 يوم) وصور الحضور والدخل والفروع وملفات المهام والمشتريات ما تدخل النسخة (حجمها كبير). بيانات الموظفين الشخصية والمحادثات ودليل التشغيل ما تدخل (خاصة)
+    'teamTasks','purchaseRequests','faultReports','waste','sweetsOrders','deliveryProofs','recurringTasks','companyDocs','appLists','calPhotos',
+    'roles','sections','staffDocs','lvBak','auditLog'],  // صور المهام اليومية (تنمسح بعد 14 يوم) وصور الحضور والدخل والفروع وملفات المهام والمشتريات ما تدخل النسخة (حجمها كبير). الأدوار وتواريخ الإقامات والعقود والأقسام وسجل التعديلات دخلت بموافقة 28 ديسمبر 2026، والأرصدة من lvBak (بدون بيانات شخصية). بيانات الموظفين الشخصية (empProfiles) والمحادثات ودليل التشغيل ما تدخل (خاصة)
 };
 
 function syncOps() {
@@ -153,7 +155,7 @@ function backupOps() {
   var blobs = [], counts = [], bad = [];
   OPS.COLLECTIONS.forEach(function (col) {
     // مجموعة وحدة تتعطل ما توقف النسخة كلها
-    var docs; try { docs = listCollection_(token, col); } catch (e) { bad.push(col); counts.push(col + ': ' + e.message); return; }
+    var docs; try { docs = col === 'auditLog' ? queryAfter_(token, col, 'day', Utilities.formatDate(new Date(Date.now() - OPS.BACKUP_AUDIT_DAYS * 864e5), OPS.TZ, 'yyyy-MM-dd')) : listCollection_(token, col); } catch (e) { bad.push(col); counts.push(col + ': ' + e.message); return; }
     counts.push(col + ': ' + docs.length);
     blobs.push(Utilities.newBlob(JSON.stringify(docs.map(backupClean_)), 'application/json', col + '.json'));
   });

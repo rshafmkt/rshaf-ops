@@ -1268,8 +1268,15 @@ await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
 const sdh = db('U_sdh'), sdm = db('U_sdm'), SDQ = x => query(collection(x, 'staffDocs'), where('iqama', '>=', '2000-01-01'), where('iqama', '<=', '2027-01-27'));
 const sd = (who, by, o = {}) => ({ who, name: 'n', iqama: '2027-05-01', contract: '', by, byName: 'n', at: '2026-12-28T00:00:00Z', ...o });
 for (const [n, x] of [['المدير العام', sup], ['الموارد البشرية', sdh]]) { await t('وثائق: ' + n + ' يقرا', getDocs(collection(x, 'staffDocs')), true); await t('وثائق: ' + n + ' استعلام القريب', getDocs(SDQ(x)), true); }
-for (const [n, x] of [['مشرف الفرع', a], ['الجودة', q], ['مدير التشغيل', o], ['المحاسب', acc], ['مدير قسم التسويق', mh], ['مدير قسم الموارد بدون الصلاحية', sdm], ['الشفت', br], ['الموظف نفسه', db('U_st')], ['حساب الربط', integ], ['بدون دخول', anon]]) {
+for (const [n, x] of [['مشرف الفرع', a], ['الجودة', q], ['مدير التشغيل', o], ['المحاسب', acc], ['مدير قسم التسويق', mh], ['مدير قسم الموارد بدون الصلاحية', sdm], ['الشفت', br], ['الموظف نفسه', db('U_st')], ['بدون دخول', anon]]) {
   await t('وثائق: ' + n + ' ما يقرا', getDoc(D(x, 'staffDocs/S1')), false); await t('وثائق: ' + n + ' ما يستعلم', getDocs(SDQ(x)), false); await t('وثائق: ' + n + ' ما يكتب', setDoc(D(x, 'staffDocs/S2'), sd('S2', 'A')), false); }
+// النسخة الاحتياطية: حساب الربط يقرا الأدوار والأقسام والوثائق ونسخة الأرصدة، وما يكتب ولا يقرا البيانات الشخصية
+await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); await setDoc(doc(f, 'lvBak/p0'), { at: 'x', part: 0, of: 1, data: '[]' }); await setDoc(doc(f, 'sections/x_zz'), { items: [] }); await setDoc(doc(f, 'policies/PZ'), { t: 'x' }); });
+for (const c of ['roles', 'sections', 'staffDocs', 'lvBak', 'auditLog']) await t('نسخة+: حساب الربط يقرا ' + c, getDocs(collection(integ, c)), true);
+for (const c of ['empProfiles', 'policies', 'chats']) await t('نسخة+: حساب الربط ما يقرا ' + c, getDocs(collection(integ, c)), false);
+for (const [p, o] of [['roles/U_int', { role: 'super' }], ['roles/NEW1', { role: 'super' }], ['roles/U_a', { role: 'super' }], ['sections/x_zz', { items: [1] }], ['staffDocs/S1', { iqama: '2030-01-01' }], ['lvBak/p0', { data: 'z' }], ['auditLog/ZZ', { by: 'x' }]]) { await t('نسخة+: حساب الربط ما يكتب ' + p, setDoc(D(integ, p), o, { merge: true }), false); await t('نسخة+: حساب الربط ما يمسح ' + p, deleteDoc(D(integ, p)), false); }
+for (const [n, x] of [['مشرف الفرع', a], ['الجودة', q], ['مدير التشغيل', o], ['المحاسب', acc], ['مدير قسم', mh], ['الموارد البشرية', sdh], ['الشفت', br], ['الموظف', db('U_st')], ['بدون دخول', anon]]) { await t('نسخة+: ' + n + ' ما يقرا نسخة الأرصدة', getDoc(D(x, 'lvBak/p0')), false); await t('نسخة+: ' + n + ' ما يكتبها', setDoc(D(x, 'lvBak/p0'), { data: 'z' }), false); await t('نسخة+: ' + n + ' ما يسحب الأدوار', getDocs(collection(x, 'roles')), false); }
+await t('نسخة+: المدير العام يكتب نسخة الأرصدة', setDoc(D(sup, 'lvBak/p0'), { at: 'x', part: 0, of: 1, data: '[]' }), true);
 await t('وثائق: المدير العام يكتب', setDoc(D(sup, 'staffDocs/S2'), sd('S2', 'admin')), true);
 await t('وثائق: الموارد البشرية تكتب', setDoc(D(sdh, 'staffDocs/S3'), sd('S3', 'SDH', { iqama: 'na' })), true);
 await t('وثائق: الموارد البشرية تعدّل', updateDoc(D(sdh, 'staffDocs/S2'), { iqama: '2028-05-01', by: 'SDH' }), true);

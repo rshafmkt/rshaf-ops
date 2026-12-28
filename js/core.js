@@ -104,7 +104,7 @@ async function doLogin(how){
     if(r&&window.ltOwner)ltOwner();
     if(r&&r.role==='super'){
       curRole='super';curUser=null;
-      go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();if(window.fxSweep)fxSweep();if(window.opsPurgeAuto)opsPurgeAuto();});return;
+      go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();if(window.fxSweep)fxSweep();if(window.opsPurgeAuto)opsPurgeAuto();if(window.lbBak)lbBak();});return;
     }
     if(r&&r.role==='branch'&&r.paused==='yes'){authSignOut();_loginErr(L('دخول هذا الشفت موقوف مؤقتاً — راجع المدير','This shift login is paused — contact your manager'));return;}
     if(r&&r.role==='branch'&&r.branchId){

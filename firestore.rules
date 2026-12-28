@@ -75,6 +75,7 @@ service cloud.firestore {
     function orgWho(who) { return who.matches('emp_.*') ? orgEmp(who.replace('^emp_', '')) : orgSub(who); }
 
     match /roles/{uid} {
+      allow read: if isInteg(); // للنسخة الاحتياطية: بدون الأدوار ما أحد يدخل بعد الاسترجاع. ما فيها كلمات سر
       allow read: if signedIn() && (request.auth.uid == uid || isSuper()
         || (isSupervisor() && resource.data.role == 'staff' && resource.data.supervisorId == myEmp()));
       allow write: if isSuper();
@@ -981,10 +982,10 @@ service cloud.firestore {
     }
 
     // الإقامات وعقود العمل (js/licenses.js): تاريخ الانتهاء بس. المدير العام والموارد البشرية (att_all) بس،
-    // ومستثناة من القاعدة العامة تحت: مشرفين الفروع وحساب الربط ما يقرونها. الموارد البشرية ما تعدّل وثائقها هي. الحذف للمدير العام.
+    // ومستثناة من القاعدة العامة تحت: مشرفين الفروع ما يقرونها، وحساب الربط يقرا بس (النسخة الاحتياطية). الموارد البشرية ما تعدّل وثائقها هي. الحذف للمدير العام.
     function sdVal(v) { return v is string && (v == '' || v == 'na' || dateOk(v)); }
     match /staffDocs/{who} {
-      allow read: if isSuper() || attHr();
+      allow read: if isSuper() || attHr() || isInteg();
       allow create, update: if (isSuper() || (attHrW() && who != 'emp_' + myEmp()))
         && request.resource.data.keys().hasOnly(['who', 'name', 'iqama', 'contract', 'by', 'byName', 'at'])
         && request.resource.data.who == who && sdVal(request.resource.data.iqama) && sdVal(request.resource.data.contract)
@@ -1006,16 +1007,20 @@ service cloud.firestore {
 
     // الأقسام الأساسية اللي يضيفها المدير العام (js/userroles.js): ما يقراها إلا اللي القسم في بطاقته، ويكتب فيها اللي له «اطلاع وتعديل»
     match /sections/{sid} {
-      allow read: if isSuper() || hasMod(sid);
+      allow read: if isSuper() || hasMod(sid) || isInteg();
       allow create, update: if canMod(sid) && 'viewMods' in myCard() && sid.matches('x_[A-Za-z0-9]{1,40}') && newMine('updatedBy')
         && request.resource.data.keys().hasOnly(['items', 'updatedAt', 'updatedBy']) && request.resource.data.items is list && request.resource.data.items.size() <= 200;
     }
+
+    // نسخة يومية من أرصدة الإجازات بس (js/leavebal.js ← lbBak)، يكتبها المدير العام ويقراها حساب الربط للنسخة الاحتياطية.
+    // كذا ما نفتح له empProfiles، لأن فيها الهوية والجوال.
+    match /lvBak/{part} { allow read: if isSuper() || isInteg(); }
 
     // الباقي: القراءة للمدير العام وحساب الربط ومشرفين الفروع. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs', 'sections', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
+      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs', 'sections', 'empProfiles', 'lvBak', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
         && (role() in ['super', 'integration'] || (isFieldSup() && !(collection in ['attPhotos', 'companyDocs', 'purchaseRequests'])));
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
