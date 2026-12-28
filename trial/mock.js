@@ -6,11 +6,16 @@ var SIM=/[?&]sim=1/.test(location.search),KEYS='rs_trial_db',BASE='projects/demo
 var ruh=function(k){return new Date(Date.now()+3*36e5+(k||0)*864e5).toISOString().slice(0,10);};
 var PH='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function seed(){var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:''};return {
-  _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br'},
+  _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br','7777777777':'u_h1','8888888888':'u_h2','9999999999':'u_o1'},
   roles:[{id:'u_s1',role:'staff',subId:'s1',name:'هند (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'08:00',end:'16:00'},
     {id:'u_s2',role:'staff',subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'16:00',end:'01:00'},
-    {id:'u_e1',role:'supervisor',empId:'e1',inc:''},{id:'u_acc',role:'accountant',name:'محاسب (تجربة)'},{id:'u_gm',role:'super'},{id:'u_br',role:'branch',branchId:'b1',branchName:'فرع التجربة',shiftId:'am',shiftName:'الصباحي',shiftNameEn:'Morning'}],
-  employees:[{id:'e1',name:'نورة (تجربة)',role:'مشرفة',supType:'branch',userType:'branch',managerId:'',authUid:'u_e1',modules:['attendance'],branches:[B],createdAt:'2026-11-20T06:00:00Z'}],
+    {id:'u_e1',role:'supervisor',empId:'e1',inc:''},{id:'u_acc',role:'accountant',name:'محاسب (تجربة)'},{id:'u_gm',role:'super'},{id:'u_h1',role:'supervisor',empId:'h1',inc:''},{id:'u_h2',role:'supervisor',empId:'h2',inc:''},{id:'u_o1',role:'supervisor',empId:'o1',inc:''},{id:'u_br',role:'branch',branchId:'b1',branchName:'فرع التجربة',shiftId:'am',shiftName:'الصباحي',shiftNameEn:'Morning'}],
+  employees:[{id:'e1',name:'نورة (تجربة)',role:'مشرفة',supType:'branch',userType:'branch',managerId:'',authUid:'u_e1',modules:['attendance'],branches:[B],createdAt:'2026-11-20T06:00:00Z'},
+    {id:'h1',name:'ماجد (تجربة)',role:'مدير التسويق',supType:'admin',userType:'marketing',deptHead:true,opsMgr:false,managerId:'admin',authUid:'u_h1',modules:['advertisers','attendance'],createdAt:'2026-11-20T06:00:00Z'},
+    {id:'h2',name:'لمى (تجربة)',role:'مصممة',supType:'admin',userType:'marketing',deptHead:false,opsMgr:false,managerId:'h1',authUid:'u_h2',modules:['advertisers'],createdAt:'2026-11-21T06:00:00Z'},
+    {id:'o1',name:'بدر (تجربة)',role:'محاسب',supType:'admin',userType:'accounting',deptHead:false,opsMgr:false,managerId:'admin',authUid:'u_o1',modules:[],createdAt:'2026-11-21T06:00:00Z'}],
+  appLists:[{id:'main',userTypes:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'marketing',name:'التسويق',kind:'admin',mods:[]},{id:'accounting',name:'المحاسبة',kind:'admin',mods:[]}]}],
+  appConfig:[{id:'main',accountants:{u_acc:'محاسب (تجربة)'}}],auditLog:[],
   subEmployees:[{id:'s1',name:'هند (تجربة)',role:'كاشير',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'08:00',end:'16:00',off:[],uid:'u_s1'}},
     {id:'s2',name:'سالم (تجربة)',role:'باريستا',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'16:00',end:'01:00',off:[],uid:'u_s2'}}],
   empProfiles:[{id:'s1',subId:'s1',reopen:false,vals:{}},{id:'s2',subId:'s2',reopen:false,vals:{}},{id:'emp_e1',subId:'emp_e1',reopen:false,vals:{}}],
@@ -19,7 +24,7 @@ function seed(){var B={id:'b1',branchId:'b1',name:'فرع التجربة',region
   attGeo:[{id:'_cfg',radius:150,grace:30}],attDevices:[],
   attLogs:[{id:'s2_'+ruh(-1),subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',date:ruh(-1),start:'16:00',end:'01:00',in:{at:ruh(-1)+'T13:04:00.000Z',hm:'16:04',dist:12,acc:9,bio:true,lateMin:0,photoId:'old1'}}],
   attPhotos:[{id:'old1',subId:'s2',date:ruh(-1),kind:'in',data:PH,at:ruh(-1)+'T13:04:00.000Z'}]};}
-var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._day!==ruh()){DB=seed();DB._day=ruh();}
+var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||!DB.auditLog||DB._day!==ruh()){DB=seed();DB._day=ruh();}
 var save=function(){try{localStorage.setItem(KEYS,JSON.stringify(DB));}catch(e){}};save();
 window.trLog=[];
 var enc=function(v){return v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:v.__ts?{timestampValue:v.__ts}:{mapValue:{fields:encF(v)}};};
@@ -36,10 +41,23 @@ var put=function(c,id,x,mask){var f=find(c,id);if(!f){f={id:id};(DB[c]=DB[c]||[]
   Object.keys(x).forEach(function(k){f[k]=x[k];});trLog.push('w '+c+'/'+id+' '+Object.keys(x).join(','));save();return f;};
 // أهم حدود القواعد الحقيقية: الدخول بصلاحية، وصور الحضور مقفلة، وكل موظف في سجلاته
 var who=function(o){var h=(o.headers||{}).Authorization||'',u=/^Bearer T:(.+)$/.exec(h);return u?find('roles',u[1]):null;};
-var may=function(r,c,id,w){if(c==='roles'&&!w)return true;if(!r)return false;if(c==='attPhotos')return !w;if(c==='staffDocs'||c==='companyDocs')return r.role==='super';if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
+var uidOf=function(o){var u=/^Bearer T:(.+)$/.exec((o.headers||{}).Authorization||'');return u?u[1]:'';};
+// كلمة السر: مدير القسم للي تحته في قسمه بس، والمشرف لموظفين فرعه بس، والباقي للمدير العام (نفس tmLogin و ownStaff في القواعد)
+var GMO=['income','att_all','circulars','budget','purchasing_mgr','calendar_edit'];
+var tl=function(r,id){var h=find('employees',r.empId),e=find('employees',id);return !!h&&!!e&&h.id!==e.id&&h.deptHead===true&&h.supType==='admin'&&e.supType==='admin'&&e.userType===h.userType&&e.deptHead!==true&&e.opsMgr!==true&&
+  (e.managerId===h.id||!e.managerId)&&(e.modules||[]).every(function(m){return h.modules.indexOf(m)>=0&&GMO.indexOf(m)<0;});};
+var mayRole=function(r,id,x){var o=find('roles',id),mine=function(z){return z.role==='staff'&&z.supervisorId===r.empId&&(find('subEmployees',z.subId)||{}).supervisorId===r.empId;};
+  if(r.role==='super')return true;if(r.role!=='supervisor'||id===r.id)return false;
+  if(!x)return !!o&&(o.role==='staff'?o.supervisorId===r.empId:o.role==='supervisor'&&tl(r,o.empId));
+  if(o)return o.role==='staff'&&mine(o)&&mine(Object.assign({},o,x));
+  return x.role==='staff'?mine(x):x.role==='supervisor'&&x.inc===''&&tl(r,x.empId);};
+var may=function(r,c,id,w,x){if(!r)return false;if(c==='roles')return w?mayRole(r,id,x):r.role==='super'||!!id&&(id===r.id||(find('roles',id)||{}).supervisorId===r.empId);
+  if(c==='auditLog')return w?!!x&&!find(c,id)&&x.uid===r.id:r.role==='super';if(w&&c==='employees'&&r.role==='supervisor')return x&&'managerId' in x&&!find(c,id)?x.managerId===r.empId:tl(r,id);
+  if(c==='attPhotos')return !w;if(c==='staffDocs'||c==='companyDocs')return r.role==='super';if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
 var tok=function(u){return {T:'T:'+u,R:'R:'+u};};
 window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
   if(/signInWithPassword/.test(u)){var pw=String(b.password).replace('rshaf-pin-',''),id0=DB._pw[pw];if(!id0)return ER('INVALID_LOGIN_CREDENTIALS');return R({idToken:tok(id0).T,refreshToken:tok(id0).R,expiresIn:'3600',localId:id0});}
+  if(/accounts:signUp/.test(u)){var np=String(b.password).replace('rshaf-pin-','');if(DB._pw[np])return ER('EMAIL_EXISTS');var nu='u_n'+Date.now()+(++n);DB._pw[np]=nu;save();return R({idToken:tok(nu).T,refreshToken:tok(nu).R,expiresIn:'3600',localId:nu});}
   if(/\/sts/.test(u)){if(window.trOffline)throw new Error('net');var rt=/refresh_token=([^&]+)/.exec(o.body),id2=rt&&decodeURIComponent(rt[1]).slice(2);trLog.push('sts '+id2);return R({id_token:tok(id2).T,refresh_token:tok(id2).R,expires_in:'3600',user_id:id2});}
   if(u.indexOf(HOST)!==0)return R({},404);
   var me=who(o),no=function(){return ER('Missing or insufficient permissions.',403);};
@@ -47,13 +65,14 @@ window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||
   if(/:runQuery$/.test(p)){if(!me)return no();var q=b.structuredQuery,c=q.from[0].collectionId;if(!may(me,c,'',false))return no();var L=(DB[c]||[]).filter(function(x){return test(x,q.where);});
     [].concat(q.orderBy||[]).reverse().forEach(function(s){var k=s.field.fieldPath,d=s.direction==='DESCENDING'?-1:1;L=L.slice().sort(function(a,z){return (raw(get(a,k))>raw(get(z,k))?1:-1)*d;});});if(q.limit)L=L.slice(0,q.limit);trLog.push('q '+c);return R(L.map(function(x){return {document:doc(c,x)};}));}
   if(/:batchGet$/.test(p)){if(!me)return no();return R(b.documents.map(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/'),f=find(c,id);return f?{found:doc(c,f)}:{missing:x};}));}
-  if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true);});if(bad)return no();
+  if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true,w.delete?null:dec({mapValue:{fields:w.update.fields||{}}}));});if(bad)return no();
     b.writes.forEach(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/');if(w.delete){DB[c]=(DB[c]||[]).filter(function(y){return y.id!==id;});save();return;}
       var x=dec({mapValue:{fields:w.update.fields||{}}});(w.updateTransforms||[]).forEach(function(t){x[t.fieldPath]={__ts:now};});put(c,id,x,!!w.updateMask);});return R({writeResults:b.writes.map(function(){return {updateTime:now};}),commitTime:now});}
   var s=p.replace(/^\//,'').split('/');
-  if(s.length%2){var c1=s.join('/');if(m==='POST'){var id1=(/documentId=([^&]+)/.exec(u)||[])[1];id1=id1?decodeURIComponent(id1):'n'+Date.now()+(++n);if(!may(me,c1,id1,true))return no();return R(doc(c1,put(c1,id1,dec({mapValue:{fields:b.fields}}))));}if(!may(me,c1,'',false))return no();return R({documents:(DB[c1]||[]).map(function(x){return doc(c1,x);})});}
+  if(s.length%2){var c1=s.join('/');if(m==='POST'){var id1=(/documentId=([^&]+)/.exec(u)||[])[1];id1=id1?decodeURIComponent(id1):'n'+Date.now()+(++n);if(!may(me,c1,id1,true,dec({mapValue:{fields:b.fields}})))return no();return R(doc(c1,put(c1,id1,dec({mapValue:{fields:b.fields}}))));}if(!may(me,c1,'',false))return no();return R({documents:(DB[c1]||[]).map(function(x){return doc(c1,x);})});}
   var id=s.pop(),c2=s.join('/');
-  if(!may(me,c2,id,m!=='GET'))return no();
+  if(c2==='roles'&&m==='GET'&&id===uidOf(o)&&!me)return ER('not found',404);
+  if(!may(me,c2,id,m!=='GET',b&&b.fields?dec({mapValue:{fields:b.fields}}):null))return no();
   if(m==='PATCH')return R(doc(c2,put(c2,id,dec({mapValue:{fields:b.fields}}),true)));
   if(m==='DELETE'){DB[c2]=(DB[c2]||[]).filter(function(y){return y.id!==id;});save();return R({});}
   var f=find(c2,id);return f?R(doc(c2,f)):ER('not found',404);};

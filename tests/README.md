@@ -68,3 +68,9 @@ node tests/att.test.mjs
 node tests/biologin.test.mjs
 ```
 صفحة التجربة: `trial/` تفتح ملفات النظام الحالية على بيانات وهمية داخل الصفحة.
+
+## اختبار كلمة السر اللي يكتبها المدير
+
+```
+node tests/passcode.test.mjs
+```

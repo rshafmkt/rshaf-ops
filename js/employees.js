@@ -114,7 +114,6 @@ async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=em
 function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
 function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">فعّل أقساماً لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
 function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=!selM[id];if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);}
-function gpFn(){document.getElementById('m-pin').value=tmPin();}
 function empForm(e){
   var pts=e?e.points||{}:{};
   var h='<div class="shtitle">'+(e?'تعديل '+e.name:'إضافة مستخدم')+'</div>';
@@ -126,9 +125,7 @@ function empForm(e){
   h+='<label class="flbl">الجوال</label><input class="finp" id="m-phone" type="tel" value="'+(e?e.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
-  h+='<label class="mt-11 flbl">كلمة السر</label>';
-  h+='<input class="ff-monospace ls-3 fs-15 ta-center finp" id="m-pin" type="text" maxlength="10" inputmode="numeric" value="" placeholder="'+(e&&e.authUid?'اتركها فاضية لإبقاء كلمة السر الحالية':'0000000000')+'" autocomplete="off"/>';
-  h+='<button onclick="gpFn()" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-11 c-brand cur-pointer">'+ic('shuffle')+'توليد عشوائي</button>';
+  h+='<div class="mt-11">'+pcField('m-pin',{label:'كلمة السر',ph:e&&e.authUid?'فاضية = تبقى الحالية':'',phones:[e&&e.phone]})+'</div>';
   h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'مدير الجودة تظهر له دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. اختر أدناه أي أقسام إضافية تظهر له. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
   h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يشوف كل طلبات موظفي قسمه ومراسلاتهم)</label>';
@@ -162,9 +159,9 @@ async function saveEmp(){
   var phone=(document.getElementById('m-phone').value||'').trim();
   var hedu=(document.getElementById('m-hedu').value||'').trim();
   var hcert=(document.getElementById('m-hcert').value||'').trim();
-  var pin=(document.getElementById('m-pin').value||'').trim();
+  var pr=pcRead('m-pin'),pin=pr.pin,pinErr=pr.err||(pin?pcCheck(pin,[phone]):'');
   if(!name){alert('الاسم مطلوب');return;}
-  if(pin&&!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
+  if(pinErr){alert('كلمة السر: '+pinErr);return;}
   var mods=Object.keys(selM).filter(function(k){return selM[k];});
   var pts={};mods.forEach(function(m){var x=document.getElementById('pt-'+m);if(x)pts[m]=parseInt(x.value)||0;});
   document.getElementById('fok').disabled=true;
@@ -175,10 +172,8 @@ async function saveEmp(){
   var newUid='';
   if(pin){
     try{
-      newUid=await authAccountFor(pin);
-      var owner=await authRoleOf(newUid);
-      if(owner&&(owner.role==='super'||(owner.empId&&owner.empId!==editEmpId))){alert('كلمة السر مستخدمة — اختر غيرها');document.getElementById('fok').disabled=false;return;}
-    }catch(e){alert('تعذّر تفعيل كلمة السر: '+(e&&e.message||''));document.getElementById('fok').disabled=false;return;}
+      newUid=await pcAccount(pin);
+    }catch(e){alert((e&&e.pc?'':'تعذّر تفعيل كلمة السر: ')+(e&&e.message||''));document.getElementById('fok').disabled=false;return;}
   }
   var data={name:name,role:role,phone:phone,healthEduExpiry:hedu,healthCertExpiry:hcert,pin:'',modules:mods,
     points:Object.assign({},prev.points||{},pts), // لا تُحذف نقاط «نقاط الأقسام» (الجودة والنماذج)
@@ -194,31 +189,31 @@ async function saveEmp(){
     }
   }
   if(editEmpId){
-    if(newUid)data.authUid=newUid;
     await fbUp('employees',editEmpId,data);
-    if(newUid)await _linkRole(newUid,editEmpId,oldUid,mods);
+    if(newUid)pinErr=await _linkPin(Object.assign({},prev,{id:editEmpId,name:name,authUid:oldUid}),newUid,mods);
     else if(oldUid){try{await fbUp('roles',oldUid,{inc:mods.indexOf('income')!==-1?'yes':''});}catch(e){}}
     var i=emps.findIndex(function(x){return x.id===editEmpId;});
-    if(i!==-1)emps[i]=Object.assign(emps[i],data);
+    if(i!==-1)emps[i]=Object.assign(emps[i],data,newUid?{authUid:newUid}:{});
     closeM();renderEmps();
     if(document.getElementById('pg-pf').classList.contains('on'))tmRefresh();else openDet(editEmpId);
-    if(newUid)tmDone(name,pin);
+    if(pinErr)alert(pinErr);else if(newUid)tmDone(name,pin,!!oldUid);
   } else {
-    if(newUid)data.authUid=newUid;
     var res=await fbAdd('employees',Object.assign({},data,{createdAt:new Date().toISOString()}));
     var nid=res.name?res.name.split('/').pop():'';
-    if(newUid&&nid)await _linkRole(newUid,nid,'',mods);
-    if(!emps.some(function(x){return x.id===nid;}))emps.push(Object.assign({id:nid},data));
+    var ne=Object.assign({id:nid},data);
+    if(newUid&&nid)pinErr=await _linkPin(ne,newUid,mods);
+    if(!emps.some(function(x){return x.id===nid;}))emps.push(ne);
     closeM();renderEmps();
     if(document.getElementById('pg-pf').classList.contains('on'))tmRefresh();
-    if(newUid&&nid)tmDone(name,pin);
+    if(pinErr)alert(pinErr);else if(newUid&&nid)tmDone(name,pin);
   }
 }
-// يربط حساب الدخول بالمشرف، ويلغي صلاحية كلمة السر القديمة
-async function _linkRole(uid,empId,oldUid,mods){
-  // inc = صلاحية الدخل اليومي (قواعد الأمان تقراها)
-  await fbUp('roles',uid,{role:'supervisor',empId:empId,inc:(mods||[]).indexOf('income')!==-1?'yes':''});
-  if(oldUid&&oldUid!==uid){try{await fbDel('roles',oldUid);}catch(e){}}
+// يربط كلمة السر بالبطاقة ويوقف القديمة (js/passcode.js). يرجّع نص الخطأ لو ما اكتملت، والبطاقة نفسها انحفظت
+async function _linkPin(e,uid,mods){
+  window._pcWho=e.name;
+  try{await pcLinkEmp(e,uid,mods);return '';}
+  catch(x){return x&&x.pc?x.message:'انحفظت البيانات، بس كلمة السر ما اكتملت. احفظها مرة ثانية. ('+(x&&x.message||'')+')';}
+  finally{window._pcWho='';}
 }
 
 // ── SUBS ──

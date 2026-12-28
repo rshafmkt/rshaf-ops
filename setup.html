@@ -39,6 +39,7 @@ button:disabled{opacity:.5}
 
 <div class="card">
 <h2>٢. تغيير كلمة سر المدير العام</h2>
+<p>صارت من داخل النظام: «بيانات الموظفين»، أول اسم «المدير العام»، ثم «كلمة السر». وهذا القسم يبقى احتياط.</p>
 <label for="c-old">كلمة السر الحالية</label>
 <input id="c-old" inputmode="numeric" maxlength="10" autocomplete="off">
 <label for="c-new">كلمة السر الجديدة</label>
@@ -72,6 +73,7 @@ var KEY=window.RS_KEY||RS_CONFIG.apiKey;
 if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div style="background:#FEF2F2;color:#B91C1C;padding:12px;text-align:center;font-weight:700;">النسخة ما انربطت بقاعدة البيانات — عبّ ملف config.js</div>');});
 </script>
 <script src="js/auth.js"></script>
+<script src="js/passcode.js"></script>
 <script>
 {
   const $=id=>document.getElementById(id);
@@ -147,15 +149,14 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
     if(!okPin(o)||!okPin(a)){log('كلمة السر لازم تكون 10 أرقام');return;}
     if(a!==b){log('الكلمتين الجديدتين مو متطابقة');return;}
     if(a===o){log('الجديدة نفس القديمة');return;}
+    if(pcCheck(a)){log(pcCheck(a));return;}
     $('c-btn').disabled=true;
     try{
       let oldUid;
       try{oldUid=await authSignIn(o);}catch(e){log(_isBadLogin(e)?'كلمة السر الحالية غير صحيحة':'❌ '+e.message);return;}
       const me=await authRoleOf(oldUid);
       if(!me||me.role!=='super'){log('هذي مو كلمة سر المدير العام');return;}
-      const newUid=await authAccountFor(a);
-      const ex=await authRoleOf(newUid);
-      if(ex&&ex.role!=='super'){log('كلمة السر الجديدة مستخدمة لمشرف. اختر غيرها.');return;}
+      const newUid=await pcAccount(a);
       await setRole(newUid,'super');
       await fsReq('DELETE','/roles/'+encodeURIComponent(oldUid));
       log('✅ تم. كلمة السر القديمة ما عادت تفتح النظام.');
