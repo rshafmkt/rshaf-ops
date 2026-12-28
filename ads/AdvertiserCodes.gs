@@ -658,7 +658,7 @@ function geminiKey_() {
   return String(k).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '');
 }
 function geminiModels_() {
-  var c = CacheService.getScriptCache(), hit = c.get('gemModels'); if (hit) return JSON.parse(hit);
+  var c = CacheService.getScriptCache(), hit = c.get('gemModelsFast'); if (hit) return JSON.parse(hit);
   var list = [];
   try {
     var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': geminiKey_() }, muteHttpExceptions: true });
@@ -667,29 +667,31 @@ function geminiModels_() {
         .map(function (m) { return String(m.name).replace(/^models\//, ''); })
         .map(function (n) { var m = n.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?(.*)$/); if (!m || /tts|image|audio|live|embed|thinking|exp|computer|robot|native/.test(m[3])) return null;
           return { n: n, v: parseFloat(m[1]), lite: m[2] ? 1 : 0, pre: (m[3] !== '' && m[3] !== '-latest') ? 1 : 0 }; })
-        .filter(Boolean).sort(function (a, b) { return (a.pre - b.pre) || (b.v - a.v) || (a.lite - b.lite) || a.n.localeCompare(b.n); })
+        .filter(Boolean).sort(function (a, b) { return (a.pre - b.pre) || (b.lite - a.lite) || (b.v - a.v) || a.n.localeCompare(b.n); })
         .map(function (x) { return x.n; });
     }
   } catch (e) {}
-  if (!list.length) list = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
-  c.put('gemModels', JSON.stringify(list), 21600);
+  if (!list.length) list = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
+  c.put('gemModelsFast', JSON.stringify(list), 21600);
   return list;
 }
 function geminiJson_(parts) {
-  var key = geminiKey_(), models = geminiModels_(), last = null;
+  var key = geminiKey_(), models = geminiModels_(), last = null, t0 = Date.now();   // الموديل الخفيف أول، وما نبدأ محاولة جديدة بعد 25 ثانية
   var body = JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
   for (var i = 0; i < models.length && i < 3; i++) {
-    for (var a = 0; a < 3; a++) {
-      var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+    for (var a = 0; a < 2; a++) {
+      if (last && Date.now() - t0 > 25000) throw last;
+      var t1 = Date.now(), r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
         method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: body, muteHttpExceptions: true });
       var code = r.getResponseCode(), txt = r.getContentText();
+      console.log('فحص الصورة', models[i], code, Date.now() - t1);
       if (code === 200) {
         var cand = (JSON.parse(txt).candidates || [])[0], out = cand && cand.content ? (cand.content.parts || []).map(function (p) { return p.text || ''; }).join('').trim() : '';
         if (!out) { last = new Error('رد فاضي من Gemini'); break; }
         try { return JSON.parse(out); } catch (e) { var m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); last = new Error('رد Gemini مو JSON'); break; }
       }
       last = new Error('Gemini ' + code + ': ' + txt.slice(0, 160));
-      if (code === 429 || code >= 500) { Utilities.sleep([1000, 2500, 4000][a]); continue; }
+      if (code === 429 || code >= 500) { Utilities.sleep(1000); continue; }
       break;   // 404 = الموديل انسحب → اللي بعده، وغيره ما يفيد التكرار
     }
   }
