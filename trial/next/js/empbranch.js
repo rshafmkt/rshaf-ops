@@ -25,7 +25,7 @@ function bzBanner(list,act){
 }
 // ── الخانات (إضافة، تعديل، نقل) ──
 function bzBranches(cur){
-  var own=curRole==='supervisor'&&curUser&&supType(curUser)!=='admin'&&!(OM_MOVE&&_isOpsMgr(curUser))?(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch;}).map(function(b){return {id:b.branchId||b.name,name:b.name};}):[];
+  var own=curRole==='supervisor'&&curUser&&supType(curUser)!=='admin'&&!omCanMove()?(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch;}).map(function(b){return {id:b.branchId||b.name,name:b.name};}):[];
   var l=own.length?own:opsAllBranches();
   if(cur&&cur.name&&cur.bid!==BZ_DRV&&!l.some(function(b){return b.id===cur.bid||b.name===cur.name;}))l=[{id:cur.bid,name:cur.name}].concat(l);
   return l.concat({id:BZ_DRV,name:'السائقين (بدون شفت)'});
