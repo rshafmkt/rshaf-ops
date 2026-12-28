@@ -21,7 +21,7 @@ function bzLine(s){
 }
 function bzBanner(list,act){
   var n=(list||[]).filter(bzMiss).length;if(!n)return '';
-  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+n+' '+(n===1?'موظف ناقصه':'موظفين ناقصهم')+' الفرع أو الشفت'+(act?'. اضغط وتطلع لك أسماؤهم':'. اضغط «تعديل» عند كل واحد وعبّوه')+'</div>';
+  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+(n===1?'موظف واحد ناقصه':n===2?'موظفين ناقصهم':n<11?n+' موظفين ناقصهم':n+' موظف ناقصهم')+' الفرع أو الشفت'+(act?'. اضغط وتطلع لك أسماؤهم':'. اضغط «تعديل» عند كل واحد وعبّوه')+'</div>';
 }
 // ── الخانات (إضافة، تعديل، نقل) ──
 function bzBranches(cur){
