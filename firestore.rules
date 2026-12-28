@@ -202,7 +202,9 @@ service cloud.firestore {
     function pfMgr(who) { return isSupervisor() && (who.matches('emp_.*') ? pfCardMgr(empCard(who.replace('^emp_', ''))) : subDoc(who).get('supervisorId', '') == myEmp()); }
     function pfCardMgr(c) { return c.get('managerId', '') == myEmp()
       || (c.get('managerId', '') == '' && isDeptHead() && c.get('userType', '') == myDept()); }
-    function pfOk() { return request.resource.data.keys().hasOnly(['subId', 'name', 'vals', 'at', 'reopen'])
+    // رصيد الإجازات (lv، js/leavebal.js) في نفس السجل: يقراه صاحبه ومديره المباشر والمدير العام بس، ويكتبه المدير العام بس (من القاعدة العامة).
+    function pfLv() { return request.resource.data.get('lv', null) == (resource == null ? null : resource.data.get('lv', null)); }
+    function pfOk() { return pfLv() && request.resource.data.keys().hasOnly(['subId', 'name', 'vals', 'at', 'reopen', 'lv'])
       && request.resource.data.subId == attSelf() && request.resource.data.vals is map && request.resource.data.vals.size() <= 40
       && request.resource.data.get('reopen', false) == false; }
     // صاحبها: موظف الفرع، أو أي حساب قسم/مشرف (بدون ما ينتظر تفعيل الحضور)
@@ -211,8 +213,10 @@ service cloud.firestore {
       allow get: if pfSelf(who) || pfMgr(who);
       allow read: if isSuper();
       allow create: if pfSelf(who) && pfOk();
-      allow update: if pfSelf(who) && resource.data.get('reopen', false) == true && pfOk();
+      allow update: if pfSelf(who) && (resource.data.get('reopen', false) == true || !('vals' in resource.data)) && pfOk();
     }
+    // موظف الفرع يقرا بطاقته هو، عشان ينحسب رصيده من إجازاته المسجّلة
+    match /subEmployees/{docId} { allow get: if isEmp() && docId == mySub(); }
     match /attLeaves/{docId} {
       allow read: if canAtt() && resource.data.subId == attSelf();
       allow create: if canAtt() && request.resource.data.subId == attSelf() && request.resource.data.status == 'pending';

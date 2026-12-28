@@ -106,6 +106,7 @@ async function attInit(body){
     _att.geo={};(r[2]||[]).forEach(function(g){_att.geo[g.id]=g;});
     _att.cfg=Object.assign({},ATT_DEF,_att.geo._cfg||{});
     await Promise.all([attLoadLeaves(),attLvLoad()]);
+    var lbW=lbCanSee()?attScopeSubs().filter(function(s){return (_att.leaves||[]).some(function(x){return x.subId===s.id&&attCanLeave(x);});}):[];if(lbW.length)try{await lbLoad(lbW);}catch(e){}
   }catch(e){_attBodyEl().innerHTML='<div class="empty-st">تعذّر التحميل</div>';return;}
   attRender();
 }
@@ -113,10 +114,11 @@ function _attBodyEl(){return window._attBody||document.getElementById('att-body'
 function attTab(t){_att.tab=t;attRender();}
 function attRender(){
   var pend=(_att.leaves||[]).filter(attCanLeave).length;
-  var tabs=[['today','اليوم'],['leaves','الإجازات'+(pend?' ('+pend+')':'')],['month','الشهر'],['staff','الموظفين']];if(attAll())tabs.push(['docs','الإقامات والعقود']);if(curRole==='super')tabs.push(['settings','المواقع والإعدادات']);
+  var tabs=[['today','اليوم'],['leaves','الإجازات'+(pend?' ('+pend+')':'')],['month','الشهر'],['staff','الموظفين']];if(lbCanSee())tabs.splice(2,0,['bal','الأرصدة']);if(attAll())tabs.push(['docs','الإقامات والعقود']);if(curRole==='super')tabs.push(['settings','المواقع والإعدادات']);
   if(!tabs.some(function(t){return t[0]===_att.tab;}))_att.tab='today';
+  [].forEach.call(document.querySelectorAll?document.querySelectorAll('#att-tab'):[],function(x){x.removeAttribute('id');}); // نسخة قديمة من حساب ثاني على نفس الجهاز
   _attBodyEl().innerHTML='<div class="seg" role="tablist">'+tabs.map(function(t){return '<button role="tab" class="'+(_att.tab===t[0]?'on':'')+'" onclick="attTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div><div id="att-tab" class="rs-in"></div>';
-  ({today:attRenderToday,leaves:attRenderLeaves,month:attRenderMonth,staff:attRenderStaff,settings:attRenderSettings,docs:function(){sdRender(document.getElementById('att-tab'));}})[_att.tab]();
+  ({today:attRenderToday,leaves:attRenderLeaves,month:attRenderMonth,staff:attRenderStaff,bal:lbRender,settings:attRenderSettings,docs:function(){sdRender(document.getElementById('att-tab'));}})[_att.tab]();
 }
 var ATT_ST={leave:['إجازة','#7C3AED','#F5F3FF'],on:['حاضر','#16A34A','#ECFDF5'],late:['متأخر','#D97706','#FFF7ED'],out:['انصرف','#003B72','#E8EFF8'],absent:['غايب','#DC2626','#FEF2F2'],wait:['لسه','#636366','#F2F2F7'],off:['إجازة','#636366','#F2F2F7']};
 function attChip(k,extra){var c=ATT_ST[k];return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+c[0]+(extra||'')+'</span>';}
@@ -486,7 +488,7 @@ function attRenderLeaves(){
   var row=function(x){var st=x.status==='approved'?['موافق عليها','#16A34A','#ECFDF5']:x.status==='rejected'?['مرفوضة','#DC2626','#FEF2F2']:x.status==='hr'?['عند الموارد البشرية','#7C3AED','#F5F3FF']:['تنتظر','#D97706','#FFF7ED'],can=attCanLeave(x);
     return '<div class="mb-8 card rs-in"><div class="d-flex jc-space-between gap-8 ai-center"><b class="fs-14">'+esc(x.name)+'</b><span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+st[1]+';background:'+st[2]+';">'+st[0]+'</span></div>'+
       '<div class="fs-12 c-text-2 mt-4">'+esc(attLeaveType(x.type))+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
-      (x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+
+      (x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+lbReqHtml(x)+
       (x.headBy&&x.status==='hr'?'<div class="fs-12 mt-4">وافق: '+esc(x.headBy)+'</div>':'')+
       (op(x)&&!can?'<div class="fs-12 c-text-3 mt-8">'+attLvAt(x)+'</div>':op(x)?'<div class="d-flex gap-8 mt-10"><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'approved\')" class="flex-1 p-9 bg-16a34a c-fff bd-none r-9 fw-700 cur-pointer">'+(can==='head'?'موافقة، وترسل للموارد البشرية':'موافقة')+'</button><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'rejected\')" class="flex-1 p-9 bg-bad-soft c-bad bd-none r-9 fw-700 cur-pointer">رفض</button></div>':'')+'</div>';};
   el.innerHTML=(pend.length?'<div class="sechd">'+(pend.every(attCanLeave)?'تنتظر قرارك':'تنتظر القرار')+' ('+pend.length+')</div>'+pend.map(row).join(''):'<div class="empty-st">ما فيه طلبات إجازة تنتظر</div>')+(done.length?'<div class="sechd">السابقة</div>'+done.map(row).join(''):'');
@@ -521,8 +523,8 @@ async function attMeLeaves(){
     var mine=await opsQuery('attLeaves',[['subId','EQUAL',s.subId]]);
     mine.sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});
     window._attMine=mine;
-    var bals=listItems('leaveTypes').filter(function(x){return x.bal!=null&&x.bal!=='';});
-    box.innerHTML='<div class="sechd">'+L('إجازاتي','My leaves')+'</div>'+
+    var lb=await lbMine(s,mine),bals=listItems('leaveTypes').filter(function(x){return x.bal!=null&&x.bal!==''&&!(lb&&x.id===lbCfg().type);});
+    box.innerHTML='<div class="sechd">'+L('إجازاتي','My leaves')+'</div>'+(lb?'<div class="card mb-8">'+lbHtml(lb)+'</div>':'')+
       (bals.length?'<div class="card mb-8">'+bals.map(function(x){var b=attLvBal(x.id);return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(x.name,x.nameEn||x.name))+'</span><span class="fs-12">'+attLvBalTxt(b)+'</span></div>';}).join('')+'</div>':'')+(mine.length?mine.slice(0,6).map(function(x){
       var st=x.status==='approved'?L('موافق عليها','Approved'):x.status==='rejected'?L('مرفوضة','Rejected'):x.status==='hr'?L('وافق مديرك، وباقي الموارد البشرية','Manager approved, waiting for HR'):L('تنتظر الموافقة','Pending');
       var c=x.status==='approved'?'#16A34A':x.status==='rejected'?'#DC2626':'#D97706';
@@ -539,14 +541,20 @@ function attLvBal(type){
   return {bal:+x.bal,used:used,left:Math.max(0,+x.bal-used)};
 }
 function attLvBalTxt(b){return b?L('الرصيد ','Balance ')+b.bal+' · '+L('المستخدم ','Used ')+b.used+' · <b>'+L('المتبقي ','Left ')+b.left+'</b>':'';}
-function attLvBalShow(){var el=document.getElementById('lv-bal'),b=attLvBal(document.getElementById('lv-type').value);if(el){el.innerHTML=b?attLvBalTxt(b)+' '+L('يوم','days'):'';el.style.display=b?'':'none';}}
+// نوع الإجازة اللي له رصيد يتجمّع (js/leavebal.js)
+function attLbFor(type){var b=curStaff&&curStaff._lb;return b&&type===lbCfg().type?b:null;}
+function attLvBalShow(){
+  var c=attLbFor(document.getElementById('lv-type').value),f=document.getElementById('lv-from').value,t=document.getElementById('lv-to').value,d=f&&t&&t>=f?attDays(f,t):0,x=!!c&&d>c.ok,k=document.getElementById('fok'),nl=document.getElementById('lv-nl');
+  if(k)k.textContent=x?L('إرسال طلب استثناء','Send exception request'):L('إرسال','Send');if(nl)nl.textContent=x?L('سبب الاستثناء','Reason for the exception'):L('ملاحظة (اختياري)','Note (optional)');
+  if(c){var e0=document.getElementById('lv-bal');e0.style.display='';e0.innerHTML=L('تقدر تستخدم الحين ','You can use now ')+'<b>'+c.ok+'</b> '+L('يوم','days')+(x?'<div class="c-warn fw-700 mt-4">'+L('طلبك '+d+' يوم، أكثر من المتاح. يروح لمديرك كطلب استثناء، واكتب السبب.','You asked for '+d+' days, more than you have. It goes to your manager as an exception, so write the reason.')+'</div>':'');return;}
+  var el=document.getElementById('lv-bal'),b=attLvBal(document.getElementById('lv-type').value);if(el){el.innerHTML=b?attLvBalTxt(b)+' '+L('يوم','days'):'';el.style.display=b?'':'none';}}
 function attLeaveForm(){
   var t=opsNow().date;
   showM('<div class="shtitle">'+L('طلب إجازة','Leave request')+'</div>'+
     '<label class="flbl">'+L('النوع','Type')+'</label><select class="finp" id="lv-type" onchange="attLvBalShow()">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'">'+esc(L(x.name,x.nameEn||x.name))+'</option>';}).join('')+'</select>'+
     '<div id="lv-bal" class="fs-12 c-brand bg-brand-tint p-6-10 r-8 mb-8"></div>'+
-    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">'+L('من','From')+'</label><input type="date" class="finp" id="lv-from" value="'+t+'"/></div><div><label class="flbl">'+L('إلى','To')+'</label><input type="date" class="finp" id="lv-to" value="'+t+'"/></div></div>'+
-    '<label class="flbl">'+L('ملاحظة (اختياري)','Note (optional)')+'</label><textarea class="finp" id="lv-note" rows="2" maxlength="300"></textarea>'+
+    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">'+L('من','From')+'</label><input type="date" class="finp" id="lv-from" value="'+t+'" onchange="attLvBalShow()"/></div><div><label class="flbl">'+L('إلى','To')+'</label><input type="date" class="finp" id="lv-to" value="'+t+'" onchange="attLvBalShow()"/></div></div>'+
+    '<label class="flbl" id="lv-nl" for="lv-note">'+L('ملاحظة (اختياري)','Note (optional)')+'</label><textarea class="finp" id="lv-note" rows="2" maxlength="300"></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="attSendLeave()">'+L('إرسال','Send')+'</button></div>');
   attLvBalShow();
 }
@@ -554,12 +562,13 @@ async function attSendLeave(){
   var s=curStaff,f=document.getElementById('lv-from').value,t=document.getElementById('lv-to').value;
   if(!f||!t||t<f){alert(L('اختر تاريخ صحيح','Choose valid dates'));return;}
   var d=attDays(f,t);if(d>60){alert(L('أقصى طلب 60 يوم','Maximum 60 days'));return;}
-  var bl=attLvBal(document.getElementById('lv-type').value);
+  var lc=attLbFor(document.getElementById('lv-type').value),exc=!!lc&&d>lc.ok,bl=lc?null:attLvBal(document.getElementById('lv-type').value);
+  if(exc&&!document.getElementById('lv-note').value.trim()){alert(L('اكتب سبب الاستثناء','Write the reason for the exception'));return;}
   if(bl&&d>bl.left&&!confirm(L('الأيام ('+d+') أكثر من المتبقي ('+bl.left+'). ترسل الطلب؟','Days ('+d+') exceed your remaining balance ('+bl.left+'). Send anyway?')))return;
   document.getElementById('fok').disabled=true;
   try{
-    await fbAdd('attLeaves',{subId:s.subId,name:s.name,supervisorId:s.supervisorId||'',branchName:s.branchName||'',type:document.getElementById('lv-type').value,from:f,to:t,days:d,
-      note:document.getElementById('lv-note').value.trim(),status:'pending',at:attNowIso()});
+    await fbAdd('attLeaves',Object.assign(exc?{exc:true}:{},{subId:s.subId,name:s.name,supervisorId:s.supervisorId||'',branchName:s.branchName||'',type:document.getElementById('lv-type').value,from:f,to:t,days:d,
+      note:document.getElementById('lv-note').value.trim(),status:'pending',at:attNowIso()}));
     closeM();opsCelebrate(L('طلب الإجازة','Leave request'));attMeLeaves();
   }catch(e){alert(L('تعذّر الإرسال: ','Could not send: ')+(e&&e.message||''));document.getElementById('fok').disabled=false;}
 }

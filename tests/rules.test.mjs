@@ -866,6 +866,26 @@ await t('بيانات: المدير العام يقرا الكل', getDocs(colle
 await t('بيانات: المدير العام يسمح بالتعديل', updateDoc(D(sup, 'empProfiles/emp_P1'), { reopen: true }), true);
 await t('بيانات: يعدّلها بعد السماح', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'z' })), true);
 await t('بيانات: وتقفل بعدها', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'w' })), false);
+// رصيد الإجازات (lv) في نفس السجل
+const lvD = { start: '2026-01-01', annual: 21, adj: [] };
+await t('رصيد: المدير العام يكتبه', setDoc(D(sup, 'empProfiles/emp_P1'), { lv: lvD }, { merge: true }), true);
+await t('رصيد: صاحبه يقراه', getDoc(D(p1, 'empProfiles/emp_P1')), true);
+await t('رصيد: زميله ما يقراه', getDoc(D(p2, 'empProfiles/emp_P1')), false);
+await t('رصيد: صاحبه ما يعدّله', updateDoc(D(p1, 'empProfiles/emp_P1'), { 'lv.annual': 90 }), false);
+await updateDoc(D(sup, 'empProfiles/emp_P1'), { reopen: true });
+await t('رصيد: ما يعدّله حتى وبياناته مفتوحة', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { lv: { ...lvD, annual: 90 } })), false);
+await t('رصيد: ما يمسحه وهو يعبي بياناته', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1')), false);
+await t('رصيد: يعبي بياناته والرصيد زي ما هو', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'q' }), { merge: true }), true);
+await env.withSecurityRulesDisabled(async c => { await deleteDoc(doc(c.firestore(), 'empProfiles/S2')); });
+await t('رصيد: ما يبدأ رصيد لنفسه', setDoc(D(pstB, 'empProfiles/S2'), PF('S2', { lv: lvD })), false);
+await setDoc(D(sup, 'empProfiles/S2'), { subId: 'S2', name: 'n', lv: lvD });
+await t('رصيد: يعبي بياناته بعد ما انكتب رصيده', setDoc(D(pstB, 'empProfiles/S2'), PF('S2'), { merge: true }), true);
+await t('رصيد: وتقفل بعدها', setDoc(D(pstB, 'empProfiles/S2'), PF('S2', { at: 'y2' }), { merge: true }), false);
+await t('رصيد: المشرف المباشر يقراه', getDoc(D(b, 'empProfiles/S2')), true);
+await t('رصيد: مشرف ثاني ما يقراه', getDoc(D(a, 'empProfiles/S2')), false);
+await t('رصيد: المشرف ما يعدّله', updateDoc(D(b, 'empProfiles/S2'), { 'lv.annual': 90 }), false);
+await t('بطاقة: موظف الفرع يقرا بطاقته', getDoc(D(pstB, 'subEmployees/S2')), true);
+await t('بطاقة: وما يقرا بطاقة غيره', getDoc(D(pstB, 'subEmployees/S1')), false);
 // ── موظفين القسم: مدير القسم يضيف ويسمّي ويعطي صلاحيات ──
 await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S = (p, v) => setDoc(doc(f, p), v);
   for (const x of ['TMH', 'TM1', 'TM2', 'TM3']) await S('roles/U_' + x, { role: 'supervisor', empId: x });

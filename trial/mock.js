@@ -5,12 +5,13 @@ window.RS_TRIAL=true;
 var SIM=/[?&]sim=1/.test(location.search),KEYS='rs_trial_db',BASE='projects/demo/databases/(default)/documents',HOST='https://trial.invalid/v1/',n=0;
 var ruh=function(k){return new Date(Date.now()+3*36e5+(k||0)*864e5).toISOString().slice(0,10);};
 var PH='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+var mo=function(k){var d=ruh().split('-').map(Number),x=new Date(Date.UTC(d[0],d[1]-1+k,Math.min(d[2],28)));return x.toISOString().slice(0,10);}; // قبل كذا شهر
 var dt=function(k,h){return new Date(Date.now()+k*864e5+(h||0)*36e5).toISOString();};
 function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجربة)',region:'',targetMorning:0,targetEvening:2,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:0,qTargetEvening:1},
   B3={id:'b3',branchId:'b3',name:'فرع النخيل (تجربة)',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:1};
   var AV=function(id,k,b,note,ck,o){return Object.assign({id:id,date:ruh(k),time:'10:20',shift:'morning',branchId:b.branchId,branchName:b.name,supId:'e1',supName:'نورة (تجربة)',checklist:ck||[],score:0,total:0,note:note,deduct:false,photoCount:0,createdAt:dt(k)},o||{});};
   var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:0};return {
-  _v:73,adminVisits:[AV('v1',-9,B,'تنظيف زجاج الواجهة\nإضاءة المدخل ما تشتغل'),AV('v2',-6,B2,'ترتيب الثلاجة'),AV('v3',-1,B,'تنظيف زجاج الواجهة\nملصق السعر ناقص',null,{time:'16:40',shift:'evening'})],
+  _v:75,adminVisits:[AV('v1',-9,B,'تنظيف زجاج الواجهة\nإضاءة المدخل ما تشتغل'),AV('v2',-6,B2,'ترتيب الثلاجة'),AV('v3',-1,B,'تنظيف زجاج الواجهة\nملصق السعر ناقص',null,{time:'16:40',shift:'evening'})],
   visits2:[{id:'w1',empId:'e1',branchId:'b2',branchIdx:1,date:ruh(),time:'morning',note:'الفرع جاهز'},{id:'w2',empId:'e2',branchId:'b2',branchIdx:-1,date:ruh(),time:'morning',note:'فحص الجودة تم'},{id:'w3',empId:'e2',branchId:'b3',branchIdx:-1,date:ruh(),time:'evening',note:''}],
   tasks:[],dailyReports:[],badgeSeen:[],
   _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br','7777777777':'u_h1','8888888888':'u_h2','9999999999':'u_o1','3131313131':'u_e2'},
@@ -26,13 +27,13 @@ function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجر�
   appConfig:[{id:'main',accountants:{u_acc:'محاسب (تجربة)'}}],auditLog:[],
   subEmployees:[{id:'s1',name:'هند (تجربة)',role:'كاشير',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'08:00',end:'16:00',off:[],uid:'u_s1'}},
     {id:'s2',name:'سالم (تجربة)',role:'باريستا',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'16:00',end:'01:00',off:[],uid:'u_s2'}}],
-  empProfiles:[{id:'s1',subId:'s1',reopen:false,vals:{}},{id:'s2',subId:'s2',reopen:false,vals:{}},{id:'emp_e1',subId:'emp_e1',reopen:false,vals:{}}],
+  empProfiles:[{id:'s1',subId:'s1',reopen:false,vals:{},lv:{start:mo(-2),annual:21,used0:0,asOf:'',adj:[]}},{id:'s2',subId:'s2',reopen:false,vals:{}},{id:'emp_e1',subId:'emp_e1',reopen:false,vals:{},lv:{start:mo(-14),annual:21,used0:12,asOf:ruh(-30),adj:[{id:'a1',d:2,why:'رصيد باقي من النظام السابق',by:'المدير العام',at:ruh(-20)}]}},{id:'emp_h2',subId:'emp_h2',reopen:false,vals:{},lv:{start:mo(-8),annual:21,used0:4,asOf:ruh(-1),adj:[]}}],
   companyDocs:[{id:'d1',brandId:'rshaf',name:'وثيقة تجربة 1',number:'',expiry:ruh(20),link:'',note:''},{id:'d2',brandId:'rshaf',name:'وثيقة تجربة 2',number:'',expiry:ruh(-2),link:'',note:''},{id:'d3',brandId:'rshaf',name:'وثيقة تجربة 3',number:'',expiry:ruh(200),link:'',note:''}],
   staffDocs:[{id:'s1',who:'s1',name:'هند (تجربة)',iqama:ruh(5),contract:ruh(300)},{id:'s2',who:'s2',name:'سالم (تجربة)',iqama:'na',contract:ruh(25)}],
   attGeo:[{id:'_cfg',radius:150,grace:30}],attDevices:[],
   attLogs:[{id:'s2_'+ruh(-1),subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',date:ruh(-1),start:'16:00',end:'01:00',in:{at:ruh(-1)+'T13:04:00.000Z',hm:'16:04',dist:12,acc:9,bio:true,lateMin:0,photoId:'old1'}}],
   attPhotos:[{id:'old1',subId:'s2',date:ruh(-1),kind:'in',data:PH,at:ruh(-1)+'T13:04:00.000Z'}]};}
-var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._v!==73||DB._day!==ruh()){DB=seed();DB._day=ruh();}
+var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._v!==75||DB._day!==ruh()){DB=seed();DB._day=ruh();}
 var save=function(){try{localStorage.setItem(KEYS,JSON.stringify(DB));}catch(e){}};save();
 window.trLog=[];window.RS_AV_FROM=/[?&]av=0/.test(location.search)?'':dt(-8); // ردود نقاط الزيارات شغّالة في التجربة. ?av=0 = مثل النظام قبل تشغيلها
 var enc=function(v){return v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:v.__ts?{timestampValue:v.__ts}:{mapValue:{fields:encF(v)}};};
@@ -60,7 +61,10 @@ var mayRole=function(r,id,x){var o=find('roles',id),mine=function(z){return z.ro
   if(!x)return !!o&&(o.role==='staff'?o.supervisorId===r.empId:o.role==='supervisor'&&tl(r,o.empId));
   if(o)return o.role==='staff'&&mine(o)&&mine(Object.assign({},o,x));
   return x.role==='staff'?mine(x):x.role==='supervisor'&&x.inc===''&&tl(r,x.empId);};
-var may=function(r,c,id,w,x){if(!r)return false;if(c==='roles')return w?mayRole(r,id,x):r.role==='super'||!!id&&(id===r.id||(find('roles',id)||{}).supervisorId===r.empId);
+var may=function(r,c,id,w,x){if(!r)return false;
+  if(c==='empProfiles'&&r.role!=='super'){var me0=r.role==='staff'?r.subId:'emp_'+r.empId,own=!!id&&id===me0,pd=find(c,id);if(w)return own&&!!x&&!('lv' in x)&&(!pd||pd.reopen===true||!pd.vals);
+    return own||(!!id&&r.role==='supervisor'&&(/^emp_/.test(id)?tl(r,id.slice(4)):(find('subEmployees',id)||{}).supervisorId===r.empId));}
+  if(c==='subEmployees'&&r.role==='staff'&&!w)return id===r.subId;if(c==='roles')return w?mayRole(r,id,x):r.role==='super'||!!id&&(id===r.id||(find('roles',id)||{}).supervisorId===r.empId);
   if(c==='auditLog')return w?!!x&&!find(c,id)&&x.uid===r.id:r.role==='super'||(find('employees',r.empId)||{}).deptHead===true;if(w&&c==='employees'&&r.role==='supervisor')return x&&'managerId' in x&&!find(c,id)?x.managerId===r.empId:tl(r,id);
   if(w&&r.role==='supervisor'&&c==='adminVisits'){var av=find(c,id);return !!av&&!!x&&av.supId===r.empId&&Object.keys(x).every(function(k){return ['fixes','fixKey','fixUpdatedAt','tasked'].indexOf(k)>=0;});}
   if(w&&r.role==='supervisor'&&c==='tasks'){var tk=find(c,id);return tk?tk.empId===r.empId&&!!x&&!('importance' in x):!!x&&/^avtask_/.test(id)&&x.empId===r.empId&&x.importance===5;}
@@ -86,7 +90,7 @@ window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||
   var p=decodeURIComponent(u.slice((HOST+BASE).length).split('?')[0]);
   if(/:runQuery$/.test(p)){if(!me)return no();var q=b.structuredQuery,c=q.from[0].collectionId;if(!may(me,c,'',false))return no();var L=(DB[c]||[]).filter(function(x){return test(x,q.where);});
     [].concat(q.orderBy||[]).reverse().forEach(function(s){var k=s.field.fieldPath,d=s.direction==='DESCENDING'?-1:1;L=L.slice().sort(function(a,z){return (raw(get(a,k))>raw(get(z,k))?1:-1)*d;});});if(q.limit)L=L.slice(0,q.limit);trLog.push('q '+c);return R(L.map(function(x){return {document:doc(c,x)};}));}
-  if(/:batchGet$/.test(p)){if(!me)return no();return R(b.documents.map(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/'),f=find(c,id);return f?{found:doc(c,f)}:{missing:x};}));}
+  if(/:batchGet$/.test(p)){if(!me||b.documents.some(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,false);}))return no();return R(b.documents.map(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/'),f=find(c,id);return f?{found:doc(c,f)}:{missing:x};}));}
   if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true,w.delete?null:dec({mapValue:{fields:w.update.fields||{}}}));});if(bad&&!swapOk(me,b))return no();
     if(b.writes.some(function(w){var e=(w.currentDocument||{}).exists,s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return e!==undefined&&e!==!!find(s.join('/'),id);}))return ER('FAILED_PRECONDITION',400);
     b.writes.forEach(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/');if(w.delete){DB[c]=(DB[c]||[]).filter(function(y){return y.id!==id;});save();return;}
@@ -139,7 +143,7 @@ window.trDB=function(){return DB;};
 var WHO={gm:'u_gm',sup:'u_e1',q:'u_e2',head:'u_h1',emp:'u_h2',staff:'u_s1'},OPEN={
   notes:function(){UX_go('visit_notes');go('pg-supnotes');initSupNotesPage();},supnotes:function(){supModById('visit_notes');},org:function(){modClick('org','','');},ux:function(){uxOpen();},
   uxedit:function(){uxOpen();uxEdit('complaints');},dept:function(){modClick('org','','');setTimeout(function(){orgDeptEdit('');},500);},audit:function(){modClick('audit','','');},subs:function(){openSettings('subs',true);},
-  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},allemps:function(){supModById('all_emps');},pass:function(){pcOpen('self');}};
+  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},allemps:function(){supModById('all_emps');},pass:function(){pcOpen('self');},bal:function(){_att.tab='bal';modClick('attendance','','');},balone:function(){_att.tab='bal';modClick('attendance','','');setTimeout(function(){lbShow('emp_e1');},900);},lvask:function(){attLeaveForm();var t=opsNow().date;document.getElementById('lv-to').value=opsAddDays(t,9);attLvBalShow();},lvreq:function(){_att.tab='leaves';modClick('attendance','','');}};
 function UX_go(id){if(window.UX)UX.next=id;}
 var qw=new URLSearchParams(location.search),q0=WHO[qw.get('who')],q1=OPEN[qw.get('open')];
 if(q0)window.addEventListener('load',function(){setTimeout(async function(){p=Object.keys(DB._pw).find(function(x){return DB._pw[x]===q0;})||'';upd();await doLogin();setTimeout(function(){if(q1)q1();},900);},300);});

@@ -6,7 +6,7 @@
 // مفتاح السجل. اشتغل 27 ديسمبر 2026 بعد نشر قواعد auditLog في فايربيس. لو رجعت القواعد لنسخة أقدم، رجّعه false: بدونها السجل ما يكون محمي.
 var AU_ON=true;
 var AU_COLS={employees:'الموظفين',subEmployees:'موظفين الفروع',roles:'حسابات الدخول',appConfig:'الإعدادات',appLists:'القوائم',reqConfig:'إعدادات الطلبات',opsLists:'قوائم التشغيل',opsSchedules:'جدولة القوائم',
-  recurringTasks:'المهام المتكررة',attGeo:'أماكن الحضور',attLeaves:'الإجازات',leaveRequests:'الإجازات',incomeCfg:'إعدادات الدخل',incomeShifts:'مراجعة الدخل',equipment:'المعدات',suppliers:'الموردين',
+  recurringTasks:'المهام المتكررة',attGeo:'أماكن الحضور',attLeaves:'الإجازات',leaveRequests:'الإجازات',empProfiles:'الإجازات',incomeCfg:'إعدادات الدخل',incomeShifts:'مراجعة الدخل',equipment:'المعدات',suppliers:'الموردين',
   branchLicenses:'تراخيص الفروع',labSettings:'إعدادات المعمل',warehouseSettings:'إعدادات المستودع',salesTargets:'هدف المبيعات',bonusData:'البونص',opsCalendar:'تقويم الشهر',circulars:'التعاميم',
   delegations:'التفويض',companyDocs:'أوراق الشركة',staffDocs:'الإقامات والعقود',formDefs:'النماذج',policies:'دليل التشغيل'};
 // هذي ينكتب حذفها بس، لأن سجل خطواتها داخلها
@@ -26,6 +26,7 @@ function auSec(col,id,act){
   if(curRole!=='super'&&curRole!=='supervisor'&&curRole!=='accountant')return '';
   if(!_auth.uid)return '';
   if(id==='branchDir'||id==='counter'||id==='_run')return ''; // يكتبها النظام لحاله
+  if(col==='empProfiles'&&act==='delete')return '';
   if(col==='tasks'&&/^avtask_/.test(id))return AU_DEL.tasks; // مهام خصم نقاط الزيارات: كل تغيير فيها ينكتب
   return AU_COLS[col]||(act==='delete'&&AU_DEL[col])||'';
 }
@@ -41,6 +42,8 @@ function _auVal(k,v){
 }
 // فرق حقل واحد: {f,b,a} أو null
 function _auDiff(k,b,a){
+  if(k==='lv')return {f:'رصيد الإجازات',b:'',a:_auCut(window._lbCh||'تغيّر',300)};
+  if(k==='lvBal')return {f:'إعدادات رصيد الإجازات',b:'',a:a?'السنوي '+a.annual+' يوم':''};
   if(k==='ui')return {f:'الأيقونات',b:'',a:_auCut(window._uxCh||'تغيّر',300)};
   if(AU_SKIP[k]||JSON.stringify(b===undefined?null:b)===JSON.stringify(a===undefined?null:a))return null;
   if((b===undefined||b===null||b===''||b===false)&&(a===undefined||a===null||a===''||a===false))return null;
@@ -69,6 +72,7 @@ function _auLabel(col,id,o){
   return o.name||o.title||o.listName||o.subName||(o.branchName?o.branchName+(o.date?' '+o.date:''):'')||o.date||'';
 }
 function auEntry(col,id,act,before,data,blind){
+  if(col==='empProfiles'){if(!data||!data.lv)return null;act='update';before=before||{};data={lv:data.lv};} // البيانات الشخصية ما تدخل السجل، رصيد الإجازات بس
   var all=Object.assign({},before||{},data||{}),ch=[],done={};
   if(act==='update')Object.keys(data).forEach(function(k){var d=_auDiff(k,before?before[k]:undefined,data[k]);if(d&&!(d.a==='تغيّر'&&done[d.f])){done[d.f]=1;if(blind)d.b='';ch.push(d);}});
   if(act==='create'&&data.modules&&data.modules.length)ch.push({f:AU_F.modules,b:'',a:_auCut(_auVal('modules',data.modules),300)});
