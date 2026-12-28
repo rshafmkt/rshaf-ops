@@ -98,7 +98,9 @@ var swapOk=function(r,b){if(!r||['supervisor','staff','accountant'].indexOf(r.ro
     if(w.c==='attDevices')return w.del?w.id===r.id:w.id===u&&!!dv&&cln(w.x)===cln(dv)&&(dev=true);return w.c==='auditLog'&&!w.del&&w.x.uid===r.id;});
   return ok&&ptr&&dev;};
 var tok=function(u){return {T:'T:'+u,R:'R:'+u};};
-window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
+// ?live=99: النسخة المنشورة وهمياً، عشان يتجرب شريط «فيه تحديث جديد»
+var LV=/[?&]live=(\d+)/.exec(location.search);
+window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);if(u==='sw.js')return new Response("var CACHE='rshaf-shell-v"+(window.trLive||(LV?LV[1]:0))+"'");var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
   if(/signInWithPassword/.test(u)){var pw=String(b.password).replace('rshaf-pin-',''),id0=DB._pw[pw];if(!id0)return ER('INVALID_LOGIN_CREDENTIALS');fresh[id0]=Date.now();return R({idToken:tok(id0).T,refreshToken:tok(id0).R,expiresIn:'3600',localId:id0});}
   if(/accounts:signUp/.test(u)){var np=String(b.password).replace('rshaf-pin-','');if(DB._pw[np])return ER('EMAIL_EXISTS');var nu='u_n'+Date.now()+(++n);DB._pw[np]=nu;save();return R({idToken:tok(nu).T,refreshToken:tok(nu).R,expiresIn:'3600',localId:nu});}
   if(/\/sts/.test(u)){if(window.trOffline)throw new Error('net');var rt=/refresh_token=([^&]+)/.exec(o.body),id2=rt&&decodeURIComponent(rt[1]).slice(2);trLog.push('sts '+id2);return R({id_token:tok(id2).T,refresh_token:tok(id2).R,expires_in:'3600',user_id:id2});}
