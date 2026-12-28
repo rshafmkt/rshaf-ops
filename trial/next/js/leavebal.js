@@ -105,7 +105,7 @@ async function lbRender(){
   var sup=curRole==='super',no=LB.list.filter(function(s){return !lbOf(s)&&lbCan(s);}).length;
   el.innerHTML='<div class="fs-12 c-text-2 lh-1_7 mb-10">يتجمّع الرصيد عن كل شهر مكتمل من تاريخ المباشرة. يظهر لكل موظف رصيده فقط'+(sup?'.':'، ولك الاطلاع والتعديل على التابعين لك.')+'</div>'+
     (sup||no?'<div class="d-grid '+(sup?'cols-1fr-1fr ':'')+'gap-8 mb-10">'+UI.btn({label:'تعبئة سريعة'+(no?' ('+no+')':''),icon:'edit',onclick:'lbQuick()'})+(sup?UI.btn({label:'الإعدادات',icon:'settings',variant:'soft',onclick:'lbCfgForm()'}):'')+'</div>':'')+
-    (LB.list.length>5?'<input class="finp" type="search" aria-label="دوّر بالاسم" placeholder="دوّر بالاسم" value="'+UI.attr(LB.q)+'" oninput="LB.q=this.value;lbRows()"/>':'')+'<div id="lb-rows"></div>';
+    (LB.list.length>5?'<input class="finp" type="search" aria-label="البحث بالاسم" placeholder="البحث بالاسم" value="'+UI.attr(LB.q)+'" oninput="LB.q=this.value;lbRows()"/>':'')+'<div id="lb-rows"></div>';
   lbRows();
 }
 function lbRows(){
