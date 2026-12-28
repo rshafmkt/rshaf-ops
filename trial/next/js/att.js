@@ -87,8 +87,9 @@ function attCanLeave(x){
 }
 function attLvAt(x){return x.status==='hr'?'وافق المدير، والقرار النهائي عند الموارد البشرية':_att.lvMode==='hr'?'عند المدير المباشر، وبعده الموارد البشرية':String(x.subId).indexOf('emp_')===0?'القرار عند المدير العام':'القرار عند مشرفه أو المدير العام';}
 function attIsSelf(s){return !!(s&&s.emp&&curUser&&curRole!=='super'&&s.emp.id===curUser.id);}
-function attScopeSubs(){
-  var all=(subs||[]).filter(function(s){return !s.deleted;});
+// day: اللي خرج نهائي بعد هذا اليوم يطلع في سجله (js/finalexit.js)
+function attScopeSubs(day){
+  var all=fxSubs(day);
   if(curRole==='super'||attAll())return all.concat((emps||[]).filter(function(e){return !e.deleted;}).map(attEmpAsSub));
   if(curRole==='supervisor'&&curUser)return all.filter(orgUnderSub).concat(ORG.team.map(attEmpAsSub));
   return [];
@@ -123,7 +124,7 @@ function attRender(){
 var ATT_ST={leave:['إجازة','#7C3AED','#F5F3FF'],on:['حاضر','#16A34A','#ECFDF5'],late:['متأخر','#D97706','#FFF7ED'],out:['انصرف','#003B72','#E8EFF8'],absent:['غايب','#DC2626','#FEF2F2'],wait:['لسه','#636366','#F2F2F7'],off:['إجازة','#636366','#F2F2F7']};
 function attChip(k,extra){var c=ATT_ST[k];return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+c[0]+(extra||'')+'</span>';}
 function attStatus(sub,log,date,now){
-  var a=sub.att||{};
+  var a=sub.att||{};if(!(log&&log.in)&&bzGone(sub,date))return 'off';
   if(!(log&&log.in)&&typeof isOnLeave==='function'&&isOnLeave(sub,date))return 'leave';
   if(!attIsWork(sub,date))return log&&log.in?(log.out?'out':'on'):'off';
   if(log&&log.in){if(log.out)return 'out';return (log.in.lateMin>0)?'late':'on';}
@@ -141,7 +142,7 @@ async function attLogsOf(list,days){
 async function attRenderToday(){
   var el=document.getElementById('att-tab');
   el.innerHTML='<input type="date" class="finp" value="'+_att.date+'" onchange="_att.date=this.value;attRenderToday();"/><div id="att-day"><div class="load-st">جاري التحميل...</div></div>';
-  var list=attScopeSubs().filter(attOn);
+  var list=attScopeSubs(_att.date<opsNow().date?_att.date:'').filter(attOn);
   var day=document.getElementById('att-day');
   if(!list.length){day.innerHTML='<div class="empty-st">ما فيه موظفين مفعّل لهم الحضور. فعّلهم من تبويب «الموظفين».</div>';return;}
   var logs=[];try{logs=await attLogsOf(list,[_att.date]);}catch(e){day.innerHTML='<div class="empty-st">تعذّر تحميل الحضور، حاول مرة ثانية</div>';return;}
@@ -174,7 +175,7 @@ async function attRenderMonth(){
   var el=document.getElementById('att-tab');
   el.innerHTML='<div class="d-flex gap-8"><input type="month" class="flex-1 finp" id="att-m" value="'+_att.month+'" onchange="_att.month=this.value;attRenderMonth();"/><button onclick="attCsv()" class="flex-none p-0-14 mb-11 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">تنزيل CSV</button></div><div id="att-mo"><div class="load-st">جاري التحميل...</div></div>';
   var m=_att.month,from=m+'-01',to=opsAddDays(opsAddDays(from,32).slice(0,7)+'-01',-1),now=opsNow();if(to>now.date)to=now.date;
-  var list=attScopeSubs().filter(attOn),days=[],logs=[];for(var x=from;x<=to;x=opsAddDays(x,1))days.push(x);
+  var list=attScopeSubs(from).filter(attOn),days=[],logs=[];for(var x=from;x<=to;x=opsAddDays(x,1))days.push(x);
   try{if(days.length)logs=await attLogsOf(list,days);}catch(e){document.getElementById('att-mo').innerHTML='<div class="empty-st">تعذّر تحميل الحضور، حاول مرة ثانية</div>';return;}
   var idx={};logs.forEach(function(l){idx[l.subId+'_'+l.date]=l;});
   _att.monthRows=list.map(function(s){

@@ -61,8 +61,13 @@ var tl=function(r,id){var h=find('employees',r.empId),e=find('employees',id);ret
 var mayRole=function(r,id,x){var o=find('roles',id),mine=function(z){return z.role==='staff'&&z.supervisorId===r.empId&&(find('subEmployees',z.subId)||{}).supervisorId===r.empId;};
   if(r.role==='super')return true;if(r.role!=='supervisor'||id===r.id)return false;
   if(!x)return !!o&&(o.role==='staff'?o.supervisorId===r.empId:o.role==='supervisor'&&tl(r,o.empId));
+  if(o&&o.role==='staff'&&omOk(r)&&Object.keys(x).every(function(k){return ['branchId','branchName','supervisorId'].indexOf(k)>=0;}))return (find('subEmployees',o.subId)||{}).supervisorId===Object.assign({},o,x).supervisorId;
   if(o)return o.role==='staff'&&mine(o)&&mine(Object.assign({},o,x));
   return x.role==='staff'?mine(x):x.role==='supervisor'&&x.inc===''&&tl(r,x.empId);};
+// مدير التشغيل ينقل الموظفين: نفس omMove
+var omOk=function(r){var e=r&&r.role==='supervisor'&&find('employees',r.empId);return !!e&&e.opsMgr===true&&(e.viewMods||[]).indexOf('employees')<0;};
+var smNo=function(r,id,x){var s=find('subEmployees',id);if(!x||r.role!=='supervisor')return false;var K=Object.keys(x);if('finalExitDate' in x)return true;if(!s||(s.supervisorId===r.empId&&(!('supervisorId' in x)||x.supervisorId===r.empId)))return false;
+  if(!('supervisorId' in x)&&!('branchId' in x))return false;return !(omOk(r)&&!s.finalExitDate&&K.every(function(k){return ['supervisorId','supervisorName','branchId','branchName','shift','bsHist','att'].indexOf(k)>=0;})&&find('employees',x.supervisorId||s.supervisorId));};
 // درجات الأقسام: نفس canMod و fsMod و sections في firestore.rules
 var ROC={visits2:['visits'],exemptRequests:['visits'],dailyReports:['daily'],empEvals:['emp_rating','lab'],branchEvals:['branch_rate','lab'],housingEvals:['housing'],warehouseEvals:['warehouse'],tasks:['tasks'],teamTasks:['team_tasks'],teamTaskFiles:['team_tasks'],
   circulars:['circulars'],complaints:['complaints'],equipment:['equipment'],suppliers:['purchasing_mgr'],purchaseFiles:['purchasing_mgr'],waste:['branch_ops'],faultReports:['branch_ops'],sweetsOrders:['branch_ops'],incomeShifts:['income'],subEmployees:['employees']};
@@ -71,7 +76,7 @@ var lvNo=function(r,c,id,w,x){if(r.role!=='supervisor')return false;var e=find('
   if(c==='sections')return w?!ed(id)||!e.viewMods:!!id&&M.indexOf(id)<0;if(!w)return false;if(NOW.indexOf(c)>=0)return true;
   if(c==='subEmployees'){if(x&&Object.keys(x).join()==='att'&&ed('att_all'))return false;}
   var g=ROC[c];if(!g)return false;return e.modSet&&['tasks','subEmployees','incomeShifts','teamTasks','teamTaskFiles','waste','faultReports','sweetsOrders'].indexOf(c)<0?!g.some(ed):g.some(function(m){return V.indexOf(m)>=0;})&&!g.some(ed);};
-var may=function(r,c,id,w,x){if(!r||lvNo(r,c,id,w,x))return false;
+var may=function(r,c,id,w,x){if(!r||lvNo(r,c,id,w,x))return false;if(w&&c==='subEmployees'&&smNo(r,id,x))return false;if(w&&c==='subTransferLog'&&r.role==='supervisor')return omOk(r);
   if(c==='empProfiles'&&r.role!=='super'){var me0=r.role==='staff'?r.subId:'emp_'+r.empId,own=!!id&&id===me0,pd=find(c,id);if(w)return own&&!!x&&!('lv' in x)&&(!pd||pd.reopen===true||!pd.vals);
     return own||(!!id&&r.role==='supervisor'&&(/^emp_/.test(id)?tl(r,id.slice(4)):(find('subEmployees',id)||{}).supervisorId===r.empId));}
   if(c==='subEmployees'&&r.role==='staff'&&!w)return id===r.subId;if(c==='roles')return w?mayRole(r,id,x):r.role==='super'||!!id&&(id===r.id||(find('roles',id)||{}).supervisorId===r.empId);
@@ -150,10 +155,11 @@ window.trAct=function(k){
 };
 window.trDB=function(){return DB;};
 // ?who=gm&open=notes : يفتح شاشة جاهزة بحساب وهمي للتصوير. الشاشات من جدول ثابت، وما ينفّذ شي من الرابط.
+var omSim=function(){DB.employees.forEach(function(e){e.opsMgr=e.id==='e1';});emps.forEach(function(e){e.opsMgr=e.id==='e1';});curUser.opsMgr=true;};
 var WHO={gm:'u_gm',sup:'u_e1',q:'u_e2',head:'u_h1',emp:'u_h2',staff:'u_s1'},OPEN={
   notes:function(){UX_go('visit_notes');go('pg-supnotes');initSupNotesPage();},supnotes:function(){supModById('visit_notes');},org:function(){modClick('org','','');},ux:function(){uxOpen();},
   uxedit:function(){uxOpen();uxEdit('complaints');},dept:function(){modClick('org','','');setTimeout(function(){orgDeptEdit('');},500);},audit:function(){modClick('audit','','');},subs:function(){openSettings('subs',true);},
-  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},mysubs:function(){supModById('employees');},roles:function(){modClick('org','','');},role:function(){modClick('org','','');setTimeout(function(){rlEdit('r1');},700);},rolenew:function(){modClick('org','','');setTimeout(function(){rlEdit('','محاسب');},700);},secnew:function(){modClick('org','','');setTimeout(secNew,700);},allemps:function(){supModById('all_emps');},pass:function(){pcOpen('self');},bal:function(){_att.tab='bal';modClick('attendance','','');},balone:function(){_att.tab='bal';modClick('attendance','','');setTimeout(function(){lbShow('emp_e1');},900);},lvask:function(){attLeaveForm();var t=opsNow().date;document.getElementById('lv-to').value=opsAddDays(t,9);attLvBalShow();},lvreq:function(){_att.tab='leaves';modClick('attendance','','');}};
+  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},mysubs:function(){supModById('employees');},roles:function(){modClick('org','','');},role:function(){modClick('org','','');setTimeout(function(){rlEdit('r1');},700);},rolenew:function(){modClick('org','','');setTimeout(function(){rlEdit('','محاسب');},700);},secnew:function(){modClick('org','','');setTimeout(secNew,700);},omall:function(){omSim();supModById('employees');omTab('1');},ommove:function(){omSim();supModById('employees');omTab('1');omMove('s2');},exitreq:function(){omSim();supModById('leaves');setTimeout(fxForm,600);},exits:function(){var s=DB.subEmployees[1];s.finalExitDate=opsAddDays(bizDate(),3);s.finalExitNote='استقالة (تجربة)';fbInvalidate();fbGet('subEmployees').then(function(l){subs=l;_lvTab='exits';initLeavesAdmin();});},pass:function(){pcOpen('self');},bal:function(){_att.tab='bal';modClick('attendance','','');},balone:function(){_att.tab='bal';modClick('attendance','','');setTimeout(function(){lbShow('emp_e1');},900);},lvask:function(){attLeaveForm();var t=opsNow().date;document.getElementById('lv-to').value=opsAddDays(t,9);attLvBalShow();},lvreq:function(){_att.tab='leaves';modClick('attendance','','');}};
 function UX_go(id){if(window.UX)UX.next=id;}
 var qw=new URLSearchParams(location.search),q0=WHO[qw.get('who')],q1=OPEN[qw.get('open')];
 if(q0)window.addEventListener('load',function(){setTimeout(async function(){p=Object.keys(DB._pw).find(function(x){return DB._pw[x]===q0;})||'';upd();await doLogin();setTimeout(function(){if(q1)q1();},900);},300);});
