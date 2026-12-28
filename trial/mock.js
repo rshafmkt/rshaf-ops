@@ -124,6 +124,14 @@ window.trAct=function(k){
   if(k==='reset'){['rs_trial_db','rs_trial_dev','rs_bio_trial'].forEach(function(x){localStorage.removeItem(x);});location.reload();}
 };
 window.trDB=function(){return DB;};
+// ?who=gm&open=notes : يفتح شاشة جاهزة بحساب وهمي للتصوير. الشاشات من جدول ثابت، وما ينفّذ شي من الرابط.
+var WHO={gm:'u_gm',sup:'u_e1',q:'u_e2',head:'u_h1',emp:'u_h2',staff:'u_s1'},OPEN={
+  notes:function(){UX_go('visit_notes');go('pg-supnotes');initSupNotesPage();},supnotes:function(){supModById('visit_notes');},org:function(){modClick('org','','');},ux:function(){uxOpen();},
+  uxedit:function(){uxOpen();uxEdit('complaints');},dept:function(){modClick('org','','');setTimeout(function(){orgDeptEdit('');},500);},audit:function(){modClick('audit','','');},subs:function(){openSettings('subs',true);},
+  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},allemps:function(){supModById('all_emps');},pass:function(){pcSelfOpen();}};
+function UX_go(id){if(window.UX)UX.next=id;}
+var qw=new URLSearchParams(location.search),q0=WHO[qw.get('who')],q1=OPEN[qw.get('open')];
+if(q0)window.addEventListener('load',function(){setTimeout(async function(){p=Object.keys(DB._pw).find(function(x){return DB._pw[x]===q0;})||'';upd();await doLogin();setTimeout(function(){if(q1)q1();},900);},300);});
 window.trPw=function(x){if(window._auth&&_auth.uid)doLogout();p=x;upd();say('انكتبت كلمة السر. اضغطوا «دخول».');};
 if(SIM){window.alert=function(t){trLog.push('alert '+t);say(t);};window.confirm=function(t){trLog.push('confirm '+t);return true;};}
 })();

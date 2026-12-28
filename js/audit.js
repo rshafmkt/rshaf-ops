@@ -41,6 +41,7 @@ function _auVal(k,v){
 }
 // فرق حقل واحد: {f,b,a} أو null
 function _auDiff(k,b,a){
+  if(k==='ui')return {f:'الأيقونات',b:'',a:_auCut(window._uxCh||'تغيّر',300)};
   if(AU_SKIP[k]||JSON.stringify(b===undefined?null:b)===JSON.stringify(a===undefined?null:a))return null;
   if((b===undefined||b===null||b===''||b===false)&&(a===undefined||a===null||a===''||a===false))return null;
   var f=AU_F[k]||(AU_LISTS()[k]&&AU_LISTS()[k].title)||'بيانات ثانية';

@@ -8,20 +8,19 @@ var MOD_GROUPS=[
 ];
 function modIco(id,fallback){return (window.rsIcon&&RS_ICONS[id])?rsIcon(id,22):(fallback||'');}
 function _modCard(m,k){
-  return '<div class="mcard rs-in" style="--i:'+k+'"'+(m.id==='licenses'||m.id==='requests'?' data-sec="'+m.id+'"':'')+' onclick="modClick(\''+m.id+'\',\''+m.n+'\',\''+m.i+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';
+  return '<div class="mcard rs-in" style="--i:'+k+'"'+(m.id==='licenses'||m.id==='requests'?' data-sec="'+m.id+'"':'')+' onclick="modClick(\''+m.id+'\',\''+m.n+'\',\''+m.i+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+esc(m.n)+'</div></div>';
 }
 function buildHome(){
-  var byId={},used={},k=0,h='';MODS.forEach(function(m){byId[m.id]=m;});
-  MOD_GROUPS.forEach(function(g){
-    var ms=g[1].map(function(id){return byId[id];}).filter(Boolean);if(!ms.length)return;
-    h+='<section class="mgroup"><div class="mgroup-h">'+g[0]+'</div><div class="mgrid">'+ms.map(function(m){used[m.id]=1;return _modCard(m,k++);}).join('')+'</div></section>';
+  // المجموعات والأسماء والمخفي من js/struct.js. تقييمات الموظفين والفروع في الإعدادات ← الفريق (UX_NOHOME)
+  var byId={},k=0,h='';MODS.forEach(function(m){byId[m.id]=m;});
+  var sp={leaves:function(){return '<div class="mcard rs-in" style="--i:'+(k++)+'" data-sec="leaves" onclick="initLeavesAdmin()"><div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">'+esc(uxName('leaves',UX_SP.leaves))+'</div></div>';},
+    visit_notes:function(){return '<div class="mcard rs-in" style="--i:'+(k++)+'" onclick="UX.next=\'visit_notes\';go(\'pg-supnotes\');initSupNotesPage();"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">'+esc(uxName('visit_notes',UX_SP.visit_notes))+'</div></div>';},
+    settings:function(){return '<div class="mcard mcard-set rs-in" style="--i:'+(k++)+'" onclick="openSettings()"><div class="mico">'+modIco('settings','⚙️')+'</div><div class="mname">'+esc(uxName('settings',UX_SP.settings))+'</div></div>';}};
+  uxGroups().forEach(function(g){
+    var c=g.m.filter(function(id){return !uxHidden(id)&&(byId[id]||sp[id]);}).map(function(id){return sp[id]?sp[id]():_modCard(byId[id],k++);}).join('');
+    if(c)h+='<section class="mgroup"><div class="mgroup-h">'+esc(g.n)+'</div><div class="mgrid">'+c+'</div></section>';
   });
-  // تقييمات الموظفين والفروع انتقلت للإعدادات ← الفريق
-  var rest=MODS.filter(function(m){return !used[m.id]&&m.id!=='emp_rating'&&m.id!=='branch_rate'&&m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&m.id!=='att_all';});
-  h+='<section class="mgroup"><div class="mgroup-h">الإدارة</div><div class="mgrid">'+rest.map(function(m){return _modCard(m,k++);}).join('')+
-    '<div class="mcard rs-in" style="--i:'+(k++)+'" data-sec="leaves" onclick="initLeavesAdmin()"><div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">إجازات الموظفين</div></div>'+
-    '<div class="mcard rs-in" style="--i:'+(k++)+'" onclick="go(\'pg-supnotes\');initSupNotesPage();"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات المشرف</div></div>'+
-    '<div class="mcard mcard-set rs-in" style="--i:'+(k++)+'" onclick="openSettings()"><div class="mico">'+modIco('settings','⚙️')+'</div><div class="mname">الإعدادات</div></div></div></section>';
+  h+=UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'ghost',block:true,onclick:'uxOpen()'});
   var el=document.getElementById('mgrid');el.innerHTML=h;el.style.display='block';
   setTimeout(function(){if(typeof _lvAdminBadge==='function')_lvAdminBadge();if(window.calHomeAlert)calHomeAlert();if(window.ibStart)ibStart();if(window.nfHomeAlert)nfHomeAlert();if(window.recGenerate)recGenerate();if(window.mlLoad)mlLoad();},300);
   var d=document.getElementById('home-date');

@@ -146,7 +146,7 @@ async function doLogin(how){
 function doLogout(){if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
-function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.rsApplyLang)rsApplyLang();}
+function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.uxPage)uxPage(el);if(window.rsApplyLang)rsApplyLang();}
 function go(id){var el=document.getElementById(id);if(!el){console.error('Page not found:',id);return;}
   var cur=document.querySelector('.pg.on');
   if(cur!==el&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!window.RS_NOW)rsTransition(function(){_go(el);});else _go(el);}
@@ -391,7 +391,7 @@ async function loadEmpsOnly(cb){
 // ── إعدادات عامة (appConfig/main) ──
 var _appCfg={};
 async function loadAppCfg(fresh){
-  try{var d=await fbGet('appConfig',fresh?{fresh:true}:null);_appCfg=(d||[]).find(function(x){return x.id==='main';})||{};}catch(e){}
+  try{var d=await fbGet('appConfig',fresh?{fresh:true}:null);_appCfg=(d||[]).find(function(x){return x.id==='main';})||{};uxApply();}catch(e){}
   return _appCfg;
 }
 function reportWa(){return (_appCfg.reportWa||'').replace(/\D/g,'');}
@@ -433,7 +433,7 @@ function _brDirKey(l){return (l||[]).map(function(x){return [x.id,x.name,x.owner
 // بعد أي تعديل على بطاقة: ننتظر شوي لين تخلص العملية (نقل فرع = تعديل بطاقتين)
 function brDirLater(){if(curRole!=='super')return;clearTimeout(_brDirT);_brDirT=setTimeout(async function(){try{emps=await fbGet('employees',{fresh:true});}catch(e){return;}brDirSync();},2500);}
 async function loadAdminKindAll(){
-  loadAppCfg();await Promise.all([loadLists(),brDirLoad()]);
+  await Promise.all([loadAppCfg(),loadLists(),brDirLoad()]);
   var dp=userTypeOf(curUser).id,mine=[];
   try{mine=await opsQuery('employees',[['userType','EQUAL',dp]]);}catch(e){console.warn('dept emps',e);}
   if(!mine.some(function(e){return e.id===curUser.id;}))mine.push(curUser);
@@ -443,7 +443,7 @@ async function loadAdminKindAll(){
   loadReqBadge();
 }
 async function loadAll(){
-  loadAppCfg();await loadLists();
+  var _cf=loadAppCfg().then(function(){if(curRole==='super'&&_appCfg.ui)buildHome();});await Promise.all([_cf,loadLists()]);
   var results=await Promise.all([
     fbGet('employees'),
     fbGet('subEmployees'),

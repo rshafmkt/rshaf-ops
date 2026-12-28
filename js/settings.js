@@ -461,11 +461,12 @@ function renderQualityHome(body,emp){
   if(customFormsFor(emp).length)cards.push(['forms','📝','النماذج']);
   cards.push(['monthly_review','📊','التقييم الشهري'],['licenses','📋','تراخيص الفروع'],['requests','🛠️','الطلبات']);
   // الأقسام الإضافية التي تختارها له من نموذجه في الإعدادات
+  cards=cards.filter(function(c){return !uxHidden(c[0]);}).map(function(c){return [c[0],c[1],uxName(c[0],c[2])];});
   var have={};cards.forEach(function(c){have[c[0]]=1;});
-  MODS.forEach(function(m){if(!have[m.id]&&m.id!=='calendar_edit'&&m.id!=='push_try'&&orgMods(emp).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
+  MODS.forEach(function(m){if(!have[m.id]&&!uxHidden(m.id)&&m.id!=='calendar_edit'&&m.id!=='push_try'&&orgMods(emp).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">مدير الجودة · '+qualityBranches('branch_eval').length+' فرع · '+qualitySubs().length+' موظف</div></div><div class="mgrid">';
   h+=attMineCard()+pfCardHtml()+attTeamCard();
-  cards.forEach(function(c){h+='<div class="mcard"'+(c[0]==='requests'||c[0]==='licenses'?' data-sec="'+c[0]+'"':'')+' onclick="supModById(\''+c[0]+'\')"><div class="mico">'+c[1]+'</div><div class="mname">'+c[2]+'</div></div>';});
+  cards.forEach(function(c){h+='<div class="mcard"'+(c[0]==='requests'||c[0]==='licenses'?' data-sec="'+c[0]+'"':'')+' onclick="supModById(\''+c[0]+'\')"><div class="mico">'+c[1]+'</div><div class="mname">'+esc(c[2])+'</div></div>';});
   body.innerHTML=h+'</div>';
   pfCardShow();attTeamCardShow();
 }
