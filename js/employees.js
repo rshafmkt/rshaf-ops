@@ -1,6 +1,8 @@
 // ── HOME ──
 function modClick(id,n,ico){
-  if(id==='employees'){openSettings('subs',true);}
+  UX.next=id;
+  if(/^x_/.test(id)){go('pg-ux');document.getElementById('ux-title').textContent=_uxN(id);UX.body=null;uxExtraPage(id,document.getElementById('ux-body'));}
+  else if(id==='employees'){openSettings('subs',true);}
   else if(id==='monthly_review'){initMonthSel();renderReview();go('pg-review');}
   else if(id==='visits'){go('pg-visits');initVisitsPage();}
   else if(id==='daily'){go('pg-daily');initDailyPage();}
@@ -352,21 +354,21 @@ function renderSupHome(){
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=orgMods(emp);
-  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
+  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&!uxHidden(m.id)&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
   var extraIds=['visits','daily','tasks','monthly_review','sales_target','equipment'];
-  extraIds.forEach(function(eid){if(!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
+  extraIds.forEach(function(eid){if(!uxHidden(eid)&&!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+
     '<div class="gsub">'+mySubs.length+' موظف فرعي'+(onLeaveCnt?' · '+onLeaveCnt+' بإجازة':'')+'</div></div>';
   h+='<div class="mgrid">'+attMineCard();
   showMods.forEach(function(m){
     h+='<div class="mcard"'+(m.id==="tasks"||m.id==="whatsapp"||m.id==="issues"||m.id==="licenses"||m.id==="requests"?' data-sec="'+m.id+'"':'')+' onclick="supModById(\''+m.id+'\')">'+
-      '<div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';
+      '<div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+esc(m.n)+'</div></div>';
   });
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
   h+='<div class="mcard" data-sec="leaves" onclick="supModById(\'leaves\')">'+
-    '<div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">'+(_isOpsMgr(emp)?'إجازات الموظفين':'الإجازات')+'</div></div>';
+    '<div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">'+esc(uxName('leaves',_isOpsMgr(emp)?'إجازات الموظفين':'الإجازات'))+'</div></div>';
   h+=pfCardHtml();
-  h+='<div class="mcard" data-sec="visit_notes" onclick="supModById(\'visit_notes\')"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">ملاحظات الزيارات</div></div>';
+  h+='<div class="mcard" data-sec="visit_notes" onclick="supModById(\'visit_notes\')"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">'+esc(uxName('visit_notes','ملاحظات الزيارات'))+'</div></div>';
   // تقييمي تم حذفه — التقييم الشهري الآن موحد في monthly_review
   h+='</div>';
   body.innerHTML=h;
@@ -378,9 +380,9 @@ function renderSupHome(){
 // قسم إداري (محاسب، تسويق، موارد بشرية...): أقسامه المختارة + الطلبات والتقويم، بدون زيارات ولا تقرير يومي
 function _renderAdminKindHome(body,emp){
   var mods=orgMods(emp);
-  var card=function(m){return '<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+m.n+'</div></div>';};
-  var shared=['requests','calendar','emp_board','manual'],isShared=function(m){return shared.indexOf(m.id)!==-1;};
-  var own=MODS.filter(function(m){return mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit'&&m.id!=='push_try'&&!isShared(m);});
+  var card=function(m){return '<div class="mcard"'+(m.id==='requests'?' data-sec="requests"':'')+' onclick="supModById(\''+m.id+'\')"><div class="mico">'+modIco(m.id,m.i)+'</div><div class="mname">'+esc(m.n)+'</div></div>';};
+  var shared=['requests','calendar','emp_board','manual'],isShared=function(m){return shared.indexOf(m.id)!==-1&&!uxHidden(m.id);};
+  var own=MODS.filter(function(m){return mods.indexOf(m.id)!==-1&&m.id!=='calendar_edit'&&m.id!=='push_try'&&!uxHidden(m.id)&&!isShared(m);});
   var tt=document.getElementById('sup-title');if(tt)tt.textContent='نظام التشغيل';
   var h='<div class="greet"><div class="gname">مرحباً، '+esc(emp.name)+'</div></div>';
   if(attMine())h+='<section class="mgroup"><div class="mgrid">'+attMineCard()+'</div></section>';
@@ -393,7 +395,7 @@ function _renderAdminKindHome(body,emp){
 }
 function supModById(id){
   var mod=MODS.find(function(m){return m.id===id;});
-  var name=mod?mod.n:(id==='leaves'?'الإجازات':EXTRA_MOD_NAMES[id]?EXTRA_MOD_NAMES[id][0]:id);
+  var name=mod?mod.n:uxName(id,id==='leaves'?'الإجازات':EXTRA_MOD_NAMES[id]?EXTRA_MOD_NAMES[id][0]:id);
   var ico=mod?mod.i:(id==='leaves'?'🌴':EXTRA_MOD_NAMES[id]?EXTRA_MOD_NAMES[id][1]:'');
   onSupModClick(id,name,ico);
 }

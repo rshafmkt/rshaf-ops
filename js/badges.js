@@ -30,7 +30,8 @@ async function loadBadges(){
   // زيارات المدير الجديدة على فروع المشرف (ملاحظات الزيارات)
   if(!_isAdmUser())try{
     var av=await fbGet('adminVisits'),lv=(_lastSeen.visit_notes&&_lastSeen.visit_notes.ts)||'';
-    _badges.visit_notes=(av||[]).filter(function(v){return v.supId===uid2&&(v.createdAt||'')>lv;}).length;
+    _badges.visit_notes=(av||[]).filter(function(v){return v.supId===uid2&&((v.createdAt||'')>lv||_avPending(v)>0);}).length;
+    if(curRole==='supervisor')_avSweep(av||[]).catch(function(){}); // نقطة بدون رد من 5 أيام ← مهمة
   }catch(e){console.warn('visit notes badge',e);}
   renderBadges();
   _lvOpsBadge();

@@ -97,7 +97,7 @@ async function tfSet(id,to,note,extra){
   var ob=(to==='done'||to==='returned')?_tfOnBehalf(t):'';
   if(ob){var obn=ob==='admin'?'المدير العام':(dgFromName(ob)||_tfWho(ob));upd.onBehalfOf=ob;upd.log[upd.log.length-1].note=((note||'')+' (نيابة عن '+obn+')').trim();}
   try{await fbUp('tasks',id,upd);}catch(e){alert('ما انحفظت — '+(e.message||''));return false;}
-  Object.assign(t,upd);
+  Object.assign(t,upd);if(to==='done')_avTaskDone(t);
   if(to==='pending_approval'&&typeof eqPrevDone==='function')eqPrevDone(t);
   tfRerender();
   return true;

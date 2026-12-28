@@ -109,7 +109,7 @@ function _orgTree(e,lvl,seen){
 }
 function orgRender(){
   var seen={},loose=orgLoose(),ids={};loose.forEach(function(e){ids[e.id]=1;});
-  var h=orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">المدير العام يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. اضغط على أي اسم وحدد مكانه.</div>';
+  var h=orgDeptsHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">المدير العام يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. اضغط على أي اسم وحدد مكانه.</div>';
   if(loose.length)h+='<div class="card p-12 mb-12"><b class="fs-14 c-warn">ما لهم مدير قسم ('+loose.length+')</b><div class="fs-12 c-text-2 mb-6">تحت المدير العام مباشرة لين تحدد لهم.</div>'+
     loose.filter(function(e){return !ids[orgMgrId(e)];}).map(function(e){return _orgTree(e,0,seen);}).join('')+'</div>';
   var hs=orgHeads(),top=hs.filter(function(e){var m=orgMgrId(e);return m==='admin'||ids[m];});
@@ -150,4 +150,56 @@ async function orgSave(){
   var b=document.getElementById('fok');b.disabled=true;
   try{await fbUp('employees',e.id,up);Object.assign(e,up);closeM();orgRender();}
   catch(x){alert('ما انحفظ: '+(x&&x.message||''));b.disabled=false;}
+}
+
+// ── الأقسام: إضافة، تغيير الاسم، الأيقونات، إخفاء وإرجاع ──
+// محفوظة في appLists/main.userTypes (نفس «أنواع المستخدمين» في الإعدادات). بطاقة الموظف فيها رقم القسم مو اسمه،
+// فتغيير الاسم يبان في كل مكان والسجلات القديمة تبقى مربوطة. الحذف إخفاء، واللي في القسم يبقون عليه.
+function orgDeptPeople(id){return (emps||[]).filter(function(e){return !e.deleted&&userTypeOf(e).id===id;});}
+function orgDeptsHtml(){
+  var L=userTypes(),gone=_listAll('userTypes').filter(function(x){return x.deleted;});
+  return '<div class="card p-12 mb-12"><div class="d-flex jc-space-between ai-center gap-8 mb-6"><b class="fs-14">الأقسام ('+L.length+')</b>'+UI.btn({label:'إضافة قسم',icon:'plus',small:true,onclick:"orgDeptEdit('')"})+'</div>'+
+    L.map(function(d){var p=orgDeptPeople(d.id),h=p.filter(function(e){return e.deptHead===true;});
+      return '<div class="org-row" role="button" tabindex="0" data-dept="'+UI.attr(d.id)+'" onclick="orgDeptEdit(this.getAttribute(\'data-dept\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(d.name)+'</b><div class="fs-12 c-text-2">'+
+        esc([p.length?p.length+(p.length>2&&p.length<11?' أشخاص':' شخص'):'ما فيه أحد لسه',h.length?'المدير: '+h.map(function(e){return e.name;}).join('، '):'',USER_KINDS[d.kind]!==d.name&&d.kind!=='admin'?USER_KINDS[d.kind]||'':''].filter(Boolean).join(' · '))+'</div></div>'+UI.icon('edit',16)+'</div>';}).join('')+
+    gone.map(function(d){return '<div class="inc-gone"><span>'+esc(d.name)+' · مخفي</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:"orgDeptHide('"+d.id+"',false)"})+'</div>';}).join('')+'</div>';
+}
+function orgDeptEdit(id){
+  if(curRole!=='super')return;ORG.dept=id;
+  var d=_listAll('userTypes').find(function(x){return x.id===id;})||{name:'',kind:'admin',mods:[]},n=id?orgDeptPeople(id).length:0,md=d.mods||[];
+  showM('<div class="shtitle">'+(id?'قسم «'+esc(d.name)+'»':'قسم جديد')+'</div><label class="flbl" for="od-n">اسم القسم</label><input class="finp" id="od-n" maxlength="40" value="'+UI.attr(d.name)+'" placeholder="مثال: خدمة العملاء"/>'+
+    '<label class="flbl" for="od-k">طريقة عمله</label><select class="finp" id="od-k"'+(n?' disabled':'')+'>'+Object.keys(USER_KINDS).map(function(k){return '<option value="'+k+'"'+(d.kind===k?' selected':'')+'>'+USER_KINDS[k]+'</option>';}).join('')+'</select>'+
+    (n?'<div class="ui-hint">طريقة العمل ما تتغيّر وفيه أحد في القسم، لأن شاشاتهم مبنية عليها.</div>':'')+
+    '<label class="flbl">الأيقونات اللي يشوفها</label><div class="ut-mods mb-10" id="od-m">'+_utModsPick().map(function(m){return '<label class="ut-m"><input type="checkbox" value="'+UI.attr(m.id)+'"'+(md.indexOf(m.id)>=0?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>'+
+    (n?'<label class="ui-check"><span>طبّق تغيير الأيقونات على الموجودين في القسم ('+n+')</span><input type="checkbox" id="od-all"/></label><div class="ui-hint">بدونها ينطبق على اللي ينضاف بعدين بس. «الدخل اليومي» يتغيّر من بطاقة كل موظف لحاله، لأنه يفتح أرقام الدخل.</div>':'')+
+    (id?UI.btn({label:'إخفاء القسم',icon:'trash',variant:'danger-soft',small:true,onclick:"orgDeptHide('"+id+"',true)"}):'')+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="orgDeptSave()">حفظ</button></div>');
+}
+async function _orgDeptWrite(fn){
+  await loadLists();var L=JSON.parse(JSON.stringify(_listAll('userTypes')));if(fn(L)===false)return false;
+  await fbUp('appLists','main',{userTypes:L});_lists.userTypes=L;return true;
+}
+async function orgDeptSave(){
+  if(curRole!=='super')return;
+  var id=ORG.dept,n=document.getElementById('od-n').value.trim(),k=document.getElementById('od-k').value,all=!!(document.getElementById('od-all')||{}).checked;
+  var m=[].map.call(document.querySelectorAll('#od-m input:checked'),function(c){return c.value;}),was=null;
+  if(!n){alert('اكتب اسم القسم');return;}
+  if(userTypes().some(function(x){return x.id!==id&&x.name===n;})){alert('فيه قسم بنفس الاسم');return;}
+  var b=document.getElementById('fok');b.disabled=true;
+  try{
+    await _orgDeptWrite(function(L){var d=L.find(function(x){return x.id===id;});if(!d){d={id:_leNewId(),kind:k};L.push(d);}was=(d.mods||[]).slice();d.name=n;if(!id||!orgDeptPeople(id).length)d.kind=k;d.mods=m;});
+    var add=m.filter(function(x){return was.indexOf(x)<0&&x!=='income';}),rem=was.filter(function(x){return m.indexOf(x)<0&&x!=='income';}),bad=[];
+    if(id&&all&&(add.length||rem.length)){
+      var P=orgDeptPeople(id);
+      for(var i=0;i<P.length;i++){var o=P[i].modules||[],x=o.filter(function(y){return rem.indexOf(y)<0;}).concat(add.filter(function(y){return o.indexOf(y)<0;}));
+        if(JSON.stringify(x)===JSON.stringify(o))continue;try{await fbUp('employees',P[i].id,{modules:x});P[i].modules=x;}catch(e){bad.push(P[i].name);}}
+    }
+    closeM();orgRender();if(bad.length)alert('القسم انحفظ، بس الأيقونات ما تغيّرت عند: '+bad.join('، ')+'. افتحوه واحفظوا مرة ثانية.');
+  }catch(e){alert('ما انحفظ: '+(e&&e.message||''));b.disabled=false;}
+}
+async function orgDeptHide(id,hide){
+  if(curRole!=='super')return;var d=_listAll('userTypes').find(function(x){return x.id===id;});if(!d)return;var n=orgDeptPeople(id).length;
+  if(hide&&userTypes().length<2){alert('لازم يبقى قسم واحد على الأقل');return;}
+  if(hide&&!confirm('إخفاء قسم «'+d.name+'»؟ يختفي من الاختيار'+(n?'، والموجودين فيه ('+n+') يبقون عليه وشاشاتهم زي ما هي':'')+'. تقدر ترجّعه من نفس الشاشة.'))return;
+  try{await _orgDeptWrite(function(L){var x=L.find(function(y){return y.id===id;});if(!x)return false;if(hide)x.deleted=true;else delete x.deleted;});closeM();orgRender();}catch(e){alert('ما انحفظ: '+(e&&e.message||''));}
 }

@@ -14,6 +14,7 @@ async function initSupNotesPage(){
     _avList=res[0]||[];if(!emps.length)emps=res[2];
   }catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   renderSupNotes();
+  _avSweep(_avList).then(function(n){if(n)renderSupNotes();});
 }
 function _avShift(d){var m=_avMonth();m.m+=d;if(m.m<1){m.m=12;m.y--;}if(m.m>12){m.m=1;m.y++;}if(curRole==='supervisor')renderSupVisitNotes();else renderSupNotes();}
 function _avMonthNav(){var m=_avMonth();return UI.monthNav(_AV_MN[m.m-1]+' '+m.y,'_avShift');}
@@ -24,6 +25,7 @@ function _avOfMonth(filter){
 }
 function renderSupNotes(){
   var body=document.getElementById('supnotes-body');if(!body)return;
+  window._avR=_avReps(_avList);
   var list=_avOfMonth(),ded=list.filter(function(v){return v.deduct;});
   var h=UI.btn({label:'زيارة جديدة',icon:'plus',block:true,onclick:'openAdminVisitForm()'})+_avMonthNav()+
     UI.stats([{value:list.length,label:'زيارة'},{value:ded.length,label:'خصم (−'+_avDed()+' ريال)',tone:ded.length?'bad':'ok'}]);
@@ -36,10 +38,8 @@ function renderSupNotes(){
 }
 function _avCard(v,ro,i){
   var ratio=v.total?v.score/v.total:null;
-  var h=UI.head(esc(v.branchName||''),'المشرف: '+esc(v.supName||'—')+' · '+esc(v.date||''),ratio==null?'':UI.chip(v.score+'/'+v.total,ratio>=0.9?'ok':ratio>=0.7?'warn':'bad'));
-  if(v.note)h+=UI.note(esc(v.note),'neutral','message');
-  var fails=(v.checklist||[]).filter(function(c){return c.ok===false;});
-  if(fails.length)h+=UI.note(fails.map(function(c){return esc(c.item);}).join(' · '),'bad','x');
+  var h=UI.head(esc(v.branchName||''),'المشرف: '+esc(v.supName||'—')+' · '+esc(v.date||'')+_avShiftTxt(v),ratio==null?'':UI.chip(v.score+'/'+v.total,ratio>=0.9?'ok':ratio>=0.7?'warn':'bad'));
+  h+=_avPointsHtml(v,ro); // كل سطر ملاحظة وكل بند ✗ نقطة لحالها
   h+='<div id="avph-'+v.id+'" class="ui-thumbs">'+(v.photoCount?UI.btn({label:'عرض الصور ('+v.photoCount+')',icon:'image',variant:'soft',small:true,onclick:"_avShowPhotos('"+v.id+"')"}):'')+'</div>';
   if(ro)h+=UI.note(v.deduct?'خصم −'+_avDed()+' ريال من البونص':'بدون خصم',v.deduct?'bad':'ok',v.deduct?'alert':'check');
   else h+=UI.row(
@@ -67,12 +67,19 @@ async function initSupVisitNotes(body){
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{_avList=await fbGet('adminVisits',{fresh:true})||[];}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   renderSupVisitNotes();
+  _avSweep(_avList).then(function(n){if(n)renderSupVisitNotes();});
 }
 function renderSupVisitNotes(){
   var body=document.getElementById('sup-mod-body');if(!body||!curUser)return;
+  window._avR=_avReps(_avList);
   var list=_avOfMonth(function(v){return v.supId===curUser.id;}),ded=list.filter(function(v){return v.deduct;}).length;
   var h=_avMonthNav()+UI.stats([{value:list.length,label:'زيارة'},
     {value:ded?'−'+(ded*_avDed())+' ريال':'0',label:'خصم من البونص'+(ded?' ('+ded+' ملاحظة)':''),tone:ded?'bad':'ok'}]);
+  var pend=_avList.reduce(function(a,v){return a+(v.supId===curUser.id?_avPending(v):0);},0);
+  var rep=list.reduce(function(a,v){return a+_avPoints(v).filter(function(f){return _avRepOf(v,f)>1&&(!f.fx||f.fx.status!=='done');}).length;},0);
+  if(pend)h+=UI.note('عندك '+pend+(pend>2&&pend<11?' نقاط':' نقطة')+' تنتظر ردك: «تمت المعالجة» أو «لم تتم». بدون رد خلال '+AV_TASK_AFTER_DAYS+' أيام تصير مهمة بخصم '+AV_TASK_DEDUCT+' نقاط.','bad','alert');
+  if(rep)h+=UI.note(rep===1?'ملاحظة تكررت في زيارة ثانية لنفس الفرع':rep+(rep<11?' ملاحظات تكررت':' ملاحظة تكررت')+' في أكثر من زيارة لنفس الفرع','warn','refresh');
+  if(pend||rep)h+='<div class="mb-10"></div>';
   h+=list.length?list.map(function(v,i){return _avCard(v,true,i);}).join(''):UI.empty('visit_notes','لا توجد زيارات على فروعك هذا الشهر');
   body.innerHTML=h;
 }
@@ -82,29 +89,31 @@ function openAdminVisitForm(){
   _avPhotos=[];window._avPhotos=_avPhotos;window._avCheck=false;
   var brs=_bonusBranchList();
   var h='<div class="shtitle">زيارة جديدة — ملاحظات المشرف</div>'+
-    '<label class="flbl">الفرع *</label><select class="finp" id="av-br"><option value="">— اختر —</option>'+
+    '<label class="flbl">الفرع *</label><select class="finp" id="av-br" onchange="_avMarkPrev()"><option value="">— اختر —</option>'+
     brs.map(function(x,i){return '<option value="'+i+'">'+esc(x.branch.name)+' — '+esc(x.emp.name)+'</option>';}).join('')+'</select>'+
-    '<label class="flbl">التاريخ</label><input class="finp" id="av-date" type="date" value="'+bizDate()+'"/>'+
+    '<div class="fgrid"><div><label class="flbl">التاريخ</label><input class="finp" id="av-date" type="date" value="'+bizDate()+'"/></div>'+
+    '<div><label class="flbl">وقت الزيارة</label><input class="finp" id="av-time" type="time" value="'+attRiyadhHM(attNowIso())+'" oninput="_avShiftLbl()"/></div></div>'+
+    '<div id="av-shift-lbl" class="ui-hint mb-10"></div><div id="av-prev"></div>'+
     UI.btn({id:'av-ck-btn',label:AV_CK_ADD,icon:'list',variant:'soft',block:true,onclick:'_avToggleChecklist()'})+
     '<div id="av-ck" hidden></div>'+
-    _reqPhotoInput('_avPhotos','av-thumbs')+
-    '<label class="flbl">ملاحظات المشرف</label><textarea class="finp" id="av-note" rows="3" placeholder="الملاحظات على المشرف / الفرع..."></textarea>'+
+    _reqPhotoInput('_avPhotos','av-thumbs',AV_MAX_PHOTOS)+
+    '<label class="flbl">ملاحظات المشرف</label><textarea class="finp" id="av-note" rows="3" placeholder="كل سطر نقطة لحالها. مثال:&#10;تنظيف الزجاج&#10;إضاءة المدخل ما تشتغل"></textarea><div class="ui-hint mb-10">كل سطر يطلع نقطة لحاله عند المشرف</div>'+
     '<label class="ui-check ui-bad"><span>تطبيق الخصم على المشرف (−'+_avDed()+' ريال من البونص)</span><input type="checkbox" id="av-deduct"/></label>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveAdminVisit()">حفظ الزيارة</button></div>';
   showM(h);
-  window._avBranches=brs;
+  window._avBranches=brs;window._avItems=[];_avShiftLbl();
 }
 function _avToggleChecklist(){
   var box=document.getElementById('av-ck'),lbl=document.querySelector('#av-ck-btn span');if(!box)return;
   window._avCheck=!window._avCheck;
-  if(!window._avCheck){box.hidden=true;box.innerHTML='';if(lbl)lbl.textContent=AV_CK_ADD;return;}
+  if(!window._avCheck){box.hidden=true;box.innerHTML='';window._avItems=[];if(lbl)lbl.textContent=AV_CK_ADD;return;}
   var i=0,h='';
   window._avItems=[];
   formSections('branch_eval').forEach(function(sec){
     h+='<div class="ui-group"><b>'+esc(sec.sec||'')+'</b>';
     sec.items.forEach(function(item){
       window._avItems.push({cat:sec.sec||'',item:item});
-      h+='<div class="ui-yn"><span>'+esc(item)+'</span><div>'+
+      h+='<div class="ui-yn" id="avrow_'+i+'"><span>'+esc(item)+'<small></small></span><div>'+
         '<label class="ui-ok-t" title="مطابق"><input type="radio" name="avi_'+i+'" value="1" onchange="_avScore()"/>✓</label>'+
         '<label class="ui-bad-t" title="غير مطابق"><input type="radio" name="avi_'+i+'" value="0" onchange="_avScore()"/>✗</label></div></div>';
       i++;
@@ -112,7 +121,7 @@ function _avToggleChecklist(){
     h+='</div>';
   });
   h+='<div id="av-score" class="ui-score">0/'+i+'</div>';
-  box.innerHTML=h;box.hidden=false;if(lbl)lbl.textContent=AV_CK_REMOVE;
+  box.innerHTML=h;box.hidden=false;if(lbl)lbl.textContent=AV_CK_REMOVE;_avMarkPrev();
 }
 function _avScore(){
   var n=(window._avItems||[]).length,y=0,a=0;
@@ -124,16 +133,17 @@ async function saveAdminVisit(){
   if(bi===''){alert('اختر الفرع');return;}
   var x=(window._avBranches||[])[parseInt(bi)];if(!x)return;
   var date=document.getElementById('av-date').value||bizDate();
+  var vtime=(document.getElementById('av-time')||{}).value||'';
   var note=(document.getElementById('av-note').value||'').trim();
   var deduct=document.getElementById('av-deduct').checked;
   var checklist=[],score=0,total=0;
   if(window._avCheck){
     (window._avItems||[]).forEach(function(it,i){var s=document.querySelector('input[name=avi_'+i+']:checked');if(s){checklist.push({cat:it.cat,item:it.item,ok:s.value==='1'});total++;if(s.value==='1')score++;}});
   }
-  if(!checklist.length&&!_avPhotos.length){alert('أضف تشيك ليست أو صوراً (واحد منهما على الأقل)');return;}
+  if(!checklist.length&&!_avPhotos.length&&!note){alert('أضف تشيك ليست أو صور أو ملاحظات (واحد منها على الأقل)');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الحفظ...';
   try{
-    var v={date:date,branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
+    var v={date:date,time:vtime,shift:_avShiftOf(vtime),branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
       checklist:checklist,score:score,total:total,note:note,deduct:deduct,photoCount:_avPhotos.length,createdAt:new Date().toISOString()};
     var res=await fbAdd('adminVisits',v);
     v.id=res&&res.name?res.name.split('/').pop():'';

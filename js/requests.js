@@ -433,13 +433,13 @@ function _reqCompress(file){
     fr.readAsDataURL(file);
   });
 }
-async function _reqPickPhotos(input,arrName,boxId){
-  var arr=window[arrName];
-  var files=Array.prototype.slice.call(input.files||[]);
-  for(var i=0;i<files.length&&arr.length<4;i++){
+async function _reqPickPhotos(input,arrName,boxId,max){
+  var arr=window[arrName];max=parseInt(max)||4;
+  var files=Array.prototype.slice.call(input.files||[]),had=arr.length;
+  for(var i=0;i<files.length&&arr.length<max;i++){
     try{arr.push(await _reqCompress(files[i]));}catch(e){alert(e.message);}
   }
-  if(files.length&&arr.length>=4&&files.length+arr.length>4)alert('الحد الأقصى 4 صور');
+  if(files.length+had>max)alert('الحد الأقصى '+max+(max>10?' صورة':' صور'));
   input.value='';
   _reqRenderThumbs(arrName,boxId);
 }
@@ -451,11 +451,12 @@ function _reqRenderThumbs(arrName,boxId){
       '<button onclick="window[\''+arrName+'\'].splice('+i+',1);_reqRenderThumbs(\''+arrName+'\',\''+boxId+'\')" class="pos-absolute top-n6 left-n6 w-20 h-20 r-50p bd-none bg-dc2626 c-fff fs-11 cur-pointer">✕</button></div>';
   }).join('');
 }
-function _reqPhotoInput(arrName,boxId){
-  return '<label class="flbl">'+ic('camera')+'صور ('+'حتى 4)</label>'+
+function _reqPhotoInput(arrName,boxId,max){
+  max=parseInt(max)||4;
+  return '<label class="flbl">'+ic('camera')+'صور (حتى '+max+')</label>'+
     '<div class="d-flex wrap-wrap gap-8 ai-center mb-11"><div id="'+boxId+'" class="d-flex wrap-wrap gap-8"></div>'+
     '<label class="w-64 h-64 bd-1_5-dashed-border-2 r-9 d-flex ai-center jc-center fs-22 c-text-3 cur-pointer">+'+
-    '<input type="file" accept="image/*" multiple style="display:none;" onchange="_reqPickPhotos(this,\''+arrName+'\',\''+boxId+'\')"/></label></div>';
+    '<input type="file" accept="image/*" multiple style="display:none;" onchange="_reqPickPhotos(this,\''+arrName+'\',\''+boxId+'\','+max+')"/></label></div>';
 }
 async function _reqSavePhotos(reqId,arr,kind){
   for(var i=0;i<arr.length;i++){

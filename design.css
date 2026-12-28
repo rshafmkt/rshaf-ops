@@ -867,3 +867,14 @@ html.ib-on .ib-b{display:grid;} html.ch-off .ib-msg{display:none!important;}
 /* شاشة الهيكلة */
 .org-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 0;padding-inline-start:calc(var(--l,0)*18px);border-top:1px solid var(--border);cursor:pointer;}
 .card>.org-row:first-child{border-top:0;}
+/* نقاط الزيارة (js/avpoints.js) */
+.av-pt{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:9px 10px;margin-top:7px;}
+.av-pt.av-rep,.av-last{border:1.5px solid var(--bad);}
+.ui-group.av-last>b{color:var(--bad);}
+.ui-yn.av-prev{background:var(--bad-soft);border-radius:8px;padding-inline:8px;}
+.ui-yn.av-prev>span{color:var(--bad);font-weight:800;}
+.ui-yn small{display:block;font-size:11px;font-weight:500;color:var(--text-2);}
+/* إضافات المدير فوق كل أيقونة (js/struct.js) */
+.ux-bar{padding:12px 16px 0;}
+.ux-bar .ui-card{margin-bottom:8px;}
+.ux-bar+.body{padding-top:10px;}
