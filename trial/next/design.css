@@ -880,3 +880,7 @@ html.ib-on .ib-b{display:grid;} html.ch-off .ib-msg{display:none!important;}
 .ux-bar+.body{padding-top:10px;}
 /* درجة الصلاحية على القسم في بطاقة الموظف (js/userroles.js) */
 .mt-lv{display:block;margin-top:5px;padding:4px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-2);font:inherit;font-size:11px;font-weight:700;cursor:pointer;}
+
+/* شريط «فيه تحديث جديد» (js/update.js). تحت النماذج المفتوحة، فما يغطيها */
+.upd-bar{position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;max-width:440px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:#003B72;color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.upd-bar button{min-height:40px;padding:0 18px;border:0;border-radius:10px;background:#fff;color:#003B72;font:inherit;cursor:pointer}
