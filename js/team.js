@@ -10,7 +10,7 @@ var TM_URL='https://rshafmkt.github.io/rshaf-ops/';
 var _tm={edit:null,msg:''};
 
 function tmHead(){return curRole==='supervisor'&&!!curUser&&isAdminKind(curUser)&&curUser.deptHead===true;}
-function tmMods(){var mine=(curUser&&curUser.modules)||[];return _utModsPick().filter(function(m){return mine.indexOf(m.id)!==-1&&TM_GM_ONLY.indexOf(m.id)===-1;});}
+function tmMods(){var mine=(curUser&&curUser.modules)||[];return _utModsPick().filter(function(m){return mine.indexOf(m.id)!==-1&&TM_GM_ONLY.indexOf(m.id)===-1&&!acRo(m.id);});}
 function tmCanEdit(e){
   if(!e||e.deleted)return false;
   if(curRole==='super')return true;

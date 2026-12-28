@@ -113,9 +113,9 @@ function expBadge(ds){if(!ds)return'';var d=new Date(ds),n=new Date();n.setHours
 async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=emps.find(function(x){return x.id===id;});if(de&&de.authUid){try{await fbDel('roles',de.authUid);}catch(e){}}await fbDel('employees',id);emps=emps.filter(function(x){return x.id!==id;});renderEmps();openSettings('sups');}
 
 // ── ADD/EDIT EMP ──
-function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
+function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+acTile(m.id)+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
 function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">فعّل أقساماً لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
-function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=!selM[id];if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);}
+function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=selM[id]?false:/^x_/.test(id)?'ro':true;if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);rlFormHint();}
 function empForm(e){
   var pts=e?e.points||{}:{};
   var h='<div class="shtitle">'+(e?'تعديل '+e.name:'إضافة مستخدم')+'</div>';
@@ -134,12 +134,12 @@ function empForm(e){
   // الإضافة 3: المدير المباشر (يوصله تنبيه التصعيد). فاضي = مدير القسم للأقسام الإدارية، وإلا المدير العام
   h+='<label class="flbl">المدير المباشر (يوصله تنبيه التأخير ويشوف بياناته)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو المدير العام)</option><option value="admin"'+(e&&e.managerId==='admin'?' selected':'')+'>المدير العام</option>'+
     (emps||[]).filter(function(x){return !e||x.id!==e.id;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e&&e.managerId===x.id?' selected':'')+'>'+esc(x.name||'')+'</option>';}).join('')+'</select>';
-  h+='<div id="m-supmods">';
+  h+='<div id="m-supmods">'+rlField(e);
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
   h+='<div id="m-ptwrap" style="display:'+(st==='admin'?'none':'')+'"><div class="sechd">النقاط</div><div id="pt-grid">'+buildPT(pts)+'</div></div>';
   h+='</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveEmp()">'+(e?'حفظ':'إضافة')+'</button></div>';
-  showM(h);
+  showM(h);rlFormHint();
 }
 function openAddEmp(){editEmpId=null;selM={};var t=userTypes()[0];if(t)(t.mods||[]).forEach(function(m){selM[m]=true;});empForm(null);}
 // اختيار النوع: يعلّم أقسامه الافتراضية (لو له أقسام)، ويخفي اللي ما يخص الأقسام الإدارية
@@ -148,13 +148,14 @@ function _empTypeChange(sel){
   if((t.mods||[]).length){selM={};t.mods.forEach(function(m){selM[m]=true;});
     var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});
     document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);}
+  var rl=document.getElementById('m-rl');if(rl&&(t.mods||[]).length)rl.value='';rlFormHint();
   var adm=t.kind==='admin';
   document.getElementById('m-qnote').style.display=t.kind==='quality'?'block':'none';
   document.getElementById('m-opswrap').style.display=adm?'none':'';
   document.getElementById('m-ptwrap').style.display=adm?'none':'';
   if(adm){var om=document.getElementById('m-opsmgr');if(om)om.checked=false;}
 }
-function openEditEmp(){editEmpId=curEmp;var e=emps.find(function(x){return x.id===curEmp;});if(!e)return;selM={};(e.modules||[]).forEach(function(m){selM[m]=true;});if(!e.bonusSet)selM.bonus=true;empForm(e);}
+function openEditEmp(){editEmpId=curEmp;var e=emps.find(function(x){return x.id===curEmp;});if(!e)return;selM={};(e.modules||[]).forEach(function(m){selM[m]=acMap([m],e.viewMods)[m]==='ro'?'ro':true;});if(!e.bonusSet&&!e.modSet)selM.bonus=true;empForm(e);}
 async function saveEmp(){
   var name=(document.getElementById('m-name').value||'').trim();
   var role=(document.getElementById('m-role').value||'').trim();
@@ -180,6 +181,8 @@ async function saveEmp(){
   var data={name:name,role:role,phone:phone,healthEduExpiry:hedu,healthCertExpiry:hcert,pin:'',modules:mods,
     points:Object.assign({},prev.points||{},pts), // لا تُحذف نقاط «نقاط الأقسام» (الجودة والنماذج)
     supType:ut?ut.kind:supType(prev),userType:ut?ut.id:(prev.userType||supType(prev)),bonusSet:true};
+  var vm=mods.filter(function(m){return selM[m]==='ro'&&/^(two|r)$/.test(acMode(m));});if(vm.length||prev.viewMods||mods.some(function(m){return /^x_/.test(m);}))data.viewMods=vm;
+  var rlEl=document.getElementById('m-rl');if(rlEl){data.roleId=rlEl.value||'';if(data.roleId)data.modSet=true;}
   var dhEl=document.getElementById('m-depthead');if(dhEl)data.deptHead=!!dhEl.checked;
   var mgEl=document.getElementById('m-mgr');if(mgEl)data.managerId=mgEl.value||'';
   var omEl=document.getElementById('m-opsmgr');
@@ -366,8 +369,9 @@ function renderSupHome(){
   var mySubs=subs.filter(function(s){return s.supervisorId===emp.id;});
   var onLeaveCnt=mySubs.filter(function(s){return isOnLeave(s);}).length;
   var mods=orgMods(emp);
-  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&!uxHidden(m.id)&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet));});
+  var showMods=MODS.filter(function(m){return m.id!=='purchasing_mgr'&&m.id!=='calendar_edit'&&m.id!=='push_try'&&!uxHidden(m.id)&&(m.always||mods.indexOf(m.id)!==-1||(m.id==='bonus'&&!emp.bonusSet&&!emp.modSet));});
   var extraIds=['visits','daily','tasks','monthly_review','sales_target','equipment'];
+  if(emp.modSet)extraIds=[]; // مربوط بدور: أقسامه المكتوبة بس
   extraIds.forEach(function(eid){if(!uxHidden(eid)&&!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+
     '<div class="gsub">'+mySubs.length+' موظف فرعي'+(onLeaveCnt?' · '+onLeaveCnt+' بإجازة':'')+'</div></div>';

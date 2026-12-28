@@ -109,7 +109,7 @@ function _orgTree(e,lvl,seen){
 }
 function orgRender(){
   var seen={},loose=orgLoose(),ids={};loose.forEach(function(e){ids[e.id]=1;});
-  var h=orgDeptsHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">المدير العام يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. اضغط على أي اسم وحدد مكانه.</div>';
+  var h=orgDeptsHtml()+rlHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">المدير العام يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. اضغط على أي اسم وحدد مكانه.</div>';
   if(loose.length)h+='<div class="card p-12 mb-12"><b class="fs-14 c-warn">ما لهم مدير قسم ('+loose.length+')</b><div class="fs-12 c-text-2 mb-6">تحت المدير العام مباشرة لين تحدد لهم.</div>'+
     loose.filter(function(e){return !ids[orgMgrId(e)];}).map(function(e){return _orgTree(e,0,seen);}).join('')+'</div>';
   var hs=orgHeads(),top=hs.filter(function(e){var m=orgMgrId(e);return m==='admin'||ids[m];});

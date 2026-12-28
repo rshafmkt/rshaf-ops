@@ -878,3 +878,5 @@ html.ib-on .ib-b{display:grid;} html.ch-off .ib-msg{display:none!important;}
 .ux-bar{padding:12px 16px 0;}
 .ux-bar .ui-card{margin-bottom:8px;}
 .ux-bar+.body{padding-top:10px;}
+/* درجة الصلاحية على القسم في بطاقة الموظف (js/userroles.js) */
+.mt-lv{display:block;margin-top:5px;padding:4px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-2);font:inherit;font-size:11px;font-weight:700;cursor:pointer;}
