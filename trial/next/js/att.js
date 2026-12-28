@@ -15,7 +15,7 @@
 //   employees/{id}.att = نفس إعدادات subEmployees.att لحسابات النظام (تسويق، محاسب، مشرفين...): تسجّل من نفس حسابها، ورقمها في السجلات emp_{id}
 //     الحضور شغّال لكل حساب من أول دخول، إلا لو enabled===false. بدون وقت دوام: يتسجّل الحضور بس، وما ينحسب تأخير ولا غياب.
 //   attGeo/{loc_*} = موقع إضافي مو فرع (مكتب) {lat, lng, name, place:true}
-//   attLeaves/{id} = {subId, name, supervisorId, branchName, type, from, to, days, note, status:'pending'|'hr'|'approved'|'rejected', at, by, decidedAt, headBy, headAt}
+//   attLeaves/{id} = {subId, name, supervisorId, branchName, type, from, to, days, note, status:'pending'|'hr'|'approved'|'rejected', at, by, decidedAt, headBy, headAt, addBy, addByName (مديره أضافها، js/leavebal.js)}
 //   الموافقة تضيف الإجازة في subEmployees.leaves (نفس نظام الإجازات الحالي)
 // المدير العام يشوف الكل، ومشرف الفرع يشوف موظفين فروعه ويضبط إعداداتهم.
 // مدير القسم (أو أي مدير مباشر، js/org.js): حسابات موظفينه هو: مكان الدوام والوقت وأيام الإجازة، حضورهم، فك ربط الجوال، وطلبات إجازتهم توصله ويقرر فيها.
@@ -490,10 +490,10 @@ function attRenderLeaves(){
   var row=function(x){var st=x.status==='approved'?['موافق عليها','#16A34A','#ECFDF5']:x.status==='rejected'?['مرفوضة','#DC2626','#FEF2F2']:x.status==='hr'?['عند الموارد البشرية','#7C3AED','#F5F3FF']:['تنتظر','#D97706','#FFF7ED'],can=attCanLeave(x);
     return '<div class="mb-8 card rs-in"><div class="d-flex jc-space-between gap-8 ai-center"><b class="fs-14">'+esc(x.name)+'</b><span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+st[1]+';background:'+st[2]+';">'+st[0]+'</span></div>'+
       '<div class="fs-12 c-text-2 mt-4">'+esc(attLeaveType(x.type))+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
-      (x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+lbReqHtml(x)+
+      (x.addByName?'<div class="fs-12 mt-4">أضافها: '+esc(x.addByName)+'</div>':'')+(x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+lbReqHtml(x)+
       (x.headBy&&x.status==='hr'?'<div class="fs-12 mt-4">وافق: '+esc(x.headBy)+'</div>':'')+
       (op(x)&&!can?'<div class="fs-12 c-text-3 mt-8">'+attLvAt(x)+'</div>':op(x)?'<div class="d-flex gap-8 mt-10"><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'approved\')" class="flex-1 p-9 bg-16a34a c-fff bd-none r-9 fw-700 cur-pointer">'+(can==='head'?'موافقة، وترسل للموارد البشرية':'موافقة')+'</button><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'rejected\')" class="flex-1 p-9 bg-bad-soft c-bad bd-none r-9 fw-700 cur-pointer">رفض</button></div>':'')+'</div>';};
-  el.innerHTML=(pend.length?'<div class="sechd">'+(pend.every(attCanLeave)?'تنتظر قرارك':'تنتظر القرار')+' ('+pend.length+')</div>'+pend.map(row).join(''):'<div class="empty-st">ما فيه طلبات إجازة تنتظر</div>')+(done.length?'<div class="sechd">السابقة</div>'+done.map(row).join(''):'');
+  el.innerHTML=laBtn()+(pend.length?'<div class="sechd">'+(pend.every(attCanLeave)?'تنتظر قرارك':'تنتظر القرار')+' ('+pend.length+')</div>'+pend.map(row).join(''):'<div class="empty-st">ما فيه طلبات إجازة تنتظر</div>')+(done.length?'<div class="sechd">السابقة</div>'+done.map(row).join(''):'');
 }
 async function attDecide(id,status){
   var x=(_att.leaves||[]).find(function(l){return l.id===id;});var can=x&&attCanLeave(x);if(!can)return;
@@ -504,18 +504,19 @@ async function attDecide(id,status){
     if(cf.length){alert('ما تقدر توافق: الفترة تتداخل مع إجازة معتمدة لـ\n'+cf.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')';}).join('\n')+'\n\nارفضها أو اطلب من الموظف يغيّر التاريخ.');return;}
   }
   if(!confirm((status==='approved'?'موافقة على ':'رفض ')+'إجازة '+x.name+' ('+x.days+' يوم)؟'))return;
-  try{
-    var by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
-    if(can==='head'&&status==='approved'){var h={status:'hr',headBy:by,headAt:attNowIso()};await fbUp('attLeaves',id,h);Object.assign(x,h);attRender();return;}
+  try{await attDecideGo(x,status,can);attRender();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+}
+// القرار نفسه، بدون سؤال: 'head' موافقة أولى وتروح للموارد البشرية، 'final' تنضاف الإجازة في بطاقته
+async function attDecideGo(x,status,can){
+    var id=x.id,by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
+    if(can==='head'&&status==='approved'){var h={status:'hr',headBy:by,headAt:attNowIso()};await fbUp('attLeaves',id,h);Object.assign(x,h);return;}
     await fbUp('attLeaves',id,{status:status,decidedBy:by,decidedAt:attNowIso()});x.status=status;
     if(status==='approved'){
       var s=attFind(x.subId);
       if(s){var hist=(Array.isArray(s.leaves)?s.leaves.slice():[]);hist.push({start:x.from,end:x.to,type:x.type,reqId:id});
-        var up={leaves:hist};if(!s.leaveEnd||x.from<=s.leaveEnd||s.leaveEnd<opsNow().date){up.leaveStart=x.from;up.leaveEnd=x.to;}
+        var up={leaves:hist};if(x.to>=opsNow().date&&(!s.leaveEnd||x.from<=s.leaveEnd||s.leaveEnd<opsNow().date)){up.leaveStart=x.from;up.leaveEnd=x.to;}
         await fbUp(s.emp?'employees':'subEmployees',s.emp?s.emp.id:s.id,up);Object.assign(s.emp||s,up);}
     }
-    attRender();
-  }catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
 }
 // ── من جوال الموظف ──
 async function attMeLeaves(){
@@ -525,13 +526,13 @@ async function attMeLeaves(){
     var mine=await opsQuery('attLeaves',[['subId','EQUAL',s.subId]]);
     mine.sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});
     window._attMine=mine;
-    var lb=await lbMine(s,mine),bals=listItems('leaveTypes').filter(function(x){return x.bal!=null&&x.bal!==''&&!(lb&&x.id===lbCfg().type);});
-    box.innerHTML='<div class="sechd">'+L('إجازاتي','My leaves')+'</div>'+(lb?'<div class="card mb-8">'+lbHtml(lb)+'</div>':'')+
+    var lb=await lbMine(s,mine),bals=listItems('leaveTypes').filter(function(x){return x.bal!=null&&x.bal!==''&&!(LB_ON&&x.id===lbCfg().type);});
+    box.innerHTML=lbMineHtml(s)+'<div class="sechd">'+L('إجازاتي','My leaves')+'</div>'+
       (bals.length?'<div class="card mb-8">'+bals.map(function(x){var b=attLvBal(x.id);return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(x.name,x.nameEn||x.name))+'</span><span class="fs-12">'+attLvBalTxt(b)+'</span></div>';}).join('')+'</div>':'')+(mine.length?mine.slice(0,6).map(function(x){
       var st=x.status==='approved'?L('موافق عليها','Approved'):x.status==='rejected'?L('مرفوضة','Rejected'):x.status==='hr'?L('وافق مديرك، وباقي الموارد البشرية','Manager approved, waiting for HR'):L('تنتظر الموافقة','Pending');
       var c=x.status==='approved'?'#16A34A':x.status==='rejected'?'#DC2626':'#D97706';
       var t=['',listName('leaveTypes',x.type),listNameEn('leaveTypes',x.type)];
-      return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(t[1],t[2]))+' · <span dir="ltr">'+x.from+' → '+x.to+'</span></span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
+      return '<div class="cur-default ops-row"><span class="flex-1">'+esc(L(t[1],t[2]))+' · <span dir="ltr">'+x.from+' → '+x.to+'</span>'+(x.addByName?'<span class="d-block fs-12 c-text-2">'+L('أضافها ','Added by ')+esc(x.addByName)+'</span>':'')+'</span><b style="font-size:12px;color:'+c+';">'+st+'</b></div>';}).join(''):'<div class="fs-12 c-text-3">'+L('ما فيه طلبات','No requests')+'</div>');
   }catch(e){box.innerHTML='';}
 }
 // رصيد الإجازة السنوي: الرصيد من «أنواع الإجازات»، والمستخدم = الموافق عليها من نفس النوع هالسنة
