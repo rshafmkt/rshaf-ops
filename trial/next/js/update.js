@@ -33,4 +33,4 @@ function updReload(){location.reload();}
 (function(){var f=_fbFetch;_fbFetch=async function(u,o){var w=o&&o.method&&o.method!=='GET'&&!/:(runQuery|batchGet)/.test(u);if(!w)return f(u,o);UPD.busy++;try{return await f(u,o);}finally{UPD.busy--;}};})();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)updCheck();});
 window.addEventListener('pageshow',function(){updCheck();});window.addEventListener('focus',function(){updCheck();});
-setInterval(function(){if(!document.hidden)updCheck();},30*60000);
+setTimeout(updCheck,4000);setInterval(function(){if(!document.hidden)updCheck();},30*60000);
