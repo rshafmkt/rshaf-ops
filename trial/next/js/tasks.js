@@ -67,7 +67,7 @@ function renderTasksAdmin(body){
   var done=filtered.filter(function(t){return t.status==='done';}).length;
   var late=filtered.filter(function(t){return t.status==='late'||_taskOverdue(t);}).length;
   var pending=filtered.filter(function(t){return !_taskClosed(t)&&t.status!=='late'&&!_taskOverdue(t);}).length;
-  var waitAp=filtered.filter(function(t){return t.status==='pending_approval';}).length;
+  var wL=filtered.filter(function(t){return t.status==='pending_approval';}),waitAp=wL.length,waitMe=gm?waitAp:wL.filter(_tfMyReview).length;
 
   if(total>0){
     h+='<div class="d-grid cols-repeat-4-1fr gap-8 mb-14">';
@@ -76,7 +76,7 @@ function renderTasksAdmin(body){
     h+=_taskStatBox(late,'⚠ متأخر','#DC2626');
     h+=_taskStatBox(pending,'⏳ مفتوحة','#D97706');
     h+='</div>';
-    if(waitAp)h+='<div class="fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center mb-12">'+ic('hourglass')+waitAp+' مهمة بانتظار '+(gm||acGrant('tasks','a')?'اعتمادك':'الاعتماد')+'</div>';
+    if(waitAp)h+='<div class="fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center mb-12">'+ic('hourglass')+(waitMe?waitMe+' مهمة بانتظار اعتمادك':'')+(waitMe&&waitAp>waitMe?'، و':'')+(waitAp>waitMe?(waitAp-waitMe)+' مهمة بانتظار اعتماد غيرك':'')+'</div>';
   }
 
   // ── قائمة المهام حسب المشرف ──
