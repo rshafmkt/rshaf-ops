@@ -67,7 +67,7 @@ function lbMineHtml(s){
 }
 // ── المدير: تبويب «الأرصدة» في الحضور والإجازات ──
 // المدير العام يعدّل، ومدير القسم والمشرف يشوفون اللي تحتهم بس
-function lbCanSee(){return LB_ON&&(curRole==='super'||(curRole==='supervisor'&&!attAll()));}
+function lbCanSee(){return LB_ON&&(curRole==='super'||(curRole==='supervisor'&&(!attAll()||laPeople().length>0)));}
 async function lbLoad(list){
   LB.docs={};
   if(curRole==='super')(await fbGet('empProfiles',{fresh:true})).forEach(function(d){LB.docs[d.id]=d;});
@@ -75,7 +75,7 @@ async function lbLoad(list){
 }
 function lbOf(s){var d=LB.docs[s.id];return d&&d.lv?lbCalc(d.lv,lbSubLeaves(s),(_att.leaves||[]).filter(function(x){return x.subId===s.id;}),opsNow().date):null;}
 async function lbRender(){
-  var el=document.getElementById('att-tab');el.innerHTML='<div class="load-st">جاري التحميل...</div>';LB.list=attScopeSubs().filter(function(s){return !attIsSelf(s);});
+  var el=document.getElementById('att-tab');el.innerHTML='<div class="load-st">جاري التحميل...</div>';LB.list=attScopeSubs().filter(attAll()&&curRole!=='super'?laMine:function(s){return !attIsSelf(s);});
   try{await lbLoad(LB.list);}catch(e){el.innerHTML='<div class="empty-st">تعذّر التحميل</div>';return;}
   var sup=curRole==='super',no=LB.list.filter(function(s){return !lbOf(s);}).length;
   el.innerHTML='<div class="fs-12 c-text-2 lh-1_7 mb-10">الرصيد يتجمّع كل شهر مكتمل من تاريخ المباشرة. كل موظف يشوف رصيده هو بس'+(sup?'.':'، وأنت تشوف اللي تحتك.')+'</div>'+
@@ -194,8 +194,8 @@ function lbReqHtml(x){
 // تنكتب في attLeaves مثل طلب الموظف، ومعها مين أضافها (addBy، addByName)، وتمشي في نفس مسار الاعتماد (attCanLeave):
 //   المدير العام: تنعتمد على طول. مشرف الفرع لموظفينه: تنعتمد على طول، ولو المسار للموارد البشرية تروح لها. مدير القسم: عند المدير العام أو الموارد البشرية.
 // الخصم لحاله من سجل الإجازات بعد الاعتماد (lbUsed): كل يوم مرة وحدة، واللي داخل «محسوبة لين يوم» ما ينخصم مرة ثانية.
-// المدير العام من نسخة 80. الباقين لين تنتشر قاعدة laOk في firestore.rules (LA_ON).
-var LA_ON=false,LA={busy:false};
+// المدير العام من نسخة 80، وكل مدير للي تحته من نسخة 82 (قاعدة laOk في firestore.rules).
+var LA_ON=true,LA={busy:false};
 function laOn(){return curRole==='super'||((LA_ON||!!window.RS_TRIAL)&&curRole==='supervisor');}
 // اللي تحته هو بس، حتى لو يشوف دوام الكل (الموارد البشرية)
 function laMine(s){return !!s&&!attIsSelf(s)&&(curRole==='super'||(s.emp?orgUnder(s.emp):orgUnderSub(s)));}
