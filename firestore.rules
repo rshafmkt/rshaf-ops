@@ -47,6 +47,12 @@ service cloud.firestore {
     function canMod(m) { return hasMod(m) && noRo(m); }
     // مشرف الفروع والجودة: أقسامهم الثابتة مفتوحة لين ينربطون بدور (modSet)، وبعدها المكتوب في بطاقتهم بس
     function fsMod(m) { return isFieldSup() && noRo(m) && (myCard().get('modSet', false) != true || m in myCard().get('modules', [])); }
+    // ══ الصلاحيات الثمان (js/userroles.js): acts في البطاقة = ['tasks:R', 'tasks:c', ...]. o الخاص به، R الكل، c إنشاء، e تعديل، m نقل، a اعتماد، d حذف، x تصدير
+    // act: قسم عنده من قبل. البطاقة بدون acts = زي ما كانت. grant: صلاحية جديدة، لازم تكون مكتوبة بالاسم. المدير العام بس يكتب acts
+    function act(m, a) { return !('acts' in myCard()) || !(m in myCard().get('modules', [])) || (m + ':' + a) in myCard().acts; }
+    function grant(m, a) { return isSupervisor() && m in myCard().get('modules', []) && (m + ':' + a) in myCard().get('acts', []); }
+    function canA(m, a) { return canMod(m) && act(m, a); }
+    function fsA(m, a) { return fsMod(m) && act(m, a); }
     function isQuality() { return isSupervisor() && myCard().get('supType', 'branch') == 'quality'; }
     function isOpsMgr() { return isSupervisor() && myCard().get('opsMgr', false) == true; }
     // القسم الإداري (نوع المستخدم kind = admin: تسويق، محاسب، موارد بشرية...): مو مشرف فروع.
@@ -108,7 +114,7 @@ service cloud.firestore {
     function bxNew() { return isBranch() && request.resource.data.branchId == myBranch() && dateOk(request.resource.data.date); }
     match /faultReports/{docId} {
       allow create: if bxNew() && request.resource.data.status == 'new';
-      allow update: if isFieldSup() && noRo('branch_ops') && resource.data.status == 'new' && onlyKeys(['status', 'requestId', 'requestNo'])
+      allow update: if isFieldSup() && noRo('branch_ops') && act('branch_ops', 'e') && resource.data.status == 'new' && onlyKeys(['status', 'requestId', 'requestNo'])
         && request.resource.data.status in ['converted', 'closed'];
     }
     match /deliveryProofs/{docId} {
@@ -119,7 +125,7 @@ service cloud.firestore {
     match /waste/{docId} {
       allow create: if bxNew() && request.resource.data.status == 'pending'
         && request.resource.data.photoId is string && request.resource.data.photoId.size() > 0;
-      allow update: if isFieldSup() && noRo('branch_ops') && resource.data.status == 'pending'
+      allow update: if isFieldSup() && noRo('branch_ops') && act('branch_ops', 'a') && resource.data.status == 'pending'
         && onlyKeys(['status', 'registeredBy', 'registeredAt', 'systemRef', 'itemName', 'itemId', 'note'])
         && request.resource.data.status in ['registered', 'rejected'];
     }
@@ -129,7 +135,7 @@ service cloud.firestore {
       allow update: if isBranch() && resource.data.branchId == myBranch() && resource.data.status == 'submitted'
         && request.resource.data.branchId == myBranch() && request.resource.data.date == resource.data.date
         && request.resource.data.status == 'submitted';
-      allow update: if isFieldSup() && noRo('branch_ops') && onlyKeys(['status', 'labNote']) && request.resource.data.status in ['prepared', 'sent'];
+      allow update: if isFieldSup() && noRo('branch_ops') && act('branch_ops', 'e') && onlyKeys(['status', 'labNote']) && request.resource.data.status in ['prepared', 'sent'];
     }
     match /branchPhotos/{docId} {
       allow create: if bxNew() && request.resource.data.kind in ['fault', 'delivery', 'waste'];
@@ -155,7 +161,7 @@ service cloud.firestore {
         && request.resource.data.branchId == myBranch() && request.resource.data.status == 'new'
         && request.resource.data.ai == null && request.resource.data.review == null;
       allow read: if isAcc();
-      allow update: if isAcc() && (role() == 'accountant' || noRo('income')) && onlyKeys(['status', 'review']) && request.resource.data.status in ['approved', 'needs_fix', 'read'];
+      allow update: if isAcc() && (role() == 'accountant' || (noRo('income') && act('income', 'a'))) && onlyKeys(['status', 'review']) && request.resource.data.status in ['approved', 'needs_fix', 'read'];
       allow update: if isInteg() && onlyKeys(['ai']);
     }
     match /incomePhotos/{docId} {
@@ -251,33 +257,33 @@ service cloud.firestore {
     function newOpen() { return monthOpen(request.resource.data); }
     function oldOpen() { return monthOpen(resource.data); }
     match /visits2/{docId} {
-      allow create: if fsMod('visits') && newMine('empId') && newOpen();
-      allow update: if fsMod('visits') && keepMine('empId') && oldOpen() && newOpen();
-      allow delete: if fsMod('visits') && resource.data.get('empId', '') == myEmp() && oldOpen();
+      allow create: if fsA('visits', 'c') && newMine('empId') && newOpen();
+      allow update: if fsA('visits', 'e') && keepMine('empId') && oldOpen() && newOpen();
+      allow delete: if fsA('visits', 'd') && resource.data.get('empId', '') == myEmp() && oldOpen();
     }
     match /dailyReports/{docId} {
-      allow create: if fsMod('daily') && newMine('empId') && newOpen();
-      allow update: if fsMod('daily') && keepMine('empId') && oldOpen() && newOpen();
+      allow create: if fsA('daily', 'c') && newMine('empId') && newOpen();
+      allow update: if fsA('daily', 'e') && keepMine('empId') && oldOpen() && newOpen();
     }
     // طلب إعفاء من زيارات أسبوع: يرفعه لنفسه، والاعتماد للمدير العام
     match /exemptRequests/{docId} {
-      allow create: if fsMod('visits') && newMine('empId') && request.resource.data.status == 'pending';
+      allow create: if fsA('visits', 'c') && newMine('empId') && request.resource.data.status == 'pending';
     }
 
     // التقييمات: حسب القسم
     match /empEvals/{docId} {
-      allow create: if (canMod('emp_rating') || canMod('lab') || (isQuality() && fsMod('emp_rating'))) && newMine('supervisorId') && newOpen();
+      allow create: if (canA('emp_rating', 'c') || canA('lab', 'c') || (isQuality() && fsA('emp_rating', 'c'))) && newMine('supervisorId') && newOpen();
     }
     match /branchEvals/{docId} {
-      allow create: if (canMod('branch_rate') || canMod('lab') || (isQuality() && fsMod('branch_rate'))) && newMine('supervisorId') && newOpen();
+      allow create: if (canA('branch_rate', 'c') || canA('lab', 'c') || (isQuality() && fsA('branch_rate', 'c'))) && newMine('supervisorId') && newOpen();
       // حذف زيارة فيها تقييم فرع: يحذف تقييمه هو بس
-      allow delete: if isSupervisor() && noRo('branch_rate') && noRo('visits') && resource.data.get('supervisorId', '') == myEmp() && oldOpen();
+      allow delete: if isSupervisor() && noRo('branch_rate') && noRo('visits') && act('branch_rate', 'd') && resource.data.get('supervisorId', '') == myEmp() && oldOpen();
     }
     match /housingEvals/{docId} {
-      allow create: if canMod('housing') && newMine('supervisorId') && newOpen();
+      allow create: if canA('housing', 'c') && newMine('supervisorId') && newOpen();
     }
     match /warehouseEvals/{docId} {
-      allow create: if canMod('warehouse') && newMine('supervisorId') && newOpen();
+      allow create: if canA('warehouse', 'c') && newMine('supervisorId') && newOpen();
     }
     // النماذج الإضافية اللي يعبّيها المشرف
     match /customEvals/{docId} {
@@ -303,8 +309,14 @@ service cloud.firestore {
     function tkLogOk() { return request.resource.data.get('log', []).size() >= resource.data.get('log', []).size(); }
     function tkFrom() { return resource.data.get('status', ''); }
     function tkTo() { return request.resource.data.get('status', ''); }
+    function tkGone() { return resource.data.get('del', null) != null; }
+    function tkLive() { return !tkGone() && !(tkFrom() in ['done', 'not_done', 'cancelled']); }
+    function tkLogUp() { return request.resource.data.get('log', []).size() == resource.data.get('log', []).size() + 1; }
+    function tkFor(x) { return x is string && x != '' && exists(/databases/$(database)/documents/employees/$(x)); }
+    function tkVals(d) { return d.title is string && d.title.size() > 0 && d.title.size() <= 300 && d.deadlineDays is int && d.deadlineDays >= 1 && d.deadlineDays <= 90 && d.importance is int && d.importance >= 0 && d.importance <= 100; }
+    function tkNew(d) { return tkVals(d) && d.status == 'pending' && d.keys().hasOnly(['empId', 'title', 'description', 'links', 'deadlineDays', 'importance', 'status', 'createdAt', 'date', 'createdBy', 'createdByName']); }
     match /tasks/{docId} {
-      allow update: if isSupervisor() && noRo('tasks') && keepMine('empId') && tkLogOk()
+      allow update: if isSupervisor() && !tkGone() && noRo('tasks') && keepMine('empId') && tkLogOk()
         && onlyKeys(['status', 'log', 'holdReason', 'completedNote', 'submittedAt', 'startedAt', 'updatedAt', 'proofFid'])
         && (tkTo() == tkFrom()
           || (tkFrom() in ['pending', 'late', 'returned'] && tkTo() in ['in_progress', 'pending_approval'])
@@ -330,6 +342,22 @@ service cloud.firestore {
         && onlyKeys(['status', 'log', 'returnReason', 'completedAt', 'updatedAt', 'approvedBy', 'onBehalfOf'])
         && request.resource.data.get('onBehalfOf', '') == resource.data.get('reviewerId', 'admin')
         && tkFrom() == 'pending_approval' && tkTo() in ['done', 'returned'];
+      // ── الصلاحيات الثمان في المهام (js/tasks8.js) ──
+      allow read: if grant('tasks', 'R') || (isSupervisor() && 'acts' in myCard() && (resource.data.get('createdBy', '') == myEmp() || resource.data.get('reviewerId', '') == myEmp()));
+      allow create: if grant('tasks', 'c') && docId.matches('[A-Za-z0-9]{20}') && newMine('createdBy') && tkNew(request.resource.data) && tkFor(request.resource.data.empId);
+      // مرفقات مهمة أنشأها، بعد ما يرفع الملفات
+      allow update: if grant('tasks', 'c') && resource.data.get('createdBy', '') == myEmp() && tkLive() && onlyKeys(['attachments']);
+      // تعديل: مو مهمته هو، وبدون الحالة ولا المسؤول
+      allow update: if grant('tasks', 'e') && resource.data.get('empId', '') != myEmp() && tkLive() && tkLogUp() && onlyKeys(['title', 'description', 'deadlineDays', 'importance', 'updatedAt', 'log']) && tkVals(request.resource.data);
+      // نقل: مو مهمة مسندة له إلا لو هو اللي أنشأها
+      allow update: if grant('tasks', 'm') && (resource.data.get('empId', '') != myEmp() || resource.data.get('createdBy', '') == myEmp()) && tkLive() && tkLogUp() && onlyKeys(['empId', 'updatedAt', 'log']) && tkFor(request.resource.data.empId);
+      // اعتماد أو إرجاع: مو مهمته، ومو هو اللي أنشأها
+      allow update: if grant('tasks', 'a') && resource.data.get('empId', '') != myEmp() && resource.data.get('createdBy', '') != myEmp() && !tkGone() && tkLogUp()
+        && onlyKeys(['status', 'log', 'returnReason', 'completedAt', 'updatedAt', 'approvedBy']) && tkFrom() == 'pending_approval' && tkTo() in ['done', 'returned']
+        && (tkTo() != 'done' || request.resource.data.get('approvedBy', '') == myEmp());
+      // حذف: ينتقل للمحذوف باسمه، والاسترجاع والحذف النهائي للمدير العام بس
+      allow update: if grant('tasks', 'd') && resource.data.get('empId', '') != myEmp() && !tkGone() && tkLogUp() && onlyKeys(['del', 'status', 'updatedAt', 'log']) && tkTo() == 'cancelled'
+        && request.resource.data.del.keys().hasOnly(['at', 'by', 'byName', 'st']) && request.resource.data.del.by == myEmp() && request.resource.data.del.st == resource.data.get('status', 'pending');
       // لوحة الأداء (الإضافة 5): الموظف الإداري يقرا مهامه، ومديره المباشر أو مدير قسمه يقراها
       allow read: if isSupervisor() && (resource.data.get('empId', '') == myEmp() || empMgr(resource.data.get('empId', '')));
       // التصعيد التلقائي (الإضافة 3): السكربت يعلّم المتأخرة «تصعّدت» بس
@@ -346,6 +374,9 @@ service cloud.firestore {
       // مرفقات مهمة من المدير العام لمدير قسم إداري: يفتحها المسؤول عن المهمة
       allow read: if isAdmKind() && 'taskId' in resource.data
         && get(/databases/$(database)/documents/tasks/$(resource.data.taskId)).data.get('empId', '') == myEmp();
+      // صلاحية المهام: يفتح ملفات اللي يقراه، ويرفع لمهمة هو أنشأها
+      allow read: if isAdmKind() && 'taskId' in resource.data && (grant('tasks', 'R') || get(/databases/$(database)/documents/tasks/$(resource.data.taskId)).data.get('createdBy', '') == myEmp());
+      allow create: if grant('tasks', 'c') && docId.matches('[A-Za-z0-9]{20}') && get(/databases/$(database)/documents/tasks/$(request.resource.data.taskId)).data.get('createdBy', '') == myEmp();
       allow create, update: if isFieldSup() && docId.matches('reqtask_.*');
       // صورة إثبات التصحيح: المسؤول عن المهمة بس يرفعها لمهمته (رقم ثابت proof_<المهمة>_<الوقت>)
       allow create: if isFieldSup() && docId.matches('proof_.*') && request.resource.data.get('kind', '') == 'proof'
@@ -374,9 +405,9 @@ service cloud.firestore {
     }
     match /circulars/{cid} {
       allow read: if ciPub() || isInteg() || ciFor(resource.data);
-      allow create: if canMod('circulars') && request.resource.data.get('publishedBy', '') == myEmp();
-      allow update: if canMod('circulars') && resource.data.get('publishedBy', '') == myEmp() && request.resource.data.get('publishedBy', '') == myEmp();
-      allow delete: if canMod('circulars') && resource.data.get('publishedBy', '') == myEmp();
+      allow create: if canA('circulars', 'c') && request.resource.data.get('publishedBy', '') == myEmp();
+      allow update: if canA('circulars', 'e') && resource.data.get('publishedBy', '') == myEmp() && request.resource.data.get('publishedBy', '') == myEmp();
+      allow delete: if canA('circulars', 'd') && resource.data.get('publishedBy', '') == myEmp();
       match /reads/{uid} {
         allow read: if ciPub() || isInteg() || (signedIn() && request.auth.uid == uid);
         allow create: if signedIn() && request.auth.uid == uid
@@ -392,7 +423,7 @@ service cloud.firestore {
       allow read: if isSupervisor() && (resource.data.get('byId', '') == myEmp() || purMgr());
       allow create: if isSupervisor() && newMine('byId') && request.resource.data.status == 'new'
         && request.resource.data.get('quotes', []).size() == 0 && request.resource.data.items.size() > 0;
-      allow update: if purMgr() && noRo('purchasing_mgr') && onlyKeys(['quotes', 'status', 'log', 'updatedAt', 'poRef', 'delivery'])
+      allow update: if purMgr() && noRo('purchasing_mgr') && act('purchasing_mgr', 'e') && onlyKeys(['quotes', 'status', 'log', 'updatedAt', 'poRef', 'delivery'])
         && request.resource.data.byId == resource.data.byId
         && ((resource.data.status in ['new', 'quoted'] && request.resource.data.status == 'quoted')
           || (resource.data.status == 'approved' && request.resource.data.status in ['approved', 'ordered'])
@@ -407,7 +438,8 @@ service cloud.firestore {
     // دليل الموردين (الإضافة 9): «إدارة المشتريات» تضيف وتعدّل، والمدير العام من الكتابة العامة. ما ينحذف (يتوقف بس).
     match /suppliers/{docId} {
       allow read: if purMgr();
-      allow create, update: if purMgr() && noRo('purchasing_mgr') && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow create: if purMgr() && noRo('purchasing_mgr') && act('purchasing_mgr', 'c') && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow update: if purMgr() && noRo('purchasing_mgr') && act('purchasing_mgr', 'e') && request.resource.data.name is string && request.resource.data.name.size() > 0;
     }
     match /purchaseFiles/{docId} {
       allow read: if isSupervisor();
@@ -423,11 +455,12 @@ service cloud.firestore {
     function ttTask(id) { return get(/databases/$(database)/documents/teamTasks/$(id)).data; }
     match /teamTasks/{docId} {
       allow read: if ttSees(resource.data);
-      allow create: if ttMgr(request.resource.data) && noRo('team_tasks') && newMine('createdBy') && request.resource.data.get('status', '') == 'new'
+      allow create: if ttMgr(request.resource.data) && noRo('team_tasks') && act('team_tasks', 'c') && newMine('createdBy') && request.resource.data.get('status', '') == 'new'
         && ttTo(request.resource.data.get('assigneeId', ''));
       // مدير القسم: ما يغيّر حالة مهمة مسندة له أو هو اللي أرسل شغلها، وما ينقل مهمة مسندة له لغيره.
       // كذا ما يقدر يعتمد شغله بنفسه بأي طريق (حتى لو حوّلها لنفسه أو منها). اعتمادها للمدير العام.
       allow update: if ttMgr(resource.data) && ttMgr(request.resource.data) && noRo('team_tasks')
+        && act('team_tasks', request.resource.data.get('status', '') == resource.data.get('status', '') ? 'e' : 'a')
         && (request.resource.data.get('assigneeId', '') == resource.data.get('assigneeId', '') || ttTo(request.resource.data.get('assigneeId', '')))
         && (resource.data.get('assigneeId', '') != myEmp() || request.resource.data.get('assigneeId', '') == myEmp())
         && (request.resource.data.get('status', '') == resource.data.get('status', '')
@@ -442,7 +475,7 @@ service cloud.firestore {
             && request.resource.data.get('submittedBy', '') == resource.data.get('submittedBy', ''))
           || (resource.data.get('status', '') in ['new', 'doing', 'fix'] && request.resource.data.get('status', '') == 'review'
             && request.resource.data.get('submittedBy', '') == myEmp()));
-      allow delete: if ttMgr(resource.data) && noRo('team_tasks');
+      allow delete: if ttMgr(resource.data) && noRo('team_tasks') && act('team_tasks', 'd');
     }
     // ملفات المهمة: يشوفها ويرفقها اللي يشوف المهمة نفسها بس
     match /teamTaskFiles/{docId} {
@@ -685,7 +718,7 @@ service cloud.firestore {
     // «دوام كل الموظفين» (att_all: الموارد البشرية): يقرا الموظفين والحضور وطلبات الإجازة للكل، ويضبط مكان الدوام والساعات
     // وأيام الإجازة الأسبوعية بس. ما يقرا صور الحضور، ولا يغيّر كلمة سر (uid) ولا ربط جوال، ولا يعتمد إجازة، ولا يضبط دوامه هو.
     function attHr() { return hasMod('att_all'); }
-    function attHrW() { return canMod('att_all'); }
+    function attHrW() { return canA('att_all', 'e'); }
     function attNew() { return request.resource.data.att; }
     function attKeys(l) { return attNew() is map && attNew().keys().hasOnly(l); }
     match /subEmployees/{docId} {
@@ -744,11 +777,29 @@ service cloud.firestore {
         && orgEmp(get(/databases/$(database)/documents/roles/$(uid)).data.get('empId', ''));
     }
 
+    function omMove() { return grant('employees', 'm'); }
+    function omSup(id) { return id is string && id != '' && exists(/databases/$(database)/documents/employees/$(id)) && empCard(id).get('supType', 'branch') != 'admin'; }
+    // قراءة الكل ونقل الموظفين: من صلاحيات «الموظفون»
+    match /employees/{empId} { allow read: if grant('employees', 'R'); }
+    match /subEmployees/{docId} { allow read: if grant('employees', 'R'); }
+    match /roles/{uid} {
+      allow update: if omMove() && resource.data.role == 'staff' && onlyKeys(['branchId', 'branchName', 'supervisorId'])
+        && subDoc(resource.data.subId).supervisorId == request.resource.data.supervisorId;
+    }
+    match /subTransferLog/{docId} {
+      allow create: if omMove() && request.resource.data.keys().hasOnly(['subId', 'subName', 'fromSupId', 'toSupId', 'date', 'ts'])
+        && request.resource.data.toSupId == subDoc(request.resource.data.subId).supervisorId && dateOk(request.resource.data.date);
+    }
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
     // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات
     match /subEmployees/{docId} {
-      allow update: if isSupervisor() && noRo('employees') && keepMine('supervisorId');
+      allow update: if isSupervisor() && noRo('employees') && act('employees', 'e') && keepMine('supervisorId');
       allow update: if isOpsMgr() && onlyKeys(['leaveStart', 'leaveEnd', 'leaves']);
+      // نقل الموظف لفرع أو مشرف ثاني (js/finalexit.js): المشرف الجديد موجود وليس قسم إداري، ومكان الحضور ينتقل معه بدون ما يتغيّر حسابه أو وقته
+      allow update: if omMove() && onlyKeys(['supervisorId', 'supervisorName', 'branchId', 'branchName', 'shift', 'bsHist', 'att'])
+        && resource.data.get('finalExitDate', '') == '' && omSup(request.resource.data.supervisorId)
+        && request.resource.data.get('att', {}).diff(resource.data.get('att', {})).affectedKeys().hasOnly(['branchId', 'branchName'])
+        && request.resource.data.get('bsHist', []) is list && request.resource.data.get('bsHist', []).size() <= 60;
       allow update: if isFieldSup() && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
     }
     // طلبات الإجازة: مدير التشغيل يرفعها ويعتمدها
@@ -809,9 +860,9 @@ service cloud.firestore {
       && request.resource.data.get('moves', []) is list && request.resource.data.get('maint', []) is list; }
     match /equipment/{docId} {
       allow read: if hasMod('equipment');
-      allow create: if fsMod('equipment') && newMine('ownerId') && eqOk()
+      allow create: if fsA('equipment', 'c') && newMine('ownerId') && eqOk()
         && request.resource.data.get('moves', []).size() == 0;
-      allow update: if fsMod('equipment') && resource.data.get('ownerId', '') == myEmp() && eqOk()
+      allow update: if fsMod('equipment') && act('equipment', request.resource.data.get('moves', []).size() == resource.data.get('moves', []).size() ? 'e' : 'm') && resource.data.get('ownerId', '') == myEmp() && eqOk()
         && request.resource.data.get('moves', []).size() >= resource.data.get('moves', []).size()
         && request.resource.data.get('maint', []).size() >= resource.data.get('maint', []).size()
         && (request.resource.data.ownerId == myEmp()
@@ -819,10 +870,10 @@ service cloud.firestore {
     }
     // شكاوى العملاء (الإضافة 11): التسويق (قسم complaints) يسجّل ويسند ويتابع. المشرف المسند له يشوف شكاويه ويمشّي حالتها بس.
     match /complaints/{docId} {
-      allow read: if isSuper() || hasMod('complaints') || isInteg() || (isSupervisor() && resource.data.get('assigneeId', '') == myEmp());
-      allow create: if canMod('complaints') && newMine('byId') && request.resource.data.get('status', '') == 'new'
+      allow read: if isSuper() || (hasMod('complaints') && (act('complaints', 'R') || resource.data.get('byId', '') == myEmp())) || isInteg() || (isSupervisor() && resource.data.get('assigneeId', '') == myEmp());
+      allow create: if canA('complaints', 'c') && newMine('byId') && request.resource.data.get('status', '') == 'new'
         && request.resource.data.assigneeId is string && request.resource.data.desc is string;
-      allow update: if canMod('complaints') && request.resource.data.get('log', []).size() >= resource.data.get('log', []).size();
+      allow update: if canA('complaints', 'e') && request.resource.data.get('log', []).size() >= resource.data.get('log', []).size();
       allow update: if isSupervisor() && noRo('complaints') && resource.data.get('assigneeId', '') == myEmp()
         && onlyKeys(['status', 'resolution', 'resolvedAt', 'log', 'updatedAt'])
         && request.resource.data.get('log', []).size() > resource.data.get('log', []).size()
@@ -929,7 +980,7 @@ service cloud.firestore {
     // الأقسام الأساسية اللي يضيفها المدير العام (js/userroles.js): ما يقراها إلا اللي القسم في بطاقته، ويكتب فيها اللي له «اطلاع وتعديل»
     match /sections/{sid} {
       allow read: if isSuper() || hasMod(sid);
-      allow create, update: if canMod(sid) && 'viewMods' in myCard() && sid.matches('x_[A-Za-z0-9]{1,40}') && newMine('updatedBy')
+      allow create, update: if canA(sid, 'e') && 'viewMods' in myCard() && sid.matches('x_[A-Za-z0-9]{1,40}') && newMine('updatedBy')
         && request.resource.data.keys().hasOnly(['items', 'updatedAt', 'updatedBy']) && request.resource.data.items is list && request.resource.data.items.size() <= 200;
     }
 
@@ -938,7 +989,7 @@ service cloud.firestore {
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
     match /{collection}/{docId=**} {
       allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs', 'sections', 'empProfiles', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
-        && (role() in ['super', 'integration'] || (isFieldSup() && collection != 'attPhotos'));
+        && (role() in ['super', 'integration'] || (isFieldSup() && collection != 'attPhotos' && (collection != 'tasks' || !('acts' in myCard()))));
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];

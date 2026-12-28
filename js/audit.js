@@ -27,7 +27,7 @@ function auSec(col,id,act){
   if(!_auth.uid)return '';
   if(id==='branchDir'||id==='counter'||id==='_run')return ''; // يكتبها النظام لحاله
   if(col==='empProfiles'&&act==='delete')return '';
-  if(col==='tasks'&&/^avtask_/.test(id))return AU_DEL.tasks; // مهام خصم نقاط الزيارات: كل تغيير فيها ينكتب
+  if(col==='tasks'&&(window._tkAu||/^avtask_/.test(id)))return AU_DEL.tasks; // مهام خصم نقاط الزيارات: كل تغيير فيها ينكتب
   return AU_COLS[col]||(act==='delete'&&AU_DEL[col])||'';
 }
 function _auVal(k,v){
@@ -45,6 +45,8 @@ function _auVal(k,v){
 // فرق حقل واحد: {f,b,a} أو null
 function _auDiff(k,b,a){
   if(k==='lv')return {f:'رصيد الإجازات',b:'',a:_auCut(window._lbCh||'تغيّر',300)};
+  if(k==='del')return {f:a?'حذف':'استرجاع',b:'',a:a?'انتقلت للمحذوف':'رجعت من المحذوف'};
+  if(k==='acts'||k==='roleIds'){var tx=_auActs(k,b,a);return tx&&{f:k==='acts'?'الصلاحيات':'الأدوار',b:tx[0],a:tx[1]};}if(k==='roleId')return null; // نفس roleIds
   if(k==='lvBal')return {f:'إعدادات رصيد الإجازات',b:'',a:a?'السنوي '+a.annual+' يوم':''};
   if(k==='ui')return {f:'الأيقونات',b:'',a:_auCut(window._uxCh||'تغيّر',300)};
   if(AU_SKIP[k]||JSON.stringify(b===undefined?null:b)===JSON.stringify(a===undefined?null:a))return null;
@@ -65,6 +67,12 @@ function _auDiff(k,b,a){
   }
   if(!AU_SHOW[k]||typeof a==='object'&&a!==null)return {f:_auCut(f,60),b:'',a:'تغيّر'};
   return {f:_auCut(f,60),b:_auCut(_auVal(k,b),120)||'فاضي',a:_auCut(_auVal(k,a),120)||'فاضي'};
+}
+// الصلاحيات والأدوار: وش انضاف ووش انشال، بأسمائها
+function _auActs(k,b,a){
+  var X=Array.isArray(b)?b:[],Y=Array.isArray(a)?a:[],p=Y.filter(function(x){return X.indexOf(x)<0;}),q=X.filter(function(x){return Y.indexOf(x)<0;});if(!p.length&&!q.length)return null;
+  var tx=function(L){if(k==='roleIds')return L.map(function(x){var r=rlRaw().find(function(z){return z.id===x;});return r?r.name:'دور محذوف';}).join('، ');var o={};L.forEach(function(x){var i=x.lastIndexOf(':'),m=x.slice(0,i);(o[m]=o[m]||[]).push(acName(x.slice(i+1)));});return Object.keys(o).map(function(m){return rlModName(m)+' ('+o[m].join('، ')+')';}).join('، ');};
+  return [q.length?_auCut('انشال: '+tx(q),300):'',p.length?_auCut('انضاف: '+tx(p),300):''];
 }
 function AU_LISTS(){return typeof LISTS==='object'&&LISTS?LISTS:{};}
 function _auLabel(col,id,o){

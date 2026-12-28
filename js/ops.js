@@ -105,7 +105,7 @@ async function opsQuery(col,filters,fields){
   var where=f.length===1?f[0]:{compositeFilter:{op:'AND',filters:f}};
   var res=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({structuredQuery:Object.assign({from:[{collectionId:col}],where:where},fields?{select:{fields:fields.map(function(k){return {fieldPath:k};})}}:{})})});
-  return (res||[]).filter(function(x){return x&&x.document;}).map(function(x){return _fbDoc(x.document);});
+  return (res||[]).filter(function(x){return x&&x.document;}).map(function(x){return _fbDoc(x.document);}).filter(function(d){return col!=='tasks'||!d.del;}); // المهام المحذوفة: js/tasks8.js
 }
 async function opsLoadDefs(fresh){
   var r=await Promise.all([fbGet('opsLists',{fresh:!!fresh}),fbGet('opsSchedules',{fresh:!!fresh})]);

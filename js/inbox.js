@@ -78,7 +78,7 @@ var IB_SRC={
   },
   // الشكاوى
   cm:async function(me){
-    var out=[],since=_ibSince(),mgr=cmIsMgr(),L;
+    var out=[],since=_ibSince(),mgr=cmIsMgr()&&acCan('complaints','R'),L;
     var qs=[];if(mgr)qs.push(opsQuery('complaints',[['updatedAt','GREATER_THAN',since]]));if(curRole!=='super')qs.push(opsQuery('complaints',[['assigneeId','EQUAL',me]]));
     var ids={};L=[].concat.apply([],await Promise.all(qs)).filter(function(c){if(ids[c.id])return false;ids[c.id]=1;return true;});
     L.forEach(function(c){

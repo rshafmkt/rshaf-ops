@@ -2,8 +2,7 @@
 // بطاقة موظف الفرع: finalExitDate = أول يوم ما يداوم فيه. من ذاك اليوم يختفي من القوايم والتقييمات، ويبقى في تقارير الأيام اللي قبله.
 // مدير التشغيل يرفع الطلب (leaveRequests بنوع final_exit)، والمدير العام يعتمده أو يسجّله مباشرة. كلمة سره تتقفل يوم الخروج.
 // fbGet (js/core.js) يفصل اللي خرجوا عن باقي الموظفين، فكل الشاشات تاخذ القايمة بدونهم.
-// OM_MOVE: نقل مدير التشغيل للموظفين. موقف في النظام لين تنزل قواعد omMove.
-var OM_MOVE=!!window.RS_TRIAL;
+// نقل الموظفين وقراءة الكل: لمن له «نقل» و«قراءة الكل» في «الموظفون» (js/userroles.js)، ومدير التشغيل يقرا الكل من قبل
 var _subsOut=[],FX={busy:false,f:'',b:'',q:''};
 function fxSplit(l){var t=bizDate(),on=[],out=[];(l||[]).forEach(function(s){(bzGone(s,t)?out:on).push(s);});_subsOut=out;return on;}
 // الموظفين زي ما كانوا في يوم معيّن: الحاليين، ومعهم اللي خرجوا بعد ذاك اليوم
@@ -78,7 +77,8 @@ async function fxUndo(id){
 // ── «كل الموظفين»: مدير التشغيل يشوف موظفين كل الفروع، ويطبع، وينقل ──
 function omTabs(all){return UI.tabs([['','موظفيني'],['1','كل الموظفين']],all?'1':'','omTab');}
 function omTab(v){window._omAll=v==='1';renderSupEmployees(document.getElementById('sup-mod-body'));}
-function omCanMove(){return OM_MOVE&&!!curUser&&_isOpsMgr(curUser)&&!acRo('employees');}
+function omSee(){return curRole==='supervisor'&&!!curUser&&(_isOpsMgr(curUser)||acGrant('employees','R'));}
+function omCanMove(){return curRole==='supervisor'&&acGrant('employees','m');}
 function omSet(k,v){FX[k]=v;omAll(document.getElementById('sup-mod-body'));}
 function omList(){
   var q=FX.q.trim();
@@ -89,7 +89,10 @@ function omList(){
   }).sort(function(a,b){var x=bzOf(a),y=bzOf(b);return (x.name||'يي').localeCompare(y.name||'يي','ar')||x.sh.localeCompare(y.sh)||String(a.name||'').localeCompare(String(b.name||''),'ar');});
 }
 function omAll(body){
-  if(!body||!_isOpsMgr(curUser))return;var all=subs.filter(function(s){return !s.isLabEmp&&!s.deleted;}),L=omList(),B={};all.forEach(function(s){var b=bzOf(s);if(b.name)B[b.bid||b.name]=b.bid===BZ_DRV?'السائقين':b.name;});
+  if(!body||!omSee())return;
+  // القسم الإداري: البطاقات ما تتحمل عنده من البداية
+  if(_isAdmUser()&&!FX.full){body.innerHTML='<div class="load-st">جاري التحميل...</div>';Promise.all([fbGet('employees'),fbGet('subEmployees')]).then(function(r){emps=r[0];subs=r[1];FX.full=true;omAll(body);},function(){body.innerHTML='<div class="empty-st">تعذّر التحميل</div>';});return;}
+  var all=subs.filter(function(s){return !s.isLabEmp&&!s.deleted;}),L=omList(),B={};all.forEach(function(s){var b=bzOf(s);if(b.name)B[b.bid||b.name]=b.bid===BZ_DRV?'السائقين':b.name;});
   var sel=function(k,lbl,first,o){return '<select class="m-0 flex-1 finp" aria-label="'+lbl+'" onchange="omSet(\''+k+'\',this.value)"><option value="">'+first+'</option>'+o.map(function(x){return '<option value="'+UI.attr(x[0])+'"'+(FX[k]===x[0]?' selected':'')+'>'+esc(x[1])+'</option>';}).join('')+'</select>';};
   body.innerHTML=omTabs(true)+bzTools()+bzBanner(all,"omSet('b','__miss')")+
     '<div class="d-flex gap-6 mb-8">'+sel('f','المشرف','كل المشرفين',(emps||[]).filter(function(e){return all.some(function(s){return s.supervisorId===e.id;});}).map(function(e){return [e.id,e.name];}))+
