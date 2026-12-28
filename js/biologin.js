@@ -9,7 +9,7 @@
 // الإيقاف: تغيير كلمة السر أو إيقاف الحساب يمسح roles/{uid}، والقواعد ترفض الجلسة القديمة على كل الأجهزة، والجوال يمسحها ويطلب كلمة السر.
 // حسابات الشفتات (branch) ممنوعة منه: جهاز الفرع مشترك، وبصمة واحد تفتحه للكل.
 // ما يحمي من: أحد يعرف رمز قفل الجوال نفسه. وجوال ما يدعم PRF (قديم) يبقى على كلمة السر، بدون حل أضعف.
-var BL_ON=false; // يتشغّل للكل بعد موافقة صاحبة النظام. صفحة التجربة (trial/) تشغّله لنفسها
+var BL_ON=true; // شغّال من 28 ديسمبر 2026 بموافقة صاحبة النظام. false يوقفه للكل ويرجعون لكلمة السر
 var BL_ROLES={super:1,supervisor:1,accountant:1,staff:1};
 var _bl={want:false,cap:false,busy:false,pend:null};
 function blOn(){return BL_ON||window.RS_TRIAL===true;}
@@ -81,7 +81,7 @@ async function blEnroll(){
     }else{if(p.uid!==uid){_bl.pend=null;throw _blErr(L('اضغط «تفعيل» من جديد','Press “Turn on” again'));}sec=await _blAsk(p.id,p.salt);}
     if(_auth.uid!==uid)return; // خرج من الحساب وقت البصمة
     await _blSeal(await _blAes(sec),p.id,p.salt);_bl.pend=null;
-    blUI();closeM();opsCelebrate(L('الدخول بالبصمة','Phone sign-in'));
+    blUI();closeM();opsCelebrate(L('طريقة الدخول','Phone sign-in'));
   }catch(e){m.textContent=e&&e.bl?e.message:L('ما تفعّلت. جرّب مرة ثانية.','Could not turn it on. Try again.');}
   finally{_bl.busy=false;if(document.getElementById('bl-go'))document.getElementById('bl-go').disabled=false;}
 }
