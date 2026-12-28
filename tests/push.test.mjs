@@ -43,7 +43,7 @@ assert.equal(one('chats', msg, 'A'), 'A,B|رسالة جديدة من سارة');
 assert.equal(plan('chats', msg, 'B').length, 0); assert.equal(plan('chats', { ...msg, lastAt: old }, 'A').length, 0);
 const tt = (st, act, o = {}) => ({ title: 'ت', status: st, dept: 'mkt', assigneeId: 'F', log: [{ by: 'super', at, act }], ...o });
 assert.equal(one('teamTasks', tt('new', 'create'), 'admin'), 'F|انسندت لك مهمة جديدة'); assert.equal(one('teamTasks', tt('fix', 'fix'), 'admin'), 'F|رجعت لك مهمة للتعديل');
-assert.equal(one('teamTasks', tt('review', 'submit', { log: [{ by: 'F', at, act: 'submit' }] }), 'F'), 'head:mkt,admin|مهمة تنتظر اعتمادك'); assert.equal(plan('teamTasks', tt('new', 'create'), 'F').length, 0);
+assert.equal(one('teamTasks', tt('review', 'submit', { log: [{ by: 'F', at, act: 'submit' }] }), 'F'), 'headoradmin:mkt:F|مهمة تنتظر اعتمادك'); assert.equal(plan('teamTasks', tt('new', 'create'), 'F').length, 0);
 const rq = (st, o = {}) => ({ no: 1, title: 'ط', status: st, requesterId: 'H', chain: [{ who: 'S' }], step: 0, executor: { who: 'dept:mkt' }, log: [{ by: 'admin', at, act: 'x' }], ...o });
 assert.deepEqual(plan('requests', rq('in_progress'), 'admin'), [['dept:mkt', 'طلب ينتظر تنفيذك'], ['H', 'طلبك انتقل للتنفيذ']]);
 assert.deepEqual(plan('requests', rq('rejected'), 'admin'), [['H', 'طلبك انرفض']]); assert.deepEqual(plan('requests', rq('done', { confirmBy: 'S' }), 'admin'), [['S', 'طلب ينتظر تأكيدك للإغلاق'], ['H', 'طلبك تنفّذ']]);
@@ -55,6 +55,7 @@ assert.equal(one('tasks', { status: 'pending', empId: 'S', createdBy: 'admin', c
   props.set('WA_BRIDGE_KEY', 'k'); props.set(day, JSON.stringify(ids.slice(0, 380))); props.set('opsAlerted_2026-12-22', '[]');
   const P = { getProperty: k => props.get(k) || null, setProperty: (k, v) => props.set(k, v), deleteProperty: k => props.delete(k), getProperties: () => Object.fromEntries(props) };
   ctx.PropertiesService = { getScriptProperties: () => P };
+  ctx.Logger = { log() {} }; ctx.listCollection_ = () => []; // بدون مدير تشغيل: للمدير العام مثل قبل
   Object.assign(ctx, { riyadhNow_: () => ({ date: '2026-12-23', min: 900 }), opsSignIn_: () => 't', opsAlert_: (k, t) => out.push(t), waEnqueue_() {}, missedToday_: () => miss.map(id => ({ id, branch: 'ف', list: 'ق' })) });
   ctx.checkMissedOps(); assert(/ 10 مهمة/.test(out[0])); assert(!props.has('opsAlerted_2026-12-22')); ctx.checkMissedOps(); assert.equal(out.length, 1);
   miss = ids; ctx.checkMissedOps(); assert(/ 10 مهمة/.test(out[1])); assert.equal(props.get(day).length, 2400);

@@ -360,8 +360,8 @@ function checkMissedOps() {
   if (missed.length) {
     var lines = missed.map(function (m) { return '• ' + m.branch + ': ' + m.list + ' (' + m.start + ' إلى ' + m.end + ')'; });
     var text = '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')\n\n' + lines.join('\n') + '\n\nالتفاصيل في موقع نظام رشف ← مهام الفروع اليومية.';
-    opsAlert_('missed', '⚠️ مهام فاتت — ' + missed.length + ' مهمة', text, t.date);
-    if (waOn) waEnqueue_(text, t.date);
+    if (toOps_('missed', '⚠️ مهام فاتت — ' + missed.length + ' مهمة', text, t.date + '_' + t.min)) { /* وصلت لمدير التشغيل */ }
+    else if (waOn) waEnqueue_(text, t.date);
     else emailAlert_(to, '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')', text);
     props.setProperty(key, sent.concat(missed.map(function (m) { return alertedKey_(m.id); })).join(''));
     Object.keys(props.getProperties()).forEach(function (k) { if (/^opsAlerted_/.test(k) && k !== key) props.deleteProperty(k); });
@@ -396,6 +396,18 @@ function opsAlert_(kind, title, text, date) {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + opsSignIn_() }, payload: JSON.stringify({ fields: f }) });
     if (r.getResponseCode() !== 200) Logger.log('opsAlert_ ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
   } catch (e) { Logger.log('opsAlert_ ' + e); }
+}
+// صاحب إشعارات التشغيل (المهام الفائتة، النظافة، صور المهام): مدير التشغيل من بطاقته (opsMgr). بدون مدير تشغيل ترجع للمدير العام
+function opsOwners_(emps) { return emps.filter(function (e) { return e.opsMgr === true && e.deleted !== true && e.supType !== 'quality'; }).map(function (e) { return e.id; }); }
+// ترجّع true لو انكتب الإشعار لمدير التشغيل. ولو ما فيه مدير تشغيل أو فشلت الكتابة: ينكتب للمدير العام في الشريط الأحمر، والواتساب والإيميل يكمّلون مثل قبل
+function toOps_(kind, title, text, key) {
+  var n = 0;
+  try {
+    var token = opsSignIn_(), ids = opsOwners_(plainDocs_(listCollection_(token, 'employees')));
+    ids.forEach(function (id) { try { notify_(token, kind + '_' + key + '_' + id, { toId: id, kind: kind, title: title, text: text, ref: { col: 'opsRuns', id: '' } }); n++; } catch (e) { Logger.log('toOps_ ' + e.message); } });
+  } catch (e) { Logger.log('toOps_ ' + e.message); }
+  if (!n) opsAlert_(kind, title, text, String(key).slice(0, 10));
+  return n > 0;
 }
 function emailAlert_(to, subject, body) { if (waPaused_()) return; MailApp.sendEmail({ to: to, subject: subject, body: body }); }
 
@@ -572,8 +584,9 @@ function patchDoc_(token, col, id, data) {
     method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
   if (r.getResponseCode() !== 200) throw new Error('فشل الكتابة ' + col + '/' + id + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
 }
-function aiNotify_(subject, text, date) {
-  opsAlert_(subject.indexOf('الدخل') >= 0 || subject.indexOf('إقفال') >= 0 ? 'income' : 'photo', subject, text, date);
+function aiNotify_(subject, text, date, opsKey) {
+  if (opsKey) { if (toOps_('photo', subject, text, opsKey)) return; } // صور المهام لمدير التشغيل
+  else opsAlert_(subject.indexOf('الدخل') >= 0 || subject.indexOf('إقفال') >= 0 ? 'income' : 'photo', subject, text, date);
   var p = PropertiesService.getScriptProperties(), to = p.getProperty('OPS_ALERT_EMAILS');
   if (p.getProperty('WA_BRIDGE_KEY')) waEnqueue_(text, date); else if (to) emailAlert_(to, subject, text);
 }
@@ -714,7 +727,7 @@ function aiRefMatch_(token, t0) {
     }
     patchDoc_(token, 'opsRuns', run.id, { matches: matches, aiAt: new Date().toISOString() });
     if (bad.length) aiNotify_('📷 صورة ما تطابق المرجع — ' + run.branchName,
-      '📷 صورة ما تطابق الصور المرجعية\n' + run.branchName + ' · ' + (run.listName || list.name || '') + ' · ' + run.date + '\n\n' + bad.join('\n') + '\n\nالصورة في نظام رشف ← مهام الفروع اليومية.', run.date);
+      '📷 صورة ما تطابق الصور المرجعية\n' + run.branchName + ' · ' + (run.listName || list.name || '') + ' · ' + run.date + '\n\n' + bad.join('\n') + '\n\nالصورة في نظام رشف ← مهام الفروع اليومية.', run.date, run.id);
   });
   if (retry && (!left || retry < left)) props.setProperty('AI_RUNS_AT', retry);
 }
@@ -743,6 +756,13 @@ function managerOf_(emps, empId) {
     var dept = e.userType || e.supType;
     var head = emps.filter(function (x) { return x.deptHead === true && (x.userType || x.supType) === dept && x.id !== empId; })[0];
     if (head) return head.id;
+  }
+  // مشرفين الفروع والجودة: مدير قسمهم، وإلا مدير التشغيل
+  if (e.supType !== 'admin' && e.managerId !== 'admin' && e.deptHead !== true) {
+    var d = e.userType || e.supType || 'branch', h = emps.filter(function (x) { return x.deptHead === true && x.deleted !== true && (x.userType || x.supType) === d && x.id !== empId; })[0];
+    if (h) return h.id;
+    var op = opsOwners_(emps).filter(function (id) { return id !== empId; })[0];
+    if (op) return op;
   }
   return 'admin';
 }
@@ -977,7 +997,7 @@ function checkAppStock() {
     var lbl = function (x) { return (x.isNew ? '🆕 ' : '') + (x.kind === 'item' ? x.item : x.option + ' (إضافة في ' + x.item + ')') + ' — ' + (x.state === 'oos' ? 'نفدت' : 'مخفي'); };
     var text = list.slice(0, 10).map(lbl).join('\n') + (list.length > 10 ? '\n… و' + (list.length - 10) + ' غيرها' : '');
     var title = '🛑 ' + list.length + ' منتج/إضافة متوقفة في تطبيق رشف — ' + (ob ? ob.name : b.name);
-    var to = {}; to[ob && ob.owner ? ob.owner : 'admin'] = 1; (cfg.extra || []).forEach(function (id) { to[id] = 1; });
+    var to = {}; to[ob && ob.owner ? ob.owner : opsOwners_(emps)[0] || 'admin'] = 1; (cfg.extra || []).forEach(function (id) { to[id] = 1; });
     Object.keys(to).forEach(function (id) {
       if (notify_(token, 'stk_' + b.id.slice(0, 8) + '_' + stamp + '_' + id, { toId: id, kind: 'stock', title: title, text: text, ref: { col: 'appStock', id: b.id } })) sent++;
     });
@@ -1237,7 +1257,7 @@ function pushPlan_(col, d, me, now) {
   if (norm(l.by) !== me || !(now - Date.parse(l.at || '') < PUSH.FRESH_MS)) return [];
   var out = [], add = function (to, title, text) { if (to && (!Array.isArray(to) || to.length)) out.push({ to: [].concat(to), stamp: l.at, title: title, text: cut(text) }); };
   if (col === 'teamTasks') {
-    if (d.status === 'review' && l.act === 'submit') add(['head:' + (d.dept || ''), 'admin'], 'مهمة تنتظر اعتمادك', d.title + ' · ' + (d.assigneeName || ''));
+    if (d.status === 'review' && l.act === 'submit') add((/^(super|admin)$/.test(d.createdBy || '') ? ['admin'] : []).concat('headoradmin:' + (d.dept || '') + ':' + (d.assigneeId || '')), 'مهمة تنتظر اعتمادك', d.title + ' · ' + (d.assigneeName || ''));
     else if (l.act === 'create' || (l.act === 'edit' && d.seen === false && l.note)) add(d.assigneeId, 'انسندت لك مهمة جديدة', d.title);
     else if (l.act === 'fix') add(d.assigneeId, 'رجعت لك مهمة للتعديل', d.title);
     else if (l.act === 'approve') add(d.assigneeId, 'انعتمدت مهمتك', d.title);
@@ -1267,7 +1287,10 @@ function pushPeople_(token, to) {
   to.forEach(function (x) {
     x = String(x || ''); if (!x) return;
     if (x === 'super') x = 'admin';
-    if (/^(dept|head):/.test(x)) { var dp = x.slice(5); all().forEach(function (e) { if ((e.userType || e.supType) === dp && (x[0] === 'd' || e.deptHead === true)) ids[e.id] = 1; }); }
+    if (x.indexOf('headoradmin:') === 0) { // مدير القسم غير المسؤول نفسه، ولو ما فيه: المدير العام
+      var a = x.split(':'), hs = all().filter(function (e) { return e.deptHead === true && e.deleted !== true && e.id !== a[2] && (e.userType || e.supType) === a[1]; });
+      if (hs.length) hs.forEach(function (e) { ids[e.id] = 1; }); else ids.admin = 1;
+    } else if (/^(dept|head):/.test(x)) { var dp = x.slice(5); all().forEach(function (e) { if ((e.userType || e.supType) === dp && (x[0] === 'd' || e.deptHead === true)) ids[e.id] = 1; }); }
     else ids[x] = 1;
   });
   Object.keys(ids).forEach(function (id) { var g = getDoc_(token, 'delegations', id); if (g) { g.id = id; var t = delegateOf_([g], id, Date.now()); if (t) ids[t] = 1; } });

@@ -14,13 +14,14 @@ var IB_SRC={
   // تنبيهات السكربت
   nf:async function(me){
     var L=await opsQuery('notifications',[['toId','EQUAL',me],['seen','EQUAL',false]]);_nf=L;
-    return L.map(function(n){return {k:'nf:'+n.id,at:n.at||'',title:n.title||'تنبيه',text:n.text||'',tone:'bad',nf:n.id,open:function(){nfOpen(n.id);}};});
+    return L.map(function(n){return {k:'nf:'+n.id,at:n.at||'',title:n.title||'تنبيه',text:n.text||'',tone:'bad',nf:n.id,sec:ntNfSec(n),open:function(){nfOpen(n.id);}};});
   },
   // مهام الفريق
   tt:async function(){
     if(!_ibHas('team_tasks'))return [];
     var me=_ttMe(),out=[],since=_ibSince();
     (await _ttLoad()).forEach(function(t){
+      var gm=curRole!=='super'||ntTeamGm(t); // مهام الأقسام عند مدرائها، والمدير العام يوصله اللي كلّف فيه أو اللي ما فوقه مدير
       var l=_ibLast(t.log),due=_ttDueMs(t),mine=t.assigneeId===me,open=function(){ibOpenRef('teamTasks',t.id);};
       var add=function(k,at,title,tone,home,text){out.push({k:'tt:'+t.id+':'+k,at:at||t.updatedAt||t.createdAt||'',title:title,text:text||t.title||'',tone:tone,home:home,open:open});};
       if(mine&&t.status!=='done'){
@@ -30,8 +31,8 @@ var IB_SRC={
         if(t.status==='fix')add('fix:'+(l.at||''),l.at,'رجعت لك مهمة للتعديل','warn',ttIsLate(t)||ttIsSoon(t)?'':'wait');
       }
       if(mine&&t.status==='done'&&l.by!==me&&(t.doneAt||'')>since)add('done:'+t.doneAt,t.doneAt,'انعتمدت مهمتك','ok');
-      if(t.status==='review'&&_ttCanReview(t))add('rv:'+(t.submittedAt||''),t.submittedAt,'مهمة تنتظر اعتمادك','warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
-      if(_ttIsMgr()&&!mine&&t.status!=='review'&&ttIsLate(t))add('tlate:'+t.due,_ibIso(due),'مهمة متأخرة على الفريق','bad','late',(t.title||'')+' · '+(t.assigneeName||''));
+      if(t.status==='review'&&gm&&_ttCanReview(t))add('rv:'+(t.submittedAt||''),t.submittedAt,'مهمة تنتظر اعتمادك','warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
+      if(_ttIsMgr()&&gm&&!mine&&t.status!=='review'&&ttIsLate(t))add('tlate:'+t.due,_ibIso(due),'مهمة متأخرة على الفريق','bad','late',(t.title||'')+' · '+(t.assigneeName||''));
     });
     return out;
   },
@@ -97,7 +98,8 @@ var IB_SRC={
   // حركات الفروع: الأعطال والإكسبير والتالف (لمشرف الفرع والمدير العام)
   brx:async function(me){
     if(curRole!=='super'&&(_isAdmUser()||supType(curUser)==='quality'))return [];
-    var mine=function(x){if(curRole==='super')return true;var b=_reqBranchInfo(x.branchId);return !!b&&b.owner===me;};
+    var mine=function(x){if(curRole==='super')return !ntBranchOwned(x.branchId); // لمشرف الفرع، وللمدير العام لو الفرع بدون مشرف
+     var b=_reqBranchInfo(x.branchId);return !!b&&b.owner===me;};
     var q=await Promise.all([opsQuery('faultReports',[['status','EQUAL','new']]),opsQuery('waste',[['status','EQUAL','pending']])]),out=[];
     var open=function(tab,x){return function(){BX.tab=tab;if(x.date&&x.date<(BX.from||opsAddDays(opsNow().date,-6)))BX.from=x.date;if(curRole==='super')modClick('branch_ops','بلاغات الفروع','');else supModById('branch_ops');};};
     q[0].filter(mine).forEach(function(x){out.push({k:'flt:'+x.id,at:x.at||'',title:'بلاغ عطل جديد',text:(x.title||'')+' · '+(x.branchName||''),tone:'bad',home:'wait',open:open('fault',x)});});
@@ -110,6 +112,7 @@ var IB_SRC={
     var hr=(await attLvLoad())==='hr',q=function(f){return opsQuery('attLeaves',f).catch(function(){return [];});};
     // المدير العام في مسار الموارد البشرية: اللي ما فوقه مدير، والنهائي لو ما فيه حساب موارد بشرية أو الطلب لصاحبه
     if(curRole==='super'){L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);
+      if(!hr)L=L.filter(function(x){return String(x.subId).indexOf('emp_')===0||!ntSup(x.supervisorId);}); // موظف الفرع عند مشرفه
       if(hr){var H=(emps||[]).filter(function(e){return !e.deleted&&(e.modules||[]).indexOf('att_all')>=0;}).map(function(e){return 'emp_'+e.id;}),P=orgAll();
         L=L.filter(function(x){var p=String(x.subId).indexOf('emp_')===0?P.find(function(y){return 'emp_'+y.id===x.subId;}):null;return p?!orgHeadAbove(p):!x.supervisorId;})
           .concat((await q([['status','EQUAL','hr']])).filter(function(x){return !H.some(function(i){return i!==x.subId;});}));}}
@@ -129,15 +132,15 @@ var IB_SRC={
   },
   // انتهاء وثائق الشركة والإقامات والعقود (js/licenses.js)
   doc:function(){return docAlerts();},
-  // طلبات الشراء للمدير العام
+  // طلبات الشراء للمدير العام، والجديد منها لمسؤول المشتريات (يجمع عروضه)
   pur:async function(){
-    if(curRole!=='super')return [];
-    return (await opsQuery('purchaseRequests',[['status','IN',['new','quoted']]])).map(function(p){
-      return {k:'pur:'+p.id+':'+p.status,at:p.updatedAt||p.createdAt||'',title:p.status==='quoted'?'طلب شراء وصلت عروضه وينتظر اعتمادك':'طلب شراء جديد',text:(p.byName||'')+' · '+(p.items||[]).map(function(i){return i.name;}).join('، ').slice(0,70),tone:'warn',home:'wait',open:function(){modClick('purchasing','المشتريات','');}};});
+    var pm=curRole!=='super'&&_ibHas('purchasing_mgr');if(curRole!=='super'&&!pm)return [];
+    return (await opsQuery('purchaseRequests',pm?[['status','EQUAL','new']]:[['status','IN',['new','quoted']]])).map(function(p){
+      return {k:'pur:'+p.id+':'+p.status,at:p.updatedAt||p.createdAt||'',title:p.status==='quoted'?'طلب شراء وصلت عروضه وينتظر اعتمادك':'طلب شراء جديد',text:(p.byName||'')+' · '+(p.items||[]).map(function(i){return i.name;}).join('، ').slice(0,70),tone:'warn',home:'wait',open:function(){if(pm)supModById('purchasing');else modClick('purchasing','المشتريات','');}};});
   },
   // أكواد معلنين تيك توك: من شيت كل براند، مرة كل 6 ساعات
   adv:async function(){
-    if(!_ibHas('advertisers')||!window.ADS_BRANDS)return [];
+    if(!_ibHas('advertisers')||!window.ADS_BRANDS||(curRole==='super'&&ntHasMod('advertisers')))return []; // للتسويق
     var out=[],mem={};try{mem=JSON.parse(localStorage.getItem('rs_adv_free')||'{}');}catch(e){}
     var ks=Object.keys(ADS_BRANDS).filter(function(k){return ADS_BRANDS[k].api;});
     for(var i=0;i<ks.length;i++){var k=ks[i],m=mem[k];
@@ -169,6 +172,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&_ib
 async function ibRefresh(only){
   var st=_ib,me=st.me;if(!me)return;
   if(!only)st.last=Date.now();
+  await ntReady();
   if(!st.seen)await _ibLoadSeen(st);
   await Promise.all((only?[only]:Object.keys(IB_SRC)).map(async function(s){
     if(st.busy[s])return;st.busy[s]=1;
@@ -185,7 +189,7 @@ async function _ibSaveSeen(){
   try{if(s.id)await fbUp('badgeSeen',s.id,d);else{var r=await fbAdd('badgeSeen',d);s.id=r&&r.name?r.name.split('/').pop():'';}}catch(e){console.warn('bell seen',e);}
 }
 function ibItems(){
-  var out=[];Object.keys(_ib.src).forEach(function(s){out=out.concat(_ib.src[s]||[]);});
+  var out=[];Object.keys(_ib.src).forEach(function(s){(_ib.src[s]||[]).forEach(function(i){if(!i.sec)i.sec=NT_SRC[s]||'oth';out.push(i);});});
   return out.sort(function(a,b){return String(b.at).localeCompare(String(a.at));});
 }
 function ibUnread(i){if(i.nf)return true;var s=_ib.seen;return !!s&&(i.at||'')>s.ts&&s.keys.indexOf(i.k)<0;}
@@ -203,7 +207,10 @@ function ibShow(){
 }
 function ibListPaint(){
   var L=ibItems(),n=L.filter(ibUnread).length;
-  document.getElementById('ib-list').innerHTML=L.length?L.slice(0,80).map(function(i){return _ibRow(i,ibUnread(i));}).join(''):UI.empty('bell','ما فيه تنبيهات');
+  // اللي ينتظرك أول (المتأخر قبل)، وبعده الباقي حسب القسم
+  var row=function(i){return _ibRow(i,ibUnread(i));},late=L.filter(function(i){return i.home==='late';}),mine=late.concat(L.filter(function(i){return i.home==='wait';})),rest=L.filter(function(i){return !i.home;}).slice(0,80);
+  var sec=function(t,a){return a.length?'<div class="sechd ib-sh">'+t+' <span>'+a.length+'</span></div>'+a.map(row).join(''):'';};
+  document.getElementById('ib-list').innerHTML=L.length?sec('ينتظر إجراءك',mine)+NT_SEC.map(function(s){return sec(s[1],rest.filter(function(i){return i.sec===s[0];}));}).join(''):UI.empty('bell','ما فيه تنبيهات');
   document.getElementById('ib-allr').innerHTML=n?UI.btn({label:'تحديد الكل كمقروء',icon:'check',variant:'soft',small:true,onclick:'ibAllRead(this)'}):'';
 }
 function _ibMark(i){if(i&&!i.nf&&ibUnread(i)){_ib.seen.keys.push(i.k);_ibSaveSeen();}}

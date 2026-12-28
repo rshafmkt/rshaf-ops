@@ -1278,7 +1278,7 @@ function _reqTimelineHtml(r){
   return h+'</div>';
 }
 // طلب وصل للمنفّذ ولم يُكتب عليه «تم الاطلاع»
-function _reqUnseen(r,me){return r.status==='in_progress'&&!r.seenAt&&(_reqIsAdmin()||(r.executor&&_reqIsMe(r.executor.who,me)));}
+function _reqUnseen(r,me){return r.status==='in_progress'&&!r.seenAt&&!!r.executor&&_reqIsMe(r.executor.who,me);}
 
 // ── نافذة الإجراء (ملاحظة/تكلفة/صور) ──
 function reqAct(act){

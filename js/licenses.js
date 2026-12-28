@@ -354,14 +354,15 @@ function docAlert(kind,id,date,title,text,open){
 }
 async function docAlerts(){
   if(!sdCan())return [];
-  var lim=opsAddDays(bizDate(),30),out=[],q=function(col,f){return opsQuery(col,[[f,'GREATER_THAN_OR_EQUAL','2000-01-01'],[f,'LESS_THAN_OR_EQUAL',lim]]);};
+  // الإقامات والعقود شغل الموارد البشرية من 30 يوم. المدير العام يوصله اللي باقي عليه أسبوع أو انتهى (أو كلها لو ما فيه موارد بشرية)
+  var hr=curRole==='super'&&ntHasMod('att_all'),lim=opsAddDays(bizDate(),30),out=[],q=function(col,f){return opsQuery(col,[[f,'GREATER_THAN_OR_EQUAL','2000-01-01'],[f,'LESS_THAN_OR_EQUAL',lim]]);};
   var r=await Promise.all([curRole==='super'?q('companyDocs','expiry'):[]].concat(SD_F.map(function(f){return q('staffDocs',f.k);})));
   r[0].forEach(function(x){out.push(docAlert('co',x.id,x.expiry,'وثيقة الشركة',(x.name||'')+(listName('brands',x.brandId)?' · '+listName('brands',x.brandId):''),function(){_licTab='company';modClick('licenses','تراخيص الفروع','');}));});
   if(r[1].length||r[2].length){
     // اللي انحذف من النظام ما ينبّه عنه
     var P=await Promise.all([fbGet('employees'),fbGet('subEmployees')]),live={};
     P[0].forEach(function(e){if(!e.deleted)live['emp_'+e.id]=e;});P[1].forEach(function(s){if(!s.deleted)live[s.id]=s;});
-    SD_F.forEach(function(f,i){r[i+1].forEach(function(x){var s=live[x.id];if(s)out.push(docAlert(f.k,x.id,x[f.k],f.k==='iqama'?'إقامة':'مدة عقد',s.name||x.name||'',function(){
+    SD_F.forEach(function(f,i){r[i+1].forEach(function(x){var s=live[x.id];if(s&&!(hr&&licDaysLeft(x[f.k])>7))out.push(docAlert(f.k,x.id,x[f.k],f.k==='iqama'?'إقامة':'مدة عقد',s.name||x.name||'',function(){
       if(curRole==='super'){_licTab='sdoc';modClick('licenses','تراخيص الفروع','');}else{_att.tab='docs';supModById('attendance');}}));});});
   }
   return out.filter(Boolean);

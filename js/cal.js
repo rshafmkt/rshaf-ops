@@ -62,9 +62,9 @@ function calMyBranchIds(){
   if(curRole==='branch')return curBranch?[curBranch.id]:[];
   return ((curUser&&curUser.branches)||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);}).map(function(b){return b.branchId||b.name;});
 }
-// تخصني؟ (للتنبيه والعرض). المدير العام يشوف كل الفعاليات في التقويم، والتنبيه يوصله على اللي للكل أو اللي مختار فيها
+// تخصني؟ (للتنبيه والعرض). المدير العام يشوف كل الفعاليات في التقويم، والتنبيه يوصله على اللي هو مختار فيها بس
 function calForMe(e){
-  var a=calAud(e);if(!a)return true;
+  var a=calAud(e);if(!a)return curRole!=='super';
   if(curRole==='super')return (a.emps||[]).indexOf(CAL_GM.id)>=0;
   var mine=calMyBranchIds();if(mine.length&&(a.branches||[]).indexOf(CAL_ALLBR.id)>=0)return true;
   if((a.branches||[]).some(function(id){return mine.indexOf(id)>=0;}))return true;

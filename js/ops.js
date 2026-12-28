@@ -931,6 +931,7 @@ async function opsAlertsRefresh(){
   var el=document.getElementById('ops-alerts');if(!el)return;
   if(curRole!=='super'){el.style.display='none';return;}
   try{_opsAlerts=(await opsQuery('opsAlerts',[['seen','EQUAL',false]])).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});}catch(e){console.warn('alerts',e);return;}
+  await ntReady();if(ntOps())_opsAlerts=_opsAlerts.filter(function(a){return a.kind!=='missed'&&a.kind!=='photo';}); // المهام الفائتة والصور لمدير التشغيل
   if(!_opsAlerts.length){el.style.display='none';el.innerHTML='';return;}
   el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'🔔')+_opsAlerts.length+' تنبيه جديد — اضغط عشان تطّلع</div>'+
     _opsAlerts.slice(0,5).map(function(a){return '<div class="ar-i" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(a.title||'تنبيه')+'</b><small>'+esc(opsAlertTime(a.at))+'</small></div></div>';}).join('')+
@@ -966,12 +967,12 @@ async function opsBellRefresh(){
   if(document.hidden){_opsBellT=setTimeout(opsBellRefresh,10*60*1000);return;} // الصفحة مو مفتوحة قدامه
   opsAlertsRefresh();
   try{
-    var now=opsNow();
+    var now=opsNow();await ntReady();
     await opsLoadDefs(false);
     var items=opsItemsFor(now.date,opsAllBranches(),await opsDayRuns(now.date),now);
     var n=items.filter(function(x){return x.status==='missed';}).length;
     el.innerHTML='🔔 '+n+'<span class="ob-t"> مهمة فاتت</span>';el.setAttribute('aria-label',n+' مهمة فاتت');
-    el.style.display=n?'inline-block':'none';
+    var own=ntOps();el.style.display=n&&!own?'inline-block':'none'; // عنده مدير تشغيل: تبقى له في بطاقة «مهام الفروع اليوم» بدون تنبيه
     var tc=document.getElementById('ops-today-card');
     if(tc){
       var t={done:0,missed:0,open:0,next:0};items.forEach(function(x){t[x.status]++;});
@@ -988,6 +989,7 @@ async function opsBellRefresh(){
       var at=document.getElementById('ops-attn');
       if(at){
         var miss=items.filter(function(x){return x.status==='missed';}).slice(0,4);
+        if(own)miss=[];
         at.innerHTML=miss.length?'<div class="attn-h">'+(window.rsIcon?rsIcon('bell',16):'')+'يحتاج انتباهك</div>'+miss.map(function(x){
           return '<div class="attn-i" onclick="opsBellOpen()"><span class="t">'+x.s.start+'</span><span class="n">'+x.s.listName+'<small>'+x.b.name+'</small></span>'+opsChip('missed')+'</div>';}).join(''):'';
         at.style.display=miss.length?'block':'none';
