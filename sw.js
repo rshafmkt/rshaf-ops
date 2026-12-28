@@ -14,7 +14,7 @@ self.addEventListener('fetch',function(e){
 // إشعارات الجوال (js/push.js والسكربت): توصل والنظام مقفل، والضغطة تفتح الموضوع نفسه
 self.addEventListener('push',function(e){
   var d={};try{d=e.data.json();}catch(x){}
-  e.waitUntil(self.registration.showNotification(d.title||'نظام رشف',{body:d.text||'عندك تنبيه جديد',icon:'./icons/icon-192.png',badge:'./icons/mark-white.png',dir:'rtl',lang:'ar',tag:d.id||'rs',renotify:true,data:{col:d.col||'',id:d.id||''}}));
+  e.waitUntil(self.registration.showNotification(d.title||'نظام رشف',{body:d.text||'لديك تنبيه جديد',icon:'./icons/icon-192.png',badge:'./icons/mark-white.png',dir:'rtl',lang:'ar',tag:d.id||'rs',renotify:true,data:{col:d.col||'',id:d.id||''}}));
 });
 self.addEventListener('notificationclick',function(e){
   e.notification.close();var d=e.notification.data||{};
