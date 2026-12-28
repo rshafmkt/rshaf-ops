@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>نظام رشف</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#003B72">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="نظام رشف">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,Tahoma,sans-serif;}
+body{background:#F2F2F7;min-height:100vh;direction:rtl;}
+.pg{display:none;min-height:100vh;flex-direction:column;}
+.pg.on{display:flex;}
+#pg-login{align-items:center;justify-content:center;padding:20px;}
+.logo{width:70px;height:70px;background:#003B72;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;font-weight:800;margin-bottom:14px;}
+.ltitle{font-size:21px;font-weight:700;color:#1C1C1E;margin-bottom:5px;}
+.lsub{font-size:14px;color:#8E8E93;margin-bottom:24px;}
+.pbox{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:290px;box-shadow:0 2px 14px rgba(0,0,0,.1);}
+.pdisp{height:52px;background:#F2F2F7;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:24px;letter-spacing:7px;margin-bottom:14px;border:2px solid transparent;}
+.pdisp.err{border-color:#FF3B30;background:#FFF0EF;}
+.npad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+.nb{height:58px;background:#F2F2F7;border:none;border-radius:11px;font-size:22px;font-weight:600;color:#1C1C1E;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:background .1s;}
+.nb:active,.nb:focus{background:#C7C7CC;outline:none;}
+.nb.pressed{background:#C7C7CC;}
+.ne{background:transparent!important;pointer-events:none;}
+.nd{font-size:17px;color:#636366;}
+.lbtn{width:100%;height:48px;background:#003B72;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;}
+.lbtn:disabled{opacity:.35;}
+.lerr{color:#FF3B30;font-size:12px;text-align:center;margin-top:8px;min-height:16px;}
+.topbar{background:#fff;border-bottom:1px solid #E5E5EA;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.tbtitle{font-size:16px;font-weight:700;color:#1C1C1E;}
+.rtag{font-size:10px;font-weight:700;background:#003B72;color:#fff;border-radius:5px;padding:3px 9px;}
+.rtagg{font-size:10px;font-weight:700;background:#065F46;color:#fff;border-radius:5px;padding:3px 9px;}
+.xbtn{font-size:12px;color:#8E8E93;cursor:pointer;border:1px solid #E5E5EA;border-radius:7px;padding:4px 9px;background:#fff;}
+.bbar{background:#fff;border-bottom:1px solid #E5E5EA;padding:13px 15px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.bbtn{font-size:20px;cursor:pointer;color:#003B72;background:none;border:none;padding:0;}
+.btitle{font-size:15px;font-weight:700;color:#1C1C1E;flex:1;}
+.body{padding:15px;flex:1;overflow-y:auto;}
+.greet{margin-bottom:18px;}
+.gname{font-size:19px;font-weight:700;color:#1C1C1E;}
+.gsub{font-size:13px;color:#8E8E93;margin-top:3px;}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;}
+.mcard{position:relative;background:#fff;border-radius:14px;padding:13px 7px;display:flex;flex-direction:column;align-items:center;cursor:pointer;border:1px solid #F0F0F0;min-height:88px;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+.mbadge{position:absolute;top:6px;right:6px;background:#FF3B30;color:#fff;border-radius:10px;min-width:18px;height:18px;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px;line-height:1;z-index:2;}
+.mcard:active{background:#F3F7FC;transform:scale(.95);}
+/* بطاقة عليها تنبيه: كلها حمراء ورقم داخل دائرة بيضاء */
+.mcard.mcard-alert{background:#DC2626!important;border:1px solid #DC2626!important;box-shadow:0 3px 10px rgba(220,38,38,.35);}
+.mcard.mcard-alert:active{background:#B91C1C!important;}
+.mcard.mcard-alert .mname{color:#fff;font-weight:800;}
+.mcard.mcard-alert .mbadge{background:#fff;color:#DC2626;border-radius:50%;min-width:24px;height:24px;font-size:12px;font-weight:800;top:7px;right:7px;padding:0 3px;box-shadow:0 1px 4px rgba(0,0,0,.2);}
+.mico{font-size:26px;margin-bottom:5px;}
+.mname{font-size:10px;font-weight:600;color:#1C1C1E;text-align:center;line-height:1.3;}
+.card{background:#fff;border-radius:13px;border:1px solid #E5E5EA;padding:13px;margin-bottom:11px;cursor:pointer;}
+.crow{display:flex;align-items:center;gap:11px;}
+.av{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0;}
+.a0{background:#E8EFF8;color:#002A52;}.a1{background:#ECFDF5;color:#065F46;}
+.a2{background:#FEF3C7;color:#92400E;}.a3{background:#EFF6FF;color:#1E40AF;}.a4{background:#FDF2F8;color:#9D174D;}
+.ci{flex:1;min-width:0;}
+.cn{font-size:13px;font-weight:600;color:#1C1C1E;margin-bottom:2px;}
+.cs{font-size:11px;color:#8E8E93;}
+.csc{font-size:14px;font-weight:700;}
+.sg{color:#16A34A;}.sy{color:#D97706;}.sr{color:#DC2626;}
+.arr{font-size:17px;color:#C7C7CC;}
+.addbtn{width:100%;padding:12px;border-radius:11px;border:1.5px dashed #C7C7CC;background:transparent;color:#8E8E93;font-size:13px;cursor:pointer;margin-top:3px;}
+.sechd{font-size:11px;font-weight:600;color:#8E8E93;margin:14px 0 7px;text-transform:uppercase;}
+.dbtn{width:100%;padding:9px;border-radius:9px;border:1px solid #FEE2E2;background:#FEF2F2;color:#DC2626;font-size:12px;cursor:pointer;margin-top:7px;}
+.prow{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#F9F9FB;border-radius:9px;border:1px solid #E5E5EA;margin-bottom:7px;}
+.empty-st{text-align:center;padding:50px 20px;color:#C7C7CC;}
+.load-st{text-align:center;padding:40px;color:#8E8E93;font-size:13px;}
+.infosec{background:#fff;border-radius:11px;border:1px solid #E5E5EA;padding:0 13px;margin-bottom:11px;}
+.inforow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F2F2F7;}
+.inforow:last-child{border-bottom:none;}
+.infoico{font-size:18px;flex-shrink:0;}
+.infotxt{flex:1;}
+.infolvl{font-size:10px;color:#8E8E93;}
+.infoval{font-size:13px;font-weight:600;color:#1C1C1E;}
+.expbadge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;}
+.leavebadge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;background:#FEF3C7;color:#92400E;}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:100;}
+.sheet{background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:480px;margin:0 auto;padding:18px 15px 34px;max-height:88vh;overflow-y:auto;}
+.shtitle{font-size:15px;font-weight:700;color:#1C1C1E;margin-bottom:16px;text-align:center;}
+.flbl{font-size:11px;color:#8E8E93;margin-bottom:4px;display:block;font-weight:500;}
+.finp{width:100%;padding:10px 12px;border:1px solid #E5E5EA;border-radius:10px;background:#F9F9FB;color:#1C1C1E;font-size:14px;outline:none;direction:rtl;margin-bottom:11px;}
+.finp:focus{border-color:#003B72;}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:11px;}
+.fbrow{display:flex;gap:9px;margin-top:7px;}
+.fok{flex:1;padding:12px;background:#003B72;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;}
+.fok:disabled{opacity:.4;}
+.fcancel{padding:12px 15px;background:transparent;color:#8E8E93;border:1px solid #E5E5EA;border-radius:10px;font-size:13px;cursor:pointer;}
+.mtgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:11px;}
+.mt{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#F9F9FB;border-radius:9px;border:1.5px solid #E5E5EA;cursor:pointer;}
+.mt.on{background:#F0F0FF;border-color:#003B72;}
+.mtico{font-size:14px;}
+.mtname{font-size:10px;font-weight:500;color:#636366;flex:1;line-height:1.3;}
+.mt.on .mtname{color:#002A52;font-weight:600;}
+.mtchk{width:16px;height:16px;border-radius:4px;border:2px solid #C7C7CC;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0;}
+.mt.on .mtchk{background:#003B72;border-color:#003B72;color:#fff;}
+.ptinp{width:52px;padding:4px 6px;border:1px solid #E5E5EA;border-radius:6px;font-size:12px;text-align:center;outline:none;}
+.ptinp:focus{border-color:#003B72;}
+.sbrow{display:flex;align-items:center;gap:8px;padding:9px 11px;background:#F9F9FB;border-radius:9px;border:1px solid #E5E5EA;margin-bottom:7px;}
+.sbrow.onleave{background:#FFFBEB;border-color:#F59E0B;}
+.sbname{font-size:13px;font-weight:500;flex:1;}
+.sbbtns{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;}
+.sbbtn{font-size:10px;padding:3px 8px;border:none;border-radius:5px;cursor:pointer;}
+
+</style>
+<link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="util.css">
+<script>(function(){try{var t=localStorage.getItem('rs_theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+
+<div id="pg-licenses" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="if(curRole==='super'){go('pg-home');renderBadges();}else{go('pg-sup');renderSupHome();setTimeout(renderBadges,100);}">&#8592;</button>
+    <span class="btitle">تراخيص الفروع</span>
+  </div>
+  <div class="body" id="licenses-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<!-- REQUESTS (الطلبات — المدير) -->
+<div id="pg-requests" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home');renderBadges();">&#8592;</button>
+    <span class="btitle">الطلبات</span>
+    <button onclick="openSettings('requests')" class="p-6-11 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">⚙️ المستويات</button>
+  </div>
+  <div class="body" id="requests-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<!-- LOGIN -->
+<div id="pg-login" class="pg on">
+  <button type="button" class="lang-btn lang-fixed" onclick="rsToggleLang()">English</button>
+  <div class="lside" aria-hidden="true"><img src="icons/logo-white.png" alt=""/></div>
+  <div class="lmain">
+  <div class="lbrand">
+    <img class="llogo" src="icons/logo-navy.png" alt="رشف" width="150" height="76"/>
+    <div class="logo">ر</div>
+    <div class="ltitle" data-en="Operations">نظام التشغيل</div>
+    <div class="lsub" data-en="Enter your 10-digit passcode">أدخل كلمة السر للدخول</div>
+  </div>
+  <div class="pbox">
+    <div id="bl-top" style="display:none"><button type="button" class="lbtn bl-btn" onclick="doLogin(blSignIn)"><span aria-hidden="true">👆</span> <span data-en="Sign in with phone lock">دخول ببصمة الجوال</span></button><div class="bl-or"><span data-en="or type your passcode">أو اكتب كلمة السر</span> · <button type="button" onclick="blAskOff()" data-en="Turn off here">وقّفها هنا</button></div></div>
+    <div class="pdisp" id="pdisp" role="status" aria-label="كلمة السر"></div>
+    <div class="npad">
+      <button class="nb" onclick="add('1')">1</button>
+      <button class="nb" onclick="add('2')">2</button>
+      <button class="nb" onclick="add('3')">3</button>
+      <button class="nb" onclick="add('4')">4</button>
+      <button class="nb" onclick="add('5')">5</button>
+      <button class="nb" onclick="add('6')">6</button>
+      <button class="nb" onclick="add('7')">7</button>
+      <button class="nb" onclick="add('8')">8</button>
+      <button class="nb" onclick="add('9')">9</button>
+      <button class="nb ne" disabled></button>
+      <button class="nb" onclick="add('0')">0</button>
+      <button class="nb nd" onclick="del()">⌫</button>
+    </div>
+    <button class="lbtn" id="lbtn" disabled onclick="doLogin()" data-en="Sign in">دخول</button>
+    <label id="bl-opt" class="bl-opt" style="display:none"><input type="checkbox" onchange="_bl.want=this.checked"/> <span data-en="Next time, sign in with my phone lock">المرة الجاية أدخل ببصمة الجوال</span></label>
+    <div class="lerr" id="lerr"></div>
+    <div class="lhint" data-en="You can type the digits on your keyboard and press Enter">تقدر تكتب الأرقام من الكيبورد وتضغط Enter</div>
+  </div>
+  <div class="lfoot">RSHAF OPS</div>
+  </div>
+</div>
+
+<!-- HOME (صالح) -->
+<div id="pg-home" class="pg">
+  <div class="topbar">
+    <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tb-name tbtitle">نظام رشف</div><div class="tb-sub">التشغيل اليومي</div></div></div>
+    <div class="d-flex ai-center gap-9">
+      <span id="ops-bell" onclick="opsBellOpen()" title="مهام فاتت اليوم" class="cur-pointer fs-12 fw-700 p-4-10 r-99 c-bad bg-bad-soft bd-1-solid-bad" style="display:none"></span>
+      <span class="rtag">مدير عام</span>
+      <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
+      <span class="xbtn" onclick="doLogout()">خروج</span>
+    </div>
+  </div>
+  <div class="body">
+    <div class="greet"><div class="gname">مرحباً، صالح 👋</div><div class="gsub" id="home-date">اختر القسم المطلوب</div></div>
+    <div class="alert-red" id="ops-alerts" style="display:none;" role="alert"></div>
+    <div class="today-card" id="ops-today-card" style="display:none;" onclick="opsBellOpen()" role="button" tabindex="0"></div>
+    <div class="attn" id="ops-attn" style="display:none;"></div>
+    <div id="mgrid-wrap"><div class="mgrid" id="mgrid"></div></div>
+  </div>
+</div>
+
+<!-- SUPERVISOR HOME -->
+<div id="pg-sup" class="pg">
+  <div class="topbar">
+    <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div class="tbtitle tb-name" id="sup-title">لوحتي</div></div>
+    <div class="d-flex ai-center gap-9">
+      <span class="rtagg" id="sup-role">مشرف</span>
+      <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
+      <span class="xbtn" onclick="doLogout()">خروج</span>
+    </div>
+  </div>
+  <div class="body" id="sup-body"></div>
+</div>
+
+<!-- SUPERVISOR MODULE PAGE -->
+<div id="pg-sup-mod" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-sup');renderSupHome();setTimeout(renderBadges,100);">&#8592;</button>
+    <span class="btitle" id="sup-mod-title"></span>
+  </div>
+  <div class="body" id="sup-mod-body"></div>
+</div>
+
+<!-- EMPLOYEES -->
+<div id="pg-emps" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الموظفون</span>
+    <div class="d-flex gap-6">
+      <button onclick="go('pg-subs')" class="bg-surface-2 c-text-2 bd-none r-7 p-5-10 fs-11 cur-pointer">👤 الفرعيون</button>
+      <button onclick="openAddEmp()" class="bg-navy c-fff bd-none r-7 p-5-11 fs-12 fw-600 cur-pointer">+ إضافة</button>
+    </div>
+  </div>
+  <div class="body" id="emp-list"><div class="load-st">جاري التحميل...</div></div>
+</div>
+
+<!-- EMP DETAIL -->
+<div id="pg-emp-det" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="openSettings()">&#8592;</button>
+    <span class="btitle" id="det-name"></span>
+    <button onclick="openEditEmp()" class="bg-surface-2 c-text-2 bd-none r-7 p-5-10 fs-11 cur-pointer">تعديل</button>
+  </div>
+  <div class="body" id="emp-det"></div>
+</div>
+
+<!-- SUB EMPLOYEES -->
+<div id="pg-subs" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-emps')">&#8592;</button>
+    <span class="btitle">الموظفون الفرعيون</span>
+    <button onclick="openAddSub()" class="bg-navy c-fff bd-none r-7 p-5-11 fs-12 fw-600 cur-pointer">+ إضافة</button>
+  </div>
+  <div class="body" id="sub-list"><div class="load-st">جاري التحميل...</div></div>
+</div>
+
+<!-- MONTHLY REVIEW -->
+<div id="pg-review" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">التقييم الشهري</span>
+    <select id="rev-month" onchange="renderReview()" class="bd-1-solid-border r-7 p-4-9 fs-11 bg-surface-2 ol-none"></select>
+  </div>
+  <div class="body" id="rev-body"></div>
+</div>
+
+<!-- TASKS PAGE -->
+<div id="pg-ops" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">مهام الفروع اليومية</span>
+    <div></div>
+  </div>
+  <div class="body" id="ops-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-cal" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تقويم الشهر</span>
+    <div></div>
+  </div>
+  <div class="body" id="cal-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-pur" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">المشتريات</span>
+    <div></div>
+  </div>
+  <div class="body" id="pur-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-adv" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">معلنين تيك توك</span>
+    <div></div>
+  </div>
+  <div class="body" id="adv-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-mkt" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تحليل التسويق</span>
+    <div></div>
+  </div>
+  <div class="body" id="mkt-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-mn" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">دليل التشغيل</span>
+    <div></div>
+  </div>
+  <div class="body" id="mn-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-iv" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تقارير المخزون</span>
+    <div></div>
+  </div>
+  <div class="body" id="iv-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-stk" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">توفر منتجات التطبيق</span>
+    <div></div>
+  </div>
+  <div class="body" id="stk-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-ci" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">التعاميم</span>
+    <div></div>
+  </div>
+  <div class="body" id="ci-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-eq" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">المعدات</span>
+    <div></div>
+  </div>
+  <div class="body" id="eq-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-kpi" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">مؤشرات التشغيل</span>
+    <div></div>
+  </div>
+  <div class="body" id="kpi-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-cm" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">شكاوى العملاء</span>
+    <div></div>
+  </div>
+  <div class="body" id="cm-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-eb" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">لوحة الأداء والتفويض</span>
+    <div></div>
+  </div>
+  <div class="body" id="eb-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-org" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الهيكلة</span>
+    <div></div>
+  </div>
+  <div class="body" id="org-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-au" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">سجل التعديلات</span>
+    <div></div>
+  </div>
+  <div class="body" id="au-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-pf" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">بيانات الموظفين</span>
+    <div></div>
+  </div>
+  <div class="body" id="pf-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-bud" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الميزانية</span>
+    <div></div>
+  </div>
+  <div class="body" id="bud-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-bx" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">بلاغات الفروع</span>
+    <div></div>
+  </div>
+  <div class="body" id="bx-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+
+<div id="pg-tt" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">مهام الفريق</span>
+    <div></div>
+  </div>
+  <div class="body" id="tt-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-att" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الحضور والإجازات</span>
+    <div></div>
+  </div>
+  <div class="body" id="att-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-income" class="pg">
+  <div class="bbar">
+    <button class="bbtn" id="inc-back" onclick="if(curRole==='super'){go('pg-home');}else{go('pg-sup');renderSupHome();}">&#8592;</button>
+    <span class="btitle">الدخل اليومي</span>
+    <span class="xbtn" id="inc-out" onclick="doLogout()" style="display:none;">خروج</span>
+  </div>
+  <div class="body" id="income-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-att-me" class="pg">
+  <div class="topbar">
+    <div class="tb-brand"><button type="button" class="xbtn" id="att-me-back" style="display:none" onclick="closeMyAtt()" data-en="Back">رجوع</button><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="att-me-title">الحضور</div><div class="tb-sub" data-en="Attendance">الحضور</div></div></div>
+    <div class="d-flex ai-center gap-9">
+      <button type="button" class="xbtn lang-btn" onclick="rsToggleLang()">English</button>
+      <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
+      <span class="xbtn" onclick="doLogout()" data-en="Log out">خروج</span>
+    </div>
+  </div>
+  <div class="body" id="att-me-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-branch" class="pg">
+  <div class="topbar">
+    <div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle tb-name" id="br-title">الفرع</div><div class="tb-sub" data-en="Today's tasks">مهام اليوم</div></div></div>
+    <div class="d-flex ai-center gap-9">
+      <button type="button" class="xbtn lang-btn" onclick="rsToggleLang()">English</button>
+      <button class="icon-btn theme-btn" onclick="rsToggleTheme()" title="الوضع الداكن / الفاتح" aria-label="تبديل الوضع"></button>
+      <span class="xbtn" onclick="doLogout()" data-en="Log out">خروج</span>
+    </div>
+  </div>
+  <div class="body" id="br-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+<div id="pg-tasks" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">المهام اليومية</span>
+    <div class="d-flex gap-6">
+      <select id="tasks-emp-sel" onchange="renderTasksAdmin(document.getElementById('tasks-body'))" class="bd-1-solid-border r-7 p-5-10 fs-12 bg-surface-2 ol-none maxw-120"></select>
+    </div>
+  </div>
+  <div class="body" id="tasks-body"><div class="load-st">جاري التحميل...</div></div>
+</div>
+
+<!-- VISITS PAGE -->
+<div id="pg-visits" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الزيارات الأسبوعية</span>
+    <select id="visits-emp-sel" onchange="renderVisits()" class="bd-1-solid-border r-7 p-5-10 fs-12 bg-surface-2 ol-none maxw-130"></select>
+  </div>
+  <div class="body"><div id="visits-req-banner"></div><div id="visits-wk-sel-wrap" class="p-10-14-0"></div><div id="visits-body"><div class="load-st">جاري التحميل...</div></div></div>
+</div>
+
+<!-- DAILY REPORT -->
+<div id="pg-daily" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">التقرير اليومي</span>
+  </div>
+  <div class="body" id="daily-body"></div>
+</div>
+
+<div id="pg-emp-rating" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تقييمات الموظفين</span>
+  </div>
+  <div class="body" id="emp-rating-body"></div>
+</div>
+
+<div id="pg-branch-eval" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تقييمات الفروع</span>
+  </div>
+  <div class="body" id="branch-eval-body"></div>
+</div>
+
+<div id="pg-lab" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">المعمل</span>
+  </div>
+  <div class="body" id="lab-body"></div>
+</div>
+
+<div id="pg-warehouse" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تقرير المستودع</span>
+  </div>
+  <div class="body" id="warehouse-body"></div>
+</div>
+
+<div id="pg-sales" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">هدف المبيعات</span>
+  </div>
+  <div class="body" id="sales-body"></div>
+</div>
+
+<div id="pg-pdf-records" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">السجلات المحفوظة</span>
+  </div>
+  <div class="body" id="pdf-records-body"></div>
+</div>
+
+<div id="pg-bonus" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">البونص</span>
+  </div>
+  <div class="body" id="bonus-body"></div>
+</div>
+
+<div id="pg-issues" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">مشاكل الموظفين</span>
+  </div>
+  <div class="body" id="issues-body"></div>
+</div>
+
+<div id="pg-whatsapp" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">التفاعل مع الواتس</span>
+  </div>
+  <div class="body" id="whatsapp-body"></div>
+</div>
+
+<div id="pg-housing" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">تقرير السكن</span>
+  </div>
+  <div class="body" id="housing-body"></div>
+</div>
+
+<!-- COMING -->
+<div id="pg-settings" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">الإعدادات</span>
+    <span class="w-30"></span>
+  </div>
+  <div class="body"><div id="set-body"><div class="load-st">جاري التحميل...</div></div></div>
+</div>
+<div id="pg-supnotes" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">ملاحظات المشرف</span>
+    <span class="w-30"></span>
+  </div>
+  <div class="body" id="supnotes-body"></div>
+</div>
+<div id="pg-leaves" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle">إجازات الموظفين</span>
+    <span class="w-30"></span>
+  </div>
+  <div class="body" id="leaves-body"></div>
+</div>
+<div id="pg-chat" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="chBack()">&#8592;</button>
+    <span class="btitle" id="chat-title">الرسائل</span>
+  </div>
+  <div class="body" id="chat-body"></div>
+</div>
+<div id="pg-ux" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle" id="ux-title">تعديل الأيقونات</span>
+    <div></div>
+  </div>
+  <div class="body" id="ux-body"></div>
+</div>
+<div id="pg-coming" class="pg">
+  <div class="bbar">
+    <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
+    <span class="btitle" id="coming-title"></span>
+  </div>
+  <div class="d-flex fd-column ai-center jc-center minh-60vh ta-center body" id="coming-body">
+    <div class="fs-56 mb-14" id="coming-icon"></div>
+    <div class="fs-17 fw-700 c-text mb-7">قيد التطوير</div>
+    <div class="fs-13 c-text-3">سيتم إضافة هذا القسم قريباً</div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/ops.js"></script>
+<script src="js/files.js"></script>
+<script src="js/att.js"></script>
+<script src="js/biologin.js"></script>
+<script src="js/income.js"></script>
+<script src="js/cal.js"></script>
+<script src="js/lists.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+<script src="js/core.js"></script>
+<script src="js/employees.js"></script>
+<script src="js/home.js"></script>
+<script src="js/leaves.js"></script>
+<script src="js/visits.js"></script>
+<script src="js/points.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/sup-router.js"></script>
+<script src="js/evals.js"></script>
+<script src="js/warehouse.js"></script>
+<script src="js/housing.js"></script>
+<script src="js/pdf-viewer.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/taskflow.js"></script>
+<script src="js/whatsapp.js"></script>
+<script src="js/issues.js"></script>
+<script src="js/sales.js"></script>
+<script src="js/bonus.js"></script>
+<script src="js/struct.js"></script>
+<script src="js/avpoints.js"></script>
+<script src="js/supnotes.js"></script>
+<script src="js/records.js"></script>
+<script src="js/exemptions.js"></script>
+<script src="js/summaries.js"></script>
+<script src="js/badges.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/licenses.js"></script>
+<script src="js/requests.js"></script>
+<script src="js/teamtasks.js"></script>
+<script src="js/branchx.js"></script>
+<script src="js/purchasing.js"></script>
+<script src="js/budget.js"></script>
+<script src="js/circulars.js"></script>
+<script src="js/xlsxsafe.js"></script>
+<script src="js/equipment.js"></script>
+<script src="js/opsx.js"></script>
+<script src="js/profiles.js"></script>
+<script src="js/org.js"></script>
+<script src="js/passcode.js"></script>
+<script src="js/team.js"></script>
+<script src="js/audit.js"></script>
+<script src="js/appstock.js"></script>
+<script src="ads/config.js"></script>
+<script src="js/advertisers.js"></script>
+<script src="js/mktdash.js"></script>
+<script src="js/invreports.js"></script>
+<script src="js/manual.js"></script>
+<script src="js/inbox.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/push.js"></script>
+</body>
+</html>
