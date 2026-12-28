@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-v="75">
+<head><base href="https://rshafmkt.github.io/rshaf-ops/ads/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#003B72">
+<title>المعلنين</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>/* صفحة المعلنين لكل البراندات. ألوان البراند من config.js، وهنا ألوان رشف الأساسية */
+:root{--brand:#003B72;--brand-2:#002A52;--cream:#FDE7D3;--sky:#C6D7EB;--field:#F6F3EF;--line:#E9E3DB;--text:#13233A;--text-2:#4A5568;--ok:#15803D;--bad:#B3261E;--bad-soft:#FDECEC;--wa:#0B7A3B;color-scheme:light}
+*{box-sizing:border-box;margin:0;font-family:'IBM Plex Sans Arabic',system-ui,Tahoma,sans-serif}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;background:#fff}
+body{color:var(--text);min-height:100dvh;font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+svg{display:block;flex:none}
+
+/* الرأس */
+header{height:150px;padding:28px 22px 0;background:var(--brand)}
+header img{display:block;height:60px;max-width:180px;object-fit:contain;filter:brightness(0) invert(1)}
+
+/* الورقة */
+.sheet{position:relative;margin-top:-34px;background:#fff;border-radius:30px 30px 0 0;padding:26px 22px calc(36px + env(safe-area-inset-bottom))}
+.sheet>*{max-width:440px;margin-inline:auto}
+#camp{font-weight:600;color:var(--brand)}
+#camp:empty{display:none}
+
+/* الخطوات */
+#steps{list-style:none;padding:0;display:flex;margin-block:14px 28px}
+#steps li{flex:1;position:relative;display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--text-2)}
+#steps i{position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--field);color:var(--text-2);font-style:normal;font-weight:600;font-size:14px}
+#steps li+li::before{content:'';position:absolute;top:15px;inset-inline-end:50%;width:100%;height:2px;background:var(--line)}
+#steps li.on,#steps li.ok{color:var(--brand);font-weight:600}
+#steps li.on i{background:var(--brand);color:#fff;box-shadow:0 0 0 5px var(--sky)}
+#steps li.ok i{background:var(--brand);color:#fff}
+#steps li.ok::before,#steps li.on::before{background:var(--brand)}
+
+/* النص */
+h1{font-size:27px;font-weight:700;line-height:1.35;letter-spacing:-.2px;margin-bottom:6px;text-wrap:balance}
+main p{color:var(--text-2);margin-bottom:16px;text-wrap:pretty}
+main .note{font-size:14px}
+.load{text-align:center;padding:40px 0}
+.state{display:grid;place-items:center;width:64px;height:64px;border-radius:22px;background:var(--cream);color:var(--brand);margin-bottom:18px}
+.state.good{background:#E3F4E9;color:var(--ok)}
+.state.stop{background:var(--bad-soft);color:var(--bad)}
+
+/* الحقول */
+label{display:block;font-weight:600;font-size:15px;margin-bottom:18px}
+label small{display:block;font-weight:400;font-size:13.5px;color:var(--text-2);line-height:1.5}
+input:not([type=checkbox]),select{display:block;width:100%;height:54px;margin-top:7px;padding:0 16px;font-size:17px;font-weight:500;color:var(--text);background:var(--field);border:1.5px solid transparent;border-bottom-color:#8D8579;border-radius:14px 14px 4px 4px;-webkit-appearance:none;appearance:none;transition:background .15s,border-color .15s}
+input::placeholder{color:#746C61;font-weight:400}
+input[dir=ltr]{text-align:left}
+select{padding-inline-end:46px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%234A5568' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 14px center}
+input:not([type=checkbox]):focus,select:focus{outline:0;background-color:#fff;border-color:var(--brand);box-shadow:0 0 0 3px var(--sky)}
+:focus-visible{outline:3px solid #7FA6D0;outline-offset:2px}
+
+/* الأزرار */
+button,.wa{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:18px;background:var(--brand);color:#fff;font-size:17px;font-weight:600;text-decoration:none;cursor:pointer;touch-action:manipulation;transition:background .15s,transform .1s}
+button:active,.wa:active{transform:scale(.985)}
+@media(hover:hover){button:hover{background:var(--brand-2)}button.alt:hover{background:var(--field)}}
+button:disabled{opacity:.6;cursor:default}
+button.alt{background:none;color:var(--brand);margin-top:8px}
+.wa{background:var(--wa);margin-bottom:4px}
+.err{display:flex;gap:10px;background:var(--bad-soft);color:var(--bad);border-radius:14px;padding:12px 14px;margin-top:12px;font-weight:500}
+main p.err{color:var(--bad)}
+.err svg{margin-top:4px}
+
+/* الوصول */
+.needs{list-style:none;padding:0;margin:4px 0 20px}
+.needs li{display:flex;gap:14px;align-items:center;padding:12px 0;font-weight:500;line-height:1.55}
+.needs li+li{border-top:1px solid var(--line)}
+.needs svg{color:var(--brand)}
+.pledge{display:flex;gap:14px;align-items:flex-start;background:var(--cream);border-radius:20px;padding:18px;font-weight:500;line-height:1.85;cursor:pointer}
+.pledge input{-webkit-appearance:none;appearance:none;width:28px;height:28px;flex:none;margin-top:1px;border:2px solid var(--brand);border-radius:9px;background:#fff;cursor:pointer}
+.pledge input:checked{background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7 10 17l-5-5'/%3E%3C/svg%3E") center/20px no-repeat}
+
+/* كرت الكود */
+.ticket{background:var(--brand);color:#fff;border-radius:26px;padding:22px 20px 18px;margin:18px 0 14px}
+.ticket span{display:block;font-size:14px;color:#fff;opacity:.88}
+.code{direction:ltr;text-align:center;font-size:32px;font-weight:700;letter-spacing:2px;line-height:1.3;padding:14px 0 18px;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
+.ticket button{background:var(--cream);color:var(--brand)}
+@media(hover:hover){.ticket button:hover{background:#fff}}
+.due{display:flex;gap:14px;align-items:center;background:var(--field);border-radius:20px;padding:16px 18px;margin:0 0 18px}
+.due svg{color:var(--brand)}
+.due b{display:block;font-size:18px;color:var(--brand);line-height:1.4}
+.due span{font-size:14px;color:var(--text-2)}
+h2{font-size:20px;font-weight:700;margin:34px 0 4px}
+.level{display:flex;gap:14px;background:var(--cream);border-radius:20px;padding:18px;margin:4px 0 16px}
+.level svg{color:var(--brand);margin-top:2px}
+
+/* الكاميرا */
+.cam{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column}
+.cam figure{position:relative;flex:1;min-height:0}
+.cam video{width:100%;height:100%;object-fit:cover}
+.cam figure::after{content:'';position:absolute;inset:14% 9%;border:3px solid rgba(255,255,255,.9);border-radius:28px;box-shadow:0 0 0 100vmax rgba(0,0,0,.38);clip-path:inset(-100vmax)}
+.cam figure{overflow:hidden}
+.cam p{color:#fff;text-align:center;padding:16px 22px 12px;font-weight:500}
+.cam div{display:flex;gap:12px;padding:0 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;margin-inline:auto}
+.cam button{background:#fff;color:var(--text)}
+.cam button.alt{margin:0;flex:0 0 32%;background:rgba(255,255,255,.16);color:#fff}
+
+/* النسخة التجريبية */
+#demo{border:1.5px dashed #B45309;border-radius:18px;padding:16px;margin-top:28px;font-size:14px}
+#demo b{color:#B45309}
+#demo label{margin:10px 0 0}
+
+@media(min-width:700px){
+  html{background:var(--brand)}
+  header{height:128px;padding-top:36px}
+  header img{margin-inline:auto}
+  .sheet{max-width:540px;margin:0 auto 48px;border-radius:32px;padding:34px 40px 40px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* مسجل من قبل */
+.again{margin:0 0 22px}
+.again button.alt{margin:0;min-height:50px;font-size:16px;border:1.5px solid var(--brand)}
+button+p{margin-top:24px}
+
+/* رجوع */
+button.back{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:44px;margin:0 0 8px;padding:0 14px 0 16px;background:var(--field);color:var(--brand);font-size:16px}
+button.back+*{margin-top:0}
+</style>
+</head>
+<body>
+<header><img id="logo" alt=""></header>
+<div class="sheet">
+<p id="camp"></p>
+<ol id="steps" aria-label="خطوات الحملة"><li><i>1</i>التسجيل</li><li><i>2</i>الوصول</li><li><i>3</i>الكود</li><li><i>4</i>الفيديو</li></ol>
+<main id="app" aria-live="polite"><p class="load">جاري التحميل...</p></main>
+<aside id="demo" hidden></aside>
+</div>
+<script>// أيقونات Lucide (ISC) — خطية وموحدة بدل الإيموجي
+var RS_ICONS={"inv_reports": "<path d=\"M16 16h6\"/><path d=\"M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14\"/><path d=\"m7.5 4.27 9 5.15\"/><path d=\"M3.29 7 12 12l8.71-5\"/><path d=\"M12 22V12\"/>", "emp_data": "<rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/><circle cx=\"8\" cy=\"10\" r=\"2\"/><path d=\"M5 16a3 3 0 0 1 6 0\"/><path d=\"M15 9h4\"/><path d=\"M15 13h4\"/>", "mkt_dash": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>", "org": "<rect x=\"9\" y=\"3\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"15\" y=\"16\" width=\"6\" height=\"5\" rx=\"1\"/><path d=\"M12 8v4\"/><path d=\"M6 16v-4h12v4\"/>", "team_tasks": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M8 7v7\"/><path d=\"M12 7v4\"/><path d=\"M16 7v9\"/>", "branch_ops": "<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"/><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"/><path d=\"M21 12h1\"/><path d=\"M18.5 4.5 18 5\"/><path d=\"M2 12h1\"/><path d=\"M12 2v1\"/><path d=\"m4.929 4.929.707.707\"/><path d=\"M12 12v6\"/>", "purchasing_mgr": "<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"/><path d=\"M14 8H8\"/><path d=\"M16 12H8\"/><path d=\"M13 16H8\"/>", "budget": "<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>", "circulars": "<path d=\"m3 11 18-5v12L3 14v-3z\"/><path d=\"M11.6 16.8a3 3 0 1 1-5.8-1.6\"/>", "equipment": "<path d=\"M12 22v-5\"/><path d=\"M9 8V2\"/><path d=\"M15 8V2\"/><path d=\"M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z\"/>", "ops_kpi": "<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>", "complaints": "<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/><path d=\"M12 7v3\"/><path d=\"M12 13h.01\"/>", "emp_board": "<path d=\"M22 7 13.5 15.5 8.5 10.5 2 17\"/><path d=\"M16 7h6v6\"/>", "advertisers": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"/><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"/>", "app_stock": "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2\"/><path d=\"m9.5 9.5 5 5\"/><path d=\"m14.5 9.5-5 5\"/>", "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />", "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\" />", "phone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\" /><path d=\"M12 18h.01\" />", "zap": "<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />", "hourglass": "<path d=\"M5 22h14\" /><path d=\"M5 2h14\" /><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\" /><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\" />", "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />", "save": "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\" /><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\" /><path d=\"M7 3v4a1 1 0 0 0 1 1h7\" />", "stethoscope": "<path d=\"M11 2v2\" /><path d=\"M5 2v2\" /><path d=\"M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1\" /><path d=\"M8 15a6 6 0 0 0 12 0v-3\" /><circle cx=\"20\" cy=\"10\" r=\"2\" />", "coins": "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\" /><path d=\"M15 6h1v4\" /><path d=\"m6.134 14.768.866-.5 2 3.464\" /><circle cx=\"16\" cy=\"8\" r=\"6\" />", "compass": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\" />", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />", "upload": "<path d=\"M12 3v12\" /><path d=\"m17 8-5-5-5 5\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />", "tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\" /><circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />", "calculator": "<rect width=\"16\" height=\"20\" x=\"4\" y=\"2\" rx=\"2\" /><line x1=\"8\" x2=\"16\" y1=\"6\" y2=\"6\" /><line x1=\"16\" x2=\"16\" y1=\"14\" y2=\"18\" /><path d=\"M16 10h.01\" /><path d=\"M12 10h.01\" /><path d=\"M8 10h.01\" /><path d=\"M12 14h.01\" /><path d=\"M8 14h.01\" /><path d=\"M12 18h.01\" /><path d=\"M8 18h.01\" />", "rocket": "<path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\" /><path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09\" /><path d=\"M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z\" /><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05\" />", "pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /><circle cx=\"12\" cy=\"10\" r=\"3\" />", "mic": "<path d=\"M12 19v3\" /><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\" /><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\" />", "chart": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /><path d=\"M18 17V9\" /><path d=\"M13 17V5\" /><path d=\"M8 17v-3\" />", "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "trash": "<path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>", "paperclip": "<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>", "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", "send": "<path d=\"m22 2-7 20-4-9-9-4Z\"/><path d=\"M22 2 11 13\"/>", "alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>", "ban": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.9 4.9 14.2 14.2\"/>", "visit_notes": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>", "message": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>", "file": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>", "info": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>", "attendance": "<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\"/><path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\"/><path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\"/><path d=\"M2 12a10 10 0 0 1 18-6\"/><path d=\"M2 16h.01\"/><path d=\"M21.8 16c.2-2 .131-5.354 0-6\"/><path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\"/><path d=\"M8.65 22c.21-.66.45-1.32.57-2\"/><path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\"/>", "income": "<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"/><path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"/><path d=\"M12 17.5v-11\"/>", "employees": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" />", "visits": "<path d=\"M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15\" /> <circle cx=\"18\" cy=\"19\" r=\"3\" /> <circle cx=\"6\" cy=\"5\" r=\"3\" />", "daily": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"M12 11h4\" /> <path d=\"M12 16h4\" /> <path d=\"M8 11h.01\" /> <path d=\"M8 16h.01\" />", "emp_rating": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\" />", "branch_rate": "<path d=\"M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5\" /> <path d=\"M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244\" /> <path d=\"M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05\" />", "lab": "<path d=\"M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2\" /> <path d=\"M6.453 15h11.094\" /> <path d=\"M8.5 2h7\" />", "warehouse": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\" /> <path d=\"M12 22V12\" /> <polyline points=\"3.29 7 12 12 20.71 7\" /> <path d=\"m7.5 4.27 9 5.15\" />", "housing": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />", "tasks": "<path d=\"M13 5h8\" /> <path d=\"M13 12h8\" /> <path d=\"M13 19h8\" /> <path d=\"m3 17 2 2 4-4\" /> <path d=\"m3 7 2 2 4-4\" />", "whatsapp": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\" />", "issues": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />", "sales_target": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <circle cx=\"12\" cy=\"12\" r=\"6\" /> <circle cx=\"12\" cy=\"12\" r=\"2\" />", "bonus": "<path d=\"M12 7v14\" /> <path d=\"M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\" /> <path d=\"M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5\" /> <rect x=\"3\" y=\"7\" width=\"18\" height=\"4\" rx=\"1\" />", "monthly_review": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"M18 17V9\" /> <path d=\"M13 17V5\" /> <path d=\"M8 17v-3\" />", "pdf_records": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />", "licenses": "<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76\" /> <path d=\"m16 9-5.5 5.5L8 12\" />", "requests": "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\" />", "ops_tasks": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"m9 15 2 2 4-4\" />", "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "forms": "<path d=\"M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z\" /> <path d=\"M14.487 7.858A1 1 0 0 1 14 7V2\" /> <path d=\"M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516\" /> <path d=\"M8 18h1\" />", "leaves": "<path d=\"M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4\" /> <path d=\"M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3\" /> <path d=\"M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35\" /> <path d=\"M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\" /> <path d=\"M12 2v2\" /> <path d=\"M12 20v2\" /> <path d=\"m4.93 4.93 1.41 1.41\" /> <path d=\"m17.66 17.66 1.41 1.41\" /> <path d=\"M2 12h2\" /> <path d=\"M20 12h2\" /> <path d=\"m6.34 17.66-1.41 1.41\" /> <path d=\"m19.07 4.93-1.41 1.41\" />", "logout": "<path d=\"m16 17 5-5-5-5\" /> <path d=\"M21 12H9\" /> <path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\" />", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />", "chev": "<path d=\"m15 18-6-6 6-6\" />", "sparkles": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /> <path d=\"M20 2v4\" /> <path d=\"M22 4h-4\" /> <circle cx=\"4\" cy=\"20\" r=\"2\" />", "list": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"m9 14 2 2 4-4\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 6v6l4 2\" />", "key": "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\" /> <circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />", "lock": "<circle cx=\"12\" cy=\"16\" r=\"1\" /> <rect x=\"3\" y=\"10\" width=\"18\" height=\"12\" rx=\"2\" /> <path d=\"M7 10V7a5 5 0 0 1 10 0v3\" />", "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />", "download": "<path d=\"M12 15V3\" /> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /> <path d=\"m7 10 5 5 5-5\" />", "branch": "<path d=\"M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5\" /> <path d=\"M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244\" /> <path d=\"M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05\" />", "x": "<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />", "pause": "<rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" /> <rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" />", "edit": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> <path d=\"m15 5 4 4\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\" /> <circle cx=\"12\" cy=\"13\" r=\"3\" />", "refresh": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" /> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /> <path d=\"M8 16H3v5\" />", "shuffle": "<path d=\"m18 14 4 4-4 4\" /> <path d=\"m18 2 4 4-4 4\" /> <path d=\"M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22\" /> <path d=\"M2 6h1.972a4 4 0 0 1 3.6 2.2\" /> <path d=\"M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45\" />", "purchasing": "<circle cx=\"8\" cy=\"21\" r=\"1\" /> <circle cx=\"19\" cy=\"21\" r=\"1\" /> <path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\" />", "calendar": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M8 13h.01\" /> <path d=\"M12 13h.01\" /> <path d=\"M16 13h.01\" /> <path d=\"M8 17h.01\" /> <path d=\"M12 17h.01\" /> <path d=\"M16 17h.01\" />", "arrow": "<path d=\"m12 19-7-7 7-7\" /> <path d=\"M19 12H5\" />"};
+RS_ICONS.att_all=RS_ICONS.attendance;RS_ICONS.manual=RS_ICONS.file;
+function rsIcon(k,sz){var p=RS_ICONS[k];if(!p)return '';sz=sz||22;return '<svg class="ri" width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
+</script>
+<script>// كل براند له شيته وسكربته (AdvertiserCodes.gs) ورابط Web app لحاله. api فاضي = صفحة البراند مقفلة، والتجربة من ?demo=1
+// رابط الصفحة: رشف ads/ ، آرميما ads/?b=rmima ، بيرك ads/?b=perk
+// proof = وش يصوّر المعلن يوم يوصل. بيرك مطبخ سحابي يطلع من فروع رشف، فما له لوحة
+window.ADS_BRANDS = {
+  rshaf: { name: 'رشف', logo: 'rshaf.png', color: '#003B72', dark: '#002A52', tint: '#FDE7D3', ring: '#C6D7EB', proof: 'لوحة الفرع أو شعار رشف',
+    api: 'https://script.google.com/macros/s/AKfycbzQ-vcUhwthoxID8d129gG_-neAHDjzFn2KKsuCwYu555cjFPvqJxBDJXQQ5Z8tL5FNNA/exec' },
+  rmima: { name: 'آرميما', logo: 'rmima.png', color: '#D34227', dark: '#9E2D17', tint: '#FBE8E2', ring: '#F3C6BA', proof: 'لوحة الفرع أو شعار آرميما',
+    api: 'https://script.google.com/macros/s/AKfycbwkpku6__rTyhwhj9QyHBk4r6E9WPUgnKT5A_QeMSHVP5CesnvcBnGSQVAPtuff0r_l/exec' },
+  perk: { name: 'بيرك', logo: 'perk.png', color: '#3E2744', dark: '#2B1930', tint: '#F0E8F2', ring: '#D6C5DB', proof: 'كوب أو كيس عليه شعار بيرك، أو لوحة الفرع', api: '' }
+};
+</script>
+<script>// تجربة داخل المتصفح بس (?demo=1): أكواد وهمية، ولا شي ينرسل ولا ينحفظ برا الجوال
+window.ADS_DEMO = (function () {
+  var s = null, wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function deadline() {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Riyadh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(Date.now() + 48 * 36e5));
+  }
+  return async function (action, d) {
+    await wait(action === 'claim' ? 1200 : 300);
+    if (action === 'info') return { move: true, open: true, name: 'حملة تجريبية', hours: 48, wa: '', branches: ['المدينة - فرع التجربة 1', 'المدينة - فرع التجربة 2', 'فرع التجربة 3'] };
+    if (action === 'register' && s && s.handle === d.handle.replace(/^@/, '').toLowerCase()) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
+    if (action === 'register') { s = { step: 'pending', name: d.name || 'معلن تجريبي', branch: d.branch, handle: d.handle.replace(/^@/, '').toLowerCase(), code: '', deadline: '' }; return { token: 'demo', view: s }; }
+    if (action === 'login') return s ? { token: 'demo', view: s } : { known: true };
+    if (!s) throw new Error('LOGIN');
+    if (action === 'approve') s = Object.assign({}, s, { step: 'arrive' });
+    if (action === 'branch') s = Object.assign({}, s, { branch: s.branch === 'فرع التجربة 3' ? 'المدينة - فرع التجربة 1' : 'فرع التجربة 3' });
+    if (action === 'edit' && s.step !== 'pending') throw new Error('طلبك انراجع خلاص، فما يتغيّر من هنا. كلّم الفريق.');
+    if (action === 'edit') { s = Object.assign({}, s, { name: d.name || s.name, branch: d.branch || s.branch, handle: d.handle ? d.handle.replace(/^@/, '').toLowerCase() : s.handle }); return s; }
+    if (action === 'move') {
+      if (d.branch && d.branch === s.refused) throw new Error('الفريق ما وافق على تغيير فرعك إلى ' + d.branch + '. اختر فرع ثاني أو كلّم الفريق.');
+      if (s.code) throw new Error('كودك طلع لك من ' + s.branch + '، ولك كود واحد في الحملة، فالفرع ما يتغيّر بعده.');
+      s = Object.assign({}, s, s.step === 'pending' ? { branch: d.branch } : { want: d.branch === s.branch ? '' : d.branch, refused: '' }); return s;
+    }
+    if (action === 'move_ok') s = Object.assign({}, s, { branch: s.want, want: '' });
+    if (action === 'move_no') s = Object.assign({}, s, { refused: s.want, want: '' });
+    if (action === 'near') { if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.'); return { away: 0 }; }
+    if (action === 'claim') {
+      if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.');
+      if (d.sim === 'photo') throw new Error('ما قدرنا نتأكد من الصورة. صوّر المطلوب بشكل واضح.');
+      if (d.sim === 'empty') throw new Error('الأكواد خلصت الحين. كلّم الفريق.');
+      s = Object.assign({}, s, { step: 'code', code: 'TEST-0001', deadline: deadline() });
+    }
+    if (action === 'video') {
+      var m = String(d.url).match(/tiktok\.com\/@([\w.]+)\/(?:video|photo)\/\d+/i);
+      if (!m && !/^https:\/\/(vt|vm)\.tiktok\.com\/\w+/i.test(d.url)) throw new Error('الصق رابط الفيديو من تيك توك');
+      if (m && m[1].toLowerCase() !== s.handle) throw new Error('الفيديو من يوزر ثاني غير المسجل');
+      s = Object.assign({}, s, { step: 'review' });
+    }
+    if (action === 'accept') s = Object.assign({}, s, { step: 'done', level: 'ملتزم', videos: 1 });
+    return s;
+  };
+})();
+</script><script>// صفحة معلنين تيك توك لرشف وآرميما وبيرك (?b=). كل التحقق في السكربت (AdvertiserCodes.gs)، والصفحة عرض وإدخال بس.
+(function () {
+  'use strict';
+  var Q = new URLSearchParams("?demo=1&b="+(window.SHOT||"rshaf")), DEMO = Q.get('demo') === '1', ID = Object.prototype.hasOwnProperty.call(window.ADS_BRANDS, Q.get('b')) ? Q.get('b') : 'rshaf', B = window.ADS_BRANDS[ID], C = String(Q.get('c') || '').slice(0, 60), KEY = ID + '_ads_token' + (C ? '_' + C : '');
+  (function () {
+    var st = document.documentElement.style, logo = document.getElementById('logo');
+    st.setProperty('--brand', B.color); st.setProperty('--brand-2', B.dark); st.setProperty('--cream', B.tint); st.setProperty('--sky', B.ring);
+    logo.src = '../img/brands/' + B.logo; logo.alt = B.name; document.title = 'معلنين ' + B.name; document.querySelector('meta[name=theme-color]').content = B.color;
+  })();
+  var app = document.getElementById('app'), demoBox = document.getElementById('demo'), info = null, token = '', cur = null;
+
+  function store(v) {
+    if (DEMO) return;
+    try {
+      if (v) { localStorage.setItem(KEY, v); return; }
+      var base = ID + '_ads_token'; if (C && localStorage.getItem(base) === localStorage.getItem(KEY)) localStorage.removeItem(base);
+      localStorage.removeItem(KEY);
+    } catch (e) {}
+  }
+  function saved() { if (DEMO) return ''; try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function el(tag, props, kids) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) { if (k in e) e[k] = props[k]; else e.setAttribute(k, props[k]); });
+    (kids || []).forEach(function (c) { e.append(c); });
+    return e;
+  }
+  async function api(action, data) {
+    if (DEMO) return window.ADS_DEMO(action, data || {});
+    var r;
+    // text/plain عشان المتصفح ما يرسل طلب OPTIONS اللي Apps Script ما يرد عليه
+    try { r = await (await fetch(B.api, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token, camp: C }, data)) })).json(); }
+    catch (e) { throw new Error('تعذّر الاتصال. تأكد من النت وحاول مرة ثانية.'); }
+    if (!r.ok) throw new Error(r.error);
+    return r.data;
+  }
+
+  function icon(k, size) { var t = document.createElement('template'); t.innerHTML = rsIcon(k, size || 24); return t.content; }
+  function state(k, tone) { return el('div', { className: 'state ' + (tone || '') }, [icon(k, 32)]); }
+
+  // زر واحد شغال في المرة، والخطأ يطلع تحته
+  function button(text, busy, fn, alt) {
+    var b = el('button', { type: 'button', textContent: text, className: alt ? 'alt' : '' });
+    b.onclick = async function () {
+      var old = b.parentNode.querySelector('.err'); if (old) old.remove();
+      b.disabled = true; b.textContent = busy;
+      try { await fn(); } catch (e) {
+        if (e.message === 'LOGIN') { token = ''; store(''); loginForm(); return; }
+        // لو الصفحة انرسمت من جديد وهو ينتظر، الرسالة تطلع عند الزر الجديد بدل ما تضيع
+        var at = b.isConnected ? b : [].filter.call(app.querySelectorAll('button'), function (x) { return x.textContent === text; })[0] || app.lastElementChild;
+        if (at) at.after(el('p', { className: 'err', role: 'alert' }, [icon('alert', 20), el('span', { textContent: e.message })]));
+      }
+      b.disabled = false; b.textContent = text;
+    };
+    return b;
+  }
+  function show(step, kids) {
+    [].forEach.call(document.querySelectorAll('#steps li'), function (li, i) { li.className = i < step ? 'ok' : i === step ? 'on' : ''; li.firstChild.replaceChildren(i < step ? icon('check', 18) : i + 1); if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    app.replaceChildren.apply(app, kids);
+    if (DEMO) demoPanel();
+  }
+  function lines(o) { return el('ul', { className: 'needs' }, o.map(function (x) { return el('li', {}, [icon(x[0]), x[1]]); })); }
+  function H(t) { return el('h1', { textContent: t }); }
+  function P(t) { return el('p', { textContent: t }); }
+  function field(text, props, hint) { var i = el('input', props); return { i: i, l: el('label', {}, [text].concat(hint ? [el('small', { textContent: hint })] : [], [i])) }; }
+
+  function branchPick(first) {
+    // «المدينة - الموقع» تتجمع تحت مدينتها، والمدينة اللي لها فرع واحد تطلع لحالها
+    var groups = {}, branch = el('select', {}, [el('option', { value: '', textContent: first || 'اختر الفرع' })]);
+    info.branches.forEach(function (b) {
+      var c = b.split(' - '), box = branch;
+      if (c.length > 1) { box = groups[c[0]]; if (!box) { box = groups[c[0]] = el('optgroup', { label: c[0] }); branch.append(box); } }
+      box.append(el('option', { value: b, textContent: b }));
+    });
+    return branch;
+  }
+  // رجوع لأول الصفحة. الطلب يبقى عندنا، ويرجع له من «مسجل من قبل»
+  function first() { cur = null; if (info.open) registerForm(); else closed(); }
+  function home() { typed = {}; token = ''; store(''); first(); }
+  function back(to) { var b = el('button', { type: 'button', className: 'back' }, [icon('chev', 20), 'رجوع']); b.onclick = to || home; return b; }
+  function closed() {
+    var why = info.state === 'unknown' ? ['ما لقينا هذه الحملة', 'الرابط ممكن يكون ناقص. اطلب الرابط من فريق ' + B.name + '.'] : info.state === 'ended' ? ['انتهت هذه الحملة', (info.last ? 'كان آخر يوم لها ' + dayName(info.last) + '. ' : '') + 'تابعونا للحملات الجاية.'] : info.state === 'stopped' ? ['التسجيل في هذه الحملة متوقف', 'تابعونا، ولو عندك سؤال كلّم فريق ' + B.name + '.'] : ['ما فيه حملة شغالة الحين', 'تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'];
+    show(0, [state('clock'), H(why[0]), P(why[1]), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]);
+  }
+  function dayName(s) { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(s + 'T00:00:00Z')); }
+  var OLD = 'مسجل من قبل؟ ادخل من هنا';
+  var typed = {}; // اللي كتبه يبقى لو راح لصفحة ثانية ورجع
+  function registerForm(fix) {
+    cur = fix || null;
+    var name = field('الاسم', { autocomplete: 'name', maxLength: 60 }), phone = field('رقم الجوال', { type: 'tel', dir: 'ltr', autocomplete: 'tel', placeholder: '05XXXXXXXX' }, 'نفس رقم حسابك في تطبيق ' + B.name),
+      handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false, placeholder: '@username' }), lic = field('رقم رخصة موثوق', { dir: 'ltr', maxLength: 30 }, 'لو عندك');
+    var branch = branchPick(), all = { name: name.i, phone: phone.i, handle: handle.i, license: lic.i, branch: branch };
+    Object.keys(all).forEach(function (k) { all[k].value = typed[k] || (fix && (k === 'name' || k === 'branch') ? fix[k] : ''); all[k].addEventListener('input', function () { typed[k] = all[k].value; }); });
+    function vals() { var o = {}; Object.keys(all).forEach(function (k) { o[k] = all[k].value; }); return o; }
+    if (fix) {
+      show(0, [back(function () { render(fix); }), H('عدّل بياناتك'), P('الخانة اللي تتركها فاضية تبقى مثل ما سجلتها. وطلبك يبقى مكانه.'), name.l, phone.l, handle.l, el('label', {}, ['الفرع اللي بتزوره', branch]), lic.l,
+        button('احفظ التعديل', 'جاري الحفظ...', async function () { var v = await api('edit', vals()); typed = {}; render(v); })]);
+      return;
+    }
+    show(0, [H('سجّل في الحملة'), P('عبّ بياناتك، وفريق ' + B.name + ' يراجع طلبك.'), el('div', { className: 'again' }, [button(OLD, OLD, async function () { loginForm(); }, true)]), name.l, phone.l, handle.l, el('label', {}, ['الفرع اللي بتزوره', branch]), lic.l,
+      el('p', { className: 'note', textContent: 'نحفظ بياناتك وسجل مشاركاتك عند ' + B.name + ' لهذه الحملة والحملات الجاية.' }),
+      button('أرسل الطلب', 'جاري الإرسال...', async function () {
+        var o = vals(), r;
+        try { r = await api('register', o); } catch (e) {
+          // مسجل من قبل بنفس الرقم واليوزر: نفتح له طلبه بدل ما يوقف عند الخطأ، واللي كتبه يبقى في خانات التعديل
+          if (!/مسجل من قبل/.test(e.message)) throw e;
+          try { r = await api('login', { phone: o.phone, handle: o.handle }); } catch (x) { throw e; }
+          if (!r.view) throw e;
+          enter(r); app.querySelector('h1').after(el('p', { className: 'note', textContent: 'أنت مسجل من قبل في هذه الحملة، وهذا طلبك.' })); return;
+        }
+        enter(r);
+      })]);
+  }
+  function loginForm() {
+    cur = null;
+    var phone = field('رقم الجوال', { type: 'tel', dir: 'ltr', autocomplete: 'tel' }), handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false });
+    // الفرع هنا يطلع مع السكربت الجديد بس (info.move)
+    var branch = info.move && info.branches.length ? branchPick('بدون تغيير') : null;
+    show(0, [back(first), H('ادخل على طلبك'), P('اكتب نفس الرقم واليوزر اللي سجلت فيهم معنا، في هذه الحملة أو حملة قبلها.'), phone.l, handle.l,
+      branch ? el('label', {}, ['الفرع اللي بتزوره', el('small', { textContent: 'لو تبي فرع غير فرعك السابق اختره، والفريق يعتمده' }), branch]) : '',
+      button('دخول', 'جاري الدخول...', async function () {
+        var me = { phone: phone.i.value, handle: handle.i.value }, to = branch ? branch.value : '', r = await api('login', me);
+        if (r.known && !to) { againForm(me); return; }
+        if (r.known) r = await api('register', { again: true, phone: me.phone, handle: me.handle, branch: to });
+        typed = {}; token = r.token; store(token);
+        if (!to || to === r.view.branch || /^(rejected|blocked)$/.test(r.view.step)) { render(r.view); return; }
+        if (info.camp && r.view.camp !== info.camp && /^(code|late|review)$/.test(r.view.step)) { var here = info.name; render(r.view); app.querySelector('h1').after(note('باقي عليك فيديو «' + r.view.campName + '». خلّصه، وبعدها سجّل في «' + here + '».')); return; }
+        await move(r.view, to);
+      }),
+      info.open ? button('تسجيل جديد', 'تسجيل جديد', async function () { registerForm(); }, true) : '']);
+  }
+  // سجل في حملة سابقة: بياناته محفوظة، ويختار الفرع بس
+  function againForm(me) {
+    var branch = branchPick();
+    show(0, [back(loginForm), state('check', 'good'), H('هلا فيك من جديد'), P('بياناتك محفوظة عندنا من مشاركتك السابقة. اختر الفرع اللي بتزوره وأرسل طلبك.'), el('label', {}, ['الفرع اللي بتزوره', branch]),
+      button('أرسل الطلب', 'جاري الإرسال...', async function () { enter(await api('register', { again: true, phone: me.phone, handle: me.handle, branch: branch.value })); }),
+      button('تغيرت بياناتي، أسجل من جديد', '...', async function () { registerForm(); }, true)]);
+  }
+  // يختار فرع ثاني: قبل الاعتماد يتغيّر على طلبه، وبعده ينتظر موافقة الفريق
+  async function move(v, to) {
+    var at = cur;
+    try { v = await api('move', { branch: to }); if (cur !== at) return; render(v); } catch (e) {
+      if (cur !== at) return; // طلع له الكود أو انتقل وهو ينتظر، فما نرجّعه لشاشة قديمة
+      if (e.message === 'LOGIN') throw e;
+      render(v); app.querySelector('h1').after(el('p', { className: 'err', role: 'alert' }, [icon('alert', 20), el('span', { textContent: e.message })])); return;
+    }
+    if (v.step === 'pending') app.querySelector('h1').after(note('اخترت ' + v.branch + '، ووصل طلبك للفريق عشان يعتمده.'));
+  }
+  function note(t) { return el('p', { className: 'note', textContent: t }); }
+  function enter(r) { token = r.token; store(token); render(r.view); }
+  function refresh() { return button('تحديث الحالة', 'جاري التحديث...', async function () { render(await api('status')); }, true); }
+
+  function campHead(name) { document.getElementById('camp').textContent = name; if (name) document.title = name + ' | معلنين ' + B.name; }
+  function render(v) {
+    cur = v;
+    if (v.campName) { info.name = v.campName; campHead(v.campName); }
+    if (v.step === 'pending') pending(v);
+    else if (v.step === 'rejected') show(0, [state('ban', 'stop'), H('طلبك ما انقبل في هذه الحملة'), P('لو عندك سؤال كلّم فريق ' + B.name + '.')]);
+    else if (v.step === 'blocked') show(0, [state('ban', 'stop'), H(v.text ? 'شاكرين لك اهتمامك' : 'ما تقدر تشارك في الحملات'), P(v.text || 'أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق ' + B.name + '.')]);
+    else if (v.step === 'arrive') arrive(v);
+    else if (v.step === 'code') code(v);
+    else if (v.step === 'review') show(3, [state('clock'), H('وصلنا الفيديو'), P('الفريق يراجعه. ما عليك شي الحين.')].concat(wa('لو تبي تبلّغ الفريق إنه نزل:', 'بلّغنا على واتساب ' + B.name, ['السلام عليكم، نزّلت فيديو ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), refresh()));
+    else if (v.step === 'done') show(4, [state('check', 'good'), H('شكراً ' + v.name), P('اعتمدنا الفيديو. تقدر تشارك معنا في الحملات الجاية بنفس الرقم.')].concat(level(v)));
+    else show(3, [state('clock', 'stop'), H('انتهت مهلة الفيديو'), P('كلّم فريق ' + B.name + '.')]);
+    // كل خطوة ترجع للي قبلها بس. وأول خطوة ترجع لصفحة التسجيل
+    var at = AT[v.step] || 0;
+    app.prepend(back(at ? function () { peek(v, Math.min(at - 1, 2)); } : home));
+  }
+  // خطوة خلصت: يشوفها ويرجع يكمّل. عرض بس، فما يتكرر تسجيل ولا وصول ولا كود
+  var AT = { arrive: 1, code: 2, late: 2, review: 3, done: 3 };
+  function peek(v, k) {
+    var go = button('كمّل من مكانك', '...', async function () { render(v); });
+    if (k === 0) show(0, [state('check', 'good'), H('تسجيلك معتمد'), lines([['user', v.name], ['pin', v.branch]]), P(info.move && v.step === 'arrive' ? 'لو تبي فرع ثاني، كمّل من مكانك واختره من آخر الصفحة.' : 'لو تبي تغيّر الفرع أو بياناتك كلّم فريق ' + B.name + '.'), go, button('تسجيل برقم ثاني', '...', async function () { home(); }, true)]);
+    else if (k === 1) show(1, [state('check', 'good'), H('أكّدنا وصولك'), P(v.branch + '. ما تحتاج تصوّر الفرع مرة ثانية.'), go]);
+    else show(2, [H('هذا كودك'), P('هو نفسه، يشتغل مرة وحدة.'), ticket(v), go]);
+    if (k) app.prepend(back(function () { peek(v, k - 1); }));
+  }
+  function level(v) {
+    if (!v.level) return [];
+    var left = 3 - v.videos;
+    return [el('div', { className: 'level' }, [icon('star'), el('div', {}, [el('b', { textContent: 'مستواك: معلن ' + v.level }), el('div', { textContent: 'لك أولوية التسجيل في الحملات اللي نفتحها للملتزمين أول.' + (left > 0 ? ' باقي لك ' + (left === 1 ? 'فيديو واحد' : 'فيديوهين') + ' وتصير معلن مميز.' : '') })])])];
+  }
+  // رسالة جاهزة على رقم البراند، والمعلن يرسلها بنفسه. بدون رقم في الشيت ما يطلع الزر
+  function wa(why, label, lines) {
+    if (!info.wa) return [];
+    return [P(why), el('a', { className: 'wa', target: '_blank', rel: 'noopener', textContent: label, href: 'https://wa.me/' + info.wa + '?text=' + encodeURIComponent(lines.join('\n')) })];
+  }
+  function pending(v) {
+    var kids = [state('clock'), H('وصلنا طلبك'), P('فريق ' + B.name + ' يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.'), lines([['pin', 'الفرع اللي بتزوره: ' + v.branch]])];
+    show(0, kids.concat(wa('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:', 'أرسل على واتساب ' + B.name, ['السلام عليكم، سجلت في ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), level(v), el('div', { className: 'again' }, [button('غيّر الفرع أو بياناتك', '...', async function () { registerForm(v); }, true)]), refresh()));
+  }
+  function arrive(v) {
+    // التعهد انحذف 23/12. يبقى يظهر بس مع سكربت قديم يرفض بدونه
+    var ok = el('input', { type: 'checkbox' });
+    var ask = [], pick = info.move && !v.want ? branchPick() : null;
+    if (v.want) ask = [el('h2', { textContent: 'طلبك تغيّر الفرع' }), P('وصل الفريق طلبك تزور ' + v.want + '، وننتظر موافقتهم. لين يوافقون فرعك ' + v.branch + '.'),
+      button('خلّني على ' + v.branch, 'جاري الحفظ...', async function () { await move(v, v.branch); }, true)];
+    else if (pick) ask = [el('h2', { textContent: 'بتزور فرع ثاني؟' }), P((v.refused ? 'الفريق ما وافق على تغيير فرعك إلى ' + v.refused + '. لو تبي فرع غيره، ' : '') + 'اختره وأرسل طلبك، ولما يوافق الفريق يتغيّر فرعك هنا. لك كود واحد في الحملة.'), el('label', {}, ['الفرع الثاني', pick]),
+      button('أرسل الطلب للفريق', 'جاري الإرسال...', async function () { if (!pick.value) throw new Error('اختر الفرع'); if (pick.value === v.branch) throw new Error('هذا فرعك الحالي. اختر فرع غيره.'); await move(v, pick.value); }, true)];
+    else ask = [el('h2', { textContent: 'بتزور فرع ثاني؟' }), P('الفرع ما يتغيّر من هنا بعد الاعتماد. كلّم فريق ' + B.name + ' قبل ما تروح، ويغيّرونه لك.')];
+    show(1, [H('وصلت ' + v.branch + '؟'), P('بعد ما نتأكد من وصولك يطلع لك كود الرصيد على طول.'),
+      el('ul', { className: 'needs' }, [['pin', 'كن داخل الفرع، والموقع (GPS) شغال'], ['camera', 'صوّر ' + B.proof + ' مباشرة من الكاميرا'], ['clock', 'نزّل الفيديو خلال ' + info.hours + ' ساعة من استلام الكود']].map(function (n) { return el('li', {}, [icon(n[0]), n[1]]); })),
+      el('p', { className: 'note', textContent: 'اللي ما ينزّل الفيديو قبل المهلة ما يشارك في الحملات الجاية. نحفظ موقعك وصورة الوصول لين نعتمد الفيديو.' }),
+    ].concat(info.pledge ? [el('label', { className: 'pledge' }, [ok, el('span', { textContent: info.pledge })])] : [], [button('وصلت، صوّر الفرع', 'جاري التحقق...', async function () {
+        if (info.pledge && !ok.checked) throw new Error('لازم توافق على التعهد أول');
+        var pos = await where();
+        // البعيد يعرف قبل ما نفتح له الكاميرا. وسكربت قديم ما يعرف «near» يكمل عادي
+        try { await api('near', { lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, sim: DEMO ? document.getElementById('sim').value : '' }); } catch (e) { if (e.message !== 'طلب غير معروف') throw e; }
+        var photo = await camera();
+        if (!photo) return;
+        var sim = DEMO ? document.getElementById('sim').value : '';
+        render(await api('claim', { pledge: ok.checked, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, sim: sim }));
+      })], ask,
+      info.wa ? wa('', v.want ? 'بلّغ الفريق على واتساب' : 'اطلب تغيير الفرع على واتساب', ['السلام عليكم، أبي أغيّر فرعي في ' + info.name, 'الاسم: ' + v.name, 'فرعي الحالي: ' + v.branch, 'الفرع اللي أبيه: ' + (v.want || '')]).slice(1) : [], [refresh()]));
+  }
+  function ticket(v) {
+    return el('div', { className: 'ticket' }, [el('span', { textContent: 'كود رصيد ' + B.name + '، لك أنت بس ويشتغل مرة وحدة' }), el('div', { className: 'code', textContent: v.code }),
+      button('نسخ الكود', 'انتسخ', async function () {
+        try { await navigator.clipboard.writeText(v.code); } catch (e) { throw new Error('ما قدرنا ننسخه. اضغط على الكود مطوّل وانسخه.'); }
+        await new Promise(function (r) { setTimeout(r, 1200); });
+      })]);
+  }
+  function code(v) {
+    var url = field('رابط الفيديو', { type: 'url', dir: 'ltr', placeholder: 'https://www.tiktok.com/...', value: typed.url || '' }); url.i.addEventListener('input', function () { typed.url = url.i.value; });
+    show(2, [H('هذا كودك'), P('أضفه في محفظتك في تطبيق ' + B.name + '، واطلب المنتجات وصوّرها.'),
+      ticket(v),
+      el('h2', { textContent: v.videoRejected ? 'الفيديو السابق ما انقبل، نزّل فيديو جديد' : 'بعدها نزّل الفيديو' }), P('خل الفيديو عام، واكتب «' + B.name + '» في وصفه.'),
+      el('div', { className: 'due' }, [icon('clock', 28), el('div', {}, [el('span', { textContent: 'آخر موعد للفيديو' }), el('b', { textContent: when(v.deadline) })])]),
+      url.l, button('أرسل الفيديو', 'جاري الإرسال...', async function () { var r = await api('video', { url: url.i.value }); typed.url = ''; render(r); })].concat(wa('عندك مشكلة في الكود أو الفيديو؟', 'كلّمنا على واتساب ' + B.name, ['السلام عليكم، عندي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));
+  }
+  function when(s) {
+    var d = new Date(s.replace(' ', 'T') + ':00+03:00');
+    return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'Asia/Riyadh', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(d) + ' بتوقيت الرياض';
+  }
+
+  function where() {
+    return new Promise(function (ok, no) {
+      if (!navigator.geolocation) { no(new Error('الموقع غير متاح. افتح الرابط من كروم أو سفاري.')); return; }
+      navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function () { no(new Error('شغّل الموقع (GPS) واسمح للصفحة تستخدمه. لو فتحت الرابط من داخل تطبيق، افتحه من كروم أو سفاري.')); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    });
+  }
+  var CAM = {
+    NotAllowedError: 'الكاميرا مقفلة على هذه الصفحة. اسمح لها من إعدادات الموقع في المتصفح (جنب الرابط فوق)، وحاول مرة ثانية.',
+    NotFoundError: 'هذا الجهاز ما فيه كاميرا. افتح نفس الرابط من جوالك.',
+    NotReadableError: 'الكاميرا مشغولة ببرنامج ثاني. قفله وحاول مرة ثانية، أو افتح الرابط من جوالك.'
+  };
+  // كاميرا مباشرة بس، ما فيه رفع من الاستديو
+  async function camera() {
+    var stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
+    catch (e) { throw new Error(CAM[e.name] || 'ما قدرنا نفتح الكاميرا. افتح الرابط من كروم أو سفاري على جوالك.'); }
+    return new Promise(function (done) {
+      var video = el('video', { muted: true, autoplay: true, playsInline: true }), shot = el('button', { type: 'button', textContent: 'التقط الصورة' }), x = el('button', { type: 'button', className: 'alt', textContent: 'إلغاء' });
+      var box = el('section', { className: 'cam', role: 'dialog', 'aria-label': 'تصوير الفرع' }, [el('figure', {}, [video]), el('p', { textContent: 'صوّر ' + B.proof + ' بشكل واضح، بدون وجوه' }), el('div', {}, [shot, x])]);
+      function end(v) { stream.getTracks().forEach(function (t) { t.stop(); }); box.remove(); done(v); }
+      video.srcObject = stream; video.play().catch(function () {});
+      x.onclick = function () { end(null); };
+      shot.onclick = function () {
+        if (!video.videoWidth) return;
+        var k = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight)), c = el('canvas', { width: Math.round(video.videoWidth * k), height: Math.round(video.videoHeight * k) });
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        var q = 0.75, d = c.toDataURL('image/jpeg', q);
+        while (d.length > 500000 && q > 0.3) { q -= 0.15; d = c.toDataURL('image/jpeg', q); }
+        end(d);
+      };
+      document.body.append(box); shot.focus();
+    });
+  }
+
+  // لوحة التجربة: تلعب دور الفريق
+  function demoPanel() {
+    var kids = [el('b', { textContent: 'نسخة تجريبية' }), el('div', { textContent: 'الكود وهمي، والصورة ما تنفحص ولا تنرسل.' })];
+    var act = function (a) { return async function () { render(await api(a)); }; };
+    if (cur && cur.step === 'pending') kids.push(button('مكان الفريق: اعتمد المعلن', '...', act('approve'), true));
+    if (cur && cur.step === 'review') kids.push(button('مكان الفريق: اعتمد الفيديو', '...', act('accept'), true));
+    if (cur && cur.step === 'arrive' && !cur.want) kids.push(button('مكان الفريق: غيّر فرعه', '...', act('branch'), true));
+    if (cur && cur.want) kids.push(button('مكان الفريق: وافق على الفرع', '...', act('move_ok'), true), button('مكان الفريق: ارفض الفرع', '...', act('move_no'), true));
+    if (cur && cur.step === 'arrive') kids.push(el('label', {}, ['جرّب حالة', el('select', { id: 'sim' }, [['', 'كل شي صحيح'], ['photo', 'الصورة مو من الفرع'], ['away', 'برا الفرع'], ['empty', 'الأكواد خلصت']].map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }))]));
+    demoBox.replaceChildren.apply(demoBox, kids); demoBox.hidden = false;
+  }
+
+  async function start() {
+    if (DEMO) {}
+    else if (!B.api) { show(0, [state('clock'), H('الصفحة تحت التجهيز'), P('نفتح التسجيل قريب.')]); return; }
+    info = await api('info');
+    // سكربت رشف المنشور أقدم وما يرجّع اسم البراند
+    if (!DEMO && (info.brand || 'rshaf') !== ID) throw new Error('الصفحة مربوطة بشيت براند ثاني. كلّم الفريق.');
+    campHead(info.name);
+    token = saved();
+    if (C && !token && !DEMO) { // سجّل من الرابط القديم وفتح رابط حملته
+      try { token = localStorage.getItem(ID + '_ads_token') || ''; } catch (e) {}
+      if (token) { try { var had = await api('status'); if (had.camp === C) { store(token); render(had); return; } } catch (e) {} token = ''; }
+    }
+    // حملة انتهت وباقي عليه فيديو: يدخل عادي
+    if (token) { try { render(await api('status')); return; } catch (e) { if (e.message !== 'LOGIN' && info.open) throw e; token = ''; if (e.message === 'LOGIN') store(''); } }
+    if (!info.open) { closed(); return; }
+    registerForm();
+  }
+  // الجوال يرجّع الصفحة من الذاكرة بدون تحميل: نسأل عن آخر نسخة، ونحدّث حالة اللي ينتظر الاعتماد
+  function typingNow() { return [].some.call(app.querySelectorAll('input'), function (i) { return i.type !== 'checkbox' && i.value; }); }
+  async function fresh() {
+    if (DEMO || document.hidden || document.querySelector('.cam')) return;
+    try {
+      var now = document.documentElement.getAttribute('data-v'), m = /data-v="(\d+)"/.exec(await (await fetch(location.href.split('#')[0], { cache: 'reload' })).text());
+      var typing = typingNow();
+      if (m && +m[1] > +now && !typing && sessionStorage.getItem('ads_v') !== m[1]) { sessionStorage.setItem('ads_v', m[1]); location.reload(); return; }
+    } catch (e) {}
+    if (cur && (cur.step === 'pending' || cur.step === 'arrive') && token) { try { var was = cur, v = await api('status'); if (cur === was && (v.step !== was.step || v.branch !== was.branch || (v.want || '') !== (was.want || '') || (v.refused || '') !== (was.refused || '')) && !typingNow()) render(v); } catch (e) {} }
+  }
+  document.addEventListener('visibilitychange', fresh);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) fresh(); });
+  if (!DEMO) fresh();
+  start().catch(function (e) { show(0, [state('alert', 'stop'), H('صار خطأ'), P(e.message || 'حاول مرة ثانية.'), button('حاول مرة ثانية', '...', async function () { location.reload(); })]); });
+})();
+</script>
+</body>
+</html>
