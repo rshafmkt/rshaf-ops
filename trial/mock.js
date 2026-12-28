@@ -87,7 +87,7 @@ window.trAct=function(k){
   if(k==='night'){window.RS_NOW=window.RS_NOW?'':ruh()+'T00:30:00+03:00';say(window.RS_NOW?'الوقت صار 12:30 بعد منتصف الليل. ادخلوا بحساب الشفت الليلي وسجّلوا انصراف.':'رجع الوقت الفعلي.');if(window.curStaff)attMeInit();return;}
   if(k==='other'){if(!uid||!find('attDevices',uid)){say('سجّلوا حضور أول، وبعدها جرّبوا جوال ثاني.');return;}find('attDevices',uid).credId='b3RoZXItcGhvbmUtY3JlZA';save();say('الحساب صار مرتبط بجوال ثاني. جرّبوا تسجّلون من هذا الجوال، المفروض ينرفض.');return;}
   if(k==='pass'){var pin='9'+String(Math.floor(1e8+Math.random()*9e8)),old=DB._pw['1111111111']||DB._last,r=find('roles',old);if(!r){say('ابدؤوا من جديد أول.');return;}
-    var nu='u_s1_'+Date.now();put('roles',nu,Object.assign({},r,{id:undefined}));find('roles',nu).id=nu;DB.roles=DB.roles.filter(function(x){return x.id!==old;});Object.keys(DB._pw).forEach(function(x){if(DB._pw[x]===old)delete DB._pw[x];});DB._pw[pin]=nu;DB._last=nu;save();say('كلمة سر هند تغيّرت إلى '+pin+'. اطلعوا وجرّبوا تدخلون بالبصمة، المفروض تنرفض.');window.trPin=pin;return;}
+    var nu='u_s1_'+Date.now();var cp=Object.assign({},r);delete cp.id;put('roles',nu,cp);DB.roles=DB.roles.filter(function(x){return x.id!==old;});Object.keys(DB._pw).forEach(function(x){if(DB._pw[x]===old)delete DB._pw[x];});DB._pw[pin]=nu;DB._last=nu;save();say('كلمة سر هند تغيّرت إلى '+pin+'. اطلعوا وجرّبوا تدخلون بالبصمة، المفروض تنرفض.');window.trPin=pin;return;}
   if(k==='reset'){['rs_trial_db','rs_trial_dev','rs_bio_trial'].forEach(function(x){localStorage.removeItem(x);});location.reload();}
 };
 window.trDB=function(){return DB;};
