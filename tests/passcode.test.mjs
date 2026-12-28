@@ -34,8 +34,8 @@ await c._pcSelf('cur', B); assert.deepEqual(log, ['up roles/' + known['h' + B], 
 // مين يفتح: غير المدير العام ما يغيّر للمدير العام
 c.curRole = 'supervisor'; c.curUser = { id: 's1' }; c.tmHead = () => false; c.PF = { list: [] }; c.showM = () => assert.fail('انفتحت'); c.pcOpen('me'); c.pcOpen('acc_ac0');
 assert.equal(c.pcCanSub({ supervisorId: 's1' }), true); assert.equal(c.pcCanSub({ supervisorId: 's2' }), false); assert.equal(c.pcCanEmp({ id: 'e1' }), false);
-// يغيّرها صاحبها: موقفة في النظام الفعلي، وعملية وحدة فيها الصلاحية نفسها والقديمة والبطاقة والجوال والسجل، والحالية الغلط ما تكتب شي
-assert.equal(c.pcMine(), false); c.PC_SELF = true; c.curUser = { id: 's1', name: 'مشرف', authUid: 'su' }; assert.equal(c.pcMine(), true); c.curRole = 'branch'; assert.equal(c.pcMine(), false); c.curRole = 'supervisor';
+// يغيّرها صاحبها: شغّالة في النظام الفعلي من نسخة 79، وعملية وحدة فيها الصلاحية نفسها والقديمة والبطاقة والجوال والسجل، والحالية الغلط ما تكتب شي
+assert.equal(c.PC_SELF, true); c.curUser = { id: 's1', name: 'مشرف', authUid: 'su' }; assert.equal(c.pcMine(), true); c.curRole = 'branch'; assert.equal(c.pcMine(), false); c.curRole = 'supervisor';
 known.hcur2 = 'su'; c._auth.uid = 'su'; const posted = [], roleF = { role: { stringValue: 'supervisor' }, empId: { stringValue: 's1' } };
 Object.assign(c, { _setTok() {}, _auRoot: () => 'R', _auCut: x => x, _auId: () => 'L1', opsNow: () => ({ date: '2026-12-28' }), toF: o => o, FB: 'x', KEY: 'k', attRaw: async col => ({ fields: col === 'roles' ? roleF : { cred: 'c' } }), _fbFetch: async (u, o) => posted.push(JSON.parse(o.body).writes) });
 await assert.rejects(c._pcSwap('nope', '6172839405'), /غير صحيحة/); assert.equal(posted.length, 0);

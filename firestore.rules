@@ -744,26 +744,11 @@ service cloud.firestore {
         && orgEmp(get(/databases/$(database)/documents/roles/$(uid)).data.get('empId', ''));
     }
 
-    function omMove() { return isOpsMgr() && noRo('employees'); }
-    function omSup(id) { return id is string && id != '' && exists(/databases/$(database)/documents/employees/$(id)) && empCard(id).get('supType', 'branch') != 'admin'; }
-    match /roles/{uid} {
-      allow update: if omMove() && resource.data.role == 'staff' && onlyKeys(['branchId', 'branchName', 'supervisorId'])
-        && subDoc(resource.data.subId).supervisorId == request.resource.data.supervisorId;
-    }
-    match /subTransferLog/{docId} {
-      allow create: if omMove() && request.resource.data.keys().hasOnly(['subId', 'subName', 'fromSupId', 'toSupId', 'date', 'ts'])
-        && request.resource.data.toSupId == subDoc(request.resource.data.subId).supervisorId && dateOk(request.resource.data.date);
-    }
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
     // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات
     match /subEmployees/{docId} {
       allow update: if isSupervisor() && noRo('employees') && keepMine('supervisorId');
       allow update: if isOpsMgr() && onlyKeys(['leaveStart', 'leaveEnd', 'leaves']);
-      // نقل الموظف لفرع أو مشرف ثاني (js/finalexit.js): المشرف الجديد موجود وليس قسم إداري، ومكان الحضور ينتقل معه بدون ما يتغيّر حسابه أو وقته
-      allow update: if omMove() && onlyKeys(['supervisorId', 'supervisorName', 'branchId', 'branchName', 'shift', 'bsHist', 'att'])
-        && resource.data.get('finalExitDate', '') == '' && omSup(request.resource.data.supervisorId)
-        && request.resource.data.get('att', {}).diff(resource.data.get('att', {})).affectedKeys().hasOnly(['branchId', 'branchName'])
-        && request.resource.data.get('bsHist', []) is list && request.resource.data.get('bsHist', []).size() <= 60;
       allow update: if isFieldSup() && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
     }
     // طلبات الإجازة: مدير التشغيل يرفعها ويعتمدها

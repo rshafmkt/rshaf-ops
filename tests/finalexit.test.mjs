@@ -10,3 +10,5 @@ c._subsOut.find(x => x.id === 'd').finalExitDate = ''; c.fxResplit(); assert.equ
 assert.ok(c.fxTag({ finalExitDate: '2027-01-01' })); assert.equal(c.fxTag({ finalExitDate: '2026-12-01' }), ''); assert.equal(c.fxTag({}), '');
 assert.equal(c.omCanMove(), true); assert.equal(mk(false).omCanMove(), false); // النقل موقف في النظام لين omMove
 console.log('الخروج النهائي: كل الفحوصات نجحت');
+// نقل مدير التشغيل موقف في النظام الفعلي لين تنزل قاعدته
+{ const l = (await import('node:vm')).default, cx = l.createContext({ window: {}, console }); l.runInContext((await import('node:fs')).readFileSync('js/finalexit.js', 'utf8'), cx); if (cx.OM_MOVE !== false) throw new Error('OM_MOVE لازم يكون موقف'); }

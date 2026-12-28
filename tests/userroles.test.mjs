@@ -4,7 +4,7 @@ const J = x => JSON.parse(JSON.stringify(x)), src = fs.readFileSync('js/userrole
 const M = ['income', 'budget', 'complaints', 'circulars', 'visits', 'daily', 'tasks', 'monthly_review', 'sales_target', 'equipment', 'bonus', 'calendar_edit'].map(id => ({ id, n: 'ق' + id }));
 const mk = trial => { const c = vm.createContext({ console, window: { RS_TRIAL: trial }, MODS: M, _utModsPick: () => M, _lists: {}, emps: [], supType: e => e.supType || 'branch', esc: String, ic: () => '' }); vm.runInContext(src, c); return c; };
 const c = mk(true), live = mk(false);
-assert.equal(live.acMode('income'), 'e'); assert.equal(c.acMode('income'), 'two'); assert.equal(c.acMode('budget'), 'v'); assert.equal(c.acMode('calendar_edit'), 'e'); assert.equal(live.secOn('x_a'), false); assert.equal(c.secOn('income'), false);
+assert.equal(live.acMode('income'), 'two'); assert.equal(c.acMode('income'), 'two'); assert.equal(c.acMode('budget'), 'v'); assert.equal(c.acMode('calendar_edit'), 'e'); assert.equal(live.secOn('x_a'), true); assert.equal(c.secOn('income'), false);
 c._lists.userRoles = [{ id: 'r', name: 'محاسب', mods: ['income', 'complaints'], view: ['complaints'] }, { id: 'd', name: 'محذوف', mods: ['visits'], deleted: true }];
 assert.equal(c.rlAll().length, 1); assert.equal(c.rlGet('d'), null);
 const adm = (id, x) => ({ id, name: id, supType: 'admin', modules: [], ...x });

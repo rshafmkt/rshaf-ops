@@ -1,4 +1,4 @@
-// رصيد الإجازات: الأشهر المكتملة، المتاح، نوع الإجازة، التداخل، اللي قبل البداية، والتعديلات. وموقف في النظام الفعلي لين القواعد
+// رصيد الإجازات: الأشهر المكتملة، المتاح، نوع الإجازة، التداخل، اللي قبل البداية، والتعديلات. وشغّال في النظام الفعلي من نسخة 79
 import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
 const add = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const c = vm.createContext({ console, window: { RS_TRIAL: true }, opsAddDays: add, opsNow: () => ({ date: '2026-12-28' }), _appCfg: {}, L: a => a, esc: String });
@@ -20,5 +20,5 @@ assert.equal(K({ adj: [{ d: 5 }, { d: -1.5 }] }).left, 7);
 for (const a of [['', '', '', ''], ['2027-01-01', '', '', ''], ['2026-01-01', '91', '', ''], ['2026-01-01', '21', '-1', T], ['2026-01-01', '21', '3', '2025-01-01'], ['2026-01-01', '21', 'x', T]]) assert.ok(c.lbParse(...a).err, a.join());
 assert.deepEqual({ ...c.lbParse('2026-01-01', '', '', T).v }, { start: '2026-01-01', annual: 21, used0: 0, asOf: '' });
 c.curRole = 'supervisor'; c.attDoc = () => assert.fail('كتب'); await c.lbSave({ id: 's' }, 'x', x => x); // غير المدير العام ما يحفظ
-const live = vm.createContext({ console, window: {} }); vm.runInContext(fs.readFileSync('js/leavebal.js', 'utf8'), live); assert.equal(live.lbCanSee(), false);
+const live = vm.createContext({ console, window: {} }); vm.runInContext(fs.readFileSync('js/leavebal.js', 'utf8'), live); assert.equal(live.LB_ON, true);
 console.log('رصيد الإجازات: كل الفحوصات نجحت');

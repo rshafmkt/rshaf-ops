@@ -1292,15 +1292,12 @@ await t('مربوط بدور: قسم مو في دوره ما يكتب فيه', a
 await t('بدون دور: مشرف الفروع زي ما كان', addDoc(collection(a, 'visits2'), { empId: 'A', date: '2026-12-14' }), true);
 const hd = x => updateDoc(D(db('U_lH'), 'employees/LX'), { modules: x, updatedAt: 't', updatedBy: 'LH' }); await t('مدير القسم ما يعطي اللي له فيه اطلاع', hd(['complaints']), false); await t('ويعطي اللي له فيه تعديل', hd(['equipment']), true); await t('وما يكتب الدور ولا الدرجة', updateDoc(D(db('U_lH'), 'employees/LX'), { roleId: 'r' }), false);
 await t('المدير العام يربط بالدور', updateDoc(D(sup, 'employees/LX'), { roleId: 'r', viewMods: ['complaints'], modSet: true, modules: ['complaints'] }), true); await t('المدير العام يكتب القسم الأساسي', setDoc(D(sup, 'sections/x_new'), { items: [], updatedAt: 't', updatedBy: 'admin' }), true);
-// ── مدير التشغيل ينقل الموظفين (omMove)، والخروج النهائي من المدير العام بس ──
+// ── الخروج النهائي من المدير العام بس، ونقل مدير التشغيل مقفل في القواعد (قاعدته على فرع claude/ommove) ──
 const omSeed = () => env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v); await S('employees/O', { name: 'o', modules: [], opsMgr: true, supType: 'branch' });
   await S('subEmployees/M1', { name: 'm', supervisorId: 'A', att: { enabled: true, branchId: 'b1', branchName: 'x', uid: 'U_m1', start: '08:00' } }); await S('roles/U_m1', { role: 'staff', subId: 'M1', supervisorId: 'A', branchId: 'b1' }); await S('subEmployees/M2', { name: 'g', supervisorId: 'A', finalExitDate: '2026-01-01' }); });
 const omU = (d, x = {}, id = 'M1') => updateDoc(D(d, 'subEmployees/' + id), { supervisorId: 'B', supervisorName: 'b', branchId: 'b2', branchName: 'y', shift: 'pm', bsHist: [{ d: '2026-12-28', b: 'y' }], 'att.branchId': 'b2', 'att.branchName': 'y', ...x });
 await omSeed();
-for (const [n, x] of [['مشرف مو موجود', { supervisorId: 'ZZ' }], ['قسم إداري', { supervisorId: 'M' }], ['بدون مشرف', { supervisorId: '' }], ['وقت الدوام', { 'att.start': '10:00' }], ['حساب الدخول', { 'att.uid': 'z' }], ['الجوال', { phone: '1' }], ['خروج نهائي', { finalExitDate: '2026-12-01' }]]) await t('نقل مدير التشغيل: ما يغيّر ' + n, omU(o, x), false);
-await t('نقل: اللي خرج ما ينتقل', updateDoc(D(o, 'subEmployees/M2'), { supervisorId: 'B' }), false); await t('نقل: مشرف عادي ما ينقل', omU(b), false); await t('نقل: حساب الدخول ما يسبق البطاقة', updateDoc(D(o, 'roles/U_m1'), { supervisorId: 'B' }), false);
-await t('نقل: مدير التشغيل ينقل', omU(o), true); await t('نقل: حساب الدخول يتبعه', updateDoc(D(o, 'roles/U_m1'), { supervisorId: 'B', branchId: 'b2', branchName: 'y' }), true); await t('نقل: ما يغيّر نوع الحساب', updateDoc(D(o, 'roles/U_m1'), { role: 'super' }), false);
-await t('نقل: السجل', addDoc(collection(o, 'subTransferLog'), { subId: 'M1', subName: 'm', fromSupId: 'A', toSupId: 'B', date: '2026-12-28', ts: 1 }), true); await t('نقل: سجل ما صار', addDoc(collection(o, 'subTransferLog'), { subId: 'M1', subName: 'm', fromSupId: 'A', toSupId: 'Q', date: '2026-12-28', ts: 1 }), false);
+await t('نقل: مدير التشغيل ما ينقل من عنده', omU(o), false);
 await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leaveRequests'), { type: 'final_exit', subId: 'M1', requestedBy: 'O', status: 'pending', start: '2026-12-28' }), true); await t('خروج: المدير العام يسجّل', updateDoc(D(sup, 'subEmployees/M1'), { finalExitDate: '2026-12-28' }), true);
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
