@@ -101,9 +101,10 @@ async function doLogin(how){
     var r=null;
     try{r=await authRoleOf(_auth.uid);}
     catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
+    if(r&&window.ltOwner)ltOwner();
     if(r&&r.role==='super'){
       curRole='super';curUser=null;
-      go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();if(window.fxSweep)fxSweep();});return;
+      go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();if(window.fxSweep)fxSweep();if(window.opsPurgeAuto)opsPurgeAuto();});return;
     }
     if(r&&r.role==='branch'&&r.paused==='yes'){authSignOut();_loginErr(L('دخول هذا الشفت موقوف مؤقتاً — راجع المدير','This shift login is paused — contact your manager'));return;}
     if(r&&r.role==='branch'&&r.branchId){
@@ -292,7 +293,7 @@ async function fbGet(col,opt){
   var out=function(d){return col==='subEmployees'&&window.fxSplit?fxSplit(d):d.slice();}; // اللي خرجوا نهائي يتفصلون (js/finalexit.js)
   if(c&&c.docs&&!(opt&&opt.fresh)&&Date.now()-c.t<FB_TTL)return out(c.docs);
   if(c&&c.p)return out(await c.p);
-  var p=(FB_DATED[col]?_fbQueryDated(col):col==='requests'&&_reqScoped()?_reqListScoped():_fbList(col)).then(function(docs){
+  var p=(col==='requests'&&_reqScoped()?_reqListScoped():window.ltHas&&ltHas(col)?ltGet(col).then(function(L){return L.map(_fbDoc);}):FB_DATED[col]?_fbQueryDated(col):_fbList(col)).then(function(docs){
     _fbCache[col]={t:Date.now(),docs:docs};return docs;
   },function(e){if(_fbCache[col])delete _fbCache[col].p;throw e;});
   _fbCache[col]=Object.assign({},c||{},{p:p});
@@ -300,10 +301,21 @@ async function fbGet(col,opt){
 }
 function fbInvalidate(col){if(col)delete _fbCache[col];else _fbCache={};}
 function _fbCacheDocs(col){var c=_fbCache[col];return c&&c.docs?c.docs:null;}
+// رقم السجل يطلع من الجوال مرة وحدة: لو انقطع النت بعد ما وصل الطلب، الإعادة ترجع 409 (موجود) وما تتكرر.
+// ولو فشلت كل المحاولات وضغط «حفظ» مرة ثانية لنفس الكلام، نستخدم نفس الرقم (10 دقايق)
+var _addFail={};
+function _addSig(col,data){return col+'|'+JSON.stringify(data).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g,'');}
 async function fbAdd(col,data){
-  _fbTouchDated(col,data&&data.date);
-  var fs=toF(data),plain=function(){return _fbFetch(FB+'/'+col+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fs})});};
-  var r=window.auSec&&auSec(col,'','create')?await auAdd(col,data,fs,plain):await plain(); // سجل التعديلات (js/audit.js)
+  _fbTouchDated(col,data&&data.date);if(window.ltStamp)data=ltStamp(col,data);
+  var sig=_addSig(col,data),pf=_addFail[sig],nid=pf&&Date.now()-pf.t<6e5?pf.id:_auId();
+  var fs=toF(data),plain=function(){return _fbFetch(FB+'/'+col+'?key='+KEY+'&documentId='+nid,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fs})});};
+  var r;
+  try{r=window.auSec&&auSec(col,'','create')?await auAdd(col,data,fs,plain,nid):await plain();} // سجل التعديلات (js/audit.js)
+  catch(e){
+    if(!e||e.status!==409){if(!e||!e.status||e.status>=429)_addFail[sig]={id:nid,t:Date.now()};throw e;}
+    r={name:_auRoot()+'/'+col+'/'+nid,fields:fs,createTime:new Date().toISOString()}; // انحفظ من المحاولة الأولى
+  }
+  delete _addFail[sig];
   if(col==='employees')brDirLater();
   var docs=_fbCacheDocs(col);
   if(docs&&r&&r.name)docs.push(_fbDoc({name:r.name,fields:toF(data),createTime:r.createTime}));
@@ -312,6 +324,7 @@ async function fbAdd(col,data){
 }
 async function fbUp(col,id,data){
   if(FB_DATED[col]){var _o=(_fbCacheDocs(col)||[]).find(function(d){return d.id===id;});_fbTouchDated(col,(_o&&_o.date)||'');if(data&&data.date)_fbTouchDated(col,data.date);}
+  if(window.ltStamp)data=ltStamp(col,data);
   // updateMask لتحديث الحقول المرسلة فقط بدون حذف الباقي
   var fs=toF(data);
   var keys=Object.keys(fs);
@@ -329,11 +342,42 @@ async function fbUp(col,id,data){
   }
   return r;
 }
+// كتابة وحدة أو أكثر سوا: يا تنحفظ كلها يا ولا وحدة.
+// ws: تعديل {col,id,data,raw} (raw آخر نسخة شفناها، ولو غيّرها واحد ثاني قبلنا ترجع خطأ conflict)، أو إضافة {col,id,add}، أو حذف {col,id,del:1,raw}
+async function fbTx(ws){
+  var W=[],A=[],root=_auRoot();
+  ws.forEach(function(w){
+    var act=w.del?'delete':w.add?'create':'update',old=w.raw?_fbDoc(w.raw):null,data=w.del?{}:w.add||w.data,nm=root+'/'+w.col+'/'+w.id;
+    if(!w.del&&window.ltStamp)data=ltStamp(w.col,data);
+    if(w.del)W.push({delete:nm});
+    else if(w.add)W.push({update:{name:nm,fields:toF(data)},currentDocument:{exists:false}});
+    else{var fs=toF(data);W.push({update:{name:nm,fields:fs},updateMask:{fieldPaths:Object.keys(fs)},currentDocument:{updateTime:w.raw.updateTime}});}
+    var en=window.auSec&&auSec(w.col,w.id,act)?auEntry(w.col,w.id,act,old||(w.del?{}:null),data,false):null;
+    if(en)A.push({update:{name:root+'/auditLog/'+_auId(),fields:toF(en)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]});
+  });
+  var r;try{r=await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:W.concat(A)})});}
+  catch(e){if(e&&(e.status===409||(e.status===400&&/precondition|does not match/i.test(e.detail||''))))e.conflict=true;throw e;}
+  ws.forEach(function(w){
+    var c=_fbCache[w.col],docs=c&&c.docs;if(w.col==='employees')brDirLater();
+    if(w.del){if(docs)c.docs=docs.filter(function(d){return d.id!==w.id;});if(window.ltDrop)ltDrop(w.col,w.id);return;}
+    if(!docs)return;var n=_fbDoc({name:w.id,fields:toF(w.add||w.data)}),ex=docs.find(function(d){return d.id===w.id;});
+    if(ex)Object.keys(n).forEach(function(k){if(k!=='id')ex[k]=n[k];});else if(w.add)docs.push(n);
+  });
+  return r;
+}
+// يقرا آخر نسخة، ويحفظ التعديل عليها. لو واحد ثاني حفظ في نفس اللحظة يعيد مرتين. fn(الحالي) ترجّع البيانات الجديدة
+async function fbEdit(col,id,fn){
+  for(var i=0;;i++){
+    var raw=await attRaw(col,id);if(!raw)throw new Error('السجل ما عاد موجود');
+    var cur=_fbDoc(raw),data=fn(cur);
+    try{await fbTx([{col:col,id:id,data:data,raw:raw}]);return Object.assign(cur,data);}catch(e){if(!e||!e.conflict||i>=2)throw e;}
+  }
+}
 async function fbDel(col,id){
   if(FB_DATED[col]){var _o=(_fbCacheDocs(col)||[]).find(function(d){return d.id===id;});_fbTouchDated(col,(_o&&_o.date)||'');}
   var plain=function(){return _fbFetch(FB+'/'+col+'/'+id+'?key='+KEY,{method:'DELETE'});};
   if(window.auSec&&auSec(col,id,'delete'))await auDel(col,id,plain);else await plain();
-  if(col==='employees')brDirLater();
+  if(col==='employees')brDirLater();if(window.ltDrop)ltDrop(col,id);
   var c=_fbCache[col];if(c&&c.docs)c.docs=c.docs.filter(function(d){return d.id!==id;});
 }
 

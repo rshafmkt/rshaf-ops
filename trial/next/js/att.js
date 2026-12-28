@@ -504,19 +504,33 @@ async function attDecide(id,status){
     if(cf.length){alert('ما تقدر توافق: الفترة تتداخل مع إجازة معتمدة لـ\n'+cf.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')';}).join('\n')+'\n\nارفضها أو اطلب من الموظف يغيّر التاريخ.');return;}
   }
   if(!confirm((status==='approved'?'موافقة على ':'رفض ')+'إجازة '+x.name+' ('+x.days+' يوم)؟'))return;
-  try{await attDecideGo(x,status,can);attRender();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+  try{await attDecideGo(x,status,can);}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+  attRender();
 }
 // القرار نفسه، بدون سؤال: 'head' موافقة أولى وتروح للموارد البشرية، 'final' تنضاف الإجازة في بطاقته
+// القرار والبطاقة ينكتبون سوا، وبشرط إن الطلب ما قرر فيه أحد قبلنا: ما يصير طلب مرفوض وإجازته منخصمة
 async function attDecideGo(x,status,can){
-    var id=x.id,by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
-    if(can==='head'&&status==='approved'){var h={status:'hr',headBy:by,headAt:attNowIso()};await fbUp('attLeaves',id,h);Object.assign(x,h);return;}
-    await fbUp('attLeaves',id,{status:status,decidedBy:by,decidedAt:attNowIso()});x.status=status;
-    if(status==='approved'){
-      var s=attFind(x.subId);
-      if(s){var hist=(Array.isArray(s.leaves)?s.leaves.slice():[]);hist.push({start:x.from,end:x.to,type:x.type,reqId:id});
-        var up={leaves:hist};if(x.to>=opsNow().date&&(!s.leaveEnd||x.from<=s.leaveEnd||s.leaveEnd<opsNow().date)){up.leaveStart=x.from;up.leaveEnd=x.to;}
-        await fbUp(s.emp?'employees':'subEmployees',s.emp?s.emp.id:s.id,up);Object.assign(s.emp||s,up);}
+  var id=x.id,by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
+  var lv=can==='head'&&status==='approved'?{status:'hr',headBy:by,headAt:attNowIso()}:{status:status,decidedBy:by,decidedAt:attNowIso()},up=null,s=null,err=null;
+  for(var k=0;;k++){
+    var raw=await attRaw('attLeaves',id),now=raw&&_fbDoc(raw);
+    // الرد ضاع بعد ما انحفظ قرارنا: محفوظ، وما نقول «واحد ثاني»
+    if(k&&now&&now.status===lv.status&&(now.decidedAt||'')===(lv.decidedAt||now.decidedAt||'')&&(now.headAt||'')===(lv.headAt||now.headAt||''))break;
+    if(!now||now.status!==x.status){var st=now&&now.status;if(now)Object.assign(x,now);throw new Error(!now?'الطلب انحذف':st==='approved'?'واحد ثاني وافق عليها قبلكم':st==='rejected'?'واحد ثاني رفضها قبلكم':'حالة الطلب تغيّرت من جهاز ثاني، افتحوها من جديد');}
+    if(err&&!err.conflict)throw err;
+    var W=[{col:'attLeaves',id:id,data:lv,raw:raw}];up=null;
+    if(lv.status==='approved'&&(s=attFind(x.subId))){
+      var col=s.emp?'employees':'subEmployees',cid=s.emp?s.emp.id:s.id,cr=await attRaw(col,cid),c=cr&&_fbDoc(cr);
+      if(c){
+        var hist=Array.isArray(c.leaves)?c.leaves.slice():[];if(!hist.some(function(l){return l&&l.reqId===id;}))hist.push({start:x.from,end:x.to,type:x.type,reqId:id});
+        up={leaves:hist};if(x.to>=opsNow().date&&(!c.leaveEnd||x.from<=c.leaveEnd||c.leaveEnd<opsNow().date)){up.leaveStart=x.from;up.leaveEnd=x.to;}
+        W.push({col:col,id:cid,data:up,raw:cr});
+      }
     }
+    // 403 ممكن تكون إعادة محاولة لقرار انحفظ فعلاً (ما عاد «ينتظر»)، فنقرا قبل ما نقول خطأ
+    try{await fbTx(W);break;}catch(e){if(e&&(e.conflict||e.status===403)&&k<2){err=e;continue;}throw e;}
+  }
+  Object.assign(x,lv);if(up)Object.assign(s.emp||s,up);
 }
 // ── من جوال الموظف ──
 async function attMeLeaves(){

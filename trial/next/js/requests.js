@@ -600,6 +600,16 @@ function _reqRoutePreview(){
   box.innerHTML=s;
 }
 // إنشاء طلب (من النموذج أو من زر «رفع» السريع)
+// رقم الطلب ينحجز من العدّاد قبل الحفظ، وبشرط ما أحد أخذه في نفس اللحظة. mx: أكبر رقم نشوفه
+async function _reqTakeNo(mx){
+  for(var i=0;i<5;i++){
+    var raw=null;try{raw=await attRaw('reqConfig','counter');}catch(e){break;}
+    if(!raw)break;var no=Math.max(+(_fbDoc(raw).n)||0,mx||0)+1;
+    try{await fbTx([{col:'reqConfig',id:'counter',data:{n:no},raw:raw}]);_reqNo=Math.max(_reqNo,no);return no;}
+    catch(e){if(!e||!e.conflict)break;await new Promise(function(r){setTimeout(r,60+Math.random()*240);});}
+  }
+  return 0; // ما قدرنا نحجز: الطريقة القديمة
+}
 function _reqBumpNo(no){_reqNo=Math.max(_reqNo,no);fbUp('reqConfig','counter',{n:no}).catch(function(e){console.warn('req no',e);});}
 async function _reqCreate(o){
   await _reqLoad(true);
@@ -608,7 +618,7 @@ async function _reqCreate(o){
   var dr=t.dept?_reqDeptRoute(o.toDept):null;
   if(dr){o.cost=0;rt={level:{id:'dept',name:dr.toDept===REQ_GM?'طلب للمدير العام':o.toDept===REQ_MY?'طلب لمديري':'طلب لقسم'},chain:dr.chain,executor:dr.executor};}
   var br=_reqBranchInfo(o.branchId);
-  var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},_reqNo)+1;
+  var mx=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},_reqNo),no=await _reqTakeNo(mx),took=!!no;if(!took)no=mx+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
   var r={
     no:no,typeId:t.id,typeName:t.name,typeIcon:t.icon,
@@ -628,7 +638,7 @@ async function _reqCreate(o){
   r.log=[{at:now,by:_reqMe(),byName:_reqMeName(),act:'إنشاء الطلب'+(o.quick?' (رفع سريع)':''),note:rt.chain.length?('بانتظار موافقة '+rt.chain[0].name):('أُرسل مباشرة إلى '+rt.executor.name)}];
   r.curWho=_reqCurrentWho(r);
   var res=await fbAdd('requests',r);
-  _reqBumpNo(no);
+  if(!took)_reqBumpNo(no);
   r.id=res&&res.name?res.name.split('/').pop():'';
   return{r:r,next:rt.chain.length?rt.chain[0].who:rt.executor.who};
 }
@@ -639,7 +649,7 @@ async function submitRequest(){
   var desc=(document.getElementById('rq-desc').value||'').trim();
   var branchId=document.getElementById('rq-branch').value||'';
   var pri=document.getElementById('rq-pri').value||'normal';
-  var cost=parseFloat(document.getElementById('rq-cost').value)||0;
+  var cost=parseFloat(document.getElementById('rq-cost').value)||0;if(cost<0){alert('التكلفة ما تكون بالسالب');return;}
   var need=document.getElementById('rq-need').value||'';
   var lic=t&&t.license?(document.getElementById('rq-lic').value||''):'';
   var toDept=t&&t.dept?(document.getElementById('rq-dept').value||''):'';
@@ -1568,7 +1578,7 @@ async function rqsSend(){
   var s=curStaff,t=document.getElementById('rs-t').value.trim(),d=document.getElementById('rs-d').value.trim(),b=document.getElementById('fok');
   if(!t){alert(L('اكتب وش تحتاج','Write what you need'));return;}b.disabled=true;
   try{
-    var ct=await attDoc('reqConfig','counter').catch(function(){return null;}),no=((ct&&+ct.n)||0)+1,now=new Date().toISOString(),sup=s.supervisorId||'';
+    var tk=await _reqTakeNo(0),ct=tk?null:await attDoc('reqConfig','counter').catch(function(){return null;}),no=tk||((ct&&+ct.n)||0)+1,now=new Date().toISOString(),sup=s.supervisorId||'';
     await fbAdd('requests',{no:no,typeId:'dept',typeName:'طلب لمديري',typeIcon:'📨',branchId:s.branchId||'',branchName:s.branchName||'',title:t,desc:d,priority:'normal',
       levelId:'dept',levelName:'طلب لمديري',chain:[],step:0,executor:{who:sup||'admin',name:sup?'مديري المباشر':'المدير العام'},status:'in_progress',execAt:now,curWho:sup||'admin',
       requesterId:s.subId,requesterName:s.name||'',staffReq:true,supId:sup,fromDept:'',toDept:sup?REQ_SUP:REQ_GM,links:[],photoCount:0,fileCount:0,
