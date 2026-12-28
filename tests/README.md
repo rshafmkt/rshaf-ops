@@ -110,3 +110,8 @@ node tests/userroles.test.mjs
 ```
 node tests/finalexit.test.mjs
 ```
+
+## السحب ما يضيّع بيانات (js/sheet.js)
+```
+node tests/sheet.test.mjs
+```

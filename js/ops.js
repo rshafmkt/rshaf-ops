@@ -661,7 +661,7 @@ function rsCamera(o){
         video.srcObject=stream;video.style.transform=facing==='user'?'scaleX(-1)':'';try{await video.play();}catch(e){}}
       catch(e){msg.textContent=L('تعذّر فتح الكاميرا. يرجى السماح بها من إعدادات المتصفح ثم المحاولة مرة أخرى.','Could not open the camera. Allow camera access for this app in the browser settings and try again.');}
     }
-    function finish(v){if(done)return;done=true;stop();ov.remove();resolve(v);}
+    function finish(v){if(done)return;done=true;stop();ov.remove();if(v&&window.shShot)shShot();resolve(v);}
     ov.querySelector('.cam-x').onclick=function(){finish(null);};
     ov.querySelector('.cam-flip').onclick=function(){facing=facing==='environment'?'user':'environment';start();};
     ov.querySelector('.cam-shot').onclick=function(){
@@ -781,7 +781,7 @@ async function opsRec(sid){
     rec.onstop=function(){stream.getTracks().forEach(function(t){t.stop();});clearTimeout(c.recT);
       var blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});var fr=new FileReader();
       fr.onload=function(){c.media[sid]=fr.result;st.textContent=L('✓ تسجيل جاهز (','✓ Recording ready (')+Math.round(blob.size/1024)+' KB)';b.textContent='🎙️ '+L('إعادة','Redo');};fr.readAsDataURL(blob);};
-    rec.start();b.textContent='⏹ '+L('إيقاف','Stop');st.textContent=L('جاري التسجيل...','Recording...');c.recT=setTimeout(function(){if(rec.state==='recording')rec.stop();},120000);
+    rec.start();if(window.shShot)shShot();b.textContent='⏹ '+L('إيقاف','Stop');st.textContent=L('جاري التسجيل...','Recording...');c.recT=setTimeout(function(){if(rec.state==='recording')rec.stop();},120000);
   }catch(e){st.textContent=L('التسجيل غير متاح، يمكن رفع ملف صوتي','Recording not available, upload an audio file');}
 }
 function _opsReadFile(f){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error(L('تعذّر قراءة الملف','Could not read the file')));};fr.readAsDataURL(f);});}

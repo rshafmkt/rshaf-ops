@@ -1,18 +1,21 @@
 // ══ إغلاق النافذة بالسحب لتحت ══
 // كل النوافذ تفتح من showM (js/core.js)، فالسحب يشتغل عليها كلها. قواعده:
 //  - يبدأ بس لما النافذة تكون في أولها، فالنزول والطلوع داخلها ما يقفلها.
-//  - لو انكتب فيها شي ما انحفظ: يسأل قبل ما يقفل.
+//  - لو انكتب فيها شي أو انلقطت صورة وما انحفظ: يسأل قبل ما يقفل.
+//  - خانة تصفية في نافذة عرض (شهر التقرير مثلاً) تاخذ data-view وما تنحسب.
 //  - يقفل من نفس زر «إلغاء» الموجود فيها، عشان أي شي يسويه الزر ينفّذ.
 var SH={el:null,dirty:false,sig:null,g:null};
 function _shEl(){var ov=document.getElementById('ov');return ov&&ov.style.display==='flex'?ov.querySelector('.sheet'):null;}
 function _shTitle(e){var t=e&&e.querySelector('.shtitle');return t?t.textContent.replace(/\d+/g,''):'';}
 // صورة من حالة النافذة: القيم والمحدد والأرقام اللي تتغير بالأزرار
 function _shSig(e){
-  return [].map.call(e.querySelectorAll('input:not([type=search]):not([type=file]),textarea,select'),function(x){return x.type==='checkbox'||x.type==='radio'?+x.checked:x.value;}).join('|')+'#'+
-    [].map.call(e.querySelectorAll('.on,[aria-pressed="true"]'),function(x){return (x.textContent||'').slice(0,20);}).join('|')+'#'+[].map.call(e.querySelectorAll('button~span,button~b,.vn'),function(x){return /^\s*\d+\s*$/.test(x.textContent)?x.textContent.trim():'';}).join('|');
+  return [].map.call(e.querySelectorAll('input:not([type=search]):not([type=file]):not([data-view]),textarea,select:not([data-view])'),function(x){return x.type==='checkbox'||x.type==='radio'?+x.checked:x.value;}).join('|')+'#'+
+    [].map.call(e.querySelectorAll('.on,[aria-pressed="true"]'),function(x){return (x.textContent||'').slice(0,20);}).join('|')+'#'+[].map.call(e.querySelectorAll('button~span,button~b,.vn'),function(x){return /^\s*\d+\s*$/.test(x.textContent)?x.textContent.trim():'';}).join('|')+'#'+e.querySelectorAll('.run-step.done').length;
 }
-// فيها زر حفظ؟ نوافذ العرض ما تسأل
-function _shForm(e){return !!e.querySelector('.fok,textarea,input[type=file]');}
+// الكاميرا رجعت بصورة: هذي بيانات ما انحفظت، حتى لو ما تغيّرت أي خانة (js/ops.js ← rsCamera)
+function shShot(){var e=_shEl();if(e&&e===SH.el)SH.dirty=true;}
+// فيها شي ينكتب أو ينرفع؟ نوافذ العرض ما تسأل. ما نعتمد على شكل زر الحفظ، فأي نموذج جديد محمي لحاله
+function _shForm(e){return !!e.querySelector('.fok,textarea,.run-step,#bx-cam,input:not([type=search]):not([type=hidden]):not([data-view]),select:not([data-view])');}
 function shDirty(){var e=_shEl();if(!e||e!==SH.el||!_shForm(e))return false;return SH.dirty||(SH.sig!==null&&_shSig(e)!==SH.sig);}
 function shClose(){
   var e=_shEl();if(!e)return true;
@@ -25,7 +28,7 @@ function shClose(){
   showM=function(h){
     var old=_shEl(),was=old&&shDirty()?_shTitle(old):null;f(h);var e=_shEl();if(!e)return;
     SH.el=e;SH.sig=null;SH.dirty=was!==null&&was===_shTitle(e); // نفس النموذج انرسم من جديد: اللي انكتب قبل يبقى محسوب
-    e.addEventListener('input',function(x){if(x.target&&x.target.type!=='search')SH.dirty=true;});
+    e.addEventListener('input',function(x){if(x.target&&x.target.type!=='search'&&!x.target.hasAttribute('data-view'))SH.dirty=true;});
     e.addEventListener('change',function(x){if(x.target&&x.target.type==='file')SH.dirty=true;});
     // نصوّر الحالة أول ما يلمسها المستخدم (بعد ما تتعبى البيانات)
     ['touchstart','mousedown','keydown'].forEach(function(t){e.addEventListener(t,function(){if(SH.el===e&&SH.sig===null)SH.sig=_shSig(e);},{capture:true,passive:true});});

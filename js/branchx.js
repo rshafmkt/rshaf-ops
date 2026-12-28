@@ -272,7 +272,7 @@ async function bxWasteReject(id){
 }
 function bxMonthRange(m){var y=+m.slice(0,4),mo=+m.slice(5,7),last=new Date(Date.UTC(y,mo,0)).getUTCDate();return [m+'-01',m+'-'+String(last).padStart(2,'0')];}
 async function bxWasteReport(){
-  showM('<div class="shtitle">تقرير الهدر الشهري</div><label class="flbl">الشهر</label><input type="month" class="finp" value="'+BX.month+'" onchange="BX.month=this.value;bxWasteReport()"/><div id="bx-wr"><div class="load-st">جاري التحميل...</div></div>');
+  showM('<div class="shtitle">تقرير الهدر الشهري</div><label class="flbl">الشهر</label><input type="month" data-view class="finp" value="'+BX.month+'" onchange="BX.month=this.value;bxWasteReport()"/><div id="bx-wr"><div class="load-st">جاري التحميل...</div></div>');
   var rg=bxMonthRange(BX.month),rows;
   try{rows=await opsQuery('waste',[['date','GREATER_THAN_OR_EQUAL',rg[0]],['date','LESS_THAN_OR_EQUAL',rg[1]]]);}catch(e){document.getElementById('bx-wr').innerHTML=UI.empty('chart','تعذّر التحميل');return;}
   rows=rows.filter(function(x){return x.status!=='rejected'&&(!BX.br||x.branchId===BX.br);});BX.wasteRows=rows;
