@@ -5,16 +5,24 @@ window.RS_TRIAL=true;
 var SIM=/[?&]sim=1/.test(location.search),KEYS='rs_trial_db',BASE='projects/demo/databases/(default)/documents',HOST='https://trial.invalid/v1/',n=0;
 var ruh=function(k){return new Date(Date.now()+3*36e5+(k||0)*864e5).toISOString().slice(0,10);};
 var PH='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-function seed(){var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:''};return {
-  _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br','7777777777':'u_h1','8888888888':'u_h2','9999999999':'u_o1'},
+var dt=function(k,h){return new Date(Date.now()+k*864e5+(h||0)*36e5).toISOString();};
+function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجربة)',region:'',targetMorning:0,targetEvening:2,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:0,qTargetEvening:1},
+  B3={id:'b3',branchId:'b3',name:'فرع النخيل (تجربة)',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:1};
+  var AV=function(id,k,b,note,ck,o){return Object.assign({id:id,date:ruh(k),time:'10:20',shift:'morning',branchId:b.branchId,branchName:b.name,supId:'e1',supName:'نورة (تجربة)',checklist:ck||[],score:0,total:0,note:note,deduct:false,photoCount:0,createdAt:dt(k)},o||{});};
+  var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:0};return {
+  _v:73,adminVisits:[AV('v1',-9,B,'تنظيف زجاج الواجهة\nإضاءة المدخل ما تشتغل'),AV('v2',-6,B2,'ترتيب الثلاجة'),AV('v3',-1,B,'تنظيف زجاج الواجهة\nملصق السعر ناقص',null,{time:'16:40',shift:'evening'})],
+  visits2:[{id:'w1',empId:'e1',branchId:'b2',branchIdx:1,date:ruh(),time:'morning',note:'الفرع جاهز'},{id:'w2',empId:'e2',branchId:'b2',branchIdx:-1,date:ruh(),time:'morning',note:'فحص الجودة تم'},{id:'w3',empId:'e2',branchId:'b3',branchIdx:-1,date:ruh(),time:'evening',note:''}],
+  tasks:[],dailyReports:[],badgeSeen:[],
+  _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br','7777777777':'u_h1','8888888888':'u_h2','9999999999':'u_o1','3131313131':'u_e2'},
   roles:[{id:'u_s1',role:'staff',subId:'s1',name:'هند (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'08:00',end:'16:00'},
     {id:'u_s2',role:'staff',subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'16:00',end:'01:00'},
-    {id:'u_e1',role:'supervisor',empId:'e1',inc:''},{id:'u_acc',role:'accountant',name:'محاسب (تجربة)'},{id:'u_gm',role:'super'},{id:'u_h1',role:'supervisor',empId:'h1',inc:''},{id:'u_h2',role:'supervisor',empId:'h2',inc:''},{id:'u_o1',role:'supervisor',empId:'o1',inc:''},{id:'u_br',role:'branch',branchId:'b1',branchName:'فرع التجربة',shiftId:'am',shiftName:'الصباحي',shiftNameEn:'Morning'}],
-  employees:[{id:'e1',name:'نورة (تجربة)',role:'مشرفة',supType:'branch',userType:'branch',managerId:'',authUid:'u_e1',modules:['attendance'],branches:[B],createdAt:'2026-11-20T06:00:00Z'},
+    {id:'u_e1',role:'supervisor',empId:'e1',inc:''},{id:'u_acc',role:'accountant',name:'محاسب (تجربة)'},{id:'u_gm',role:'super'},{id:'u_e2',role:'supervisor',empId:'e2',inc:''},{id:'u_h1',role:'supervisor',empId:'h1',inc:''},{id:'u_h2',role:'supervisor',empId:'h2',inc:''},{id:'u_o1',role:'supervisor',empId:'o1',inc:''},{id:'u_br',role:'branch',branchId:'b1',branchName:'فرع التجربة',shiftId:'am',shiftName:'الصباحي',shiftNameEn:'Morning'}],
+  employees:[{id:'e1',name:'نورة (تجربة)',role:'مشرفة',supType:'branch',userType:'branch',managerId:'',authUid:'u_e1',modules:['attendance','visits','daily','tasks'],branches:[B,B2,B3],createdAt:'2026-11-20T06:00:00Z'},
+    {id:'e2',name:'ريم (تجربة)',role:'مديرة جودة',supType:'quality',userType:'quality',managerId:'',authUid:'u_e2',modules:['visits','daily'],branches:[],createdAt:'2026-11-20T06:00:00Z'},
     {id:'h1',name:'ماجد (تجربة)',role:'مدير التسويق',supType:'admin',userType:'marketing',deptHead:true,opsMgr:false,managerId:'admin',authUid:'u_h1',modules:['advertisers','attendance'],createdAt:'2026-11-20T06:00:00Z'},
     {id:'h2',name:'لمى (تجربة)',role:'مصممة',supType:'admin',userType:'marketing',deptHead:false,opsMgr:false,managerId:'h1',authUid:'u_h2',modules:['advertisers'],createdAt:'2026-11-21T06:00:00Z'},
     {id:'o1',name:'بدر (تجربة)',role:'محاسب',supType:'admin',userType:'accounting',deptHead:false,opsMgr:false,managerId:'admin',authUid:'u_o1',modules:[],createdAt:'2026-11-21T06:00:00Z'}],
-  appLists:[{id:'main',userTypes:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'marketing',name:'التسويق',kind:'admin',mods:[]},{id:'accounting',name:'المحاسبة',kind:'admin',mods:[]}]}],
+  appLists:[{id:'main',userTypes:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'quality',name:'الجودة',kind:'quality',mods:[]},{id:'marketing',name:'التسويق',kind:'admin',mods:[]},{id:'accounting',name:'المحاسبة',kind:'admin',mods:[]}]}],
   appConfig:[{id:'main',accountants:{u_acc:'محاسب (تجربة)'}}],auditLog:[],
   subEmployees:[{id:'s1',name:'هند (تجربة)',role:'كاشير',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'08:00',end:'16:00',off:[],uid:'u_s1'}},
     {id:'s2',name:'سالم (تجربة)',role:'باريستا',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'16:00',end:'01:00',off:[],uid:'u_s2'}}],
@@ -24,9 +32,9 @@ function seed(){var B={id:'b1',branchId:'b1',name:'فرع التجربة',region
   attGeo:[{id:'_cfg',radius:150,grace:30}],attDevices:[],
   attLogs:[{id:'s2_'+ruh(-1),subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',date:ruh(-1),start:'16:00',end:'01:00',in:{at:ruh(-1)+'T13:04:00.000Z',hm:'16:04',dist:12,acc:9,bio:true,lateMin:0,photoId:'old1'}}],
   attPhotos:[{id:'old1',subId:'s2',date:ruh(-1),kind:'in',data:PH,at:ruh(-1)+'T13:04:00.000Z'}]};}
-var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||!DB.auditLog||DB._day!==ruh()){DB=seed();DB._day=ruh();}
+var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._v!==73||DB._day!==ruh()){DB=seed();DB._day=ruh();}
 var save=function(){try{localStorage.setItem(KEYS,JSON.stringify(DB));}catch(e){}};save();
-window.trLog=[];
+window.trLog=[];window.RS_AV_FROM=/[?&]av=0/.test(location.search)?'':dt(-8); // ردود نقاط الزيارات شغّالة في التجربة. ?av=0 = مثل النظام قبل تشغيلها
 var enc=function(v){return v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:v.__ts?{timestampValue:v.__ts}:{mapValue:{fields:encF(v)}};};
 var encF=function(o,top){var r={};for(var k in o)if(!(top&&k==='id'))r[k]=enc(o[k]);return r;};
 var dec=function(v){return 'stringValue' in v?v.stringValue:'integerValue' in v?+v.integerValue:'doubleValue' in v?v.doubleValue:'booleanValue' in v?v.booleanValue:'timestampValue' in v?{__ts:v.timestampValue}:'arrayValue' in v?(v.arrayValue.values||[]).map(dec):'mapValue' in v?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(function(e){return [e[0],dec(e[1])];})):null;};
@@ -38,7 +46,8 @@ var R=function(j,s){s=s||200;return {ok:s<400,status:s,json:async function(){ret
 var ER=function(m,s){return R({error:{code:s||400,message:m}},s||400);};
 var find=function(c,id){return (DB[c]||[]).find(function(y){return y.id===id;});};
 var put=function(c,id,x,mask){var f=find(c,id);if(!f){f={id:id};(DB[c]=DB[c]||[]).push(f);}else if(!mask)Object.keys(f).forEach(function(k){if(k!=='id')delete f[k];});
-  Object.keys(x).forEach(function(k){f[k]=x[k];});trLog.push('w '+c+'/'+id+' '+Object.keys(x).join(','));save();return f;};
+  var sub={};(Array.isArray(mask)?mask:[]).forEach(function(p){var a=p.split('.');if(a.length===2){sub[a[0]]=1;f[a[0]]=Object.assign({},f[a[0]]||{});f[a[0]][a[1]]=(x[a[0]]||{})[a[1]];}}); // حقل داخل حقل (fixes.n0)
+  Object.keys(x).forEach(function(k){if(!sub[k])f[k]=x[k];});trLog.push('w '+c+'/'+id+' '+Object.keys(x).join(','));save();return f;};
 // أهم حدود القواعد الحقيقية: الدخول بصلاحية، وصور الحضور مقفلة، وكل موظف في سجلاته
 var who=function(o){var h=(o.headers||{}).Authorization||'',u=/^Bearer T:(.+)$/.exec(h);return u?find('roles',u[1]):null;};
 var uidOf=function(o){var u=/^Bearer T:(.+)$/.exec((o.headers||{}).Authorization||'');return u?u[1]:'';};
@@ -53,6 +62,8 @@ var mayRole=function(r,id,x){var o=find('roles',id),mine=function(z){return z.ro
   return x.role==='staff'?mine(x):x.role==='supervisor'&&x.inc===''&&tl(r,x.empId);};
 var may=function(r,c,id,w,x){if(!r)return false;if(c==='roles')return w?mayRole(r,id,x):r.role==='super'||!!id&&(id===r.id||(find('roles',id)||{}).supervisorId===r.empId);
   if(c==='auditLog')return w?!!x&&!find(c,id)&&x.uid===r.id:r.role==='super'||(find('employees',r.empId)||{}).deptHead===true;if(w&&c==='employees'&&r.role==='supervisor')return x&&'managerId' in x&&!find(c,id)?x.managerId===r.empId:tl(r,id);
+  if(w&&r.role==='supervisor'&&c==='adminVisits'){var av=find(c,id);return !!av&&!!x&&av.supId===r.empId&&Object.keys(x).every(function(k){return ['fixes','fixKey','fixUpdatedAt','tasked'].indexOf(k)>=0;});}
+  if(w&&r.role==='supervisor'&&c==='tasks'){var tk=find(c,id);return tk?tk.empId===r.empId&&!!x&&!('importance' in x):!!x&&/^avtask_/.test(id)&&x.empId===r.empId&&x.importance===5;}
   if(c==='attPhotos')return !w;if(c==='staffDocs'||c==='companyDocs')return r.role==='super';if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
 var tok=function(u){return {T:'T:'+u,R:'R:'+u};};
 window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
@@ -66,8 +77,9 @@ window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||
     [].concat(q.orderBy||[]).reverse().forEach(function(s){var k=s.field.fieldPath,d=s.direction==='DESCENDING'?-1:1;L=L.slice().sort(function(a,z){return (raw(get(a,k))>raw(get(z,k))?1:-1)*d;});});if(q.limit)L=L.slice(0,q.limit);trLog.push('q '+c);return R(L.map(function(x){return {document:doc(c,x)};}));}
   if(/:batchGet$/.test(p)){if(!me)return no();return R(b.documents.map(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/'),f=find(c,id);return f?{found:doc(c,f)}:{missing:x};}));}
   if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true,w.delete?null:dec({mapValue:{fields:w.update.fields||{}}}));});if(bad)return no();
+    if(b.writes.some(function(w){var e=(w.currentDocument||{}).exists,s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return e!==undefined&&e!==!!find(s.join('/'),id);}))return ER('FAILED_PRECONDITION',400);
     b.writes.forEach(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/');if(w.delete){DB[c]=(DB[c]||[]).filter(function(y){return y.id!==id;});save();return;}
-      var x=dec({mapValue:{fields:w.update.fields||{}}});(w.updateTransforms||[]).forEach(function(t){x[t.fieldPath]={__ts:now};});put(c,id,x,!!w.updateMask);});return R({writeResults:b.writes.map(function(){return {updateTime:now};}),commitTime:now});}
+      var x=dec({mapValue:{fields:w.update.fields||{}}});(w.updateTransforms||[]).forEach(function(t){x[t.fieldPath]={__ts:now};});put(c,id,x,w.updateMask?w.updateMask.fieldPaths:false);});return R({writeResults:b.writes.map(function(){return {updateTime:now};}),commitTime:now});}
   var s=p.replace(/^\//,'').split('/');
   if(s.length%2){var c1=s.join('/');if(m==='POST'){var id1=(/documentId=([^&]+)/.exec(u)||[])[1];id1=id1?decodeURIComponent(id1):'n'+Date.now()+(++n);if(!may(me,c1,id1,true,dec({mapValue:{fields:b.fields}})))return no();return R(doc(c1,put(c1,id1,dec({mapValue:{fields:b.fields}}))));}if(!may(me,c1,'',false))return no();return R({documents:(DB[c1]||[]).map(function(x){return doc(c1,x);})});}
   var id=s.pop(),c2=s.join('/');
