@@ -7,10 +7,13 @@ window.ADS_DEMO = (function () {
   return async function (action, d) {
     await wait(action === 'claim' ? 1200 : 300);
     if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, wa: '', branches: ['المدينة - فرع التجربة 1', 'المدينة - فرع التجربة 2', 'فرع التجربة 3'] };
+    if (action === 'register' && s && s.handle === d.handle.replace(/^@/, '').toLowerCase()) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
     if (action === 'register') { s = { step: 'pending', name: d.name || 'معلن تجريبي', branch: d.branch, handle: d.handle.replace(/^@/, '').toLowerCase(), code: '', deadline: '' }; return { token: 'demo', view: s }; }
     if (action === 'login') return s ? { token: 'demo', view: s } : { known: true };
     if (!s) throw new Error('LOGIN');
     if (action === 'approve') s = Object.assign({}, s, { step: 'arrive' });
+    if (action === 'branch') s = Object.assign({}, s, { branch: s.branch === 'فرع التجربة 3' ? 'المدينة - فرع التجربة 1' : 'فرع التجربة 3' });
+    if (action === 'edit' && s.step !== 'pending') throw new Error('طلبك انراجع خلاص، فما يتغيّر من هنا. كلّم الفريق.');
     if (action === 'edit') { s = Object.assign({}, s, { name: d.name || s.name, branch: d.branch || s.branch, handle: d.handle ? d.handle.replace(/^@/, '').toLowerCase() : s.handle }); return s; }
     if (action === 'near') { if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.'); return { away: 0 }; }
     if (action === 'claim') {

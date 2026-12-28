@@ -1,7 +1,7 @@
 // صفحة معلنين تيك توك لرشف وآرميما وبيرك (?b=). كل التحقق في السكربت (AdvertiserCodes.gs)، والصفحة عرض وإدخال بس.
 (function () {
   'use strict';
-  var Q = new URLSearchParams(location.search), DEMO = Q.get('demo') === '1', ID = Object.prototype.hasOwnProperty.call(window.ADS_BRANDS, Q.get('b')) ? Q.get('b') : 'rshaf', B = window.ADS_BRANDS[ID], KEY = ID + '_ads_token';
+  var Q = new URLSearchParams(location.search), DEMO = Q.get('demo') === '1', ID = Object.prototype.hasOwnProperty.call(window.ADS_BRANDS, Q.get('b')) ? Q.get('b') : 'rshaf', B = window.ADS_BRANDS[ID], C = String(Q.get('c') || '').slice(0, 60), KEY = ID + '_ads_token' + (C ? '_' + C : '');
   (function () {
     var st = document.documentElement.style, logo = document.getElementById('logo');
     st.setProperty('--brand', B.color); st.setProperty('--brand-2', B.dark); st.setProperty('--cream', B.tint); st.setProperty('--sky', B.ring);
@@ -9,7 +9,14 @@
   })();
   var app = document.getElementById('app'), demoBox = document.getElementById('demo'), info = null, token = '', cur = null;
 
-  function store(v) { if (DEMO) return; try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) {} }
+  function store(v) {
+    if (DEMO) return;
+    try {
+      if (v) { localStorage.setItem(KEY, v); return; }
+      var base = ID + '_ads_token'; if (C && localStorage.getItem(base) === localStorage.getItem(KEY)) localStorage.removeItem(base);
+      localStorage.removeItem(KEY);
+    } catch (e) {}
+  }
   function saved() { if (DEMO) return ''; try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function el(tag, props, kids) {
     var e = document.createElement(tag);
@@ -21,7 +28,7 @@
     if (DEMO) return window.ADS_DEMO(action, data || {});
     var r;
     // text/plain عشان المتصفح ما يرسل طلب OPTIONS اللي Apps Script ما يرد عليه
-    try { r = await (await fetch(B.api, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token }, data)) })).json(); }
+    try { r = await (await fetch(B.api, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: token, camp: C }, data)) })).json(); }
     catch (e) { throw new Error('تعذّر الاتصال. تأكد من النت وحاول مرة ثانية.'); }
     if (!r.ok) throw new Error(r.error);
     return r.data;
@@ -49,6 +56,7 @@
     app.replaceChildren.apply(app, kids);
     if (DEMO) demoPanel();
   }
+  function lines(o) { return el('ul', { className: 'needs' }, o.map(function (x) { return el('li', {}, [icon(x[0]), x[1]]); })); }
   function H(t) { return el('h1', { textContent: t }); }
   function P(t) { return el('p', { textContent: t }); }
   function field(text, props, hint) { var i = el('input', props); return { i: i, l: el('label', {}, [text].concat(hint ? [el('small', { textContent: hint })] : [], [i])) }; }
@@ -67,7 +75,11 @@
   function first() { cur = null; if (info.open) registerForm(); else closed(); }
   function home() { typed = {}; token = ''; store(''); first(); }
   function back(to) { var b = el('button', { type: 'button', className: 'back' }, [icon('chev', 20), 'رجوع']); b.onclick = to || home; return b; }
-  function closed() { show(0, [state('clock'), H('ما فيه حملة شغالة الحين'), P('تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]); }
+  function closed() {
+    var why = info.state === 'unknown' ? ['ما لقينا هذه الحملة', 'الرابط ممكن يكون ناقص. اطلب الرابط من فريق ' + B.name + '.'] : info.state === 'ended' ? ['انتهت هذه الحملة', (info.last ? 'كان آخر يوم لها ' + dayName(info.last) + '. ' : '') + 'تابعونا للحملات الجاية.'] : info.state === 'stopped' ? ['التسجيل في هذه الحملة متوقف', 'تابعونا، ولو عندك سؤال كلّم فريق ' + B.name + '.'] : ['ما فيه حملة شغالة الحين', 'تابعونا، ونفس الرابط يشتغل مع الحملة الجاية.'];
+    show(0, [state('clock'), H(why[0]), P(why[1]), button('عندي كود وأبي أرسل الفيديو', '...', async function () { loginForm(); }, true)]);
+  }
+  function dayName(s) { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(s + 'T00:00:00Z')); }
   var OLD = 'مسجل من قبل؟ ادخل من هنا';
   var typed = {}; // اللي كتبه يبقى لو راح لصفحة ثانية ورجع
   function registerForm(fix) {
@@ -84,7 +96,17 @@
     }
     show(0, [H('سجّل في الحملة'), P('عبّ بياناتك، وفريق ' + B.name + ' يراجع طلبك.'), el('div', { className: 'again' }, [button(OLD, OLD, async function () { loginForm(); }, true)]), name.l, phone.l, handle.l, el('label', {}, ['الفرع اللي بتزوره', branch]), lic.l,
       el('p', { className: 'note', textContent: 'نحفظ بياناتك وسجل مشاركاتك عند ' + B.name + ' لهذه الحملة والحملات الجاية.' }),
-      button('أرسل الطلب', 'جاري الإرسال...', async function () { var r = await api('register', vals()); enter(r); })]);
+      button('أرسل الطلب', 'جاري الإرسال...', async function () {
+        var o = vals(), r;
+        try { r = await api('register', o); } catch (e) {
+          // مسجل من قبل بنفس الرقم واليوزر: نفتح له طلبه بدل ما يوقف عند الخطأ، واللي كتبه يبقى في خانات التعديل
+          if (!/مسجل من قبل/.test(e.message)) throw e;
+          try { r = await api('login', { phone: o.phone, handle: o.handle }); } catch (x) { throw e; }
+          if (!r.view) throw e;
+          enter(r); app.querySelector('h1').after(el('p', { className: 'note', textContent: 'أنت مسجل من قبل في هذه الحملة، وهذا طلبك.' })); return;
+        }
+        enter(r);
+      })]);
   }
   function loginForm() {
     cur = null;
@@ -103,8 +125,10 @@
   function enter(r) { token = r.token; store(token); render(r.view); }
   function refresh() { return button('تحديث الحالة', 'جاري التحديث...', async function () { render(await api('status')); }, true); }
 
+  function campHead(name) { document.getElementById('camp').textContent = name; if (name) document.title = name + ' | معلنين ' + B.name; }
   function render(v) {
     cur = v;
+    if (v.campName) { info.name = v.campName; campHead(v.campName); }
     if (v.step === 'pending') pending(v);
     else if (v.step === 'rejected') show(0, [state('ban', 'stop'), H('طلبك ما انقبل في هذه الحملة'), P('لو عندك سؤال كلّم فريق ' + B.name + '.')]);
     else if (v.step === 'blocked') show(0, [state('ban', 'stop'), H(v.text ? 'شاكرين لك اهتمامك' : 'ما تقدر تشارك في الحملات'), P(v.text || 'أخذت كود من قبل وما وصلنا الفيديو قبل المهلة. لو فيه خطأ كلّم فريق ' + B.name + '.')]);
@@ -120,7 +144,7 @@
   // خطوة خلصت: يشوفها ويرجع يكمّل. عرض بس، فما يتكرر تسجيل ولا وصول ولا كود
   var AT = { arrive: 1, code: 2, late: 2, review: 3, done: 3 };
   function peek(v, k) {
-    var go = button('كمّل من مكانك', '...', async function () { render(v); }), lines = function (o) { return el('ul', { className: 'needs' }, o.map(function (x) { return el('li', {}, [icon(x[0]), x[1]]); })); };
+    var go = button('كمّل من مكانك', '...', async function () { render(v); });
     if (k === 0) show(0, [state('check', 'good'), H('تسجيلك معتمد'), lines([['user', v.name], ['pin', v.branch]]), P('لو تبي تغيّر الفرع أو بياناتك كلّم فريق ' + B.name + '.'), go, button('تسجيل برقم ثاني', '...', async function () { home(); }, true)]);
     else if (k === 1) show(1, [state('check', 'good'), H('أكّدنا وصولك'), P(v.branch + '. ما تحتاج تصوّر الفرع مرة ثانية.'), go]);
     else show(2, [H('هذا كودك'), P('هو نفسه، يشتغل مرة وحدة.'), ticket(v), go]);
@@ -137,8 +161,8 @@
     return [P(why), el('a', { className: 'wa', target: '_blank', rel: 'noopener', textContent: label, href: 'https://wa.me/' + info.wa + '?text=' + encodeURIComponent(lines.join('\n')) })];
   }
   function pending(v) {
-    var kids = [state('clock'), H('وصلنا طلبك'), P('فريق ' + B.name + ' يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.')];
-    show(0, kids.concat(wa('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:', 'أرسل على واتساب ' + B.name, ['السلام عليكم، سجلت في ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), level(v), button('عدّل بياناتي', '...', async function () { registerForm(v); }, true), refresh()));
+    var kids = [state('clock'), H('وصلنا طلبك'), P('فريق ' + B.name + ' يراجعه. ارجع لهذه الصفحة قبل ما تروح الفرع.'), lines([['pin', 'الفرع اللي بتزوره: ' + v.branch]])];
+    show(0, kids.concat(wa('عشان الفريق يشوفه أسرع، أرسل لنا رسالة على الواتساب:', 'أرسل على واتساب ' + B.name, ['السلام عليكم، سجلت في ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch]), level(v), el('div', { className: 'again' }, [button('غيّر الفرع أو بياناتك', '...', async function () { registerForm(v); }, true)]), refresh()));
   }
   function arrive(v) {
     // التعهد انحذف 23/12. يبقى يظهر بس مع سكربت قديم يرفض بدونه
@@ -155,7 +179,8 @@
         if (!photo) return;
         var sim = DEMO ? document.getElementById('sim').value : '';
         render(await api('claim', { pledge: ok.checked, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, sim: sim }));
-      })]));
+      }), el('h2', { textContent: 'بتزور فرع ثاني؟' }), P('الفرع ما يتغيّر من هنا بعد الاعتماد. كلّم فريق ' + B.name + ' قبل ما تروح، ويغيّرونه لك.')],
+      info.wa ? wa('', 'اطلب تغيير الفرع على واتساب', ['السلام عليكم، أبي أغيّر فرعي في ' + info.name, 'الاسم: ' + v.name, 'فرعي الحالي: ' + v.branch, 'الفرع اللي أبيه: ']).slice(1) : [], [refresh()]));
   }
   function ticket(v) {
     return el('div', { className: 'ticket' }, [el('span', { textContent: 'كود رصيد ' + B.name + '، لك أنت بس ويشتغل مرة وحدة' }), el('div', { className: 'code', textContent: v.code }),
@@ -217,6 +242,7 @@
     var act = function (a) { return async function () { render(await api(a)); }; };
     if (cur && cur.step === 'pending') kids.push(button('مكان الفريق: اعتمد المعلن', '...', act('approve'), true));
     if (cur && cur.step === 'review') kids.push(button('مكان الفريق: اعتمد الفيديو', '...', act('accept'), true));
+    if (cur && cur.step === 'arrive') kids.push(button('مكان الفريق: غيّر فرعه', '...', act('branch'), true));
     if (cur && cur.step === 'arrive') kids.push(el('label', {}, ['جرّب حالة', el('select', { id: 'sim' }, [['', 'كل شي صحيح'], ['photo', 'الصورة مو من الفرع'], ['away', 'برا الفرع'], ['empty', 'الأكواد خلصت']].map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }))]));
     demoBox.replaceChildren.apply(demoBox, kids); demoBox.hidden = false;
   }
@@ -227,22 +253,27 @@
     info = await api('info');
     // سكربت رشف المنشور أقدم وما يرجّع اسم البراند
     if (!DEMO && (info.brand || 'rshaf') !== ID) throw new Error('الصفحة مربوطة بشيت براند ثاني. كلّم الفريق.');
-    document.getElementById('camp').textContent = info.name;
+    campHead(info.name);
     token = saved();
+    if (C && !token && !DEMO) { // سجّل من الرابط القديم وفتح رابط حملته
+      try { token = localStorage.getItem(ID + '_ads_token') || ''; } catch (e) {}
+      if (token) { try { var had = await api('status'); if (had.camp === C) { store(token); render(had); return; } } catch (e) {} token = ''; }
+    }
     // حملة انتهت وباقي عليه فيديو: يدخل عادي
     if (token) { try { render(await api('status')); return; } catch (e) { if (e.message !== 'LOGIN' && info.open) throw e; token = ''; if (e.message === 'LOGIN') store(''); } }
     if (!info.open) { closed(); return; }
     registerForm();
   }
   // الجوال يرجّع الصفحة من الذاكرة بدون تحميل: نسأل عن آخر نسخة، ونحدّث حالة اللي ينتظر الاعتماد
+  function typingNow() { return [].some.call(app.querySelectorAll('input'), function (i) { return i.type !== 'checkbox' && i.value; }); }
   async function fresh() {
     if (DEMO || document.hidden || document.querySelector('.cam')) return;
     try {
       var now = document.documentElement.getAttribute('data-v'), m = /data-v="(\d+)"/.exec(await (await fetch(location.href.split('#')[0], { cache: 'reload' })).text());
-      var typing = [].some.call(app.querySelectorAll('input'), function (i) { return i.type !== 'checkbox' && i.value; });
+      var typing = typingNow();
       if (m && +m[1] > +now && !typing && sessionStorage.getItem('ads_v') !== m[1]) { sessionStorage.setItem('ads_v', m[1]); location.reload(); return; }
     } catch (e) {}
-    if (cur && cur.step === 'pending' && token) { try { var v = await api('status'); if (cur && cur.step === 'pending' && v.step !== 'pending') render(v); } catch (e) {} }
+    if (cur && (cur.step === 'pending' || cur.step === 'arrive') && token) { try { var was = cur, v = await api('status'); if (cur === was && (v.step !== was.step || v.branch !== was.branch) && !typingNow()) render(v); } catch (e) {} }
   }
   document.addEventListener('visibilitychange', fresh);
   window.addEventListener('pageshow', function (e) { if (e.persisted) fresh(); });
