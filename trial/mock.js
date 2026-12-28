@@ -46,7 +46,7 @@ var R=function(j,s){s=s||200;return {ok:s<400,status:s,json:async function(){ret
 var ER=function(m,s){return R({error:{code:s||400,message:m}},s||400);};
 var find=function(c,id){return (DB[c]||[]).find(function(y){return y.id===id;});};
 var put=function(c,id,x,mask){var f=find(c,id);if(!f){f={id:id};(DB[c]=DB[c]||[]).push(f);}else if(!mask)Object.keys(f).forEach(function(k){if(k!=='id')delete f[k];});
-  var sub={};(Array.isArray(mask)?mask:[]).forEach(function(p){var a=p.split('.');if(a.length===2){sub[a[0]]=1;f[a[0]]=Object.assign({},f[a[0]]||{});f[a[0]][a[1]]=(x[a[0]]||{})[a[1]];}}); // حقل داخل حقل (fixes.n0)
+  var sub={};(Array.isArray(mask)?mask:[]).forEach(function(p){var a=p.replace(/`/g,'').split('.');if(a.length===2){sub[a[0]]=1;f[a[0]]=Object.assign({},f[a[0]]||{});f[a[0]][a[1]]=(x[a[0]]||{})[a[1]];if(f[a[0]][a[1]]===undefined)delete f[a[0]][a[1]];}}); // حقل داخل حقل (fixes.n0)
   Object.keys(x).forEach(function(k){if(!sub[k])f[k]=x[k];});trLog.push('w '+c+'/'+id+' '+Object.keys(x).join(','));save();return f;};
 // أهم حدود القواعد الحقيقية: الدخول بصلاحية، وصور الحضور مقفلة، وكل موظف في سجلاته
 var who=function(o){var h=(o.headers||{}).Authorization||'',u=/^Bearer T:(.+)$/.exec(h);return u?find('roles',u[1]):null;};
@@ -65,9 +65,20 @@ var may=function(r,c,id,w,x){if(!r)return false;if(c==='roles')return w?mayRole(
   if(w&&r.role==='supervisor'&&c==='adminVisits'){var av=find(c,id);return !!av&&!!x&&av.supId===r.empId&&Object.keys(x).every(function(k){return ['fixes','fixKey','fixUpdatedAt','tasked'].indexOf(k)>=0;});}
   if(w&&r.role==='supervisor'&&c==='tasks'){var tk=find(c,id);return tk?tk.empId===r.empId&&!!x&&!('importance' in x):!!x&&/^avtask_/.test(id)&&x.empId===r.empId&&x.importance===5;}
   if(c==='attPhotos')return !w;if(c==='staffDocs'||c==='companyDocs')return r.role==='super';if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
+// يغيّرها صاحبها بنفسه: نفس pcSwap في firestore.rules (كل العملية سوا، ودخول من أقل من 5 دقايق)
+var fresh={};
+var swapOk=function(r,b){if(!r||['supervisor','staff','accountant'].indexOf(r.role)<0||!(Date.now()-(fresh[r.id]||0)<3e5))return false;
+  var J=JSON.stringify,cln=function(o){o=Object.assign({},o);delete o.id;return J(Object.keys(o).sort().map(function(k){return [k,o[k]];}));},W=b.writes.map(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return {c:s.join('/'),id:id,del:!!w.delete,x:w.delete?null:dec({mapValue:{fields:w.update.fields||{}}}),m:((w.updateMask||{}).fieldPaths||[]).join()};});
+  if(!W.some(function(w){return w.c==='roles'&&w.del&&w.id===r.id;}))return false;
+  var nw=W.filter(function(w){return w.c==='roles'&&!w.del;}),dv=find('attDevices',r.id),u=nw[0]&&nw[0].id;if(nw.length!==1||u===r.id||find('roles',u)||cln(nw[0].x)!==cln(r))return false;
+  var ptr=false,dev=!dv,ok=W.every(function(w){if(w.c==='roles')return !w.del||w.id===r.id;
+    if(w.c==='employees')return r.role==='supervisor'&&w.id===r.empId&&w.m==='authUid'&&(ptr=w.x.authUid===u);if(w.c==='subEmployees')return r.role==='staff'&&w.id===r.subId&&w.m==='att.uid'&&(ptr=w.x.att.uid===u);
+    if(w.c==='appConfig')return r.role==='accountant'&&J(Object.keys(w.x.accountants))===J([u])&&w.x.accountants[u]===find('appConfig','main').accountants[r.id]&&(ptr=true);
+    if(w.c==='attDevices')return w.del?w.id===r.id:w.id===u&&!!dv&&cln(w.x)===cln(dv)&&(dev=true);return w.c==='auditLog'&&!w.del&&w.x.uid===r.id;});
+  return ok&&ptr&&dev;};
 var tok=function(u){return {T:'T:'+u,R:'R:'+u};};
 window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
-  if(/signInWithPassword/.test(u)){var pw=String(b.password).replace('rshaf-pin-',''),id0=DB._pw[pw];if(!id0)return ER('INVALID_LOGIN_CREDENTIALS');return R({idToken:tok(id0).T,refreshToken:tok(id0).R,expiresIn:'3600',localId:id0});}
+  if(/signInWithPassword/.test(u)){var pw=String(b.password).replace('rshaf-pin-',''),id0=DB._pw[pw];if(!id0)return ER('INVALID_LOGIN_CREDENTIALS');fresh[id0]=Date.now();return R({idToken:tok(id0).T,refreshToken:tok(id0).R,expiresIn:'3600',localId:id0});}
   if(/accounts:signUp/.test(u)){var np=String(b.password).replace('rshaf-pin-','');if(DB._pw[np])return ER('EMAIL_EXISTS');var nu='u_n'+Date.now()+(++n);DB._pw[np]=nu;save();return R({idToken:tok(nu).T,refreshToken:tok(nu).R,expiresIn:'3600',localId:nu});}
   if(/\/sts/.test(u)){if(window.trOffline)throw new Error('net');var rt=/refresh_token=([^&]+)/.exec(o.body),id2=rt&&decodeURIComponent(rt[1]).slice(2);trLog.push('sts '+id2);return R({id_token:tok(id2).T,refresh_token:tok(id2).R,expires_in:'3600',user_id:id2});}
   if(u.indexOf(HOST)!==0)return R({},404);
@@ -76,7 +87,7 @@ window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||
   if(/:runQuery$/.test(p)){if(!me)return no();var q=b.structuredQuery,c=q.from[0].collectionId;if(!may(me,c,'',false))return no();var L=(DB[c]||[]).filter(function(x){return test(x,q.where);});
     [].concat(q.orderBy||[]).reverse().forEach(function(s){var k=s.field.fieldPath,d=s.direction==='DESCENDING'?-1:1;L=L.slice().sort(function(a,z){return (raw(get(a,k))>raw(get(z,k))?1:-1)*d;});});if(q.limit)L=L.slice(0,q.limit);trLog.push('q '+c);return R(L.map(function(x){return {document:doc(c,x)};}));}
   if(/:batchGet$/.test(p)){if(!me)return no();return R(b.documents.map(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/'),f=find(c,id);return f?{found:doc(c,f)}:{missing:x};}));}
-  if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true,w.delete?null:dec({mapValue:{fields:w.update.fields||{}}}));});if(bad)return no();
+  if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true,w.delete?null:dec({mapValue:{fields:w.update.fields||{}}}));});if(bad&&!swapOk(me,b))return no();
     if(b.writes.some(function(w){var e=(w.currentDocument||{}).exists,s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return e!==undefined&&e!==!!find(s.join('/'),id);}))return ER('FAILED_PRECONDITION',400);
     b.writes.forEach(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/');if(w.delete){DB[c]=(DB[c]||[]).filter(function(y){return y.id!==id;});save();return;}
       var x=dec({mapValue:{fields:w.update.fields||{}}});(w.updateTransforms||[]).forEach(function(t){x[t.fieldPath]={__ts:now};});put(c,id,x,w.updateMask?w.updateMask.fieldPaths:false);});return R({writeResults:b.writes.map(function(){return {updateTime:now};}),commitTime:now});}
@@ -128,7 +139,7 @@ window.trDB=function(){return DB;};
 var WHO={gm:'u_gm',sup:'u_e1',q:'u_e2',head:'u_h1',emp:'u_h2',staff:'u_s1'},OPEN={
   notes:function(){UX_go('visit_notes');go('pg-supnotes');initSupNotesPage();},supnotes:function(){supModById('visit_notes');},org:function(){modClick('org','','');},ux:function(){uxOpen();},
   uxedit:function(){uxOpen();uxEdit('complaints');},dept:function(){modClick('org','','');setTimeout(function(){orgDeptEdit('');},500);},audit:function(){modClick('audit','','');},subs:function(){openSettings('subs',true);},
-  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},allemps:function(){supModById('all_emps');},pass:function(){pcSelfOpen();}};
+  daily:function(){supModById('daily');openNewSupReportMod();setTimeout(function(){loadSupDailyContent();},300);},allemps:function(){supModById('all_emps');},pass:function(){pcOpen('self');}};
 function UX_go(id){if(window.UX)UX.next=id;}
 var qw=new URLSearchParams(location.search),q0=WHO[qw.get('who')],q1=OPEN[qw.get('open')];
 if(q0)window.addEventListener('load',function(){setTimeout(async function(){p=Object.keys(DB._pw).find(function(x){return DB._pw[x]===q0;})||'';upd();await doLogin();setTimeout(function(){if(q1)q1();},900);},300);});

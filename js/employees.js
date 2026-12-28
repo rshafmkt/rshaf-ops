@@ -367,7 +367,7 @@ function renderSupHome(){
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
   h+='<div class="mcard" data-sec="leaves" onclick="supModById(\'leaves\')">'+
     '<div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">'+esc(uxName('leaves',_isOpsMgr(emp)?'إجازات الموظفين':'الإجازات'))+'</div></div>';
-  h+=pfCardHtml();
+  h+=pfCardHtml()+pcMineCard();
   h+='<div class="mcard" data-sec="visit_notes" onclick="supModById(\'visit_notes\')"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">'+esc(uxName('visit_notes','ملاحظات الزيارات'))+'</div></div>';
   // تقييمي تم حذفه — التقييم الشهري الآن موحد في monthly_review
   h+='</div>';
@@ -387,7 +387,7 @@ function _renderAdminKindHome(body,emp){
   var h='<div class="greet"><div class="gname">مرحباً، '+esc(emp.name)+'</div></div>';
   if(attMine())h+='<section class="mgroup"><div class="mgrid">'+attMineCard()+'</div></section>';
   if(own.length)h+='<section class="mgroup"><div class="mgroup-h">'+esc(userTypeName(emp))+'</div><div class="mgrid">'+own.map(card).join('')+'</div></section>';
-  h+='<section class="mgroup"><div class="mgroup-h">مشترك مع الأقسام</div><div class="mgrid">'+MODS.filter(isShared).map(card).join('')+pfCardHtml()+attTeamCard();
+  h+='<section class="mgroup"><div class="mgroup-h">مشترك مع الأقسام</div><div class="mgrid">'+MODS.filter(isShared).map(card).join('')+pfCardHtml()+attTeamCard()+pcMineCard();
   if(customFormsFor(emp).length)h+='<div class="mcard" onclick="supModById(\'forms\')"><div class="mico">'+modIco('forms','📝')+'</div><div class="mname">النماذج</div></div>';
   body.innerHTML=h+'</div></section>';
   pfCardShow();attTeamCardShow();

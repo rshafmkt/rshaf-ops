@@ -136,6 +136,7 @@ function incTab(t){_inc.tab=t;incRender();}
 function incRender(){
   var tabs=[['shifts','الإقفالات'],['report','التقرير'],['delivery','إثبات التوصيل']];if(curRole==='super')tabs.push(['settings','الإعدادات']);if(_inc.tab==='settings'&&curRole!=='super')_inc.tab='shifts';
   document.getElementById('income-body').innerHTML='<div class="seg" role="tablist">'+tabs.map(function(t){return '<button role="tab" class="'+(_inc.tab===t[0]?'on':'')+'" onclick="incTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div><div id="inc-tab" class="rs-in"></div>';
+  if(curRole==='accountant')document.getElementById('income-body').insertAdjacentHTML('beforeend',pcMineBtn());
   ({shifts:incRenderList,report:incRenderReport,settings:incRenderSettings,delivery:function(){bxAccDelivery(document.getElementById('inc-tab'));}})[_inc.tab]();
 }
 async function incFetch(){

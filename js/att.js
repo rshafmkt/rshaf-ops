@@ -408,7 +408,7 @@ async function attMeInit(){
       h+='<button class="att-big '+(isOut?'out':'')+'" onclick="attPunch()">'+(window.rsIcon?rsIcon(isOut?'logout':'check',30):'')+'<span>'+(isOut?L('تسجيل انصراف','Check out'):L('تسجيل حضور','Check in'))+'</span></button>';
       if(isOut)h+='<div class="ta-center fs-13 c-ok mt-10">'+L('حضورك مسجّل الساعة ','Checked in at ')+'<span dir="ltr">'+open.in.hm+'</span></div>';
     }
-    h+='<button class="att-leave-btn" onclick="attLeaveForm()">'+ic('leaves')+L('طلب إجازة','Request leave')+'</button><div id="att-me-leaves"></div>'+rqsCard();
+    h+='<button class="att-leave-btn" onclick="attLeaveForm()">'+ic('leaves')+L('طلب إجازة','Request leave')+'</button><div id="att-me-leaves"></div>'+rqsCard()+(curRole==='staff'?pcMineBtn():'');
     h+='<div class="att-steps"><div>👆 '+L('بصمة جوالك','Your phone fingerprint')+'</div><div>'+ic('pin')+L('داخل مكان الدوام','At your workplace')+'</div></div><div class="ta-center fs-12 c-text-2 lh-1_7 mt-10">'+L('بصمة الإصبع تكفي، وما فيه أي تصوير. لو جوالك ما فيه بصمة إصبع، استخدم رمز قفل الجوال.','Your fingerprint is enough, no photo is taken. If your phone has no fingerprint sensor, use its screen lock passcode.')+'</div>';
     body.innerHTML=h;attMeLeaves();rqsLoad();
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، حاول مرة ثانية','Could not load, try again')+'</div><button onclick="attMeInit()" class="w-100p p-10">↻</button>';}

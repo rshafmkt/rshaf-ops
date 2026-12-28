@@ -606,6 +606,49 @@ service cloud.firestore {
       allow delete: if tmHead() && resource.data.role == 'supervisor' && tmLogin(resource.data.empId);
     }
 
+    // ══ كل موظف يغيّر كلمة سره بنفسه (js/passcode.js _pcSwap): المشرف وحساب القسم وموظف الفرع والمحاسب، وما تشمل حسابات الشفتات ══
+    // عملية وحدة: صلاحية الحساب الجديد نفس صلاحيته حرف بحرف، والقديمة تنحذف معها، والبطاقة تأشر على الجديد.
+    // يعني ما أحد يزيد لنفسه صلاحية، ولا يصير له حسابين، ولا يربط جوال ثاني بدون مديره.
+    function pcOld() { return /databases/$(database)/documents/roles/$(request.auth.uid); }
+    function pcWho() { return hasRole() && role() in ['supervisor', 'staff', 'accountant'] && get(roleDoc()).data.get('paused', '') != 'yes'
+      && request.time.toMillis() / 1000 - request.auth.token.auth_time < 300 && !existsAfter(pcOld()); }
+    // الحساب اللي تأشر عليه بطاقته بعد العملية
+    function pcPtr(uid) { return role() == 'supervisor' ? getAfter(/databases/$(database)/documents/employees/$(myEmp())).data.get('authUid', '') == uid
+      : role() == 'staff' ? getAfter(/databases/$(database)/documents/subEmployees/$(mySub())).data.get('att', {}).get('uid', '') == uid
+      : getAfter(/databases/$(database)/documents/appConfig/main).data.accountants.diff(get(/databases/$(database)/documents/appConfig/main).data.accountants).addedKeys() == [uid].toSet(); }
+    function pcDev(uid) { return !exists(/databases/$(database)/documents/attDevices/$(request.auth.uid))
+      || getAfter(/databases/$(database)/documents/attDevices/$(uid)).data == get(/databases/$(database)/documents/attDevices/$(request.auth.uid)).data; }
+    match /roles/{uid} {
+      allow create: if pcWho() && uid != request.auth.uid && request.resource.data == get(roleDoc()).data && pcPtr(uid) && pcDev(uid);
+      allow delete: if uid == request.auth.uid && pcWho();
+    }
+    match /employees/{empId} {
+      allow update: if pcWho() && role() == 'supervisor' && empId == myEmp() && onlyKeys(['authUid']) && request.resource.data.authUid is string
+        && existsAfter(/databases/$(database)/documents/roles/$(request.resource.data.authUid));
+    }
+    match /subEmployees/{docId} {
+      allow update: if pcWho() && role() == 'staff' && docId == mySub() && onlyKeys(['att']) && request.resource.data.att.diff(resource.data.att).affectedKeys().hasOnly(['uid'])
+        && existsAfter(/databases/$(database)/documents/roles/$(request.resource.data.att.uid));
+    }
+    match /appConfig/main {
+      function acD() { return request.resource.data.accountants.diff(resource.data.accountants); }
+      allow update: if pcWho() && role() == 'accountant' && onlyKeys(['accountants']) && acD().removedKeys() == [request.auth.uid].toSet() && acD().changedKeys().size() == 0
+        && acD().addedKeys().size() == 1 && request.resource.data.accountants.values().toSet() == resource.data.accountants.values().toSet();
+    }
+    match /attDevices/{uid} {
+      allow create: if pcWho() && uid != request.auth.uid && pcPtr(uid) && request.resource.data == get(/databases/$(database)/documents/attDevices/$(request.auth.uid)).data;
+      allow delete: if pcWho() && uid == request.auth.uid;
+    }
+    match /auditLog/{docId} {
+      // سطر واحد معروف بالحرف: «كلمة السر، غيّرها صاحبها»
+      allow create: if pcWho() && role() == 'staff' && request.resource.data.keys().hasOnly(['uid', 'by', 'byName', 'byDept', 'act', 'col', 'doc', 'label', 'ch', 'day', 'at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time && request.resource.data.by == 'sub_' + mySub() && request.resource.data.byDept == ''
+        && request.resource.data.act == 'update' && request.resource.data.col == 'roles' && request.resource.data.doc is string && pcPtr(request.resource.data.doc)
+        && request.resource.data.byName == get(roleDoc()).data.name && request.resource.data.label == get(roleDoc()).data.name
+        && request.resource.data.ch == [{'f': 'كلمة السر', 'b': '', 'a': 'غيّرها صاحبها'}]
+        && dateOk(request.resource.data.day) && isToday(request.resource.data.day);
+    }
+
     // «دوام كل الموظفين» (att_all: الموارد البشرية): يقرا الموظفين والحضور وطلبات الإجازة للكل، ويضبط مكان الدوام والساعات
     // وأيام الإجازة الأسبوعية بس. ما يقرا صور الحضور، ولا يغيّر كلمة سر (uid) ولا ربط جوال، ولا يعتمد إجازة، ولا يضبط دوامه هو.
     function attHr() { return hasMod('att_all'); }

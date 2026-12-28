@@ -1214,5 +1214,21 @@ await t('وثائق: رقم إقامة ما ينقبل', setDoc(D(sup, 'staffDoc
 await t('وثائق: خانة زيادة ما تنقبل', setDoc(D(sup, 'staffDocs/S4'), sd('S4', 'admin', { file: 'x' })), false);
 await t('وثائق: الموارد البشرية ما تحذف', deleteDoc(D(sdh, 'staffDocs/S2')), false);
 await t('وثائق: المدير العام يحذف', deleteDoc(D(sup, 'staffDocs/S2')), true);
+// ── كل موظف يغيّر كلمة سره بنفسه (pcSwap) ──
+const nowS = () => Math.floor(Date.now() / 1000), ctx = (u, ago = 10) => env.authenticatedContext(u, { auth_time: nowS() - ago }).firestore();
+const seedSelf = () => env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v);
+  for (const x of ['nS', 'nS2', 'nE', 'nA']) { await deleteDoc(doc(d, 'roles/' + x)); await deleteDoc(doc(d, 'attDevices/' + x)); }
+  await S('roles/P_st', { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); await S('subEmployees/PS', { name: 'هند', supervisorId: 'A', att: { enabled: true, branchId: 'b', uid: 'P_st' } }); await S('attDevices/P_st', { cred: 'c' });
+  await S('roles/P_e', { role: 'supervisor', empId: 'PE', inc: '' }); await S('employees/PE', { name: 'e', modules: [], authUid: 'P_e' });
+  await S('roles/P_a', { role: 'accountant', name: 'م' }); await S('appConfig/main', { accountants: { P_a: 'م', Z: 'ثاني' }, x: 1 }); await S('roles/P_b', { role: 'branch', branchId: 'BR1' }); });
+const swapS = (d, o = {}) => { const b = writeBatch(d), n = o.n || 'nS'; b.set(D(d, 'roles/' + n), o.role || { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); if (!o.keep) b.delete(D(d, 'roles/P_st')); if (!o.noPtr) b.update(D(d, 'subEmployees/PS'), { 'att.uid': n, ...(o.att || {}) });
+  if (!o.noDev) { b.set(D(d, 'attDevices/' + n), o.dev || { cred: 'c' }); b.delete(D(d, 'attDevices/P_st')); } if (o.two) b.set(D(d, 'roles/nS2'), { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); return b.commit(); };
+for (const [n, o, ago] of [['صلاحية أعلى', { role: { role: 'super' } }], ['فرع ثاني', { role: { role: 'staff', subId: 'S2', name: 'هند', supervisorId: 'A' } }], ['القديمة تبقى', { keep: 1 }], ['بدون البطاقة', { noPtr: 1 }], ['بدون نقل الجوال', { noDev: 1 }], ['جوال ثاني', { dev: { cred: 'z' } }], ['حسابين', { two: 1 }], ['يغيّر مكان دوامه معها', { att: { 'att.branchId': 'q' } }], ['دخول قديم', {}, 900]]) { await seedSelf(); await t('كلمتي: ' + n + ' يرفض', swapS(ctx('P_st', ago), o), false); }
+await seedSelf(); await t('كلمتي: موظف يغيّرها', swapS(ctx('P_st')), true); await t('كلمتي: القديمة ما تقرا', getDoc(D(ctx('P_st'), 'attLogs/PS_2026-01-01')), false);
+const swapE = d => { const b = writeBatch(d); b.set(D(d, 'roles/nE'), { role: 'supervisor', empId: 'PE', inc: '' }); b.delete(D(d, 'roles/P_e')); b.update(D(d, 'employees/PE'), { authUid: 'nE' }); return b.commit(); };
+await t('كلمتي: مدير قسم أو مشرف يغيّرها', swapE(ctx('P_e')), true);
+const swapA = (d, name) => { const b = writeBatch(d); b.set(D(d, 'roles/nA'), { role: 'accountant', name: 'م' }); b.delete(D(d, 'roles/P_a')); b.update(D(d, 'appConfig/main'), { accountants: { nA: name, Z: 'ثاني' } }); return b.commit(); };
+await t('كلمتي: المحاسب ما يغيّر الاسم', swapA(ctx('P_a'), 'غيره'), false); await t('كلمتي: المحاسب يغيّرها', swapA(ctx('P_a'), 'م'), true);
+{ const d = ctx('P_b'), b = writeBatch(d); b.set(D(d, 'roles/nS2'), { role: 'branch', branchId: 'BR1' }); b.delete(D(d, 'roles/P_b')); await t('كلمتي: الشفت المشترك ما يغيّرها', b.commit(), false); }
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

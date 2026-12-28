@@ -3,10 +3,16 @@
 // مين يغيّر لمين (نفسها في firestore.rules):
 //   المدير العام: له هو ولأي أحد. مدير القسم: للي تحته في قسمه بس. المشرف: لموظفين فرعه المباشرين.
 //   ما أحد غير المدير العام يغيّر للمدير العام أو لمدير قسم ثاني أو للشفتات.
+//   كل موظف أو مدير قسم أو محاسب: له هو بس، بعد ما يكتب الحالية (PC_SELF). حسابات الشفتات مشتركة، فما تغيّرها.
 // التغيير = حساب دخول جديد وحذف صلاحية القديم، فالقديمة ودخول البصمة يتوقفون على كل الأجهزة.
 // كلمة السر ما تنحفظ ولا تنكتب في السجل. السجل يكتب مين غيّر لمين ومتى بس (js/audit.js).
 
 var PC_LEN=10,PC_NO='هذا الرقم ما ينفع. اكتب رقم غيره.';
+// يغيّرها صاحبها بنفسه: موقفة في النظام الفعلي لين تنزل قواعد pcSwap (firestore.rules)، ومفتوحة في صفحة التجربة
+var PC_SELF=window.RS_TRIAL?window.RS_PC_SELF!==false:false;
+function pcMine(){return PC_SELF&&((curRole==='supervisor'&&!!curUser)||(curRole==='staff'&&!!curStaff)||curRole==='accountant');}
+function pcMineCard(){return pcMine()?'<div class="mcard" onclick="pcOpen(\'self\')"><div class="mico">'+(window.rsIcon?rsIcon('lock',24):'🔒')+'</div><div class="mname">تغيير كلمة السر</div></div>':'';}
+function pcMineBtn(){return pcMine()?'<div class="mt-10">'+UI.btn({label:L('تغيير كلمة السر','Change passcode'),icon:'lock',variant:'ghost',block:true,onclick:"pcOpen('self')"})+'</div>':'';}
 function pcNum(v){return String(v||'').replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);}).replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c);}).replace(/[\s-]/g,'');}
 // يرجّع سبب الرفض، أو '' لو تنفع. phones: أرقام جوال صاحبها
 function pcCheck(pin,phones){
@@ -45,13 +51,13 @@ function _pcE(m){var e=new Error(m);e.pc=true;return e;}
 function pcUsed(uid){Object.keys(_pcNew).forEach(function(k){if(_pcNew[k]===uid)delete _pcNew[k];});}
 
 // ── خانة الكتابة: تستخدمها كل النماذج ──
-var PC_TIP='10 أرقام، بدون رقم جوال';
+function PC_TIP(){return L('10 أرقام، بدون رقم جوال','10 digits, not a phone number');}
 function pcField(id,o){
   o=o||{};
   return '<label class="flbl" for="'+id+'">'+(o.label||'كلمة السر الجديدة')+'</label>'+
-    '<input class="fs-18 fw-700 ta-center dir-ltr finp" id="'+id+'" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="'+(o.ph||'اكتب 10 أرقام')+'" oninput="pcHint(\''+id+'\')" data-ph="'+UI.attr((o.phones||[]).filter(Boolean).join(','))+'"/>'+
-    '<div class="d-flex ai-center jc-space-between gap-8 mb-11"><span class="fs-12 c-text-2" id="'+id+'-h" role="status">'+PC_TIP+'</span>'+
-    '<button type="button" class="bd-none c-brand fs-12 fw-700 cur-pointer" style="background:none;padding:8px 2px;white-space:nowrap" onclick="pcSuggest(\''+id+'\')">اقترح رقم</button></div>';
+    '<input class="fs-18 fw-700 ta-center dir-ltr finp" id="'+id+'" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="'+(o.ph||L('اكتب 10 أرقام','Type 10 digits'))+'" oninput="pcHint(\''+id+'\')" data-ph="'+UI.attr((o.phones||[]).filter(Boolean).join(','))+'"/>'+
+    '<div class="d-flex ai-center jc-space-between gap-8 mb-11"><span class="fs-12 c-text-2" id="'+id+'-h" role="status">'+PC_TIP()+'</span>'+
+    '<button type="button" class="bd-none c-brand fs-12 fw-700 cur-pointer" style="background:none;padding:8px 2px;white-space:nowrap" onclick="pcSuggest(\''+id+'\')">'+L('اقترح رقم','Suggest')+'</button></div>';
 }
 function _pcPh(id){var i=document.getElementById(id);return (i&&i.getAttribute('data-ph')||'').split(',').filter(Boolean);}
 function pcHint(id){
@@ -59,7 +65,7 @@ function pcHint(id){
   var v=pcNum(i.value);if(v!==i.value)i.value=v;
   var part=/^\d+$/.test(v)&&v.length<PC_LEN,e=v&&!part?pcCheck(v,_pcPh(id)):'';
   h.className='fs-12 '+(!v||part?'c-text-2':e?'c-bad':'c-ok');
-  h.textContent=!v?PC_TIP:part?v.length+' من 10':e||'✓ تنفع';
+  h.textContent=!v?PC_TIP():part?v.length+L(' من 10',' of 10'):e||L('✓ تنفع','✓ Good');
 }
 function pcSuggest(id){var i=document.getElementById(id);if(i){i.value=tmPin();pcHint(id);}}
 // {pin, err}: الخانة الفاضية pin='' بدون خطأ
@@ -75,6 +81,7 @@ var _pc=null;
 function pcOpen(id){
   var t={id:id},x=(PF.list||[]).find(function(p){return p.id===id;});
   if(id==='me'){if(curRole!=='super')return;t.k='me';t.name='المدير العام';t.on=true;t.phones=[];}
+  else if(id==='self'){if(!pcMine())return;t.k='self';t.name=L('كلمة السر','Passcode');t.on=true;t.phones=[(curUser||{}).phone,(curStaff||{}).phone];}
   else if(id.indexOf('emp_')===0){t.k='emp';t.o=(x&&x.emp)||orgCard(id.slice(4));if(!pcCanEmp(t.o))return;t.name=t.o.name;t.on=!!t.o.authUid;t.phones=[t.o.phone];}
   else if(id.indexOf('acc_')===0){if(curRole!=='super')return;t.k='acc';t.uid=id.slice(4);t.name=((_appCfg&&_appCfg.accountants)||{})[t.uid];if(!t.name)return;t.on=true;t.phones=[];}
   else{
@@ -84,34 +91,35 @@ function pcOpen(id){
   }
   var d=(PF.docs||{})[id];if(d&&d.vals)t.phones=t.phones.concat(Object.keys(d.vals).map(function(k){return String(d.vals[k]);}).filter(function(v){return /^\+?\d{8,15}$/.test(v);}));
   _pc=t;
-  showM('<div class="shtitle">كلمة سر '+esc(t.name)+'</div>'+
-    (t.k==='me'?'<label class="flbl" for="pc-cur">كلمة السر الحالية</label><input class="fs-18 fw-700 ta-center dir-ltr finp" id="pc-cur" type="password" inputmode="numeric" maxlength="14" autocomplete="off"/>':
+  var own=t.k==='me'||t.k==='self';
+  showM('<div class="shtitle">'+(t.k==='self'?L('تغيير كلمة السر','Change passcode'):'كلمة سر '+esc(t.name))+'</div>'+
+    (own?'<label class="flbl" for="pc-cur">'+L('كلمة السر الحالية','Current passcode')+'</label><input class="fs-18 fw-700 ta-center dir-ltr finp" id="pc-cur" type="password" inputmode="numeric" maxlength="14" autocomplete="off"/>':
       '<div class="fs-13 c-text-2 mb-11">'+(t.on?'الدخول مفعّل. اكتب كلمة جديدة تحل محل القديمة.':'ما عنده كلمة سر. اكتب له وحدة.')+'</div>')+
-    pcField('pc-new',{phones:t.phones})+
-    UI.note(t.k==='me'?'القديمة تتوقف على كل الأجهزة، والدخول بالبصمة يتوقف لين تفعّله من جديد.':t.on?'القديمة تتوقف فوراً، ولو كان يدخل بالبصمة لازم يفعّلها من جديد.':'أعطها لصاحبها في الخاص بس.','neutral','lock')+
+    pcField('pc-new',{phones:t.phones,label:own?L('كلمة السر الجديدة','New passcode'):''})+
+    UI.note(own?L('القديمة تتوقف على كل الأجهزة، والدخول بالبصمة يتوقف لين تفعّله من جديد.','The old one stops on every device. Phone sign-in turns off until you turn it on again.'):t.on?'القديمة تتوقف فوراً، ولو كان يدخل بالبصمة لازم يفعّلها من جديد.':'أعطها لصاحبها في الخاص بس.','neutral','lock')+
     '<div id="pc-err" class="fs-13 c-bad mt-8" role="alert"></div>'+
     (t.on&&t.k==='emp'?'<div class="mt-8">'+UI.btn({label:'إيقاف الدخول',variant:'danger-soft',small:true,onclick:'pcStop()'})+'</div>':'')+
-    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="pcSave()">حفظ</button></div>');
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="pcSave()">'+L('حفظ','Save')+'</button></div>');
 }
 function _pcErr(t){var b=document.getElementById('pc-err');if(b)b.textContent=t;var f=document.getElementById('fok');if(f)f.disabled=false;}
 async function pcSave(){
-  var t=_pc,r=pcRead('pc-new'),cur=t.k==='me'?pcNum(document.getElementById('pc-cur').value):'';
-  if(t.k==='me'&&!cur)return _pcErr('اكتب كلمة السر الحالية');
-  if(!r.pin)return _pcErr('اكتب كلمة السر الجديدة');
+  var t=_pc,own=t.k==='me'||t.k==='self',r=pcRead('pc-new'),cur=own?pcNum(document.getElementById('pc-cur').value):'';
+  if(own&&!cur)return _pcErr(L('اكتب كلمة السر الحالية','Type your current passcode'));
+  if(!r.pin)return _pcErr(L('اكتب كلمة السر الجديدة','Type the new passcode'));
   if(r.err)return _pcErr(r.err);
-  if(t.k==='me'&&cur===r.pin)return _pcErr('الجديدة نفس الحالية');
+  if(own&&cur===r.pin)return _pcErr(L('الجديدة نفس الحالية','The new one is the same as the current one'));
   _pcErr('');document.getElementById('fok').disabled=true;
   window._pcWho=t.name;
   try{
-    if(t.k==='me'){
-      await _pcSelf(cur,r.pin);
-      showM('<div class="shtitle">تغيّرت كلمة السر</div>'+UI.note('القديمة توقفت على كل الأجهزة. المرة الجاية ادخل بالجديدة.','ok','check')+'<div class="fbrow"><button class="fok" onclick="closeM()">تم</button></div>');
+    if(own){
+      await (t.k==='me'?_pcSelf:_pcSwap)(cur,r.pin);
+      showM('<div class="shtitle">'+L('تغيّرت كلمة السر','Passcode changed')+'</div>'+UI.note(L('القديمة توقفت على كل الأجهزة. المرة الجاية ادخل بالجديدة.','The old one no longer works. Use the new one next time.'),'ok','check')+'<div class="fbrow"><button class="fok" onclick="closeM()">'+L('تم','Done')+'</button></div>');
       return;
     }
     var uid=await pcAccount(r.pin);
     if(t.k==='emp')await pcLinkEmp(t.o,uid);else if(t.k==='acc')await pcLinkAcc(t.uid,t.name,uid);else await pcLinkSub(t.o,uid);
     tmDone(t.name,r.pin,t.on);tmRefresh();if(t.k==='acc'&&window.incLoadAccs)incLoadAccs();
-  }catch(e){_pcErr(e&&e.pc?e.message:'ما تغيّرت: '+(e&&e.message||''));}
+  }catch(e){_pcErr(e&&e.pc?e.message:L('ما تغيّرت: ','Not changed: ')+(e&&e.message||''));}
   finally{window._pcWho='';}
 }
 // يوقف القديمة. لو ما توقفت لازم يعرف، لأنها تفتح لسه
@@ -149,17 +157,45 @@ async function pcLinkAcc(old,name,uid){
   await fbUp('appConfig','main',{accountants:a});_appCfg.accountants=a;pcUsed(uid);
   if(old)await pcKill([old]);
 }
+// يثبت إن اللي يكتب هو صاحب الحساب: الكلمة الحالية لازم تفتح نفس الحساب المفتوح
+async function _pcProve(cur){
+  var j,no=L('كلمة السر الحالية غير صحيحة','The current passcode is wrong');
+  try{j=await _idt('accounts:signInWithPassword',{email:await pinEmail(cur),password:_pinPw(cur),returnSecureToken:true});}
+  catch(e){if(_isBadLogin(e))throw _pcE(no);throw e;}
+  if(j.localId!==_auth.uid)throw _pcE(no);
+  return j;
+}
 // المدير العام لنفسه: يثبت الحالية أول، وبعدها ينقل الجلسة للجديدة ويوقف القديمة
 async function _pcSelf(cur,pin){
-  var old=_auth.uid,j;
-  try{j=await _idt('accounts:signInWithPassword',{email:await pinEmail(cur),password:_pinPw(cur),returnSecureToken:true});}
-  catch(e){if(_isBadLogin(e))throw _pcE('كلمة السر الحالية غير صحيحة');throw e;}
-  if(j.localId!==old)throw _pcE('كلمة السر الحالية غير صحيحة');
+  var old=_auth.uid;await _pcProve(cur);
   var uid=await pcAccount(pin);
   await fbUp('roles',uid,{role:'super'});
   await authSignIn(pin);pcUsed(uid);
   await pcKill([old]);
   if(window.blGet&&blGet())blClear();
+}
+// الموظف ومدير القسم والمحاسب لأنفسهم: كل شي في عملية وحدة، يا تتم كلها أو ما يتغيّر شي (نفسها pcSwap في firestore.rules):
+// صلاحية الحساب الجديد = صلاحيته الحالية حرف بحرف، والقديمة تنحذف، وربط جواله ينتقل زي ما هو، وينكتب في السجل بدون الرقم.
+async function _pcSwap(cur,pin){
+  var old=_auth.uid,j=await _pcProve(cur),uid=await pcAccount(pin);
+  _setTok(j.idToken,j.refreshToken,j.expiresIn,j.localId); // القواعد تطلب دخول من أقل من 5 دقايق
+  var N=function(c,id){return _auRoot()+'/'+c+'/'+id;},role=await attRaw('roles',old),dev=null,me=curRole==='staff'?curStaff:curRole==='accountant'?curAcc:curUser,q=function(k){return '`'+k+'`';};
+  if(!role||!role.fields)throw new Error('');
+  var W=[{update:{name:N('roles',uid),fields:role.fields},currentDocument:{exists:false}},{delete:N('roles',old),currentDocument:{exists:true}}];
+  if(curRole==='supervisor')W.push({update:{name:N('employees',me.id),fields:toF({authUid:uid})},updateMask:{fieldPaths:['authUid']},currentDocument:{exists:true}});
+  else if(curRole==='staff')W.push({update:{name:N('subEmployees',me.subId),fields:toF({att:{uid:uid}})},updateMask:{fieldPaths:['att.uid']},currentDocument:{exists:true}});
+  else{var a={};a[uid]=me.name||'';W.push({update:{name:N('appConfig','main'),fields:toF({accountants:a})},updateMask:{fieldPaths:['accountants.'+q(old),'accountants.'+q(uid)]},currentDocument:{exists:true}});}
+  if(curRole!=='accountant'){
+    dev=await attRaw('attDevices',old);
+    if(dev&&dev.fields)W.push({update:{name:N('attDevices',uid),fields:dev.fields},currentDocument:{exists:false}},{delete:N('attDevices',old)});
+  }
+  var sup=curRole==='supervisor',en={uid:old,by:sup?me.id:curRole==='staff'?'sub_'+me.subId:'acc',byName:_auCut(me.name||'',80)||'موظف',byDept:sup?String(me.userType!=null?me.userType:me.supType!=null?me.supType:'branch'):'',
+    act:'update',col:'roles',doc:uid,label:_auCut(me.name||'حساب دخول',150),ch:[{f:'كلمة السر',b:'',a:'غيّرها صاحبها'}],day:opsNow().date};
+  W.push({update:{name:_auRoot()+'/auditLog/'+_auId(),fields:toF(en)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]});
+  await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:W})});
+  pcUsed(uid);if(sup)me.authUid=uid;
+  if(window.blGet&&blGet())blClear();
+  await authSignIn(pin);
 }
 async function pcStop(){
   var e=_pc&&_pc.o;if(!e||!e.authUid||!confirm('إيقاف دخول '+e.name+'؟ تقدر ترجّعه بكلمة سر جديدة.'))return;
