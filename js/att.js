@@ -218,8 +218,8 @@ function attEditStaff(id){
     '<label class="flbl">أيام الإجازة الأسبوعية</label><div class="d-flex wrap-wrap gap-6 mb-12">'+OPS_DAYS.map(function(d,i){return '<label class="fs-12 bg-surface-2 p-6-10 r-8"><input type="checkbox" class="at-off" value="'+i+'"'+((a.off||[]).map(Number).indexOf(i)>-1?' checked':'')+'/> '+d+'</label>';}).join('')+'</div>'+
     (s.emp?'<div class="fs-12 c-text-2 mb-12">بدون وقت دوام يتسجّل الحضور بس، وما ينحسب تأخير ولا غياب. وبدون مكان ما ينفحص بُعده. يسجّل من نفس حسابه: يطلع له «حضوري» في الرئيسية. أول مرة يسجّل فيها، جواله وبصمته يرتبطون فيه.</div>':!dir?'':
     '<div class="sechd">الدخول من جوال الموظف</div>'+
-    '<div class="fs-12 c-text-2 mb-8">'+(a.uid?'الدخول مفعّل. تقدر تغيّر كلمة السر أو تفك ربط الجوال لو غيّر جواله.':'أعطه كلمة سر من 10 أرقام. أول مرة يسجّل فيها حضور، جواله وبصمته يرتبطون فيه.')+'</div>'+
-    '<div class="d-flex gap-6 mb-12"><input class="m-0 ff-monospace ls-2 finp" id="at-pin" inputmode="numeric" maxlength="10" placeholder="كلمة سر جديدة (اختياري)" autocomplete="off"/><button type="button" onclick="document.getElementById(\'at-pin\').value=Array.from({length:10},function(){return Math.floor(Math.random()*10);}).join(\'\')" class="flex-none p-0-12 bg-surface-2 bd-none r-10 cur-pointer">'+(window.rsIcon?rsIcon('shuffle',16):'🎲')+'</button></div>')+
+    '<div class="fs-12 c-text-2 mb-8">'+(a.uid?'الدخول مفعّل. تقدر تغيّر كلمة السر أو تفك ربط الجوال لو غيّر جواله.':'اكتب له كلمة سر. أول مرة يسجّل فيها حضور، جواله وبصمته يرتبطون فيه.')+'</div>'+
+    pcField('at-pin',{label:a.uid?'كلمة سر جديدة (اختياري)':'كلمة السر',ph:a.uid?'فاضية = تبقى الحالية':'',phones:[s.phone]}))+
     (a.uid&&dir?'<button type="button" onclick="attResetDevice()" class="w-100p p-10 bg-warn-soft c-warn bd-none r-10 fw-700 cur-pointer mb-12">فك ربط الجوال (يربط جوال جديد أول مرة يسجّل)</button>':'')+
     attMoveHtml(s)+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="attSaveStaff()">حفظ</button></div>');
@@ -235,10 +235,10 @@ async function attSaveStaff(){
   var bid=document.getElementById('at-br').value,b=(window._attBr||[]).find(function(x){return x.id===bid;});
   var on=document.getElementById('at-on').checked,st=document.getElementById('at-st').value,en=document.getElementById('at-en').value;
   var off=[].map.call(document.querySelectorAll('.at-off:checked'),function(c){return parseInt(c.value,10);});
-  var pin=s.emp||!dir?'':document.getElementById('at-pin').value.trim();
+  var pr=s.emp||!dir?{pin:'',err:''}:pcRead('at-pin'),pin=pr.pin,had=!!(s.att&&s.att.uid);
   if(on&&!b&&!s.emp){alert('اختر الفرع');return;}
   if(on&&!(s.emp&&!st&&!en)&&(!/^\d\d:\d\d$/.test(st)||!/^\d\d:\d\d$/.test(en))){alert('حدد وقت الدوام');return;}
-  if(pin&&!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
+  if(pr.err){alert('كلمة السر: '+pr.err);return;}
   var mv=(document.getElementById('at-mv')||{}).value||'';
   if(mv&&!confirm('نقل '+s.name+' إلى '+(orgAll().find(function(p){return p.id===mv;})||{}).name+'؟ مهامه وإجازاته الجديدة تصير عند مديره الجديد، ويختفي من قائمتك.'))return;
   var btn=document.getElementById('fok');btn.disabled=true;
@@ -247,19 +247,15 @@ async function attSaveStaff(){
     if(s.emp){delete a.uid;await fbUp('employees',s.emp.id,{att:a});s.emp.att=a;
       if(mv){await fbUp('employees',s.emp.id,{managerId:mv});orgPool().forEach(function(e){if(e.id===s.emp.id)e.managerId=mv;});ORG.team=ORG.team.filter(orgUnder);}
       closeM();attRender();return;}
-    if(pin){
-      var uid=await authAccountFor(pin),owner=null;
-      try{owner=await authRoleOf(uid);}catch(e){owner=null;}
-      if(owner&&!(owner.role==='staff'&&owner.subId===s.id)){alert('كلمة السر مستخدمة — اختر غيرها');btn.disabled=false;return;}
-      if(a.uid&&a.uid!==uid){try{await fbDel('roles',a.uid);}catch(e){}try{await fbDel('attDevices',a.uid);}catch(e){}}
-      a.uid=uid;
-    }
+    var uid=pin?await pcAccount(pin):'';
     var place={branchId:bid,branchName:a.branchName,start:st,end:en};
     // بدون إدارة مباشرة: مكان الدوام والوقت بس في حساب الموظف
-    if(a.uid)await fbUp('roles',a.uid,dir?Object.assign({role:'staff',subId:s.id,name:s.name,supervisorId:s.supervisorId||''},place):place);
+    if(a.uid&&!uid)await fbUp('roles',a.uid,dir?Object.assign({role:'staff',subId:s.id,name:s.name,supervisorId:s.supervisorId||''},place):place);
     await fbUp('subEmployees',s.id,{att:a});s.att=a;
-    closeM();attRender();
-  }catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));btn.disabled=false;}
+    if(uid){window._pcWho=s.name;await pcLinkSub(s,uid);}
+    closeM();attRender();if(uid)tmDone(s.name,pin,had);
+  }catch(e){alert((e&&e.pc?'':'تعذّر الحفظ: ')+(e&&e.message||''));btn.disabled=false;}
+  finally{window._pcWho='';}
 }
 async function attResetDevice(){
   var s=attFind(window._attEdit);if(!s||!s.att||!s.att.uid)return;

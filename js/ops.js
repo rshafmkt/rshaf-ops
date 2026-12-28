@@ -492,36 +492,33 @@ async function opsStopLegacy(bid){
 function opsBranchPin(btn){
   var sh=btn.getAttribute('data-shift')||'';
   window._opsPinB={id:btn.getAttribute('data-id'),name:btn.getAttribute('data-n'),shift:sh};
-  showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+(sh?' · شفت '+esc(opsShiftName(sh)):'')+'</div><input class="ff-monospace ls-3 fs-16 ta-center finp" id="ob-pin" inputmode="numeric" maxlength="10" placeholder="0000000000" autocomplete="off"/>'+
-    '<button onclick="document.getElementById(\'ob-pin\').value=tmPin()" class="d-block mb-11 p-5-12 bg-surface-2 bd-none r-7 fs-12 c-brand cur-pointer d-inline-flex ai-center gap-6">'+(window.rsIcon?rsIcon('shuffle',15):'')+'توليد عشوائي</button>'+
-    '<div class="fs-11 c-text-3 mb-10">10 أرقام. اكتبها في مكان آمن قبل الحفظ. الكلمة القديمة تتوقف. كل شفت كلمته مختلفة.</div>'+
+  showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+(sh?' · شفت '+esc(opsShiftName(sh)):'')+'</div>'+pcField('ob-pin')+
+    '<div class="fs-11 c-text-3 mb-10">اكتبها في مكان آمن قبل الحفظ. القديمة تتوقف. كل شفت كلمته مختلفة.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="opsSaveBranchPin()">حفظ</button></div>');
 }
 async function opsSaveBranchPin(){
-  var pin=document.getElementById('ob-pin').value.trim(),b=window._opsPinB;
-  if(!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
+  var pr=pcRead('ob-pin'),pin=pr.pin,b=window._opsPinB;
+  if(!pin||pr.err){alert(pin?'كلمة السر: '+pr.err:'اكتب كلمة السر');return;}
   var btn=document.getElementById('fok');btn.disabled=true;
   try{
-    var uid=await authAccountFor(pin),owner=await authRoleOf(uid);
-    if(owner&&!(owner.role==='branch'&&owner.branchId===b.id&&(owner.shiftId||'')===(b.shift||''))){alert('كلمة السر مستخدمة — اختر غيرها');btn.disabled=false;return;}
+    var uid=await pcAccount(pin),old='';
     var shObj=opsShifts().find(function(x){return x.id===b.shift;})||{};
     var role={role:'branch',branchId:b.id,branchName:b.name};
     if(b.shift){role.shiftId=b.shift;role.shiftName=shObj.name||'';role.shiftNameEn=shObj.nameEn||'';}
     if(b.shift&&(((_appCfg&&_appCfg.opsPaused)||{})[b.id]||{})[b.shift])role.paused='yes'; // تغيير الكلمة ما يشغّل الشفت الموقوف
     await fbUp('roles',uid,role);
     if(b.shift){
-      var sa=JSON.parse(JSON.stringify((_appCfg&&_appCfg.shiftAuth)||{})),m=sa[b.id]=sa[b.id]||{},old=m[b.shift];
-      if(old&&old!==uid){try{await fbDel('roles',old);}catch(e){}}
+      var sa=JSON.parse(JSON.stringify((_appCfg&&_appCfg.shiftAuth)||{})),m=sa[b.id]=sa[b.id]||{};old=m[b.shift]||'';
       m[b.shift]=uid;
       var p10=Object.assign({},(_appCfg&&_appCfg.shiftPin10)||{});if(old)delete p10[old];p10[uid]=true;
       await fbUp('appConfig','main',{shiftAuth:sa,shiftPin10:p10});_appCfg.shiftAuth=sa;_appCfg.shiftPin10=p10;
     }else{
-      var auth=Object.assign({},(_appCfg&&_appCfg.branchAuth)||{}),old2=auth[b.id];
-      if(old2&&old2!==uid){try{await fbDel('roles',old2);}catch(e){}}
+      var auth=Object.assign({},(_appCfg&&_appCfg.branchAuth)||{});old=auth[b.id]||'';
       auth[b.id]=uid;await fbUp('appConfig','main',{branchAuth:auth});_appCfg.branchAuth=auth;
     }
+    pcUsed(uid);if(old)await pcKill([old]);
     closeM();renderOpsAdmin();
-  }catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));btn.disabled=false;}
+  }catch(e){alert((e&&e.pc?'':'تعذّر الحفظ: ')+(e&&e.message||''));btn.disabled=false;}
 }
 
 // ══ صفحة الفرع ══

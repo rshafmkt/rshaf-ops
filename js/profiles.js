@@ -4,7 +4,7 @@
 // يعبيها الموظف مرة وحدة قبل أول تسجيل حضور، وبعدها ما يعدّلها إلا لو المدير العام سمح (reopen).
 // يقراها ثلاثة بس: صاحبها، ومديره المباشر، والمدير العام (firestore.rules). ما تدخل النسخة الاحتياطية ولا يقراها حساب الربط.
 // الحقول نفسها من الإعدادات ← القوائم ← «بيانات الموظف الشخصية».
-var PF={body:null,list:[],docs:{}};
+var PF={body:null,list:[],docs:{},q:''};
 function _pfNum(v){return String(v||'').replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);}).replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c);});}
 // ترجع نص الخطأ، أو فاضي لو القيمة سليمة
 function pfCheck(f,v){
@@ -59,7 +59,8 @@ async function pfPeople(){
     var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('subEmployees',{fresh:true})]);
     var nm={};r[0].forEach(function(e){nm[e.id]=e.name;});
     return r[0].filter(function(e){return !e.deleted;}).map(function(e){return {id:'emp_'+e.id,name:e.name||'',emp:e,sub:e.role||userTypeName(e),by:nm[e.createdBy]||'',mgr:e.managerId==='admin'?'المدير العام':nm[e.managerId]||'تلقائي'};})
-      .concat(r[1].filter(function(s){return !s.deleted;}).map(function(s){return {id:s.id,name:s.name||'',sub:s.role||'',mgr:nm[s.supervisorId]||''};}));
+      .concat(r[1].filter(function(s){return !s.deleted;}).map(function(s){return {id:s.id,name:s.name||'',s:s,sub:s.role||'',mgr:nm[s.supervisorId]||''};}))
+      .concat(Object.keys((_appCfg&&_appCfg.accountants)||{}).map(function(u){return {id:'acc_'+u,name:_appCfg.accountants[u]||'',sub:'محاسب',np:true,acc:true};}));
   }
   var me=curUser.id,out=[],add=function(e){if(e.id!==me&&!e.deleted&&!out.some(function(x){return x.id==='emp_'+e.id;}))out.push({id:'emp_'+e.id,name:e.name||'',emp:e,sub:e.role||''});};
   var q=await Promise.all([
@@ -69,7 +70,7 @@ async function pfPeople(){
   q[0].forEach(add);q[1].filter(function(e){return !e.managerId;}).forEach(add);
   // موظفين تحت مشرف من قسمي: أعدّل صلاحياتهم، وبياناتهم الشخصية عند مشرفهم المباشر والمدير العام بس
   if(tmHead())(await orgLoadTeam()).forEach(function(e){if(!out.some(function(x){return x.id==='emp_'+e.id;})){add(e);out[out.length-1].np=true;var m=orgCard(e.managerId);out[out.length-1].mgr=m?m.name:'';}});
-  q[2].forEach(function(s){if(!s.deleted)out.push({id:s.id,name:s.name||'',sub:s.role||''});});
+  q[2].forEach(function(s){if(!s.deleted)out.push({id:s.id,name:s.name||'',s:s,sub:s.role||''});});
   return out;
 }
 // بطاقة القسم في رئيسية المدير: تطلع بس للي تحته أحد
@@ -93,15 +94,28 @@ async function pfInit(body){
 }
 function _pfDone(id){var d=PF.docs[id];return !!d&&d.reopen!==true;}
 function pfRender(){
+  if(PF.list.length<=5)PF.q='';
   var add=curRole==='super'||tmHead()?UI.btn({label:'إضافة موظف',icon:'plus',block:true,onclick:'tmAdd()'})+'<div class="mb-10"></div>':'';
   if(curRole!=='super'&&window.auCan&&auCan())add+=UI.btn({label:'سجل تعديلات القسم',icon:'clock',variant:'soft',small:true,onclick:"onSupModClick('audit','سجل التعديلات')"})+'<div class="mb-10"></div>';
-  if(!PF.list.length){PF.body.innerHTML=add+UI.empty('user','ما فيه موظفين تحتك');return;}
+  if(!PF.list.length&&curRole!=='super'){PF.body.innerHTML=add+UI.empty('user','ما فيه موظفين تحتك');return;}
   var n=PF.list.filter(function(x){return _pfDone(x.id);}).length;
   PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">عبّى بياناته '+n+' من '+PF.list.filter(function(x){return !x.np;}).length+'. الموظف يعبيها من «أكمل بياناتك» أول ما يدخل، أو أول مرة يسجّل فيها حضوره.</div>'+
-    PF.list.map(function(x){var has=!!PF.docs[x.id];
-      return '<div class="mb-8 card list-row"'+(has?' role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(x.id)+'" onclick="pfShow(this.getAttribute(\'data-id\'))"':'')+'><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.name)+'</b><div class="fs-12 c-text-2 mt-2">'+esc([x.sub,x.mgr?'مديره: '+x.mgr:'',x.by?'أضافه: '+x.by:''].filter(Boolean).join(' · '))+'</div></div>'+
-        (x.np?'':_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+(x.emp&&tmCanEdit(x.emp)?'<span onclick="event.stopPropagation()">'+UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'})+'</span>':'')+'</div>';}).join('');
+    (PF.list.length>5?'<input class="finp" type="search" aria-label="دوّر بالاسم" placeholder="دوّر بالاسم" value="'+UI.attr(PF.q)+'" oninput="PF.q=this.value;pfRows()"/>':'')+'<div class="pf-rows"></div>';
+  pfRows();
 }
+function pfRows(){
+  var box=PF.body.querySelector('.pf-rows'),q=PF.q.trim();if(!box)return;
+  // المدير العام أول واحد في القائمة: يغيّر كلمة سره بنفسه
+  var me=curRole==='super'?'<div class="mb-8 card"><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">المدير العام</b><div class="fs-12 c-text-2 mt-2">حسابك أنت</div></div></div>'+UI.row(_pfPin('me'))+'</div>':'';
+  var L=PF.list.filter(function(x){return !q||(x.name+' '+x.sub).indexOf(q)!==-1;});
+  if(q&&'المدير العام'.indexOf(q)===-1)me='';
+  box.innerHTML=me+(L.length||me?'':UI.empty('user','ما فيه أحد بهذا الاسم'))+L.map(function(x){
+    var has=!!PF.docs[x.id],b=(x.emp?pcCanEmp(x.emp):x.s?pcCanSub(x.s):x.acc)?_pfPin(x.id):'';
+    if(x.emp&&tmCanEdit(x.emp))b+=UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'});
+    return '<div class="mb-8 card"'+(has?' role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(x.id)+'" onclick="pfShow(this.getAttribute(\'data-id\'))"':'')+'><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.name)+'</b><div class="fs-12 c-text-2 mt-2">'+esc([x.sub,x.mgr?'مديره: '+x.mgr:'',x.by?'أضافه: '+x.by:''].filter(Boolean).join(' · '))+'</div></div>'+
+      (x.np?'':_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+'</div>'+(b?'<div onclick="event.stopPropagation()">'+UI.row(b)+'</div>':'')+'</div>';}).join('');
+}
+function _pfPin(id){return UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('"+id+"')"});}
 function pfShow(id){
   var d=PF.docs[id],x=PF.list.find(function(p){return p.id===id;});if(!d||!x)return;
   var v=d.vals||{};

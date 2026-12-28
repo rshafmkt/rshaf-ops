@@ -333,19 +333,18 @@ async function incSaveMethods(){
 }
 async function incLoadAccs(){
   var box=document.getElementById('inc-accs');if(!box)return;var a=(_appCfg&&_appCfg.accountants)||{};
-  var ks=Object.keys(a);box.innerHTML=ks.length?ks.map(function(uid){return '<div class="cur-default ops-row"><span class="flex-1">'+esc(a[uid])+'</span><button data-uid="'+esc(uid)+'" onclick="incDelAcc(this.getAttribute(\'data-uid\'))" class="p-5-10 bg-bad-soft c-bad bd-none r-8 fs-11 fw-700 cur-pointer">إيقاف</button></div>';}).join(''):'<div class="fs-12 c-text-3 mb-8">ما فيه حسابات</div>';
+  var ks=Object.keys(a);box.innerHTML=ks.length?ks.map(function(uid){return '<div class="cur-default ops-row"><span class="flex-1">'+esc(a[uid])+'</span><button data-uid="'+esc(uid)+'" onclick="pcOpen(\'acc_\'+this.getAttribute(\'data-uid\'))" class="p-5-10 bg-brand-soft c-brand bd-none r-8 fs-11 fw-700 cur-pointer">كلمة السر</button><button data-uid="'+esc(uid)+'" onclick="incDelAcc(this.getAttribute(\'data-uid\'))" class="p-5-10 bg-bad-soft c-bad bd-none r-8 fs-11 fw-700 cur-pointer">إيقاف</button></div>';}).join(''):'<div class="fs-12 c-text-3 mb-8">ما فيه حسابات</div>';
 }
 function incAddAcc(){
-  showM('<div class="shtitle">حساب محاسب</div><label class="flbl">الاسم</label><input class="finp" id="ia-n"/><label class="flbl">كلمة السر (10 أرقام)</label><input class="ff-monospace ls-2 finp" id="ia-pin" inputmode="numeric" maxlength="10" autocomplete="off"/>'+
+  showM('<div class="shtitle">حساب محاسب</div><label class="flbl">الاسم</label><input class="finp" id="ia-n"/>'+pcField('ia-pin',{label:'كلمة السر'})+
     '<div class="fs-11 c-text-3 mb-10">اكتبها في مكان آمن قبل الحفظ.</div><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="incSaveAcc()">حفظ</button></div>');
 }
 async function incSaveAcc(){
-  var n=document.getElementById('ia-n').value.trim(),pin=document.getElementById('ia-pin').value.trim();
-  if(!n){alert('الاسم مطلوب');return;}if(!/^\d{10}$/.test(pin)){alert('كلمة السر 10 أرقام');return;}
+  var n=document.getElementById('ia-n').value.trim(),pr=pcRead('ia-pin'),pin=pr.pin;
+  if(!n){alert('الاسم مطلوب');return;}if(!pin||pr.err){alert(pin?'كلمة السر: '+pr.err:'اكتب كلمة السر');return;}
   var b=document.getElementById('fok');b.disabled=true;
-  try{var uid=await authAccountFor(pin),owner=await authRoleOf(uid);if(owner&&owner.role!=='accountant'){alert('كلمة السر مستخدمة — اختر غيرها');b.disabled=false;return;}
-    await fbUp('roles',uid,{role:'accountant',name:n});var a=Object.assign({},(_appCfg&&_appCfg.accountants)||{});a[uid]=n;await fbUp('appConfig','main',{accountants:a});_appCfg.accountants=a;closeM();incRender();}
-  catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
+  try{await pcLinkAcc('',n,await pcAccount(pin));closeM();incRender();}
+  catch(e){alert((e&&e.pc?'':'تعذّر الحفظ: ')+(e&&e.message||''));b.disabled=false;}
 }
 async function incDelAcc(uid){
   if(!confirm('إيقاف حساب المحاسب؟'))return;

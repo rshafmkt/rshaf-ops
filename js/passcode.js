@@ -49,7 +49,7 @@ var PC_TIP='10 أرقام، بدون رقم جوال';
 function pcField(id,o){
   o=o||{};
   return '<label class="flbl" for="'+id+'">'+(o.label||'كلمة السر الجديدة')+'</label>'+
-    '<input class="ff-monospace ls-3 fs-16 ta-center dir-ltr finp" id="'+id+'" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="'+(o.ph||'اكتب 10 أرقام')+'" oninput="pcHint(\''+id+'\')" data-ph="'+UI.attr((o.phones||[]).filter(Boolean).join(','))+'"/>'+
+    '<input class="fs-18 fw-700 ta-center dir-ltr finp" id="'+id+'" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="'+(o.ph||'اكتب 10 أرقام')+'" oninput="pcHint(\''+id+'\')" data-ph="'+UI.attr((o.phones||[]).filter(Boolean).join(','))+'"/>'+
     '<div class="d-flex ai-center jc-space-between gap-8 mb-11"><span class="fs-12 c-text-2" id="'+id+'-h" role="status">'+PC_TIP+'</span>'+
     '<button type="button" class="bd-none c-brand fs-12 fw-700 cur-pointer" style="background:none;padding:8px 2px;white-space:nowrap" onclick="pcSuggest(\''+id+'\')">اقترح رقم</button></div>';
 }
@@ -85,7 +85,7 @@ function pcOpen(id){
   var d=(PF.docs||{})[id];if(d&&d.vals)t.phones=t.phones.concat(Object.keys(d.vals).map(function(k){return String(d.vals[k]);}).filter(function(v){return /^\+?\d{8,15}$/.test(v);}));
   _pc=t;
   showM('<div class="shtitle">كلمة سر '+esc(t.name)+'</div>'+
-    (t.k==='me'?'<label class="flbl" for="pc-cur">كلمة السر الحالية</label><input class="ff-monospace ls-3 fs-16 ta-center dir-ltr finp" id="pc-cur" type="password" inputmode="numeric" maxlength="14" autocomplete="off"/>':
+    (t.k==='me'?'<label class="flbl" for="pc-cur">كلمة السر الحالية</label><input class="fs-18 fw-700 ta-center dir-ltr finp" id="pc-cur" type="password" inputmode="numeric" maxlength="14" autocomplete="off"/>':
       '<div class="fs-13 c-text-2 mb-11">'+(t.on?'الدخول مفعّل. اكتب كلمة جديدة تحل محل القديمة.':'ما عنده كلمة سر. اكتب له وحدة.')+'</div>')+
     pcField('pc-new',{phones:t.phones})+
     UI.note(t.k==='me'?'القديمة تتوقف على كل الأجهزة، والدخول بالبصمة يتوقف لين تفعّله من جديد.':t.on?'القديمة تتوقف فوراً، ولو كان يدخل بالبصمة لازم يفعّلها من جديد.':'أعطها لصاحبها في الخاص بس.','neutral','lock')+
