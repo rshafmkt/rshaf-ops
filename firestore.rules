@@ -374,7 +374,7 @@ service cloud.firestore {
     function tkLogUp() { return request.resource.data.get('log', []).size() == resource.data.get('log', []).size() + 1 && lnMe('log'); }
     function tkFor(x) { return empOn(x); }
     function tkVals(d) { return d.title is string && d.title.size() > 0 && d.title.size() <= 300 && d.deadlineDays is int && d.deadlineDays >= 1 && d.deadlineDays <= 90 && d.importance is int && d.importance >= 0 && d.importance <= 100; }
-    function tkNew(d) { return tkVals(d) && d.status == 'pending' && isoNow(d.createdAt) && dateOk(d.date) && todayOrYday(d.date) && nmOk(d.get('createdByName', myCard().get('name', '')), myCard().get('name', '')) && d.keys().hasOnly(['empId', 'title', 'description', 'links', 'deadlineDays', 'importance', 'status', 'createdAt', 'date', 'createdBy', 'createdByName']); }
+    function tkNew(d) { return tkVals(d) && d.status == 'pending' && isoNow(d.createdAt) && dateOk(d.date) && todayOrYday(d.date) && nmOk(d.get('createdByName', myCard().get('name', '')), myCard().get('name', '')) && d.keys().hasOnly(['empId', 'title', 'description', 'links', 'deadlineDays', 'importance', 'status', 'createdAt', 'date', 'createdBy', 'createdByName', 'updatedAt']); }
     match /tasks/{docId} {
       allow update: if isSupervisor() && !tkGone() && noRo('tasks') && keepMine('empId') && tkLogOk()
         && onlyKeys(['status', 'log', 'holdReason', 'completedNote', 'submittedAt', 'startedAt', 'updatedAt', 'proofFid'])
@@ -396,7 +396,7 @@ service cloud.firestore {
         && docId == 'cor_' + request.resource.data.source.evalId + '_' + string(request.resource.data.source.itemIdx)
         && get(/databases/$(database)/documents/branchEvals/$(request.resource.data.source.evalId)).data.get('supervisorId', '') == myEmp()
         && request.resource.data.get('reviewerId', '') in [myEmp(), 'admin']
-        && request.resource.data.keys().hasOnly(['empId', 'title', 'description', 'links', 'deadlineDays', 'importance', 'status', 'createdAt', 'date', 'createdBy', 'createdByName', 'needsProof', 'reviewerId', 'branchId', 'branchName', 'source', 'log'])
+        && request.resource.data.keys().hasOnly(['empId', 'title', 'description', 'links', 'deadlineDays', 'importance', 'status', 'createdAt', 'date', 'createdBy', 'createdByName', 'needsProof', 'reviewerId', 'branchId', 'branchName', 'source', 'log', 'updatedAt'])
         && request.resource.data.get('log', []).size() == 0 && isoNow(request.resource.data.createdAt) && empOn(request.resource.data.empId)
         && request.resource.data.get('date', '') == get(/databases/$(database)/documents/branchEvals/$(request.resource.data.source.evalId)).data.get('date', '')
         && nmOk(request.resource.data.get('createdByName', myCard().get('name', '')), myCard().get('name', ''));
@@ -621,7 +621,7 @@ service cloud.firestore {
     function rqTy(T, i) { return T.size() > i && T[i].id == rqn().typeId && T[i].level == rqn().levelId; }
     function rqChg() { return rqn().diff(rq()).affectedKeys(); }
     // السجل والتعليقات يزيدون بس، والقديم ما يتغير فيه حرف. الشاشة تضيف على النسخة الخام (fbLogUp في js/core.js)
-    function rqLog() { return (lnMe('log') || rqSys()) && lnMe('comments'); }
+    function rqLog() { return lnMe('log') && lnMe('comments'); }
     // التجديد التلقائي يقفل باسم النظام، للطلب التلقائي بس
     function rqSys() { return rq().get('auto', false) == true && rqn().status == 'closed' && keepL('log') && rqn().log.size() == rq().get('log', []).size() + 1 && lnBy(rqn().log[rqn().log.size() - 1], 'system', 'النظام'); }
     function rqNewL() { return rqn().get('auto', false) == true && rqn().get('requesterId', '') == 'admin' ? (rqn().get('log', []).size() == 0 || (rqn().log.size() == 1 && lnBy(rqn().log[0], 'system', 'النظام'))) : lnNew(); }
@@ -675,24 +675,29 @@ service cloud.firestore {
             && rqn().get('estCost', 0) == 0 && rqn().executor.who != rqn().chain[0].who
             && (rqn().get('licenseKey', '') != '' || rqn().get('certSubId', '') != '')));
       // الأرخص أول: فايربيس يوقف القاعدة بعد 1000 خطوة
+      // التجديد التلقائي يقفل لحاله باسم النظام لما التاريخ يتحدّث، من شاشة أي مشرف
+      allow update: if rq().get('auto', false) == true && rqn().status == 'closed' && isFieldSup() && rqSys() && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'log', 'curWho'])
+        && (rq().get('certSubId', '') != '' ? subDoc(rq().certSubId).get(rq().certField, '') != rq().get('expiry', '') : rq().get('licenseKey', '') != '');
+      // الشهادة الصحية: مشرف الموظف كمّل مهمتها، والسطر باسمه هو
+      allow update: if rqn().status == 'closed' && isFieldSup() && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'doneAt', 'newCertDate', 'log', 'curWho'])
+        && (rq().get('certSubId', '') != ''
+          ? (subDoc(rq().certSubId).get('supervisorId', '') == myEmp() || (rq().get('auto', false) == true && subDoc(rq().certSubId).get(rq().certField, '') != rq().get('expiry', '')))
+          : (rq().get('auto', false) == true && rq().get('licenseKey', '') != ''))
+        && rqLog();
       // تعليق أو «انقرا»
       allow update: if rqChg().hasOnly(['comments', 'cmtUnread', 'lastCommentAt', 'updatedAt', 'log']) && isSupervisor() && rqLog()
         && ((isFieldSup() && rq().get('toDept', '') == '') || rqSee(rq()));
       // رافع الطلب يلغيه قبل الموافقة
-      allow update: if rqn().status == 'cancelled' && rq().status in ['pending', 'needs_info'] && isSupervisor() && rqLog() && rq().get('requesterId', '') == myEmp()
+      allow update: if rqn().status == 'cancelled' && rq().status in ['pending', 'needs_info'] && isSupervisor() && rq().get('requesterId', '') == myEmp() && rqLog()
         && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'log', 'curWho']);
       // «توجيه»: مدير القسم يعطي الطلب واحد من اللي تحته، أو يحوّله لقسم ثاني. ومشرف موظف الفرع يحوّل طلب موظفه. نفس _reqCanRoute
       allow update: if rqChg().hasOnly(['executor', 'toDept', 'fromDept', 'curWho', 'seenAt', 'workAt', 'execAt', 'updatedAt', 'log'])
-        && isSupervisor() && rqLog() && rqPass() && (!rqChg().hasAny(['fromDept']) || (rq().get('staffReq', false) == true && rq().get('fromDept', '') == ''));
+        && isSupervisor() && rqPass() && rqLog() && (!rqChg().hasAny(['fromDept']) || (rq().get('staffReq', false) == true && rq().get('fromDept', '') == ''));
       // الموافقة والتنفيذ والإغلاق: اللي الطلب عنده الحين بس، وبدون تغيير الطلب نفسه أو مساره
-      allow update: if isSupervisor() && rqLog() && rqIs(rqWho()) && rqMove()
+      allow update: if isSupervisor() && rqIs(rqWho()) && rqMove()
         && !rqChg().hasAny(['requesterId', 'requesterName', 'branchId', 'branchName', 'typeId', 'levelId', 'levelName', 'executor', 'estCost', 'fromDept', 'toDept', 'title', 'desc', 'no', 'auto', 'expiry', 'certSubId', 'certField', 'licenseKey', 'createdAt'])
-        && (rqn().get('confirmBy', '') == rq().get('confirmBy', '') || (rq().get('confirmBy', '') == '' && rqn().confirmBy != myEmp()));
-      // الشهادة الصحية: مشرف الموظف كمّل مهمتها. والتجديد التلقائي يقفل لحاله لما التاريخ يتحدّث
-      allow update: if isFieldSup() && rqLog() && rqn().status == 'closed' && rqChg().hasOnly(['status', 'closedAt', 'updatedAt', 'doneAt', 'newCertDate', 'log', 'curWho'])
-        && (rq().get('certSubId', '') != ''
-          ? (subDoc(rq().certSubId).get('supervisorId', '') == myEmp() || (rq().get('auto', false) == true && subDoc(rq().certSubId).get(rq().certField, '') != rq().get('expiry', '')))
-          : (rq().get('auto', false) == true && rq().get('licenseKey', '') != ''));
+        && (rqn().get('confirmBy', '') == rq().get('confirmBy', '') || (rq().get('confirmBy', '') == '' && rqn().confirmBy != myEmp()))
+        && rqLog();
     }
     // آخر رقم طلب: القسم الإداري ما يشوف كل الطلبات، فياخذ الرقم من هنا. يزيد بس
     match /reqConfig/counter {
@@ -729,8 +734,12 @@ service cloud.firestore {
       && tmAll(m, 'team_tasks', ['team_tasks:R', 'team_tasks:c', 'team_tasks:e', 'team_tasks:a', 'team_tasks:d']) && tmAll(m, 'branch_ops', ['branch_ops:R', 'branch_ops:e', 'branch_ops:a']) && tmAll(m, 'employees', ['employees:e'])
       && tmAll(m, 'visits', ['visits:c', 'visits:e', 'visits:d']) && tmAll(m, 'daily', ['daily:c', 'daily:e']) && tmAll(m, 'emp_rating', ['emp_rating:c']) && tmAll(m, 'branch_rate', ['branch_rate:c', 'branch_rate:d'])
       && tmAll(m, 'lab', ['lab:c']) && tmAll(m, 'warehouse', ['warehouse:c']) && tmAll(m, 'housing', ['housing:c']) && tmAll(m, 'push_try', ['push_try:e'])); }
-    // صلاحيات البطاقة كلها (بدون «اطلاع فقط»)
-    function tmPow(c) { return 'acts' in c ? tmLow(c.acts.toSet()) : tmOld(c.get('modules', []).toSet().difference(c.get('viewMods', []).toSet())); }
+    // اللي يشوفه صاحب البطاقة القديمة، حتى «اطلاع فقط»: لازم المدير يقرا نفس القسم كامل. وقسم مضاف (x_): قراءة وتعديل
+    function tmJ(l, a) { return l is list && l.size() > 0 ? (l.join(':' + a + ' ') + ':' + a).split(' ').toSet() : [].toSet(); }
+    function tmSee(n, o, v) { return !('acts' in myCard()) || (tmJ(n, 'R').difference(tmJ(o, 'R')).difference(myCard().acts.toSet()).hasOnly(['tasks:R', 'employees:R', 'visits:R', 'daily:R', 'emp_rating:R', 'branch_rate:R', 'lab:R', 'warehouse:R', 'housing:R', 'push_try:R'])
+      && tmJ(n, 'e').difference(tmJ(o, 'e')).difference(tmJ(v, 'e')).difference(myCard().acts.toSet()).hasOnly(['complaints:e', 'equipment:e', 'team_tasks:e', 'branch_ops:e', 'employees:e', 'visits:e', 'daily:e', 'tasks:e', 'emp_rating:e', 'branch_rate:e', 'lab:e', 'warehouse:e', 'housing:e', 'push_try:e'])); }
+    // صلاحيات البطاقة كلها
+    function tmPow(c) { return 'acts' in c ? tmLow(c.acts.toSet()) : tmOld(c.get('modules', []).toSet().difference(c.get('viewMods', []).toSet())) && tmSee(c.get('modules', []), [], c.get('viewMods', [])); }
     function tmText(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 80 && d.role is string && d.role.size() <= 60 && d.modules is list; }
     // رمز الدخول يفتح كل أقسام صاحبه: مدير القسم يصدره أو يوقفه بس لو كل أقسام الموظف من أقسامه هو
     // والبديل عن المدير العام (تفويض ما انتهى): كلمة سره من المدير العام بس، لأن الدخول بحسابه يعتمد نيابة عن المدير
@@ -746,7 +755,7 @@ service cloud.firestore {
         && tmGrant(request.resource.data.modules.toSet().difference(resource.data.get('modules', []).toSet()))
         // اللي ينضاف من عند المدير هو، والباقي زي ما كتبه المدير العام. وبطاقة فيها acts ما ترجع بدونها (يعني ما تنفتح كاملة)
         && ('acts' in request.resource.data ? tmLow(request.resource.data.acts.toSet().difference(resource.data.get('acts', []).toSet()))
-          : (!('acts' in resource.data) && tmOld(request.resource.data.modules.toSet().difference(resource.data.get('modules', []).toSet()))));
+          : (!('acts' in resource.data) && tmOld(request.resource.data.modules.toSet().difference(resource.data.get('modules', []).toSet())) && tmSee(request.resource.data.modules, resource.data.get('modules', []), [])));
       allow update: if onlyKeys(['authUid']) && tmHead() && tmLogin(empId)
         && (request.resource.data.authUid == '' || get(/databases/$(database)/documents/roles/$(request.resource.data.authUid)).data.empId == empId);
     }
@@ -941,7 +950,7 @@ service cloud.firestore {
     // سجل تنقلات الموظف (bsHist، js/empbranch.js): يزيد بسطر، أو يتبدّل سطر نفس اليوم. وعند 60 يطلع الأقدم. وأول مرة ينكتب معه وضعه القديم
     function bsOk() { let o = resource.data.get('bsHist', []); let n = request.resource.data.get('bsHist', []); let z = o is list ? o.size() : 0;
       return n == o || (n is list && n.size() > 0 && n.size() <= 60 && (z == 0 ? n.size() <= 2 : (
-        (n.size() == z + 1 && n[0:z] == o) || (n.size() == z && n[0:z - 1] == o[0:z - 1] && n[z - 1].d == o[z - 1].d) || (z == 60 && n.size() == 60 && n[0:59] == o[1:60])))); }
+        (n.size() == z + 1 && n[0:z] == o) || (n.size() == z && (z == 1 || n[0:z - 1] == o[0:z - 1]) && n[z - 1].d == o[z - 1].d) || (z == 60 && n.size() == 60 && n[0:59] == o[1:60])))); }
     match /subEmployees/{docId} {
       // الخروج النهائي للمدير العام بس، والإجازة من طلب معتمد بس (lvAdd)، أو إلغاء إجازة مسجلة
       allow update: if isSupervisor() && noRo('employees') && act('employees', 'e') && keepMine('supervisorId') && bsOk() && !subChg().hasAny(['finalExitDate', 'finalExitAt', 'finalExitNote'])

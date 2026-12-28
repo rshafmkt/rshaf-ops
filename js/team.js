@@ -17,6 +17,8 @@ function tmMods(e){
 }
 // عنده القسم كامل مثل قبل الصلاحيات الثمان؟ (نفس tmOld في firestore.rules)
 function _tmFull(m){return !_acList(curUser)||!_acMinus(acFull(m),(acOf(curUser)[m]||'')+'o');}
+// «اطلاع فقط» على بطاقة قديمة: يشوف القسم كامل، فلازم المدير يقراه كامل (نفس tmSee في firestore.rules)
+function _tmSee(m){return !_acList(curUser)||acRead(m)!=='R'||(acOf(curUser)[m]||'').indexOf('R')>=0;}
 // حروف القسم اللي يعطيها: من المعتاد لهذا القسم، واللي عنده هو بس
 function _tmGive(m){var h=acOf(curUser)[m]||'';return acNorm(m,acFull(m).split('').filter(function(l){return l==='o'||h.indexOf(l)>=0;}).join(''))||acRead(m);}
 function _tmActs(e,mods){
@@ -34,7 +36,7 @@ function tmCanCode(e){
   var ok=tmMods().map(function(m){return m.id;}),his=_acList(e),mine=_acList(curUser),ro=e.viewMods||[];
   if(!(e.modules||[]).every(function(m){return ok.indexOf(m)!==-1;}))return false;
   if(his)return his.every(function(x){var i=x.lastIndexOf(':'),m=x.slice(0,i),l=x.slice(i+1);return l==='o'||(mine?mine.indexOf(x)>=0:!AC_OLD[m]||AC_OLD[m].indexOf(l)>=0);});
-  return (e.modules||[]).every(function(m){return ro.indexOf(m)>=0||_tmFull(m);});
+  return (e.modules||[]).every(function(m){return ro.indexOf(m)>=0?_tmSee(m):_tmFull(m);});
 }
 
 // المسمى: كتابة حرة مع اقتراحات من «المسميات الوظيفية»
