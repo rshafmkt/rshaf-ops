@@ -44,15 +44,26 @@ function lbHtml(c){
     (c.adj?lbRow(L('تعديل من المدير','Adjusted by manager'),(c.adj>0?'+':'')+lbN(c.adj)+D):'')+lbRow(L('المتبقي','Remaining'),lbN(c.left)+D,true);
 }
 // ── الموظف: رصيده هو ──
+// بدون تاريخ مباشرة: s._lbNo = أيام إجازته المسجّلة هالسنة، والكرت يطلع ويقول وش الناقص ومين يكتبه (lbMineHtml)
 async function lbMine(s,reqs){
-  s._lb=null;if(!LB_ON)return null;
+  s._lb=null;s._lbNo=null;s._lbErr=false;if(!LB_ON)return null;
   try{
-    var d=await attDoc('empProfiles',s.subId);if(!d||!d.lv)return null;
+    var d=await attDoc('empProfiles',s.subId),y=opsNow().date.slice(0,4);
     var em=String(s.subId).indexOf('emp_')===0,c=null;try{c=await attDoc(em?'employees':'subEmployees',em?s.subId.slice(4):s.subId);}catch(e){}
     var lv=c?lbSubLeaves(c):(reqs||[]).filter(function(x){return x.status==='approved';}).map(function(x){return {start:x.from,end:x.to,type:x.type};});
-    s._lb=lbCalc(d.lv,lv,reqs,opsNow().date);
-  }catch(e){}
+    s._lb=lbCalc(d&&d.lv,lv,reqs,opsNow().date);
+    if(!s._lb)s._lbNo=lbUsed({start:y+'-01-01'},lv,reqs,lbCfg().type,opsNow().date).n;
+  }catch(e){s._lbErr=true;}
   return s._lb;
+}
+// كرت رصيده يطلع دايم
+function lbMineHtml(s){
+  if(!LB_ON)return '';var t='<div class="sechd">'+L('رصيد إجازاتي','My leave balance')+'</div><div class="card mb-8">';
+  if(s._lb)return t+lbHtml(s._lb)+'</div>';
+  if(s._lbErr)return t+'<div class="fs-13 c-text-2">'+L('تعذّر تحميل الرصيد. حدّث الصفحة وحاول مرة ثانية.','Could not load your balance. Refresh and try again.')+'</div></div>';
+  var w='<span class="c-text-3">'+L('ينحسب بعد التاريخ','After the date is set')+'</span>';
+  return t+lbRow(L('تاريخ المباشرة','Start date'),'<span class="c-warn">'+L('ما انكتب لسه','Not written yet')+'</span>',true).replace('bdt-1-solid-border ','')+lbRow(L('المستحق لين اليوم','Earned so far'),w)+lbRow(L('المستخدم هالسنة (المسجّل في النظام)','Used this year (recorded here)'),lbN(s._lbNo||0)+L(' يوم',' days'))+lbRow(L('المتبقي','Remaining'),w)+lbRow(L('تقدر تستخدم الحين','You can use now'),w)+
+    '<div class="fs-12 c-text-2 lh-1_7 mt-6">'+L('تاريخ مباشرتك يكتبه المدير العام، وأول ما ينكتب يطلع رصيدك هنا لحاله.','The general manager writes your start date. Your balance shows here as soon as it is written.')+'</div></div>';
 }
 // ── المدير: تبويب «الأرصدة» في الحضور والإجازات ──
 // المدير العام يعدّل، ومدير القسم والمشرف يشوفون اللي تحتهم بس
@@ -85,6 +96,7 @@ function lbShow(id){
   if(!c&&sup)return lbEdit();
   showM('<div class="shtitle">رصيد '+esc(s.name)+'</div>'+(c?lbHtml(c).replace('تقدر تستخدم','يقدر يستخدم').replace('تجمّع لك','تجمّع له'):UI.empty('leaves','ما انكتب تاريخ مباشرته. يكتبه المدير العام.'))+
     ((lv.adj||[]).length?'<div class="sechd">التعديلات</div>'+lv.adj.slice().reverse().map(function(x){return '<div class="fs-12 p-9-0 bdt-1-solid-border"><b dir="ltr">'+(x.d>0?'+':'')+lbN(+x.d)+'</b> يوم · '+esc(x.why)+'<div class="c-text-3">'+esc(x.by||'')+' · '+esc(String(x.at||'').slice(0,10))+'</div></div>';}).join(''):'')+
+    (laOn()&&laMine(s)?'<div class="mt-10">'+UI.btn({label:'إضافة إجازة أخذها',icon:'leaves',variant:'soft',block:true,onclick:'laForm(LB.id)'})+'</div>':'')+
     (sup?'<div class="d-grid cols-1fr-1fr gap-8 mt-10">'+UI.btn({label:'زيادة أو خصم',icon:'plus',variant:'soft',onclick:'lbAdj()'})+UI.btn({label:'تعديل البيانات',icon:'edit',variant:'soft',onclick:'lbEdit()'})+'</div>':'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
 }
@@ -177,4 +189,68 @@ function lbReqHtml(x){
   if(!LB_ON||x.type!==lbCfg().type||!(x.status==='pending'||x.status==='hr'))return x.exc?'<div class="mt-4">'+UI.chip('طلب استثناء','warn')+'</div>':'';
   var s=attFind(x.subId),c=s&&lbOf(s),over=c?x.days-c.ok:0;
   return (over>0||x.exc?'<div class="mt-4">'+UI.chip('طلب استثناء'+(over>0?': أكثر من رصيده بـ'+over+' يوم':''),'warn')+'</div>':'')+(c?'<div class="fs-12 c-text-2 mt-4">يقدر يستخدم الحين '+c.ok+' يوم · المتبقي '+lbN(c.left)+'</div>':'');
+}
+// ══ إجازة أخذها موظف: يضيفها مديره ══
+// تنكتب في attLeaves مثل طلب الموظف، ومعها مين أضافها (addBy، addByName)، وتمشي في نفس مسار الاعتماد (attCanLeave):
+//   المدير العام: تنعتمد على طول. مشرف الفرع لموظفينه: تنعتمد على طول، ولو المسار للموارد البشرية تروح لها. مدير القسم: عند المدير العام أو الموارد البشرية.
+// الخصم لحاله من سجل الإجازات بعد الاعتماد (lbUsed): كل يوم مرة وحدة، واللي داخل «محسوبة لين يوم» ما ينخصم مرة ثانية.
+// المدير العام من نسخة 80. الباقين لين تنتشر قاعدة laOk في firestore.rules (LA_ON).
+var LA_ON=false,LA={busy:false};
+function laOn(){return curRole==='super'||((LA_ON||!!window.RS_TRIAL)&&curRole==='supervisor');}
+// اللي تحته هو بس، حتى لو يشوف دوام الكل (الموارد البشرية)
+function laMine(s){return !!s&&!attIsSelf(s)&&(curRole==='super'||(s.emp?orgUnder(s.emp):orgUnderSub(s)));}
+function laPeople(){return attScopeSubs().filter(laMine).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ar');});}
+function laBtn(){return laOn()&&laPeople().length?'<div class="mb-10">'+UI.btn({label:'إضافة إجازة أخذها موظف',icon:'plus',block:true,onclick:"laForm('')"})+'</div>':'';}
+function laForm(id){
+  if(!laOn())return;var P=laPeople(),t=opsNow().date;LA={busy:false,n:0};
+  showM('<div class="shtitle">إضافة إجازة أخذها موظف</div>'+
+    '<label class="flbl" for="la-s">الموظف</label><select class="finp" id="la-s" onchange="laCheck()"><option value="">اختاروا الاسم</option>'+P.map(function(s){return '<option value="'+UI.attr(s.id)+'"'+(s.id===id?' selected':'')+'>'+esc(s.name)+(s.att&&s.att.branchName?' · '+esc(s.att.branchName):'')+'</option>';}).join('')+'</select>'+
+    '<label class="flbl" for="la-k">نوع الإجازة</label><select class="finp" id="la-k" onchange="laCheck()">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(x.id===lbCfg().type?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
+    '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl" for="la-f">من</label><input type="date" class="finp" id="la-f" value="'+t+'" onchange="laCheck()"/></div><div><label class="flbl" for="la-t">إلى</label><input type="date" class="finp" id="la-t" value="'+t+'" onchange="laCheck()"/></div></div>'+
+    '<label class="flbl" for="la-w">ملاحظة (اختياري)</label><input class="finp" id="la-w" maxlength="300"/>'+
+    '<div id="la-i" class="fs-12 lh-1_7 mb-10" aria-live="polite"></div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="laSave()">حفظ</button></div>');
+  laCheck();
+}
+// إجازة له في نفس الأيام: طلب ما انرفض، أو مسجّلة في بطاقته
+function laClash(s,f,t){
+  var r=(_att.leaves||[]).find(function(x){return x.subId===s.id&&x.status!=='rejected'&&x.from<=t&&x.to>=f;});if(r)return {from:r.from,to:r.to,wait:r.status!=='approved'};
+  var c=lbSubLeaves(s).find(function(x){return x.start<=t&&x.end>=f;});return c?{from:c.start,to:c.end}:null;
+}
+// {s, f, t, d, k, bad, info}
+function laRead(){
+  var g=function(i){return document.getElementById(i).value.trim();},s=attFind(g('la-s')),f=g('la-f'),t=g('la-t'),o={s:s,f:f,t:t,k:g('la-k'),w:g('la-w'),d:0,bad:'',info:[]},R=/^20\d\d-\d\d-\d\d$/;
+  if(!s||!laMine(s)){o.bad='اختاروا الموظف';o.none=true;return o;}
+  if(!R.test(f)||!R.test(t)){o.bad='اختاروا التاريخين';return o;}
+  if(t<f){o.bad='نهاية الإجازة قبل بدايتها';return o;}
+  o.d=attDays(f,t);if(o.d>180){o.bad='أقصى مدة 180 يوم في المرة';return o;}
+  var c=laClash(s,f,t);if(c){o.bad=(c.wait?'له طلب ينتظر':'له إجازة مسجّلة')+' في نفس الأيام: من '+c.from+' إلى '+c.to+'. ما تنضاف مرتين.';return o;}
+  var td=opsNow().date;if(t>td&&!s.emp&&typeof _lvConflicts==='function'){var cf=_lvConflicts(s.id,f,t);if(cf.length){o.bad='الفترة الجاية محجوزة بإجازة معتمدة لـ '+cf.map(function(x){return x.name;}).join('، ');return o;}}
+  var lv=(LB.docs[s.id]||{}).lv,b=lbOf(s),n=o.d;
+  if(o.k!==lbCfg().type)o.info.push(o.d+' يوم. هذا النوع ما ينخصم من الرصيد السنوي.');
+  else if(!b)o.info.push(o.d+' يوم. تنخصم لحالها أول ما ينكتب تاريخ مباشرته.');
+  else{
+    if(lv.asOf&&f<=lv.asOf)n=t<=lv.asOf?0:attDays(opsAddDays(lv.asOf,1),t);if(f<lv.start)n=t<lv.start?0:Math.min(n,attDays(lv.start,t));
+    o.info.push(o.d+' يوم.'+(n<o.d?' '+(lv.asOf&&f<=lv.asOf?'الأيام لين '+lv.asOf+' محسوبة من قبل في رصيده، فما تنخصم مرة ثانية.':'اللي قبل مباشرته ما ينحسب.'):'')+' المتبقي له '+lbN(b.left)+(n?'، وبعدها '+lbN(b.left-n):' وما يتغير')+' يوم.');
+  }
+  var x={subId:s.id,status:'pending'},can=attCanLeave(x);
+  o.info.push(can==='final'?'تنعتمد وتنخصم على طول، ويشوفها في صفحته.':can==='head'?'تروح للموارد البشرية بموافقتك، وتنخصم أول ما يعتمدونها.':'تروح للمدير العام، وتنخصم أول ما يعتمدها.');
+  return o;
+}
+async function laCheck(){
+  var id=document.getElementById('la-s').value,k=++LA.n;
+  if(id&&!(id in LB.docs))try{var d=await attDoc('empProfiles',id);LB.docs[id]=d||{id:id};}catch(e){LB.docs[id]={id:id};}
+  var b=document.getElementById('la-i'),f=document.getElementById('fok');if(!b||k!==LA.n)return;var o=laRead();
+  b.className='fs-12 lh-1_7 mb-10 '+(o.bad&&!o.none?'c-bad':'c-text-2');b.textContent=o.bad?(o.none?'':o.bad):o.info.join(' ');if(f)f.disabled=!!o.bad||LA.busy;
+}
+async function laSave(){
+  if(LA.busy||!laOn())return;var o=laRead(),b=document.getElementById('fok');if(o.bad){alert(o.bad);return;}
+  LA.busy=true;b.disabled=true;var s=o.s,sup=curRole==='super';
+  var x={subId:s.id,name:s.name||'',supervisorId:s.emp?'':s.supervisorId||'',branchName:s.emp?'':(s.att||{}).branchName||'',type:o.k,from:o.f,to:o.t,days:o.d,note:o.w,status:'pending',at:attNowIso(),addBy:sup?'admin':curUser.id,addByName:sup?'المدير العام':curUser.name||''};
+  try{
+    var r=await fbAdd('attLeaves',x);x.id=r.name.split('/').pop();_att.leaves=[x].concat(_att.leaves||[]);
+    var can=attCanLeave(x);if(can)try{await attDecideGo(x,'approved',can);}catch(e){alert('انضافت وتنتظر الاعتماد في «الإجازات»: '+(e&&e.message||''));}
+    closeM();_att.tab='leaves';attRender();
+  }catch(e){alert('ما انحفظت: '+(e&&e.message||''));b.disabled=false;}
+  finally{LA.busy=false;}
 }
