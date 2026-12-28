@@ -3,7 +3,7 @@ function onSupModClick(id,name,ico){
   document.getElementById('sup-mod-title').textContent=name;
   var body=document.getElementById('sup-mod-body');
   body.classList.remove('tt-scope');
-  window._supModId=id;
+  window._supModId=id;UX.next=id;
   go('pg-sup-mod');
   if(id==='q_emp'){renderQEmpPage(body);}
   else if(id==='q_branch'){renderQBranchPage(body);}
@@ -47,6 +47,7 @@ function onSupModClick(id,name,ico){
   else if(id==='pdf_records'){initPDFRecords(body);}
   else if(id==='licenses'){initSupLicenses(body);}
   else if(id==='requests'){initSupRequests(body);}
+  else if(/^x_/.test(id)){uxExtraPage(id,body);}
   else{body.innerHTML='<div class="empty-st"><div class="fs-44">'+ico+'</div><div class="fs-13 mt-10">'+name+'<br>قيد التطوير</div></div>';}
 }
 

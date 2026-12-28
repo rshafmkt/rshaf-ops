@@ -293,7 +293,7 @@ async function changeTaskStatus(taskId,newStatus){
   var _cu={status:newStatus,updatedAt:new Date().toISOString(),log:tfLogAdd(t,newStatus,'')};
   if(newStatus==='done'&&!t.completedAt)_cu.completedAt=_cu.updatedAt;
   await fbUp('tasks',taskId,_cu);
-  Object.assign(t,_cu);
+  Object.assign(t,_cu);if(newStatus==='done')_avTaskDone(t);
   var body=document.getElementById('tasks-body');
   if(body)renderTasksAdmin(body);
   else{

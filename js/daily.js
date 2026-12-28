@@ -96,8 +96,7 @@ function exportAdminReportByDate(empId,date){
   var emp=emps.find(function(e){return e.id===empId;});
   var branches=(emp?emp.branches||[]:[] ).filter(function(b){return b&&b.name;});
   var dayVisits=visitsList.filter(function(v){return v.empId===empId&&v.date===date;});
-  var visitedIdxs={};dayVisits.forEach(function(v){visitedIdxs[parseInt(v.branchIdx)]=true;});
-  var visitedList=[];branches.forEach(function(b,i){if(visitedIdxs[i])visitedList.push({b:b,i:i});});
+  var visitedList=_visitedBranches(branches,dayVisits);
   window._rptVisited=visitedList;
   exportAdminReport();
 }
@@ -180,8 +179,7 @@ async function loadAndRenderDaily(){
   var branches=(emp.branches||[]).filter(function(b){return b&&b.name;});
   var dayVisits=visitsList.filter(function(v){return v.empId===empId&&v.date===date;});
   if(!dayVisits.length){el.innerHTML='<div class="empty-st"><div class="fs-36">'+ic('list',0,1)+'</div><div class="fs-13 mt-10">لا توجد زيارات في هذا اليوم</div></div>';return;}
-  var visitedIdxs={};dayVisits.forEach(function(v){visitedIdxs[parseInt(v.branchIdx)]=true;});
-  var visitedList=[];branches.forEach(function(b,i){if(visitedIdxs[i])visitedList.push({b:b,i:i});});
+  var visitedList=_visitedBranches(branches,dayVisits);
   var rptKey=empId+'_'+date+'_rpt';
   var existRpt=dailyReports[rptKey]||{};
   var h='<div class="sechd">الفروع المزارة ('+visitedList.length+')</div>';
@@ -228,9 +226,7 @@ async function loadSupDailyContent(){
   var emp=curUser;
   var branches=(emp.branches||[]).filter(function(b){return b&&b.name;});
   var dayVisits=visitsList.filter(function(v){return v.empId===emp.id&&v.date===date;});
-  var visitedIdxs={};dayVisits.forEach(function(v){visitedIdxs[parseInt(v.branchIdx)]=true;});
-  var visitedIdxs={};dayVisits.forEach(function(v){visitedIdxs[parseInt(v.branchIdx)]=true;});
-  var visitedList=[];branches.forEach(function(b,i){if(visitedIdxs[i])visitedList.push({b:b,i:i});});
+  var visitedList=_visitedBranches(branches,dayVisits);
   var rptKey=emp.id+'_'+date+'_rpt';var existRpt=dailyReports[rptKey]||{};
   var h=visitedList.length?'<div class="sechd">الفروع المزارة ('+visitedList.length+')</div>':'<div class="bg-warn-soft r-10 p-10 mb-10 fs-12 c-warn ta-center">لا توجد زيارات هذا اليوم — يمكنك كتابة ملاحظاتك</div>';
   visitedList.forEach(function(obj){
@@ -317,8 +313,7 @@ function exportSupReportByDate(empId,date){
   var emp=emps.find(function(e){return e.id===empId;})||curUser;
   var branches=(emp.branches||[]).filter(function(b){return b&&b.name;});
   var dayVisits=visitsList.filter(function(v){return v.empId===empId&&v.date===date;});
-  var visitedIdxs={};dayVisits.forEach(function(v){visitedIdxs[parseInt(v.branchIdx)]=true;});
-  var visitedList=[];branches.forEach(function(b,i){if(visitedIdxs[i])visitedList.push({b:b,i:i});});
+  var visitedList=_visitedBranches(branches,dayVisits);
   window._rptVisited=visitedList;
   exportSupReport();
 }
