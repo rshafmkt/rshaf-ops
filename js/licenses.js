@@ -241,7 +241,7 @@ async function licRenderCompany(){
     (curRole==='super'?UI.btn({label:'إضافة وثيقة',icon:'plus',variant:'soft',block:true,onclick:"licCoForm('')"}):'')+
     (list.length?list.map(function(x,i){return UI.card(UI.head(esc(x.name),esc(listName('brands',x.brandId)||'')+(x.number?' · '+esc(x.number):''),licStateChip(x.expiry))+
       UI.meta('تنتهي: <span class="dir-ltr">'+esc(x.expiry||'—')+'</span>'+(x.note?' · '+esc(x.note):''))+
-      UI.row((x.link?'<a class="ui-btn ui-btn-ghost ui-sm" href="'+UI.attr(x.link)+'" target="_blank" rel="noopener"><span>الملف</span></a>':'')+
+      UI.row((/^https:\/\//i.test(x.link||'')?'<a class="ui-btn ui-btn-ghost ui-sm" href="'+UI.attr(x.link)+'" target="_blank" rel="noopener"><span>الملف</span></a>':'')+
         (curRole==='super'?UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:"licCoForm('"+x.id+"')"}):'')),{i:i});}).join(''):UI.empty('licenses','ما فيه وثائق مسجّلة'));
 }
 function licCoForm(id){
@@ -259,6 +259,7 @@ async function licCoSave(id){
   var d={brandId:document.getElementById('lc-b').value,name:document.getElementById('lc-n').value.trim(),number:document.getElementById('lc-no').value.trim(),
     expiry:document.getElementById('lc-e').value,link:document.getElementById('lc-l').value.trim(),note:document.getElementById('lc-note').value.trim()};
   if(!d.name){alert('اكتب اسم الوثيقة');return;}
+  if(d.link&&!/^https:\/\//i.test(d.link)){alert('الرابط لازم يبدأ بـ https://');return;}
   try{if(id)await fbUp('companyDocs',id,d);else await fbAdd('companyDocs',d);closeM();licRenderCompany();if(window.ibRefresh)ibRefresh('doc');}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
 }
 async function licCoDel(id){if(!confirm('حذف الوثيقة؟'))return;try{await fbDel('companyDocs',id);closeM();licRenderCompany();if(window.ibRefresh)ibRefresh('doc');}catch(e){alert('تعذّر الحذف');}}
@@ -278,7 +279,7 @@ function licRenderStaff(){
 //   رقمه: subId لموظف الفرع، و emp_<رقم البطاقة> لحسابات الأقسام والمشرفين (نفس سجلات الحضور).
 //   iqama و contract: 'YYYY-MM-DD'، أو 'na' (ما عليه إقامة / عقده بدون نهاية)، أو '' (ما انكتب).
 // بدون رقم وثيقة ولا ملف ولا ملاحظة. يقراها ويكتبها اثنين بس: المدير العام واللي عنده «دوام كل الموظفين» (الموارد البشرية)،
-// والموارد البشرية ما تعدّل وثائقها هي (firestore.rules ← staffDocs). ما تدخل النسخة الاحتياطية ولا يقراها حساب الربط.
+// والموارد البشرية ما تعدّل وثائقها هي (firestore.rules ← staffDocs). وتدخل النسخة الاحتياطية (حساب الربط يقرا بس).
 var SD_F=[{k:'iqama',n:'الإقامة',na:'ما عليه إقامة'},{k:'contract',n:'عقد العمل',na:'العقد بدون تاريخ نهاية'}];
 var SD={el:null,docs:{},q:'',flt:'all'};
 function sdCan(){return curRole==='super'||attAll();}

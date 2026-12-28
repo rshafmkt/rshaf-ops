@@ -100,7 +100,7 @@ function _avNeedsTask(v,f){
 async function _avMakeTask(v,f,why){
   var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'المشرف كتب إنها لم تتم':'ما انكتب عليها رد من '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
   var t={empId:v.supId,title:'معالجة ملاحظة زيارة: '+(v.branchName||''),description:f.item+'\n'+reason+'. الزيارة '+(v.date||''),deadlineDays:AV_TASK_DAYS,importance:AV_TASK_DEDUCT,
-    status:'pending',createdAt:now,date:bizDate(),createdBy:'system',avVisitId:v.id,avKey:f.k,branchName:v.branchName||''};
+    status:'pending',createdAt:srvIso(),date:bizDate(),createdBy:'system',avVisitId:v.id,avKey:f.k,branchName:v.branchName||''};
   var log=auEntry('tasks',id,'create',null,t);
   log.label=_auCut((v.supName||'')+' · '+(v.branchName||''),150);
   log.ch=[{f:'خصم '+AV_TASK_DEDUCT+' نقاط',b:'',a:_auCut('إذا ما تنفذت خلال يوم. '+reason+': '+f.item,300)}];

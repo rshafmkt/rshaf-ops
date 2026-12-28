@@ -447,6 +447,15 @@ function attPos(){
     navigator.geolocation.getCurrentPosition(function(p){res(p.coords);},function(){rej(new Error(L('شغّل الموقع (GPS) واسمح للبرنامج يستخدمه، وحاول مرة ثانية','Turn on location (GPS), allow it for this app and try again')));},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
   });
 }
+// المدير غيّر فرعه أو وقت دوامه والتطبيق مفتوح: القاعدة تقارن بآخر بيانات، فنجيبها ونعيد مرة وحدة. ترجع true لو تغيّر شي
+async function attMeFresh(){
+  var s=curStaff,n=null;
+  if(curRole==='staff')n=await attDoc('roles',_auth.uid);
+  else if(curUser){var e=await attDoc('employees',curUser.id);if(e){curUser.att=e.att;n=e.att||{};}}
+  if(!n||curStaff!==s)return false;
+  var ch=false;['branchId','branchName','start','end'].concat(curRole==='staff'?['supervisorId']:[]).forEach(function(k){if((n[k]||'')!==(s[k]||'')){s[k]=n[k]||'';ch=true;}});
+  return ch;
+}
 async function attPunch(){
   var s=curStaff,btn=document.querySelector('.att-big');if(btn)btn.disabled=true;
   try{
@@ -454,11 +463,13 @@ async function attPunch(){
     attMsg(L('👆 حط إصبعك على البصمة، أو اكتب رمز قفل الجوال...','👆 Touch the fingerprint sensor, or enter your phone passcode...'));
     try{await attBio();}catch(e){if(e&&e.name==='NotAllowedError')throw new Error(L('البصمة انلغت أو ما تطابقت. هذا لازم يكون الجوال المرتبط فيك.','Fingerprint was cancelled or did not match. This must be your registered phone.'));if(e&&e.name==='SecurityError')throw new Error(L('البصمة تحتاج فتح البرنامج من رابطه الرسمي (https)','Fingerprint needs the app opened from its official https link'));if(e&&e.name==='InvalidStateError')throw new Error(L('هذا الجوال مرتبط من قبل. اطلب من مديرك يفك الربط.','This phone is already registered. Ask your manager to reset it.'));throw e;}
     attMsg(L('📍 جاري التأكد من موقعك...','📍 Checking your location...'));
-    var c=await attPos(),geo=s.branchId?await attDoc('attGeo',s.branchId):null,cfg=Object.assign({},ATT_DEF,(await attDoc('attGeo','_cfg'))||{});
+    var c=await attPos();
+    for(var tr=0;;tr++){try{
+    var geo=s.branchId?await attDoc('attGeo',s.branchId):null,cfg=Object.assign({},ATT_DEF,(await attDoc('attGeo','_cfg'))||{});
     var dist=null;
     if(geo&&geo.lat!=null){
       dist=attDist(c.latitude,c.longitude,geo.lat,geo.lng);
-      if(dist>cfg.radius+Math.min(c.accuracy||0,100))throw new Error(L('أنت بعيد عن مكان الدوام ('+dist+' م). لازم تكون داخله.','You are '+dist+' m away from the branch. You must be inside the branch.'));
+      if(dist>cfg.radius+Math.min(c.accuracy||0,100))throw Object.assign(new Error(L('أنت بعيد عن مكان الدوام ('+dist+' م). لازم تكون داخله.','You are '+dist+' m away from the branch. You must be inside the branch.')),{far:1});
     }
     attMsg(L('جاري الحفظ...','Saving...'));
     var now=opsNow(),at=attNowIso(),date=kind==='in'?now.date:open.date;
@@ -467,6 +478,8 @@ async function attPunch(){
       await fbUp('attLogs',s.subId+'_'+date,{subId:s.subId,name:s.name,branchId:s.branchId,branchName:s.branchName||'',supervisorId:s.supervisorId||'',date:date,start:s.start||'',end:s.end||'',in:rec});}
     else{var em=opsMin(open.end||'0:0')-now.min;if(date!==now.date)em=-1;rec.earlyMin=em>0?em:0;
       await fbUp('attLogs',s.subId+'_'+date,{out:rec});}
+    break;
+    }catch(e){if(tr||kind!=='in'||!e||!(e.far||e.status===403)||!(await attMeFresh().catch(function(){return false;})))throw e;}}
     opsCelebrate(kind==='in'?L('الحضور','Check-in'):L('الانصراف','Check-out'));
     attMeInit();
   }catch(e){if(e&&e.status===403)e={message:L('ما انقبل التسجيل. تأكد إن وقت وتاريخ جوالك «تلقائي» من الإعدادات، وحاول مرة ثانية.','Not accepted. Set your phone date and time to automatic and try again.')};attMsg((e&&e.message)||L('تعذّر التسجيل','Could not record'),true);if(btn)btn.disabled=false;}
@@ -504,19 +517,33 @@ async function attDecide(id,status){
     if(cf.length){alert('ما تقدر توافق: الفترة تتداخل مع إجازة معتمدة لـ\n'+cf.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')';}).join('\n')+'\n\nارفضها أو اطلب من الموظف يغيّر التاريخ.');return;}
   }
   if(!confirm((status==='approved'?'موافقة على ':'رفض ')+'إجازة '+x.name+' ('+x.days+' يوم)؟'))return;
-  try{await attDecideGo(x,status,can);attRender();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+  try{await attDecideGo(x,status,can);}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
+  attRender();
 }
 // القرار نفسه، بدون سؤال: 'head' موافقة أولى وتروح للموارد البشرية، 'final' تنضاف الإجازة في بطاقته
+// القرار والبطاقة ينكتبون سوا، وبشرط إن الطلب ما قرر فيه أحد قبلنا: ما يصير طلب مرفوض وإجازته منخصمة
 async function attDecideGo(x,status,can){
-    var id=x.id,by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
-    if(can==='head'&&status==='approved'){var h={status:'hr',headBy:by,headAt:attNowIso()};await fbUp('attLeaves',id,h);Object.assign(x,h);return;}
-    await fbUp('attLeaves',id,{status:status,decidedBy:by,decidedAt:attNowIso()});x.status=status;
-    if(status==='approved'){
-      var s=attFind(x.subId);
-      if(s){var hist=(Array.isArray(s.leaves)?s.leaves.slice():[]);hist.push({start:x.from,end:x.to,type:x.type,reqId:id});
-        var up={leaves:hist};if(x.to>=opsNow().date&&(!s.leaveEnd||x.from<=s.leaveEnd||s.leaveEnd<opsNow().date)){up.leaveStart=x.from;up.leaveEnd=x.to;}
-        await fbUp(s.emp?'employees':'subEmployees',s.emp?s.emp.id:s.id,up);Object.assign(s.emp||s,up);}
+  var id=x.id,by=curRole==='super'?'المدير':(curUser&&curUser.name)||'';
+  var lv=can==='head'&&status==='approved'?{status:'hr',headBy:by,headAt:attNowIso()}:{status:status,decidedBy:by,decidedAt:attNowIso()},up=null,s=null,err=null;
+  for(var k=0;;k++){
+    var raw=await attRaw('attLeaves',id),now=raw&&_fbDoc(raw);
+    // الرد ضاع بعد ما انحفظ قرارنا: محفوظ، وما نقول «واحد ثاني»
+    if(k&&now&&now.status===lv.status&&(now.decidedAt||'')===(lv.decidedAt||now.decidedAt||'')&&(now.headAt||'')===(lv.headAt||now.headAt||''))break;
+    if(!now||now.status!==x.status){var st=now&&now.status;if(now)Object.assign(x,now);throw new Error(!now?'الطلب انحذف':st==='approved'?'واحد ثاني وافق عليها قبلكم':st==='rejected'?'واحد ثاني رفضها قبلكم':'حالة الطلب تغيّرت من جهاز ثاني، افتحوها من جديد');}
+    if(err&&!err.conflict)throw err;
+    var W=[{col:'attLeaves',id:id,data:lv,raw:raw}];up=null;
+    if(lv.status==='approved'&&(s=attFind(x.subId))){
+      var col=s.emp?'employees':'subEmployees',cid=s.emp?s.emp.id:s.id,cr=await attRaw(col,cid),c=cr&&_fbDoc(cr);
+      if(c){
+        var hist=Array.isArray(c.leaves)?c.leaves.slice():[];if(!hist.some(function(l){return l&&l.reqId===id;}))hist.push({start:x.from,end:x.to,type:x.type,reqId:id});
+        up={leaves:hist};if(x.to>=opsNow().date&&(!c.leaveEnd||x.from<=c.leaveEnd||c.leaveEnd<opsNow().date)){up.leaveStart=x.from;up.leaveEnd=x.to;}
+        W.push({col:col,id:cid,data:Object.assign({},up,{leaves:fbKeep(cr,'leaves',hist.slice((Array.isArray(c.leaves)?c.leaves:[]).length))}),raw:cr});
+      }
     }
+    // 403 ممكن تكون إعادة محاولة لقرار انحفظ فعلاً (ما عاد «ينتظر»)، فنقرا قبل ما نقول خطأ
+    try{await fbTx(W);break;}catch(e){if(e&&(e.conflict||e.status===403)&&k<2){err=e;continue;}throw e;}
+  }
+  Object.assign(x,lv);if(up)Object.assign(s.emp||s,up);
 }
 // ── من جوال الموظف ──
 async function attMeLeaves(){

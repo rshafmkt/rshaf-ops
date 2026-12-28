@@ -32,7 +32,7 @@
  *     للمدير العام واللي عنده قسم «تقارير المخزون».
  *  5. الذكاء الاصطناعي (Gemini المجاني): أنشئ مفتاح من https://aistudio.google.com/apikey بحساب الفريق،
  *     وحطه في Script Properties باسم GEMINI_API_KEY (ما يتحط في الموقع ولا يتشارك). ثم شغّل installAiTrigger مرة:
- *     كل 10 دقائق يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
+ *     كل ساعة يقرا صور إقفال الشفت (فودكس، الكاش، الشبكة) ويقارن صور المهام بالصور المرجعية،
  *     ولو فيه فرق أو صورة ما تطابق، يرسل تنبيه واتساب للمدير (أو إيميل لو الواتساب مو مفعّل).
  *  قراءات Firestore محسوبة عشان تبقى في الحد المجاني: الجدولة وأسماء الفروع تنحفظ مؤقتاً ساعة، وتنفيذات اليوم بس تنقرأ.
  *
@@ -54,13 +54,17 @@ var OPS = {
   TZ: 'Asia/Riyadh',
   BACKUP_FOLDER: 'نسخ احتياطية — نظام رشف',
   BACKUP_KEEP: 8,
+// المجموعات اللي تكبر كل يوم: كل أسبوع ناخذ الجديد بس ومعه آخر كم يوم (اللي ممكن يتعدّل)، في ملف rshaf-history_ لحاله وما ينمسح.
+  // أول مرة تاخذ الكل. الاسترجاع يجمع ملفات التاريخ كلها (tools/restore.mjs --history)
+  BACKUP_HIST: { opsRuns: ['date', 3], attLogs: ['date', 3], auditLog: ['day', 3], incomeShifts: ['date', 35], dailyReports: ['date', 35], visits2: ['date', 35], sweetsOrders: ['date', 35], deliveryProofs: ['date', 35] },
   // كل المجموعات اللي يستخدمها الموقع (roles ما تنقرأ: صلاحيات الدخول فقط)
-  COLLECTIONS: ['opsLists','opsSchedules','opsRuns','opsPhotos','appConfig','badgeSeen','bonusData','bonusSettings','branchEvals','branchLicenses','branchTransferLog',
+  COLLECTIONS: ['opsLists','opsSchedules','opsRuns','appConfig','badgeSeen','bonusData','bonusSettings','branchEvals','branchLicenses','branchTransferLog',
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
     'labSettings','reqConfig','requestPhotos','requests','salesActual','salesTargets','subEmployees','subTransferLog',
     'tasks','visitExemptions','visits2','waGroups','waRecords','warehouseEvals','warehouseSettings',
     'opsRefs','attGeo','attLogs','attLeaves','incomeCfg','incomeShifts','opsAlerts','opsCalendar','leaveRequests','adminVisits','taskFiles','budgets','budgetLog','notifications','circulars','equipment','suppliers','complaints','delegations','appStock','mktDaily','mktSales','invReports',
-    'teamTasks','purchaseRequests','faultReports','waste','sweetsOrders','deliveryProofs','recurringTasks','companyDocs','appLists']   // صور الحضور والدخل والفروع وملفات المهام والمشتريات ما تدخل النسخة (حجمها كبير). بيانات الموظفين الشخصية والمحادثات ودليل التشغيل ما تدخل (خاصة)
+    'teamTasks','purchaseRequests','faultReports','waste','sweetsOrders','deliveryProofs','recurringTasks','companyDocs','appLists','calPhotos',
+    'roles','sections','staffDocs','lvBak','auditLog'],  // صور المهام اليومية (تنمسح بعد 14 يوم) وصور الحضور والدخل والفروع وملفات المهام والمشتريات ما تدخل النسخة (حجمها كبير). الأدوار وتواريخ الإقامات والعقود والأقسام وسجل التعديلات دخلت بموافقة 28 ديسمبر 2026، والأرصدة من lvBak (بدون بيانات شخصية). بيانات الموظفين الشخصية (empProfiles) والمحادثات ودليل التشغيل ما تدخل (خاصة)
 };
 
 function syncOps() {
@@ -151,34 +155,46 @@ function backupOps() {
   var token = opsSignIn_();
   var stamp = Utilities.formatDate(new Date(), OPS.TZ, 'yyyy-MM-dd_HHmm');
   var blobs = [], counts = [], bad = [];
+  var props = PropertiesService.getScriptProperties(), last = props.getProperty('BK_HIST_AT') || '', today = Utilities.formatDate(new Date(), OPS.TZ, 'yyyy-MM-dd'), hist = [], meta = {}, badH = false;
   OPS.COLLECTIONS.forEach(function (col) {
     // مجموعة وحدة تتعطل ما توقف النسخة كلها
-    var docs; try { docs = listCollection_(token, col); } catch (e) { bad.push(col); counts.push(col + ': ' + e.message); return; }
-    counts.push(col + ': ' + docs.length);
-    blobs.push(Utilities.newBlob(JSON.stringify(docs), 'application/json', col + '.json'));
+    var H = OPS.BACKUP_HIST[col], since = H && last ? Utilities.formatDate(new Date(Date.parse(last + 'T00:00:00Z') - H[1] * 864e5), 'UTC', 'yyyy-MM-dd') : '';
+    var docs; try { docs = since ? queryAfter_(token, col, H[0], since) : listCollection_(token, col); } catch (e) { bad.push(col); if (H) badH = true; counts.push(col + ': ' + e.message); return; }
+    // أرصدة الإجازات يكتبها دخول المدير العام: لو قديمة ينبّهنا
+    if (col === 'lvBak') { var p0 = docs.filter(function (d) { return d.id === 'p0'; })[0], lvAt = p0 && p0.fields.at ? p0.fields.at.stringValue : ''; if (!lvAt || Date.parse(today) - Date.parse(lvAt) > 7 * 864e5) bad.push('أرصدة الإجازات قديمة (آخر نسخة ' + (lvAt || 'ما فيه') + ')، يدخل المدير العام النظام مرة وتتحدّث'); }
+    counts.push(col + ': ' + docs.length + (since ? ' (بعد ' + since + ')' : ''));
+    if (H) meta[col] = { field: H[0], since: since };
+    (H ? hist : blobs).push(Utilities.newBlob(JSON.stringify(docs.map(backupClean_)), 'application/json', col + '.json'));
   });
   blobs.push(Utilities.newBlob(counts.join('\n'), 'text/plain', '_counts.txt'));
   var folder = backupFolder_();
   folder.createFile(Utilities.zip(blobs, 'rshaf-system_' + stamp + '.zip'));
+  hist.push(Utilities.newBlob(JSON.stringify({ at: stamp, cols: meta }), 'application/json', '_hist.json'));
+  folder.createFile(Utilities.zip(hist, 'rshaf-history_' + stamp + '.zip'));
+  if (!badH) props.setProperty('BK_HIST_AT', today); // لو تعطلت مجموعة: الأسبوع الجاي ياخذ من آخر تاريخ نجح
   // يبقى آخر BACKUP_KEEP نسخ، والأقدم يروح للسلة
   var files = [], it = folder.getFiles();
   while (it.hasNext()) { var f = it.next(); if (/^rshaf-system_.*\.zip$/.test(f.getName())) files.push(f); }
   files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   files.slice(OPS.BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); });
   Logger.log('backup ' + stamp + '\n' + counts.join('\n'));
-  if (bad.length) throw new Error('النسخة انحفظت، وناقصها: ' + bad.join('، '));
+  if (bad.length) throw new Error('النسخة انحفظت، وانتبهوا: ' + bad.join('، '));
 }
 
+// أي خانة كلمة سر قديمة تنشال من النسخة (الحقل pin من نظام الدخول الأول)
+function backupClean_(d) { if (d.fields && d.fields.pin) { d.fields = Object.assign({}, d.fields); delete d.fields.pin; } return d; }
 function backupFolder_() {
   var it = DriveApp.getFoldersByName(OPS.BACKUP_FOLDER);
   return it.hasNext() ? it.next() : DriveApp.createFolder(OPS.BACKUP_FOLDER);
 }
 
+// المجموعات اللي فيها صور وملفات: 40 في الصفحة، لأن رد UrlFetch حده 50 ميجا
+var BIG_ = ['requestPhotos', 'taskFiles', 'opsRefs', 'calPhotos'];
 function listCollection_(token, col) {
   var out = [], pageToken = '';
-  for (var i = 0; i < 200; i++) {
+  for (var i = 0; i < 500; i++) {
     var url = 'https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/' + col +
-      '?pageSize=300' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+      '?pageSize=' + (BIG_.indexOf(col) >= 0 ? 40 : 300) + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
     var r = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) throw new Error('فشل قراءة ' + col + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
     var d = JSON.parse(r.getContentText());
@@ -298,8 +314,7 @@ function dueToday_(token, date, nowMin) {
     plainDocs_(listCollection_(token, 'employees')).forEach(function (e) { (e.branches || []).forEach(function (b) { if (b && b.name) names[b.branchId || b.name] = b.name; }); });
     cache.put('opsBranchNames', JSON.stringify(names), 3600);
   }
-  var runs = plainDocs_(queryEq_(token, 'opsRuns', 'date', date));
-  var done = {}; runs.forEach(function (r) { if (r.status === 'done') done[r.id] = 1; });
+  var done = doneToday_(token, date);
   var dow = new Date(date + 'T12:00:00Z').getUTCDay(), out = [];
   scheds.forEach(function (s) {
     if (s.active === false && !(s.until && date <= s.until)) return;
@@ -313,6 +328,16 @@ function dueToday_(token, date, nowMin) {
     });
   });
   return out;
+}
+// أرقام المهام اللي خلصت اليوم. محفوظة 6 ساعات، وكل مرة نقرا اللي خلص من آخر مرة (بهامش ساعتين لو ساعة الجوال متأخرة)
+function doneToday_(token, date) {
+  var cache = CacheService.getScriptCache(), key = 'opsDone_' + date, c = null, now = new Date().toISOString();
+  try { c = JSON.parse(cache.get(key) || 'null'); } catch (e) {}
+  var docs = c && c.at ? queryAfter_(token, 'opsRuns', 'doneAt', new Date(Date.parse(c.at) - 2 * 36e5).toISOString()) : queryEq_(token, 'opsRuns', 'date', date);
+  var done = c && c.done || {};
+  plainDocs_(docs).forEach(function (r) { if (r.status === 'done' && r.date === date) done[r.id] = 1; });
+  try { cache.put(key, JSON.stringify({ at: now, done: done }), 21600); } catch (e) {} // أكبر من 100 ك.ب: نقرا كامل المرة الجاية
+  return done;
 }
 function missedToday_(token, date, nowMin) { return dueToday_(token, date, nowMin).filter(function (x) { return !x.done; }); }
 
@@ -437,12 +462,16 @@ function doGet(e) {
   return out({ ok: false, error: 'bad action' });
 }
 
-function queryEq_(token, col, field, value) {
+function queryEq_(token, col, field, value) { return queryOp_(token, col, field, 'EQUAL', { stringValue: value }); }
+// كل اللي حالته من القائمة (الطلبات والمهام المفتوحة بس، بدل ما نقرا كل القديم)
+function queryIn_(token, col, field, values) { return queryOp_(token, col, field, 'IN', { arrayValue: { values: values.map(function (v) { return { stringValue: v }; }) } }); }
+function queryAfter_(token, col, field, iso) { return queryOp_(token, col, field, 'GREATER_THAN', { stringValue: iso }); }
+function queryOp_(token, col, field, op, value) {
   var url = 'https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents:runQuery';
   var r = UrlFetchApp.fetch(url, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + token },
-    payload: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } } } } })
+    payload: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: op, value: value } } } })
   });
   if (r.getResponseCode() !== 200) throw new Error('فشل قراءة ' + col + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
   return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
@@ -455,7 +484,7 @@ function queryEq_(token, col, field, value) {
 // الذكاء الاصطناعي — Gemini المجاني (المفتاح في Script Properties بس)
 // قراءة صور الدخل مبنية على برومبتات «نظام الدخل» عند المدير (rshafcafe/daily-income).
 // ══════════════════════════════════════════════════════════
-var AI = { MATCH_MIN: 70, MAX_REFS: 4, MAX_SHIFTS: 6, MAX_RUNS: 10, BUDGET_MS: 4.5 * 60000 };
+var AI = { MATCH_MIN: 70, MAX_REFS: 4, MAX_SHIFTS: 30, MAX_RUNS: 40, BUDGET_MS: 3 * 60000 };
 var INC_DEF_METHODS_ = [
   { id: 'mada', nameAr: 'مدى', nameEn: 'mada', isCard: true }, { id: 'cash', nameAr: 'كاش', nameEn: 'Cash', isCash: true },
   { id: 'jahez', nameAr: 'جاهز', nameEn: 'Jahez' }, { id: 'hunger', nameAr: 'هنقرستيشن', nameEn: 'Hunger Station' },
@@ -463,7 +492,9 @@ var INC_DEF_METHODS_ = [
 
 function installAiTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'aiRun') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('aiRun').timeBased().everyMinutes(10).create();
+  // كل ساعة بدل 10 دقايق: كل تشغيل يقرا من قاعدة البيانات، والحد المجاني 50 ألف قراءة باليوم و90 دقيقة سكربت.
+  // التنبيه نفسه ما يتغيّر، بس يوصل خلال ساعة بدل 10 دقايق
+  ScriptApp.newTrigger('aiRun').timeBased().everyHours(1).create();
 }
 function aiRun() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
@@ -645,13 +676,18 @@ var MATCH_PROMPT_ = 'You are a quality inspector for a coffee shop chain. The FI
   'Return ONLY this JSON: {"score": <0-100>, "same_subject": <true|false>, "reason": "<one short sentence in Arabic (Saudi dialect) explaining the main difference or confirming it matches>"}';
 function aiRefMatch_(token, t0) {
   var date = riyadhNow_().date, cfg = getDoc_(token, 'appConfig', 'main') || {}, min = Number(cfg.matchMin) || AI.MATCH_MIN;
-  var runs = plainDocs_(queryEq_(token, 'opsRuns', 'date', date)).filter(function (r) { return r.status === 'done' && !r.aiAt; }).slice(0, AI.MAX_RUNS);
+  // نقرا اللي خلص من آخر مرة بس (بهامش ساعتين)، مو كل مهام اليوم كل مرة
+  var props = PropertiesService.getScriptProperties(), last = props.getProperty('AI_RUNS_AT') || '', from = new Date(Date.now() - 24 * 36e5).toISOString(), started = new Date().toISOString();
+  if (last && last > from) from = new Date(Date.parse(last) - 2 * 36e5).toISOString();
+  var all = plainDocs_(queryAfter_(token, 'opsRuns', 'doneAt', from)).filter(function (r) { return r.status === 'done' && !r.aiAt; })
+    .sort(function (a, b) { return String(a.doneAt) < String(b.doneAt) ? -1 : 1; }), runs = all.slice(0, AI.MAX_RUNS), left = all.length > runs.length ? all[runs.length].doneAt : '';
+  props.setProperty('AI_RUNS_AT', left || started);
   if (!runs.length) return;
-  var lists = {}, refs = {};
+  var lists = {}, refs = {}, retry = '';
   runs.forEach(function (run) {
-    if (Date.now() - t0 > AI.BUDGET_MS) return;
+    if (Date.now() - t0 > AI.BUDGET_MS) { if (!left || run.doneAt < left) { left = run.doneAt; props.setProperty('AI_RUNS_AT', left); } return; } // الباقي للساعة الجاية
     var list = lists[run.listId] = lists[run.listId] || getDoc_(token, 'opsLists', run.listId) || { steps: [] };
-    var matches = {}, bad = [];
+    var matches = {}, bad = [], tried = 0, failed = 0;
     (list.steps || []).forEach(function (st) {
       var a = (run.answers || {})[st.id] || {};
       if (!(st.refCount > 0) || !/^media:/.test(String(a.v || '')) || !(st.type === 'photo' || st.type === 'camera')) return;
@@ -662,18 +698,25 @@ function aiRefMatch_(token, t0) {
         rs = rs.sort(function () { return Math.random() - 0.5; }).slice(0, AI.MAX_REFS);
         var photo = getDoc_(token, 'opsPhotos', String(a.v).replace('media:', ''));
         if (!photo || !photo.data) return;
+        tried++;
         var prompt = MATCH_PROMPT_.replace('{N}', rs.length).replace('{STEP}', st.name || '').replace('{LIST}', list.name || run.listName || '').replace('{NOTE}', st.refNote ? '\nWhat matters most (from the manager): ' + st.refNote : '');
         var parts = [{ text: prompt }].concat(rs.map(function (x) { return imgPart_(x.data); })).concat([imgPart_(photo.data)]);
         var res = geminiJson_(parts), score = Math.max(0, Math.min(100, Math.round(Number(res.score) || 0)));
         if (res.same_subject === false) score = Math.min(score, 30);
         matches[st.id] = { score: score, ok: score >= min, reason: String(res.reason || '').slice(0, 200), at: new Date().toISOString() };
         if (score < min) bad.push('• ' + (st.name || '') + ': ' + score + '% — ' + matches[st.id].reason);
-      } catch (e) { matches[st.id] = { score: null, ok: null, reason: 'تعذّرت المقارنة: ' + e.message.slice(0, 120) }; }
+      } catch (e) { failed++; matches[st.id] = { score: null, ok: null, reason: 'تعذّرت المقارنة: ' + e.message.slice(0, 120) }; }
     });
+    // الذكاء ما رد على ولا صورة: نعيدها الساعة الجاية، ولين 3 مرات (العدّ في السكربت، والهامش ساعتين)
+    if (tried && failed >= tried) {
+      var ck = 'aiTry_' + run.id, cc = CacheService.getScriptCache(), n = Number(cc.get(ck) || 0) + 1; cc.put(ck, String(n), 21600);
+      if (n < 3) { retry = !retry || run.doneAt < retry ? run.doneAt : retry; return; }
+    }
     patchDoc_(token, 'opsRuns', run.id, { matches: matches, aiAt: new Date().toISOString() });
     if (bad.length) aiNotify_('📷 صورة ما تطابق المرجع — ' + run.branchName,
       '📷 صورة ما تطابق الصور المرجعية\n' + run.branchName + ' · ' + (run.listName || list.name || '') + ' · ' + run.date + '\n\n' + bad.join('\n') + '\n\nالصورة في نظام رشف ← مهام الفروع اليومية.', run.date);
   });
+  if (retry && (!left || retry < left)) props.setProperty('AI_RUNS_AT', retry);
 }
 
 
@@ -754,6 +797,12 @@ function preventiveTasks_(token, lists) {
 // موعد teamTasks محفوظ «YYYY-MM-DDTHH:MM» بتوقيت الرياض
 function riyadhMs_(s) { var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(s || '')); if (!m) return NaN;
   return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 23) - 3, +(m[5] || 59)); }
+// شغل يكفيه مرة باليوم (بعد الساعة hour بتوقيت الرياض)، والتصعيد نفسه يبقى كل ساعة. لو فشل يعيد الساعة الجاية
+function oncePerDay_(key, hour, fn, name) {
+  var t = riyadhNow_(), props = PropertiesService.getScriptProperties();
+  if (t.min < hour * 60 || props.getProperty(key) === t.date) return false;
+  try { fn(); props.setProperty(key, t.date); return true; } catch (e) { Logger.log(name + ': ' + e.message); return false; }
+}
 function escalateOverdue() {
   var token = opsSignIn_(), now = Date.now(), made = 0;
   var lists = getDoc_(token, 'appLists', 'main') || {};
@@ -761,7 +810,7 @@ function escalateOverdue() {
   var emps = plainDocs_(listCollection_(token, 'employees'));
   var nameOf = function (id) { if (id === 'admin') return 'المدير العام'; var e = emps.filter(function (x) { return x.id === id; })[0]; return e ? e.name : ''; };
   var delegs = []; try { delegs = plainDocs_(listCollection_(token, 'delegations')); } catch (e) {}
-  try { made += preventiveTasks_(token, lists); } catch (e) { Logger.log('الصيانة الوقائية: ' + e.message); }
+  oncePerDay_('PREV_DAY', 7, function () { made += preventiveTasks_(token, lists); }, 'الصيانة الوقائية');
   var esc = function (col, id, to, title, text) {
     if (!to) return;
     var dg = delegateOf_(delegs, to, now); if (dg) { text += ' — (أنت بديل ' + nameOf(to) + ')'; to = dg; }
@@ -771,7 +820,7 @@ function escalateOverdue() {
   };
   var soon = []; // للإشعارات: كل مهمة مفتوحة وموعدها (pushDue_)
   // 1) المهام: الموعد = وقت الإضافة + عدد الأيام
-  plainDocs_(listCollection_(token, 'tasks')).forEach(function (t) {
+  plainDocs_(queryIn_(token, 'tasks', 'status', ['pending', 'in_progress', 'on_hold', 'returned', 'late'])).forEach(function (t) {
     if (t.escalatedAt || ['done', 'not_done', 'cancelled', 'pending_approval'].indexOf(t.status) >= 0 || !t.empId) return;
     var c = Date.parse(t.createdAt || '') || Date.parse((t.date || '') + 'T00:00:00+03:00');
     if (isNaN(c)) return;
@@ -784,7 +833,7 @@ function escalateOverdue() {
   // 2) الطلبات المفتوحة: المهلة حسب الأولوية من إعدادات الطلبات (بالساعات)
   var cfg = getDoc_(token, 'reqConfig', 'main') || {};
   var sla = { urgent: 24, high: 72, normal: 168 }; Object.keys(cfg.sla || {}).forEach(function (k) { sla[k] = Number(cfg.sla[k]) || sla[k]; });
-  plainDocs_(listCollection_(token, 'requests')).forEach(function (r) {
+  plainDocs_(queryIn_(token, 'requests', 'status', ['pending', 'needs_info', 'in_progress'])).forEach(function (r) {
     if (r.escalatedAt || ['pending', 'needs_info', 'in_progress'].indexOf(r.status) < 0) return;
     var c = Date.parse(r.createdAt || ''); if (isNaN(c)) return;
     if (now - (c + (sla[r.priority] || 168) * 36e5) < graceMs) return;
@@ -795,7 +844,7 @@ function escalateOverdue() {
       'عند: ' + (who.indexOf('dept:') === 0 ? 'قسم ' + who.slice(5) : nameOf(who)) + (r.branchName ? ' — ' + r.branchName : ''));
   });
   // 3) مهام الفريق
-  plainDocs_(listCollection_(token, 'teamTasks')).forEach(function (t) {
+  plainDocs_(queryIn_(token, 'teamTasks', 'status', ['new', 'doing', 'fix'])).forEach(function (t) {
     if (t.escalatedAt || ['new', 'doing', 'fix'].indexOf(t.status) < 0 || !t.assigneeId) return;
     var due = riyadhMs_(t.due); if (isNaN(due)) return;
     soon.push({ col: 'teamTasks', id: t.id, to: t.assigneeId, title: t.title, due: due });
@@ -803,6 +852,7 @@ function escalateOverdue() {
     esc('teamTasks', t.id, managerOf_(emps, t.assigneeId), '⏰ مهمة فريق متأخرة: ' + (t.title || ''), 'المسؤول: ' + (t.assigneeName || nameOf(t.assigneeId)));
   });
   // 4) تذكير التعاميم: بعد عدد الأيام، للمستهدفين اللي ما قرأوا (الموظفين بحسابات؛ يوزرات الشفت يشوفونه في شاشتهم لين يقرون)
+  oncePerDay_('CIRC_DAY', 9, function () {
   var remindMs = amtNow_(lists, 'circRemindDays', 2) * 864e5;
   plainDocs_(listCollection_(token, 'circulars')).forEach(function (ci) {
     var at = Date.parse(ci.at || ''); if (isNaN(at) || now - at < remindMs || ci.archived === true) return;
@@ -812,6 +862,7 @@ function escalateOverdue() {
         if (notify_(token, 'circ_' + ci.id + '_' + e.id, { toId: e.id, kind: 'circular', title: '📢 تذكير: تعميم ما قرأته', text: ci.title || '', ref: { col: 'circulars', id: ci.id } })) made++;
       });
   });
+  }, 'تذكير التعاميم');
   try { pushDue_(token, soon); } catch (e) { Logger.log('إشعارات الموعد: ' + e.message); }
   Logger.log('التصعيد والتذكير: ' + made);
   return made;

@@ -108,7 +108,7 @@ function _taskStatBox(n,label,color){
 
 function _renderTaskCard(t,isAdmin){
   var statusColors={},statusLabels={};Object.keys(TASK_ST).forEach(function(k){statusColors[k]=TASK_ST[k].c;statusLabels[k]=TASK_ST[k].n;});
-  var imp=parseInt(t.importance)||0;
+  var imp=taskCut(t);
   var importanceLabel=imp>0?'−'+imp+' نقطة':'بدون خصم';
   var importanceColor=imp>=10?'#DC2626':imp>=5?'#D97706':'#8E8E93';
   var sc=statusColors[t.status]||'#D97706';
@@ -384,6 +384,8 @@ async function supSaveTaskDone(taskId){
   tfRerender();
 }
 
+// كم تنقص المهمة لو تأخرت. 0 = بدون خصم فعلاً. المهام القديمة اللي ما انكتب فيها رقم = 5
+function taskCut(t){var v=t&&t.importance;return v===undefined||v===null||v===''?5:Math.max(0,parseInt(v)||0);}
 // ── تقييم المهام في التقييم الشهري ──
 function evalTasksRating(emp, year, month){
   var monthKey=year+'-'+String(month+1).padStart(2,'0');
@@ -394,7 +396,7 @@ function evalTasksRating(emp, year, month){
   var totalDeductions=0;
   empTasks.forEach(function(t){
     if(t.status==='not_done'||t.status==='late'){
-      totalDeductions+=parseInt(t.importance)||5;
+      totalDeductions+=taskCut(t);
     }
   });
   return{total:empTasks.length,deductions:totalDeductions,done:empTasks.filter(function(t){return t.status==='done';}).length,noData:false};
@@ -461,7 +463,7 @@ function renderTasksMonthlySummary(){
     var notDone=gTasks.filter(function(t){return t.status==='not_done';}).length;
     var pending=gTasks.filter(function(t){return t.status==='pending';}).length;
     var deductions=gTasks.reduce(function(s,t){
-      return s+((t.status==='not_done'||t.status==='late')&&t.importance>0?parseInt(t.importance)||0:0);
+      return s+(t.status==='not_done'||t.status==='late'?taskCut(t):0);
     },0);
 
     grandTotal+=gTasks.length; grandDeduct+=deductions;
@@ -483,7 +485,7 @@ function renderTasksMonthlySummary(){
     gTasks.forEach(function(t){
       var sc={done:'#16A34A',late:'#DC2626',not_done:'#6B7280',pending:'#D97706'}[t.status]||'#D97706';
       var sl={done:'✓ منجز',late:'⚠ متأخر',not_done:'✗ لم ينفذ',pending:'⏳ معلق'}[t.status]||'معلق';
-      var imp=parseInt(t.importance)||0;
+      var imp=taskCut(t);
       var deducted=(t.status==='not_done'||t.status==='late')&&imp>0;
       h+='<div class="d-flex ai-center gap-8 p-6-0 bdb-1-solid-border">';
       h+='<div class="fs-11 flex-1 c-text">'+t.title+'</div>';

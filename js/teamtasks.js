@@ -71,8 +71,8 @@ async function _ttLoad(){
 async function _ttFetch(me,dp){
   if(curRole==='super')return fbGet('teamTasks',{fresh:true});
   if(!curUser)return [];
-  var q=await Promise.all([opsQuery('teamTasks',[['assigneeId','EQUAL',me]]),_ttIsMgr()&&dp?opsQuery('teamTasks',[['dept','EQUAL',dp]]):Promise.resolve([])]);
-  var seen={},out=[];q[0].concat(q[1]).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
+  var q=await Promise.all([ltOpen('teamTasks','assigneeId',me),_ttIsMgr()&&dp?ltOpen('teamTasks','dept',dp):Promise.resolve([])]);
+  var seen={},out=[];q[0].concat(q[1]).map(_fbDoc).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
   return out;
 }
 
@@ -186,6 +186,7 @@ async function ttSave(id){
   var title=g('tt-t').trim(),aid=g('tt-a'),due=g('tt-d');
   if(!title){alert('اكتب عنوان المهمة');return;}
   if(!due){alert('حدّد موعد التسليم');return;}
+  if(due.slice(0,16)!==((_tt.list.find(function(x){return x.id===id;})||{}).due||'')&&due.slice(0,10)<opsNow().date){alert('موعد التسليم فات. اختاروا اليوم أو بعده');return;}
   var a=orgCard(aid);if(!a){alert(curRole==='super'?'اختر مدير القسم':'اختر المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});

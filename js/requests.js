@@ -47,6 +47,7 @@ async function _reqLoadCfg(fresh){
   var m=(d||[]).find(function(x){return x.id==='main';});
   var ct=(d||[]).find(function(x){return x.id==='counter';});_reqNo=Math.max(_reqNo,ct&&+ct.n||0);
   var def=_reqDefaultCfg();
+  _reqCfgTl=m&&Array.isArray(m.types)&&m.types.length?(m.tl||{}):null; // null = الإعدادات ما انحفظت
   _reqCfg=m&&Array.isArray(m.levels)&&m.levels.length?{levels:m.levels,types:Array.isArray(m.types)&&m.types.length?m.types:def.types,sla:Object.assign({},def.sla,m.sla||{})}:def;
   // نوع «طلب لقسم» يظهر دايماً حتى لو المدير حفظ أنواعه قبل إضافته
   if(!_reqCfg.types.some(function(t){return t.dept;}))_reqCfg.types=_reqCfg.types.concat([def.types.find(function(t){return t.dept;})]);
@@ -54,8 +55,11 @@ async function _reqLoadCfg(fresh){
     l.steps=l.steps.map(_reqToRole).filter(function(x,i,a){return a.indexOf(x)===i;});l.executor=_reqToRole(l.executor||'admin');});
   return _reqCfg;
 }
+// {نوع: مستواه}: قواعد الحماية تقرا منها، لأنها ما تقدر تلف على قائمة الأنواع كلها
+var _reqCfgTl=null;
+function _reqTl(types){var o={};(types||[]).forEach(function(t){if(t&&t.id)o[t.id]=t.level||'';});return o;}
 async function _reqSaveCfg(){
-  await fbUp('reqConfig','main',{levels:_reqCfg.levels,types:_reqCfg.types,sla:_reqCfg.sla,updatedAt:new Date().toISOString()});
+  _reqCfgTl=_reqTl(_reqCfg.types);await fbUp('reqConfig','main',{levels:_reqCfg.levels,types:_reqCfg.types,tl:_reqCfgTl,sla:_reqCfg.sla,updatedAt:new Date().toISOString()});
 }
 // القسم الإداري يقرا طلباته بس (قواعد الأمان تمنع الباقي): كل استعلام لوحده، والنتيجة بدون تكرار. يناديها fbGet
 function _reqScoped(){return curRole==='supervisor'&&_isAdmUser();}
@@ -65,7 +69,7 @@ async function _reqListScoped(){
   if(_reqIsDeptHead())q.push(['fromDept',dp],['toDept',dp]);
   if(typeof DG!=='undefined')DG.forMe.forEach(function(d){if(dgIsFor(d.fromId))['curWho','executor.who','requesterId','confirmBy'].forEach(function(f){q.push([f,d.fromId]);});});
   var seen={};
-  return [].concat.apply([],await Promise.all(q.map(function(x){return opsQuery('requests',[[x[0],'EQUAL',x[1]]]);}))).filter(function(r){if(seen[r.id])return false;seen[r.id]=1;return true;});
+  return [].concat.apply([],await Promise.all(q.map(function(x){return ltOpen('requests',x[0],x[1]).then(function(L){return L.map(_fbDoc);});}))).filter(function(r){if(seen[r.id])return false;seen[r.id]=1;return true;});
 }
 // كل تحديث يحفظ معه عند مين الطلب (curWho)، عشان البديل يلقاه
 function _reqUp(r,upd){
@@ -75,6 +79,8 @@ function _reqUp(r,upd){
 // من جهاز المدير العام: يكمّل curWho للطلبات المفتوحة القديمة، ويثبّت آخر رقم
 async function _reqBackfill(){
   if(!_reqIsAdmin())return;
+  var tl=_reqTl(_reqCfg&&_reqCfg.types),ks=Object.keys(tl);
+  if(_reqCfgTl&&(ks.length!==Object.keys(_reqCfgTl).length||ks.some(function(k){return _reqCfgTl[k]!==tl[k];}))){await fbUp('reqConfig','main',{tl:tl});_reqCfgTl=tl;}
   var mx=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},0);
   if(mx>_reqNo){await fbUp('reqConfig','counter',{n:mx});_reqNo=mx;}
   for(var i=0;i<_reqList.length;i++){var r=_reqList[i],w=_reqCurrentWho(r);if(w&&r.curWho!==w){await fbUp('requests',r.id,{curWho:w});r.curWho=w;}}
@@ -600,6 +606,17 @@ function _reqRoutePreview(){
   box.innerHTML=s;
 }
 // إنشاء طلب (من النموذج أو من زر «رفع» السريع)
+// رقم الطلب ينحجز من العدّاد قبل الحفظ، وبشرط ما أحد أخذه في نفس اللحظة. mx: أكبر رقم نشوفه
+async function _reqTakeNo(mx){
+  for(var i=0;i<5;i++){
+    var raw=null;try{raw=await attRaw('reqConfig','counter');}catch(e){break;}
+    if(!raw)break;var no=Math.max(+(_fbDoc(raw).n)||0,mx||0)+1;
+    try{await fbTx([{col:'reqConfig',id:'counter',data:{n:no},raw:raw}]);_reqNo=Math.max(_reqNo,no);return no;}
+    // 403 كمان: لو جهاز ثاني سبق، القاعدة ترفض نفس الرقم قبل ما تفحص الشرط. نقرا العدّاد من جديد ونحاول
+    catch(e){if(!e||(!e.conflict&&e.status!==403))break;await new Promise(function(r){setTimeout(r,60+Math.random()*240);});}
+  }
+  return 0; // ما قدرنا نحجز: الطريقة القديمة
+}
 function _reqBumpNo(no){_reqNo=Math.max(_reqNo,no);fbUp('reqConfig','counter',{n:no}).catch(function(e){console.warn('req no',e);});}
 async function _reqCreate(o){
   await _reqLoad(true);
@@ -608,7 +625,7 @@ async function _reqCreate(o){
   var dr=t.dept?_reqDeptRoute(o.toDept):null;
   if(dr){o.cost=0;rt={level:{id:'dept',name:dr.toDept===REQ_GM?'طلب للمدير العام':o.toDept===REQ_MY?'طلب لمديري':'طلب لقسم'},chain:dr.chain,executor:dr.executor};}
   var br=_reqBranchInfo(o.branchId);
-  var no=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},_reqNo)+1;
+  var mx=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},_reqNo),no=await _reqTakeNo(mx),took=!!no;if(!took)no=mx+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
   var r={
     no:no,typeId:t.id,typeName:t.name,typeIcon:t.icon,
@@ -628,7 +645,7 @@ async function _reqCreate(o){
   r.log=[{at:now,by:_reqMe(),byName:_reqMeName(),act:'إنشاء الطلب'+(o.quick?' (رفع سريع)':''),note:rt.chain.length?('بانتظار موافقة '+rt.chain[0].name):('أُرسل مباشرة إلى '+rt.executor.name)}];
   r.curWho=_reqCurrentWho(r);
   var res=await fbAdd('requests',r);
-  _reqBumpNo(no);
+  if(!took)_reqBumpNo(no);
   r.id=res&&res.name?res.name.split('/').pop():'';
   return{r:r,next:rt.chain.length?rt.chain[0].who:rt.executor.who};
 }
@@ -639,7 +656,7 @@ async function submitRequest(){
   var desc=(document.getElementById('rq-desc').value||'').trim();
   var branchId=document.getElementById('rq-branch').value||'';
   var pri=document.getElementById('rq-pri').value||'normal';
-  var cost=parseFloat(document.getElementById('rq-cost').value)||0;
+  var cost=parseFloat(document.getElementById('rq-cost').value)||0;if(cost<0){alert('التكلفة ما تكون بالسالب');return;}
   var need=document.getElementById('rq-need').value||'';
   var lic=t&&t.license?(document.getElementById('rq-lic').value||''):'';
   var toDept=t&&t.dept?(document.getElementById('rq-dept').value||''):'';
@@ -926,6 +943,7 @@ async function _reqCreateAuto(t,it,id){
   r.curWho=sup;
   try{
     // documentId ثابت: لو أنشأه مستخدم آخر قبلنا يرجع 409 ونتجاهله
+    r.updatedAt=srvIso();
     var res=await fetch(FB+'/requests?documentId='+encodeURIComponent(id)+'&key='+KEY,{method:'POST',headers:await authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({fields:toF(r)})});
     if(!res.ok)return;
     r.id=id;_reqList.push(r);_reqBumpNo(no);
@@ -1568,7 +1586,7 @@ async function rqsSend(){
   var s=curStaff,t=document.getElementById('rs-t').value.trim(),d=document.getElementById('rs-d').value.trim(),b=document.getElementById('fok');
   if(!t){alert(L('اكتب وش تحتاج','Write what you need'));return;}b.disabled=true;
   try{
-    var ct=await attDoc('reqConfig','counter').catch(function(){return null;}),no=((ct&&+ct.n)||0)+1,now=new Date().toISOString(),sup=s.supervisorId||'';
+    var tk=await _reqTakeNo(0),ct=tk?null:await attDoc('reqConfig','counter').catch(function(){return null;}),no=tk||((ct&&+ct.n)||0)+1,now=new Date().toISOString(),sup=s.supervisorId||'';
     await fbAdd('requests',{no:no,typeId:'dept',typeName:'طلب لمديري',typeIcon:'📨',branchId:s.branchId||'',branchName:s.branchName||'',title:t,desc:d,priority:'normal',
       levelId:'dept',levelName:'طلب لمديري',chain:[],step:0,executor:{who:sup||'admin',name:sup?'مديري المباشر':'المدير العام'},status:'in_progress',execAt:now,curWho:sup||'admin',
       requesterId:s.subId,requesterName:s.name||'',staffReq:true,supId:sup,fromDept:'',toDept:sup?REQ_SUP:REQ_GM,links:[],photoCount:0,fileCount:0,

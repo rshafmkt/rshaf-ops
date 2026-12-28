@@ -117,6 +117,7 @@ function bxWasteForm(){
 }
 async function bxWasteSave(btn){
   var by=document.getElementById('bx-by').value.trim(),item=document.getElementById('bx-item').value.trim(),rs=document.getElementById('bx-rs').value,q=document.getElementById('bx-qty').value;
+  if(q!==''&&!(Number(q)>0)){alert(L('الكمية لازم تكون أكبر من صفر','Quantity must be more than zero'));return;}
   if(!by||!item){alert(L('اكتب اسمك واسم المنتج','Enter your name and the product'));return;}
   if(!rs){alert(L('اختر السبب','Choose the reason'));return;}
   if(!window._bxPhoto){alert(L('صورة المنتج إجبارية','The product photo is required'));return;}
