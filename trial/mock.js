@@ -52,7 +52,7 @@ var mayRole=function(r,id,x){var o=find('roles',id),mine=function(z){return z.ro
   if(o)return o.role==='staff'&&mine(o)&&mine(Object.assign({},o,x));
   return x.role==='staff'?mine(x):x.role==='supervisor'&&x.inc===''&&tl(r,x.empId);};
 var may=function(r,c,id,w,x){if(!r)return false;if(c==='roles')return w?mayRole(r,id,x):r.role==='super'||!!id&&(id===r.id||(find('roles',id)||{}).supervisorId===r.empId);
-  if(c==='auditLog')return w?!!x&&!find(c,id)&&x.uid===r.id:r.role==='super';if(w&&c==='employees'&&r.role==='supervisor')return x&&'managerId' in x&&!find(c,id)?x.managerId===r.empId:tl(r,id);
+  if(c==='auditLog')return w?!!x&&!find(c,id)&&x.uid===r.id:r.role==='super'||(find('employees',r.empId)||{}).deptHead===true;if(w&&c==='employees'&&r.role==='supervisor')return x&&'managerId' in x&&!find(c,id)?x.managerId===r.empId:tl(r,id);
   if(c==='attPhotos')return !w;if(c==='staffDocs'||c==='companyDocs')return r.role==='super';if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
 var tok=function(u){return {T:'T:'+u,R:'R:'+u};};
 window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
