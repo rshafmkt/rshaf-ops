@@ -100,6 +100,7 @@ async function incSubmit(){
   var c=window._incCur,date=document.getElementById('ic-date').value,by=document.getElementById('ic-by').value.trim();
   if(!by){alert(L('اكتب اسمك','Enter your name'));return;}
   var now=opsNow();if(!date||date>now.date){alert(L('التاريخ ما يكون في المستقبل','The date cannot be in the future'));return;}
+  if(date<opsAddDays(now.date,-2)){alert(L('الإقفال ينرسل لآخر يومين بس. الأقدم كلموا المحاسب','You can only send the last two days. For older days, contact the accountant'));return;}
   var pay={},bad=false;document.querySelectorAll('.ic-amt').forEach(function(i){if(i.value==='')return;var v=Number(i.value);if(isNaN(v)||v<0)bad=true;else if(v)pay[i.getAttribute('data-id')]=incR2(v);});
   if(bad){alert(L('المبالغ لازم تكون أرقام موجبة','Amounts must be positive numbers'));return;}
   if(!Object.keys(pay).length){alert(L('اكتب مبلغ واحد على الأقل','Enter at least one amount'));return;}

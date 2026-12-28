@@ -17,7 +17,7 @@ var AU_F={finalExitDate:'الخروج النهائي',finalExitNote:'ملاحظ�
   points:'النقاط',att:'الدوام',leaves:'الإجازات',leaveStart:'الإجازات',leaveEnd:'الإجازات',authUid:'كلمة السر',shiftAuth:'كلمات سر الشفتات',accountants:'المحاسبين',opsPaused:'إيقاف الشفتات',shifts:'الشفتات',review:'المراجعة',moves:'التنقلات',maint:'الصيانة',notes:'الملاحظات',decidedBy:'صاحب القرار',types:'أنواع الطلبات',levels:'مستويات الموافقة'};
 var AU_SHOW={finalExitDate:1,name:1,nameEn:1,title:1,role:1,modules:1,deptHead:1,managerId:1,userType:1,supType:1,opsMgr:1,active:1,paused:1,inc:1,status:1,deleted:1,steps:1,start:1,windowMin:1,listName:1,branchName:1,roleId:1,items:1,shift:1,typeName:1,estValue:1,lifeYears:1,purchaseDate:1,serial:1,archived:1,events:1,types:1,levels:1};
 var AU_W={approved:'معتمد',rejected:'مرفوض',active:'شغّال',repair:'في الصيانة',retired:'خارج الخدمة',supervisor:'موظف إداري أو مشرف',staff:'موظف فرع',branch:'فرع',accountant:'محاسب','new':'جديد',pending:'قيد المراجعة',late:'متأخرة',not_done:'لم تنفذ',done:'مكتملة',pending_approval:'بانتظار الاعتماد',in_progress:'قيد التنفيذ',on_hold:'متوقفة',returned:'مرجّعة',cancelled:'ملغاة'};
-var AU_SKIP={finalExitAt:1,modSet:1,bonusSet:1,bsHist:1,supervisorName:1,updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1,who:1,byName:1,by:1};
+var AU_SKIP={uv:1,finalExitAt:1,modSet:1,bonusSet:1,bsHist:1,supervisorName:1,updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1,who:1,byName:1,by:1};
 function _auCut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;}
 function _auName(id){if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';}
 // هل هالكتابة تنسجل؟ يرجّع اسم القسم أو ''
@@ -114,8 +114,8 @@ async function auUp(col,id,data,fs,keys,plain){
   var t=((x.r&&x.r.writeResults||[])[0]||{}).updateTime||(x.r&&x.r.commitTime)||'';
   return {name:name,fields:Object.assign({},ex?raw.fields:{},fs),createTime:ex?raw.createTime:t,updateTime:t};
 }
-async function auAdd(col,data,fs,plain){
-  var id=_auId(),name=_auRoot()+'/'+col+'/'+id,x=await _auTry({update:{name:name,fields:fs},currentDocument:{exists:false}},auEntry(col,id,'create',null,data),plain);
+async function auAdd(col,data,fs,plain,nid){
+  var id=nid||_auId(),name=_auRoot()+'/'+col+'/'+id,x=await _auTry({update:{name:name,fields:fs},currentDocument:{exists:false}},auEntry(col,id,'create',null,data),plain);
   if(x.p)return x.p;
   var t=((x.r&&x.r.writeResults||[])[0]||{}).updateTime||(x.r&&x.r.commitTime)||'';
   return {name:name,fields:fs,createTime:t,updateTime:t};
