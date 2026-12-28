@@ -309,9 +309,9 @@ function _uaNone(parsed,miss){
   var has={};parsed.forEach(function(p){has[p.branchId||p.branchName]=1;});(miss||[]).forEach(function(m){if(m.key)has[m.key]=1;});
   return _allSiteBranches().filter(function(b){var k=_uaKey(b);return has[k]?false:(has[k]=1);}).map(function(b){return b.branch.name;});
 }
-function _uaMissLines(){
+function _uaMissLines(pre){
   var m=window._parsedMiss||{miss:[],none:[]},o=[];
-  if(m.miss.length)o.push('لم يُحفظ من الملف: '+m.miss.map(function(x){return x.name+' ('+x.why+')';}).join('، '));
+  if(m.miss.length)o.push((pre?'لن يُحفظ من الملف: ':'لم يُحفظ من الملف: ')+m.miss.map(function(x){return x.name+' ('+x.why+')';}).join('، '));
   if(m.none.length)o.push('فروع بدون نتيجة: '+m.none.join('، '));
   return o;
 }
@@ -543,7 +543,7 @@ function parseExcelRows(rows){
   var fok=document.getElementById('fok');if(fok)fok.disabled=parsed.length===0;
 
   if(!parsed.length){
-    if(preview)preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'لم يتم التعرف على أي فرع</div>'+_uaMissLines().map(function(x){return '<div class="c-warn fs-11 mb-6">'+esc(x)+'</div>';}).join('');
+    if(preview)preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'لم يتم التعرف على أي فرع</div>'+_uaMissLines(1).map(function(x){return '<div class="c-warn fs-11 mb-6">'+esc(x)+'</div>';}).join('');
     return;
   }
   renderParsedPreview();
@@ -554,7 +554,7 @@ function renderParsedPreview(){
   var parsed=window._parsedActual||[];
   if(!preview||!parsed.length)return;
   var h='<div class="fs-11 fw-700 c-brand mb-6">✓ '+parsed.length+' فرع — ✏️ لتعديل أي قراءة</div>';
-  h+=_uaMissLines().map(function(x){return '<div class="c-warn fs-11 mb-6">'+ic('alert')+esc(x)+'</div>';}).join('');
+  h+=_uaMissLines(1).map(function(x){return '<div class="c-warn fs-11 mb-6">'+ic('alert')+esc(x)+'</div>';}).join('');
   var near=(window._parsedMiss||{}).near||[];
   parsed.forEach(function(r,idx){
     h+='<div class="d-flex ai-center jc-space-between p-6-0 bdb-1-solid-border">';
