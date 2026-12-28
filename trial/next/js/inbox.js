@@ -32,12 +32,14 @@ var IB_SRC={
       }
       if(mine&&t.status==='done'&&l.by!==me&&(t.doneAt||'')>since)add('done:'+t.doneAt,t.doneAt,'تم اعتماد مهمتك','ok');
       if(t.status==='review'&&gm&&_ttCanReview(t))add('rv:'+(t.submittedAt||''),t.submittedAt,'مهمة بانتظار اعتمادك','warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
+      else if(t.status==='review'&&!gm&&ntOld(t.submittedAt))add('rv24:'+(t.submittedAt||''),ntOldAt(t.submittedAt),'مهمة فريق بانتظار اعتماد مديرها'+NT_LATE_TX,'warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
       if(_ttIsMgr()&&gm&&!mine&&t.status!=='review'&&ttIsLate(t))add('tlate:'+t.due,_ibIso(due),'مهمة متأخرة على الفريق','bad','late',(t.title||'')+' · '+(t.assigneeName||''));
     });
     return out;
   },
   // الطلبات: أول مرة كلها، وبعدها اللي تغيّر بس (توفير لحد القراءة المجاني)
   req:async function(me){
+    await ntReady();
     if(typeof dgLoad==='function')await dgLoad();
     var docs=_fbCacheDocs('requests');
     if(!docs||!_reqCfg||_reqList.length!==docs.length)await _reqLoad();
@@ -52,6 +54,7 @@ var IB_SRC={
     _reqList.forEach(function(r){
       var logs=(r.log||[]).filter(function(x){return !/💬/.test(x.act||'');}),l=_ibLast(logs),od=_reqOverdue(r),nm='#'+(r.no||'')+' '+(r.title||''),open=function(){ibOpenRef('requests',r.id);};
       if(_reqNeedsMe(r,me)&&W[r.status])out.push({k:'rq:'+r.id+':'+r.status+':'+(r.step||0)+(od?':late':''),at:l.at||r.createdAt||'',title:W[r.status]+(od?' (متأخر)':''),text:nm+(r.branchName?' · '+r.branchName:''),tone:od?'bad':'warn',home:od?'late':'wait',open:open});
+      else if(curRole==='super'&&/^(pending|in_progress)$/.test(r.status)&&!(r.certSubId&&r.taskId)&&ntGone(_reqCurrentWho(r)))out.push({k:'rg:'+r.id+':'+r.status+':'+(r.step||0),at:l.at||r.createdAt||'',title:'طلب متوقف: دخول المسؤول عنه موقوف',text:nm+' · '+_reqWhoName(_reqCurrentWho(r)),tone:'warn',home:'wait',open:open});
       else if(r.requesterId===me&&l.by&&l.by!==me&&(l.at||'')>since)out.push({k:'rm:'+r.id+':'+l.at,at:l.at,title:'طلبك: '+((REQ_ST[r.status]||{}).n||l.act||''),text:nm+(l.byName?' · '+l.byName:''),tone:r.status==='rejected'?'bad':'ok',open:open});
       if(_reqCmtUnreadFor(r,me))out.push({k:'rc:'+r.id+':'+(r.lastCommentAt||''),at:r.lastCommentAt||'',title:'تعليق جديد على طلب',text:nm,tone:'info',open:open});
     });
@@ -59,6 +62,7 @@ var IB_SRC={
   },
   // المهام (مشرفين الفروع) والاعتماد للمدير العام
   tk:async function(me){
+    await ntReady();
     if(typeof dgLoad==='function')await dgLoad();
     var L=await tkFetch(),out=[];_tasks=L;_tasksLoaded=true;
     L.forEach(function(t){
@@ -71,9 +75,10 @@ var IB_SRC={
         else if(due-Date.now()<864e5)out.push({k:'tk:'+t.id+':soon',at:_ibIso(due-864e5),title:'متبقٍ أقل من 24 ساعة على المهمة',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
         else if(t.status==='pending')out.push({k:'tk:'+t.id+':new',at:t.createdAt||'',title:'مهمة جديدة',text:t.title||'',tone:'info',open:open});
       }
-      // المدير العام ينتظره اللي مراجعه «الإدارة»، والمراجع أو بديله ينتظره اللي له
-      if(t.status==='pending_approval'&&(curRole==='super'?(t.reviewerId||'admin')==='admin':_tfMyReview(t)))
+      // المدير العام ينتظره اللي مراجعه «الإدارة» أو دخوله موقوف، والمراجع أو بديله ينتظره اللي له
+      if(t.status==='pending_approval'&&(curRole==='super'?(t.reviewerId||'admin')==='admin'||ntGone(t.reviewerId):_tfMyReview(t)))
         out.push({k:'tk:'+t.id+':rv:'+(t.submittedAt||l.at||''),at:t.submittedAt||l.at||'',title:'مهمة بانتظار اعتمادك',text:(t.title||'')+(_tfWho(t.empId)?' · '+_tfWho(t.empId):''),tone:'warn',home:cor&&curRole!=='super'?'':'wait',open:open});
+      else if(t.status==='pending_approval'&&curRole==='super'&&ntOld(t.submittedAt||l.at))out.push({k:'tk:'+t.id+':rv24:'+(t.submittedAt||l.at||''),at:ntOldAt(t.submittedAt||l.at),title:'مهمة بانتظار اعتماد '+(_tfWho(t.reviewerId)||'المراجع')+NT_LATE_TX,text:(t.title||'')+(_tfWho(t.empId)?' · '+_tfWho(t.empId):''),tone:'warn',home:'wait',open:open});
     });
     return out;
   },
@@ -97,31 +102,40 @@ var IB_SRC={
   },
   // حركات الفروع: الأعطال والإكسبير والتالف (لمشرف الفرع والمدير العام)
   brx:async function(me){
+    await ntReady();
     if(curRole!=='super'&&(_isAdmUser()||supType(curUser)==='quality'))return [];
     var mine=function(x){if(curRole==='super')return !ntBranchOwned(x.branchId); // لمشرف الفرع، وللمدير العام لو الفرع بدون مشرف
      var b=_reqBranchInfo(x.branchId);return !!b&&b.owner===me;};
     var q=await Promise.all([opsQuery('faultReports',[['status','EQUAL','new']]),opsQuery('waste',[['status','EQUAL','pending']])]),out=[];
     var open=function(tab,x){return function(){BX.tab=tab;if(x.date&&x.date<(BX.from||opsAddDays(opsNow().date,-6)))BX.from=x.date;if(curRole==='super')modClick('branch_ops','بلاغات الفروع','');else supModById('branch_ops');};};
+    // بلاغ عند مشرفه من أكثر من 24 ساعة: يظهر للمدير العام سطر واحد لكل نوع، مو كومة
+    if(curRole==='super')[[q[0],'flt','fault','بلاغ عطل','بلاغات أعطال','bad','wait'],[q[1],'wst','waste','حالة إكسبير أو تالف','حالات إكسبير أو تالف','warn','']].forEach(function(z){
+      var O=z[0].filter(function(x){return !mine(x)&&ntOld(x.at);}).sort(function(a,b){return String(a.at||'').localeCompare(String(b.at||''));}),x=O[O.length-1];if(!x)return;
+      var B=O.map(function(y){return y.branchName||'';}).filter(function(n,i,a){return n&&a.indexOf(n)===i;});
+      out.push({k:z[1]+'24:'+x.id,at:ntOldAt(x.at),title:(O.length>1?z[4]+' ('+O.length+')':z[3])+' بلا رد من المشرف'+NT_LATE_TX,text:O.length>1?B.slice(0,4).join('، ')+(B.length>4?' +'+(B.length-4):''):(x.title||x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:z[5],home:z[6],open:open(z[2],O[0])});});
     q[0].filter(mine).forEach(function(x){out.push({k:'flt:'+x.id,at:x.at||'',title:'بلاغ عطل جديد',text:(x.title||'')+' · '+(x.branchName||''),tone:'bad',home:'wait',open:open('fault',x)});});
     q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'إكسبير أو تالف بانتظار التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
     return out;
   },
   // طلبات إجازة من الجوال: موظفين الفرع لمشرفهم، وموظفين القسم لمديرهم، والكل للمدير العام
   lv:async function(me){
-    var L=[];
+    await ntReady();
+    var L=[],W=[]; // W: ينتظر غير المدير العام من أكثر من 24 ساعة
     var hr=(await attLvLoad())==='hr',q=function(f){return opsQuery('attLeaves',f).catch(function(){return [];});};
     // المدير العام في مسار الموارد البشرية: اللي ما فوقه مدير، والنهائي لو ما فيه حساب موارد بشرية أو الطلب لصاحبه
-    if(curRole==='super'){L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);
-      if(!hr)L=L.filter(function(x){return String(x.subId).indexOf('emp_')===0||!ntSup(x.supervisorId);}); // موظف الفرع عند مشرفه
-      if(hr){var H=(emps||[]).filter(function(e){return !e.deleted&&(e.modules||[]).indexOf('att_all')>=0;}).map(function(e){return 'emp_'+e.id;}),P=orgAll();
-        L=L.filter(function(x){var p=String(x.subId).indexOf('emp_')===0?P.find(function(y){return 'emp_'+y.id===x.subId;}):null;return p?!orgHeadAbove(p):!x.supervisorId;})
-          .concat((await q([['status','EQUAL','hr']])).filter(function(x){return !H.some(function(i){return i!==x.subId;});}));}}
+    if(curRole==='super'){var A=L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);
+      if(!hr)L=L.filter(function(x){return String(x.subId).indexOf('emp_')===0||!ntHere(x.supervisorId);}); // موظف الفرع عند مشرفه
+      if(hr){var H=_ntLive().filter(function(e){return (e.modules||[]).indexOf('att_all')>=0;}).map(function(e){return 'emp_'+e.id;}),P=orgAll();
+        var F=await q([['status','EQUAL','hr']]);A=A.concat(F);
+        L=L.filter(function(x){var p=String(x.subId).indexOf('emp_')===0?P.find(function(y){return 'emp_'+y.id===x.subId;}):null,h=p&&orgHeadAbove(p);return p?!h||!ntHere(h.id):!ntHere(x.supervisorId);})
+          .concat(F.filter(function(x){return !H.some(function(i){return i!==x.subId;});}));}
+      W=A.filter(function(x){return L.indexOf(x)<0&&ntOld(x.status==='hr'?x.headAt||x.at:x.at);});}
     else{
       if(!_isAdmUser())L=await opsQuery('attLeaves',[['supervisorId','EQUAL',me],['status','EQUAL','pending']]);
       if(hr&&attAll())L=L.concat((await q([['status','EQUAL','hr']])).filter(function(x){return x.subId!=='emp_'+me;}));
       if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
     }
-    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+    return L.concat(W).map(function(x){var w=W.indexOf(x)>=0;return {k:(w?'lv24:':'lv:')+x.id+(w&&x.status==='hr'?':hr':''),at:w?ntOldAt(x.status==='hr'?x.headAt||x.at:x.at):x.at||'',title:w?'طلب إجازة بلا رد من '+(x.status==='hr'?'الموارد البشرية':'المدير المباشر')+NT_LATE_TX:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },
   // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
   inc:async function(){

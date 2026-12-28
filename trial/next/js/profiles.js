@@ -100,7 +100,7 @@ function pfRender(){
   if(!PF.list.length&&curRole!=='super'){PF.body.innerHTML=add+UI.empty('user','لا يوجد موظفون تابعون لك');return;}
   var n=PF.list.filter(function(x){return _pfDone(x.id);}).length;
   PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">اكتملت بياناته '+n+' من '+PF.list.filter(function(x){return !x.np;}).length+'. يعبئها الموظف من «إكمال البيانات» عند أول دخول، أو عند أول تسجيل حضور.</div>'+
-    (PF.list.length>5?'<input class="finp" type="search" aria-label="دوّر بالاسم" placeholder="دوّر بالاسم" value="'+UI.attr(PF.q)+'" oninput="PF.q=this.value;pfRows()"/>':'')+'<div class="pf-rows"></div>';
+    (PF.list.length>5?'<input class="finp" type="search" aria-label="البحث بالاسم" placeholder="البحث بالاسم" value="'+UI.attr(PF.q)+'" oninput="PF.q=this.value;pfRows()"/>':'')+'<div class="pf-rows"></div>';
   pfRows();
 }
 function pfRows(){
