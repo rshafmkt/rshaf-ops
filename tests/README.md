@@ -74,3 +74,9 @@ node tests/biologin.test.mjs
 ```
 node tests/passcode.test.mjs
 ```
+
+## اختبار نقاط زيارات المدير (الردود والخصم)
+
+```
+node tests/avpoints.test.mjs
+```
