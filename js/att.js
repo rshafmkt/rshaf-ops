@@ -417,11 +417,13 @@ async function attMeInit(){
     body.innerHTML=h;attMeLeaves();rqsLoad();
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، يرجى المحاولة مرة أخرى','Could not load, try again')+'</div><button onclick="attMeInit()" class="w-100p p-10">↻</button>';}
 }
+// انصراف بعد نص الليل من حضور أمس: دوام يعدّي نص الليل (لين 4 ساعات بعد نهايته)، أو دوام ينتهي من 6 المغرب وتأخر (لين 4 الفجر)
+function _attLateOut(st,en,now){var a=opsMin(st||'0:0'),b=opsMin(en||'0:0');return b<a?now<=b+240:b>=1080&&now<240;}
 // السجل المفتوح (حضور بدون انصراف): اليوم، أو أمس لو الدوام يعدّي نص الليل
 function attOpenLog(){
   var s=curStaff;
   if(s._today&&s._today.in&&!s._today.out)return s._today;
-  if(!(s._today&&s._today.in)&&s._yday&&s._yday.in&&!s._yday.out&&opsMin(s._yday.end||'0:0')<opsMin(s._yday.start||'0:0')&&opsNow().min<=opsMin(s._yday.end)+240)return s._yday;
+  if(!(s._today&&s._today.in)&&s._yday&&s._yday.in&&!s._yday.out&&_attLateOut(s._yday.start,s._yday.end,opsNow().min))return s._yday;
   return null;
 }
 function attMsg(t,bad){var m=document.getElementById('att-msg');if(!m){m=document.createElement('div');m.id='att-msg';document.getElementById('att-me-body').appendChild(m);}m.className='att-msg'+(bad?' bad':'');m.textContent=t;}
