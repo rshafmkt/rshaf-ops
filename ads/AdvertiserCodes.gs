@@ -127,11 +127,18 @@ function hit_(key, max) {
 }
 
 // ══ البيانات ══
-function campaign_() {
-  var today = now_().slice(0, 10);
-  return rows_('camp').filter(function (c) { return c['رقم الحملة'] && c['الحالة'] === ST.ON && (!c['آخر يوم'] || day_(c['آخر يوم']) >= today); })[0] || null;
+// حالة الحملة من تبويب الحملات: on شغالة، ended فات آخر يوم، stopped وقفها الفريق
+function campState_(c) { return c['الحالة'] !== ST.ON ? 'stopped' : c['آخر يوم'] && day_(c['آخر يوم']) < now_().slice(0, 10) ? 'ended' : 'on'; }
+function running_(c) { return !!c['رقم الحملة'] && campState_(c) === 'on'; }
+// كل حملة لها رابط برقمها. الرابط القديم بدون رقم يفتح أول حملة شغالة مثل قبل
+function campaign_(id) {
+  return rows_('camp').filter(function (c) { return running_(c) && (!id || c['رقم الحملة'] === String(id)); })[0] || null;
 }
-function needCampaign_() { var c = campaign_(); if (!c) throw new Error('ما فيه حملة شغالة الحين'); return c; }
+function needCampaign_(id) { var c = campaign_(id); if (!c) throw new Error(id ? 'التسجيل في هذه الحملة مقفل' : 'ما فيه حملة شغالة الحين'); return c; }
+function campName_(c) { return c['الاسم'] || c['رقم الحملة']; }
+function campsOut_() {
+  return rows_('camp').filter(function (x) { return x['رقم الحملة']; }).map(function (x) { return { id: x['رقم الحملة'], name: campName_(x), state: campState_(x), last: day_(x['آخر يوم']) }; });
+}
 function branches_() {
   return rows_('branch').filter(function (b) { return b['الفرع'] && b['مشارك'] === 'نعم' && num_(b['خط العرض']) !== null && num_(b['خط الطول']) !== null; });
 }
@@ -176,14 +183,15 @@ function history_(people) {
 function level_(o) { return !o || o.missed || !o.videos ? '' : o.videos >= 3 ? 'مميز' : 'ملتزم'; }
 // اللي يشوفه المعلن عن نفسه
 function own_(p) {
-  var v = view_(p), o = history_(rows_('people'))[p['الجوال']];
+  var v = view_(p), o = history_(rows_('people'))[p['الجوال']], c = campOf_(p);
+  v.camp = p['رقم الحملة']; v.campName = c ? campName_(c) : '';
   v.level = level_(o); v.videos = o ? o.videos : 0;
   return v;
 }
-// صاحب المفتاح في الحملة الشغالة، أو في حملة انتهت وباقي عليه فيديو
+// صاحب المفتاح في حملة شغالة، أو في حملة انتهت وباقي عليه فيديو
 function mine_(token) {
-  var p = /^[\w-]{30,}$/.test(String(token || '')) && rows_('people').filter(function (x) { return x['المفتاح'] === token; })[0], c = p && campOf_(p), now = campaign_();
-  if (!c || !((now && now['رقم الحملة'] === p['رقم الحملة']) || view_(p).step === 'code')) throw new Error('LOGIN');
+  var p = /^[\w-]{30,}$/.test(String(token || '')) && rows_('people').filter(function (x) { return x['المفتاح'] === token; })[0], c = p && campOf_(p);
+  if (!c || !(running_(c) || view_(p).step === 'code')) throw new Error('LOGIN');
   return { c: c, p: p };
 }
 function campOf_(p) { return rows_('camp').filter(function (c) { return c['رقم الحملة'] === p['رقم الحملة']; })[0]; }
@@ -209,16 +217,16 @@ function doPost(e) {
     brand_(); // قيمة غلط توقف كل شي بدل ما تصرف أكواد باسم براند ثاني
     d = JSON.parse(e.postData.contents); var f = { info: info_, register: register_, login: login_, status: status_, claim: claim_, video: video_, near: near_, edit: edit_,
       team_list: teamList_, team_set: teamSet_, team_photo: teamPhoto_,
-      team_bulk: teamBulk_, team_ban: teamBan_, team_unban: teamUnban_, team_text: teamText_, team_told: teamTold_ };
+      team_bulk: teamBulk_, team_ban: teamBan_, team_unban: teamUnban_, team_text: teamText_, team_told: teamTold_, team_camp: teamCamp_ };
     if (!Object.prototype.hasOwnProperty.call(f, d.action)) throw new Error('طلب غير معروف');
     return out_({ ok: true, data: f[d.action](d) });
   } catch (err) { console.log('ما مشى', d && d.action, String(err && err.message)); return out_({ ok: false, error: String(err && err.message || 'صار خطأ، حاول مرة ثانية') }); }
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-function info_() {
-  var c = campaign_();
-  return { brand: PropertiesService.getScriptProperties().getProperty('BRAND') || 'rshaf', open: !!c, name: c ? c['الاسم'] : '', hours: c ? hours_(c) : 0, wa: c ? wa_(c['رقم الواتساب']) : '', branches: c ? branches_().map(function (b) { return b['الفرع']; }) : [] };
+function info_(d) {
+  var id = String(d.camp || ''), c = campaign_(id), at = c || (id && rows_('camp').filter(function (x) { return x['رقم الحملة'] === id; })[0]) || null;
+  return { camp: at ? at['رقم الحملة'] : '', state: at ? campState_(at) : id ? 'unknown' : '', last: at ? day_(at['آخر يوم']) : '', brand: PropertiesService.getScriptProperties().getProperty('BRAND') || 'rshaf', open: !!c, name: at ? campName_(at) : '', hours: c ? hours_(c) : 0, wa: c ? wa_(c['رقم الواتساب']) : '', branches: c ? branches_().map(function (b) { return b['الفرع']; }) : [] };
 }
 function wa_(v) { var p = phone_(v); return p ? '966' + p.slice(1) : ''; }
 function hours_(c) { return num_(c['مهلة الفيديو بالساعات']) || ADS.HOURS; }
@@ -236,7 +244,7 @@ function register_(d) {
   if (!handle) throw new Error('يوزر تيك توك غير صحيح');
   if (!branches_().some(function (b) { return b['الفرع'] === branch; })) throw new Error('اختر الفرع');
   return locked_(function () {
-    var c = needCampaign_(), ever = rows_('people'), old = history_(ever)[phone], all = ever.filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; });
+    var c = needCampaign_(d.camp), ever = rows_('people'), old = history_(ever)[phone], all = ever.filter(function (p) { return p['رقم الحملة'] === c['رقم الحملة']; });
     var ban = banRows_(phone, handle);
     if (ban.length) { tried_(ban); throw new Error(ban.every(auto_) ? 'ما نقدر نسجلك في هذه الحملة. كلّم فريق ' + brand_().ar + '.' : text_('refuse')); }
     if (all.some(function (p) { return p['الجوال'] === phone || p['اليوزر'] === handle; })) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
@@ -252,13 +260,15 @@ function register_(d) {
 }
 // «مسجل من قبل»: يرجّع طلبه الحالي، ولو كان في حملة سابقة يكمّل التسجيل ببياناته المحفوظة بدون ما نعرضها
 function login_(d) {
-  var phone = phone_(d.phone), handle = handle_(d.handle), c = campaign_();
+  var phone = phone_(d.phone), handle = handle_(d.handle), c = campaign_(d.camp), camps = {};
   hit_('login_' + phone, 8);
   var mine = rows_('people').filter(function (x) { return phone && x['الجوال'] === phone && x['اليوزر'] === handle; });
   var p = mine.filter(function (x) { return c && x['رقم الحملة'] === c['رقم الحملة']; })[0] || mine.filter(function (x) { return view_(x).step === 'code'; })[0];
+  // دخل من الرابط القديم وطلبه في حملة ثانية شغالة
+  if (!p && !d.camp) { rows_('camp').forEach(function (x) { if (running_(x)) camps[x['رقم الحملة']] = 1; }); p = mine.filter(function (x) { return camps[x['رقم الحملة']]; })[0]; }
   if (p) return { token: p['المفتاح'], view: own_(p) };
   if (!mine.length) throw new Error('ما لقينا تسجيل بهذا الرقم واليوزر. تأكد منهم أو سجّل من جديد.');
-  needCampaign_();
+  needCampaign_(d.camp);
   return { known: true };
 }
 function status_(d) { return own_(mine_(d.token).p); }
@@ -267,7 +277,7 @@ function edit_(d) {
   hit_('edit_' + String(d.token).slice(0, 36), 10);
   return locked_(function () {
     var p = mine_(d.token).p, set = {};
-    if (view_(p).step !== 'pending') throw new Error('طلبك انراجع خلاص. لو تبي تغيّر شي كلّم فريق ' + brand_().ar + '.');
+    if (view_(p).step !== 'pending') throw new Error('طلبك انراجع خلاص، فما يتغيّر من هنا. لو تبي تغيّر الفرع أو بياناتك كلّم فريق ' + brand_().ar + '.');
     if (d.name) { set['الاسم'] = safe_(d.name).slice(0, 60); if (set['الاسم'].length < 2) throw new Error('اكتب اسمك'); }
     if (d.phone) { set['الجوال'] = phone_(d.phone); if (!set['الجوال']) throw new Error('رقم الجوال غير صحيح، مثال: 05XXXXXXXX'); }
     if (d.handle) { set['اليوزر'] = handle_(d.handle); if (!set['اليوزر']) throw new Error('يوزر تيك توك غير صحيح'); }
@@ -321,6 +331,7 @@ function claim_(d) {
     var again = mine_(d.token), q = again.p;
     if (q['الكود']) return { p: q };
     if (view_(q).step !== 'arrive') throw new Error('طلبك ما انعتمد للحين');
+    if (q['الفرع'] !== p['الفرع']) throw new Error('الفريق غيّر فرعك إلى ' + q['الفرع'] + '. حدّث الصفحة وحاول مرة ثانية.');
     var today = now_().slice(0, 10);
     var code = rows_('codes').filter(function (x) {
       return free_(x, today);
@@ -426,11 +437,10 @@ function opsDoc_(path, t) {
 function teamList_(d) {
   team_(d);
   var c = campaign_(), today = now_().slice(0, 10), banned = rows_('banned'), all = rows_('people'), full = history_(all), past = {};
-  var camps = rows_('camp').filter(function (x) { return x['رقم الحملة']; }).map(function (x) {
-    past[x['رقم الحملة']] = history_(all.filter(function (p) { return p['رقم الحملة'] !== x['رقم الحملة']; }));
-    return { id: x['رقم الحملة'], name: x['الاسم'] || x['رقم الحملة'] };
-  });
-  return { open: !!c, current: c ? c['رقم الحملة'] : '', name: c ? c['الاسم'] : '', camps: camps, banned: bannedOut_(banned), texts: { accept: text_('accept'), code: text_('code'), late: text_('late'), refuse: text_('refuse') }, free: rows_('codes').filter(function (x) { return free_(x, today); }).length,
+  var camps = campsOut_();
+  camps.forEach(function (x) { past[x.id] = history_(all.filter(function (p) { return p['رقم الحملة'] !== x.id; })); });
+  return { open: !!c, current: c ? c['رقم الحملة'] : '', name: c ? campName_(c) : '', camps: camps, banned: bannedOut_(banned), texts: { accept: text_('accept'), code: text_('code'), late: text_('late'), refuse: text_('refuse') }, free: rows_('codes').filter(function (x) { return free_(x, today); }).length,
+    branches: branches_().map(function (b) { return b['الفرع']; }),
     people: all.filter(function (p) { return past[p['رقم الحملة']]; }).map(function (p) {
       var o = person_(p, banned), old = past[p['رقم الحملة']][p['الجوال']];
       o.past = old ? { codes: old.codes, videos: old.videos, missed: old.missed } : null;
@@ -457,6 +467,12 @@ function teamSet_(d) {
     else if (d.what === 'video_ok' && step === 'review') set = { 'اعتماد الفيديو': ST.OK };
     else if (d.what === 'video_no' && step === 'review') set = { 'اعتماد الفيديو': ST.NO };
     else if (d.what === 'skip_photo' && step === 'arrive') set = { 'تجاوز فحص الصورة': 'نعم' };
+    // قبل ما ياخذ الكود بس. ونمسح آخر تبليغ عشان توصله رسالة بالفرع الجديد
+    else if (d.what === 'branch' && (step === 'pending' || step === 'arrive')) {
+      set = { 'الفرع': String(d.branch || '') };
+      if (!branches_().some(function (b) { return b['الفرع'] === set['الفرع']; })) throw new Error('اختر الفرع');
+      if (p['آخر تبليغ']) set['آخر تبليغ'] = '';
+    }
     else throw new Error('الحالة تغيّرت، حدّث القائمة');
     put_('people', p._row, set);
     Object.keys(set).forEach(function (k) { p[k] = set[k]; });
@@ -528,6 +544,20 @@ function teamTold_(d) {
     var p = teamPerson_(d), v = view_(p).step + ' ' + now_();
     put_('people', p._row, { 'آخر تبليغ': v });
     return v;
+  });
+}
+// اسم الحملة من تبويب الحملات، والفريق يعدّله هنا أو في الشيت. الرابط يمشي على رقم الحملة، فالروابط القديمة تبقى تفتح
+function teamCamp_(d) {
+  team_(d);
+  var name = safe_(d.name).slice(0, 60);
+  if (name.length < 2) throw new Error('اكتب اسم الحملة');
+  return locked_(function () {
+    var all = rows_('camp'), c = all.filter(function (x) { return x['رقم الحملة'] && x['رقم الحملة'] === String(d.camp); })[0];
+    if (!c) throw new Error('ما لقينا الحملة، حدّث القائمة');
+    if (all.some(function (x) { return x._row !== c._row && x['رقم الحملة'] && campName_(x) === name; })) throw new Error('فيه حملة ثانية بنفس الاسم. ميّز بينهم عشان ما تختلط.');
+    put_('camp', c._row, { 'الاسم': name }); c['الاسم'] = name;
+    SpreadsheetApp.flush(); campTab_(c);
+    return campsOut_();
   });
 }
 // نص فاضي يرجّع النص الأساسي
@@ -636,7 +666,7 @@ function geminiKey_() {
   return String(k).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '');
 }
 function geminiModels_() {
-  var c = CacheService.getScriptCache(), hit = c.get('gemModels'); if (hit) return JSON.parse(hit);
+  var c = CacheService.getScriptCache(), hit = c.get('gemModelsFast'); if (hit) return JSON.parse(hit);
   var list = [];
   try {
     var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': geminiKey_() }, muteHttpExceptions: true });
@@ -645,29 +675,31 @@ function geminiModels_() {
         .map(function (m) { return String(m.name).replace(/^models\//, ''); })
         .map(function (n) { var m = n.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?(.*)$/); if (!m || /tts|image|audio|live|embed|thinking|exp|computer|robot|native/.test(m[3])) return null;
           return { n: n, v: parseFloat(m[1]), lite: m[2] ? 1 : 0, pre: (m[3] !== '' && m[3] !== '-latest') ? 1 : 0 }; })
-        .filter(Boolean).sort(function (a, b) { return (a.pre - b.pre) || (b.v - a.v) || (a.lite - b.lite) || a.n.localeCompare(b.n); })
+        .filter(Boolean).sort(function (a, b) { return (a.pre - b.pre) || (b.lite - a.lite) || (b.v - a.v) || a.n.localeCompare(b.n); })
         .map(function (x) { return x.n; });
     }
   } catch (e) {}
-  if (!list.length) list = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
-  c.put('gemModels', JSON.stringify(list), 21600);
+  if (!list.length) list = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
+  c.put('gemModelsFast', JSON.stringify(list), 21600);
   return list;
 }
 function geminiJson_(parts) {
-  var key = geminiKey_(), models = geminiModels_(), last = null;
+  var key = geminiKey_(), models = geminiModels_(), last = null, t0 = Date.now();   // الموديل الخفيف أول، وما نبدأ محاولة جديدة بعد 25 ثانية
   var body = JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
   for (var i = 0; i < models.length && i < 3; i++) {
-    for (var a = 0; a < 3; a++) {
-      var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+    for (var a = 0; a < 2; a++) {
+      if (last && Date.now() - t0 > 25000) throw last;
+      var t1 = Date.now(), r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
         method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: body, muteHttpExceptions: true });
       var code = r.getResponseCode(), txt = r.getContentText();
+      console.log('فحص الصورة', models[i], code, Date.now() - t1);
       if (code === 200) {
         var cand = (JSON.parse(txt).candidates || [])[0], out = cand && cand.content ? (cand.content.parts || []).map(function (p) { return p.text || ''; }).join('').trim() : '';
         if (!out) { last = new Error('رد فاضي من Gemini'); break; }
         try { return JSON.parse(out); } catch (e) { var m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); last = new Error('رد Gemini مو JSON'); break; }
       }
       last = new Error('Gemini ' + code + ': ' + txt.slice(0, 160));
-      if (code === 429 || code >= 500) { Utilities.sleep([1000, 2500, 4000][a]); continue; }
+      if (code === 429 || code >= 500) { Utilities.sleep(1000); continue; }
       break;   // 404 = الموديل انسحب → اللي بعده، وغيره ما يفيد التكرار
     }
   }
