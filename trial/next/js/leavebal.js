@@ -1,13 +1,13 @@
 // ══ رصيد الإجازات ══
 // empProfiles/{رقمه في الحضور}.lv = {start, annual, used0, asOf, adj:[{id,d,why,by,at}]}
-//   نفس سجل بياناته الشخصية: يقراه هو ومديره المباشر والمدير العام بس، ويكتبه المدير العام بس (firestore.rules).
+//   نفس سجل بياناته الشخصية: يقراه هو ومديره المباشر والمدير العام بس. يكتبه المدير العام، ومديره المباشر (lbW في firestore.rules، من نسخة 83).
 //   start تاريخ المباشرة، annual الرصيد السنوي، used0 أيام استخدمها قبل ما نبدأ نحسب، وasOf آخر يوم داخل في used0.
-//   adj كل زيادة أو خصم من المدير: كم يوم، وليش، ومين، ومتى. ما تنمسح.
+//   adj كل زيادة أو خصم: كم يوم، وليش، ومين، ومتى. وhist كل تعديل بيانات: مين ومتى والقيم قبل وبعد. الاثنين ما ينمسحون.
 // المتاح الحين = السنوي ÷ 12 × الأشهر المكتملة من المباشرة − المستخدم + التعديلات. الطلب بأيام كاملة، فالكسر ينتظر الشهر الجاي.
 // المستخدم من سجل الإجازات نفسه (leaves في البطاقة، js/employees.js و js/att.js)، مو من سجل ثاني.
 // شغّال من نسخة 79، وقواعده pfLv (firestore.rules) منشورة 28 ديسمبر 2026.
 var LB_ON=true;
-var LB={docs:{},q:''},LB_DEF={annual:21,type:'annual'};
+var LB={docs:{},no:{},q:''},LB_DEF={annual:21,type:'annual'};
 function lbCfg(){return Object.assign({},LB_DEF,(typeof _appCfg!=='undefined'&&_appCfg&&_appCfg.lvBal)||{});}
 function lbN(n){n=Math.round(n*100)/100;return (n<0?'−':'')+String(Math.abs(n));}
 // الأشهر المكتملة. مباشرة يوم 31 يكتمل شهرها آخر يوم في الشهر القصير
@@ -63,23 +63,25 @@ function lbMineHtml(s){
   if(s._lbErr)return t+'<div class="fs-13 c-text-2">'+L('تعذّر تحميل الرصيد. حدّث الصفحة وحاول مرة ثانية.','Could not load your balance. Refresh and try again.')+'</div></div>';
   var w='<span class="c-text-3">'+L('ينحسب بعد التاريخ','After the date is set')+'</span>';
   return t+lbRow(L('تاريخ المباشرة','Start date'),'<span class="c-warn">'+L('ما انكتب لسه','Not written yet')+'</span>',true).replace('bdt-1-solid-border ','')+lbRow(L('المستحق لين اليوم','Earned so far'),w)+lbRow(L('المستخدم هالسنة (المسجّل في النظام)','Used this year (recorded here)'),lbN(s._lbNo||0)+L(' يوم',' days'))+lbRow(L('المتبقي','Remaining'),w)+lbRow(L('تقدر تستخدم الحين','You can use now'),w)+
-    '<div class="fs-12 c-text-2 lh-1_7 mt-6">'+L('تاريخ مباشرتك يكتبه المدير العام، وأول ما ينكتب يطلع رصيدك هنا لحاله.','The general manager writes your start date. Your balance shows here as soon as it is written.')+'</div></div>';
+    '<div class="fs-12 c-text-2 lh-1_7 mt-6">'+L('تاريخ مباشرتك يكتبه مديرك أو المدير العام، وأول ما ينكتب يطلع رصيدك هنا لحاله.','Your manager writes your start date. Your balance shows here as soon as it is written.')+'</div></div>';
 }
 // ── المدير: تبويب «الأرصدة» في الحضور والإجازات ──
-// المدير العام يعدّل، ومدير القسم والمشرف يشوفون اللي تحتهم بس
+// المدير العام يعدّل للكل، وكل مدير يشوف ويعدّل اللي تحته بس، وما يعدّل رصيده هو
 function lbCanSee(){return LB_ON&&(curRole==='super'||(curRole==='supervisor'&&(!attAll()||laPeople().length>0)));}
+// اللي ما ينقرا رصيده (مديره المباشر غيرك، أو تعذّر التحميل) ما ينعدّل: LB.no
+function lbCan(s){return !!s&&LB_ON&&(curRole==='super'||(curRole==='supervisor'&&laMine(s)&&!LB.no[s.id]));}
 async function lbLoad(list){
-  LB.docs={};
+  LB.docs={};LB.no={};
   if(curRole==='super')(await fbGet('empProfiles',{fresh:true})).forEach(function(d){LB.docs[d.id]=d;});
-  else await Promise.all(list.map(async function(s){try{var d=await attDoc('empProfiles',s.id);if(d)LB.docs[s.id]=d;}catch(e){}}));
+  else await Promise.all(list.map(async function(s){try{var d=await attDoc('empProfiles',s.id);if(d)LB.docs[s.id]=d;}catch(e){LB.no[s.id]=1;}}));
 }
 function lbOf(s){var d=LB.docs[s.id];return d&&d.lv?lbCalc(d.lv,lbSubLeaves(s),(_att.leaves||[]).filter(function(x){return x.subId===s.id;}),opsNow().date):null;}
 async function lbRender(){
   var el=document.getElementById('att-tab');el.innerHTML='<div class="load-st">جاري التحميل...</div>';LB.list=attScopeSubs().filter(attAll()&&curRole!=='super'?laMine:function(s){return !attIsSelf(s);});
   try{await lbLoad(LB.list);}catch(e){el.innerHTML='<div class="empty-st">تعذّر التحميل</div>';return;}
-  var sup=curRole==='super',no=LB.list.filter(function(s){return !lbOf(s);}).length;
-  el.innerHTML='<div class="fs-12 c-text-2 lh-1_7 mb-10">الرصيد يتجمّع كل شهر مكتمل من تاريخ المباشرة. كل موظف يشوف رصيده هو بس'+(sup?'.':'، وأنت تشوف اللي تحتك.')+'</div>'+
-    (sup?'<div class="d-grid cols-1fr-1fr gap-8 mb-10">'+UI.btn({label:'تعبئة سريعة'+(no?' ('+no+')':''),icon:'edit',onclick:'lbQuick()'})+UI.btn({label:'الإعدادات',icon:'settings',variant:'soft',onclick:'lbCfgForm()'})+'</div>':'')+
+  var sup=curRole==='super',no=LB.list.filter(function(s){return !lbOf(s)&&lbCan(s);}).length;
+  el.innerHTML='<div class="fs-12 c-text-2 lh-1_7 mb-10">الرصيد يتجمّع كل شهر مكتمل من تاريخ المباشرة. كل موظف يشوف رصيده هو بس'+(sup?'.':'، وأنت تشوف وتعدّل اللي تحتك.')+'</div>'+
+    (sup||no?'<div class="d-grid '+(sup?'cols-1fr-1fr ':'')+'gap-8 mb-10">'+UI.btn({label:'تعبئة سريعة'+(no?' ('+no+')':''),icon:'edit',onclick:'lbQuick()'})+(sup?UI.btn({label:'الإعدادات',icon:'settings',variant:'soft',onclick:'lbCfgForm()'}):'')+'</div>':'')+
     (LB.list.length>5?'<input class="finp" type="search" aria-label="دوّر بالاسم" placeholder="دوّر بالاسم" value="'+UI.attr(LB.q)+'" oninput="LB.q=this.value;lbRows()"/>':'')+'<div id="lb-rows"></div>';
   lbRows();
 }
@@ -88,20 +90,27 @@ function lbRows(){
   var R=LB.list.filter(function(s){return !q||s.name.indexOf(q)>=0;});
   box.innerHTML=R.length?R.map(function(s){var c=lbOf(s);
     return '<div class="mb-8 card list-row" role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(s.id)+'" onclick="lbShow(this.getAttribute(\'data-id\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+
-      (c?'السنوي '+lbN(c.annual)+' · المستخدم '+lbN(c.used)+' · المتبقي '+lbN(c.left):'ما انكتب تاريخ مباشرته')+'</div></div>'+(c?UI.chip('يقدر '+c.ok+' يوم',c.ok?'ok':'warn'):UI.chip('ناقص','neutral'))+'</div>';}).join(''):UI.empty('user','ما فيه أحد');
+      (c?'السنوي '+lbN(c.annual)+' · المستخدم '+lbN(c.used)+' · المتبقي '+lbN(c.left):LB.no[s.id]?'رصيده عند مديره المباشر':'ما انكتب تاريخ مباشرته')+'</div></div>'+(c?UI.chip('يقدر '+c.ok+' يوم',c.ok?'ok':'warn'):LB.no[s.id]?'':UI.chip('ناقص','neutral'))+'</div>';}).join(''):UI.empty('user','ما فيه أحد');
 }
 function _lbS(id){return (LB.list||[]).find(function(s){return s.id===id;});}
 function lbShow(id){
-  var s=_lbS(id);if(!s)return;var c=lbOf(s),lv=(LB.docs[id]||{}).lv||{},sup=curRole==='super';LB.id=id;
-  if(!c&&sup)return lbEdit();
-  showM('<div class="shtitle">رصيد '+esc(s.name)+'</div>'+(c?lbHtml(c).replace('تقدر تستخدم','يقدر يستخدم').replace('تجمّع لك','تجمّع له'):UI.empty('leaves','ما انكتب تاريخ مباشرته. يكتبه المدير العام.'))+
-    ((lv.adj||[]).length?'<div class="sechd">التعديلات</div>'+lv.adj.slice().reverse().map(function(x){return '<div class="fs-12 p-9-0 bdt-1-solid-border"><b dir="ltr">'+(x.d>0?'+':'')+lbN(+x.d)+'</b> يوم · '+esc(x.why)+'<div class="c-text-3">'+esc(x.by||'')+' · '+esc(String(x.at||'').slice(0,10))+'</div></div>';}).join(''):'')+
+  var s=_lbS(id);if(!s)return;var c=lbOf(s),lv=(LB.docs[id]||{}).lv||{},can=lbCan(s);LB.id=id;
+  if(!c&&can)return lbEdit();
+  showM('<div class="shtitle">رصيد '+esc(s.name)+'</div>'+(c?lbHtml(c).replace('تقدر تستخدم','يقدر يستخدم').replace('تجمّع لك','تجمّع له'):UI.empty('leaves',LB.no[id]?'رصيده عند مديره المباشر والمدير العام':'ما انكتب تاريخ مباشرته'))+
+    lbLogHtml(lv)+
     (laOn()&&laMine(s)?'<div class="mt-10">'+UI.btn({label:'إضافة إجازة أخذها',icon:'leaves',variant:'soft',block:true,onclick:'laForm(LB.id)'})+'</div>':'')+
-    (sup?'<div class="d-grid cols-1fr-1fr gap-8 mt-10">'+UI.btn({label:'زيادة أو خصم',icon:'plus',variant:'soft',onclick:'lbAdj()'})+UI.btn({label:'تعديل البيانات',icon:'edit',variant:'soft',onclick:'lbEdit()'})+'</div>':'')+
+    (can?'<div class="d-grid cols-1fr-1fr gap-8 mt-10">'+UI.btn({label:'زيادة أو خصم',icon:'plus',variant:'soft',onclick:'lbAdj()'})+UI.btn({label:'تعديل البيانات',icon:'edit',variant:'soft',onclick:'lbEdit()'})+'</div>':'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
 }
+// كل تعديل على الرصيد: مين ومتى، وكم كان قبل
+function lbVal(x,i){return i===0||i===3?(x?esc(x):'فاضي'):x==null?'فاضي':lbN(+x)+' يوم';}
+function lbLogHtml(lv){
+  var L=(lv.adj||[]).map(function(x){return {at:x.at,by:x.by,h:'<b dir="ltr">'+(x.d>0?'+':'')+lbN(+x.d)+'</b> يوم · '+esc(x.why)};}).concat((lv.hist||[]).map(function(x){
+    return {at:x.at,by:x.by,h:['المباشرة','السنوي','مستخدم من قبل','محسوبة لين'].map(function(n,i){return x.b[i]===x.a[i]?'':n+': '+lbVal(x.b[i],i)+' ← <b>'+lbVal(x.a[i],i)+'</b>';}).filter(Boolean).join('<br>')};}));
+  return L.length?'<div class="sechd">التعديلات</div>'+L.sort(function(a,b){return String(b.at).localeCompare(String(a.at));}).map(function(x){return '<div class="fs-12 lh-1_7 p-9-0 bdt-1-solid-border">'+x.h+'<div class="c-text-3">'+esc(x.by||'')+' · '+esc(x.at?String(new Date(new Date(x.at).getTime()+3*36e5).toISOString()).slice(0,16).replace('T',' '):'')+'</div></div>';}).join(''):'';
+}
 function lbEdit(){
-  var s=_lbS(LB.id),lv=(LB.docs[LB.id]||{}).lv||{};if(!s||curRole!=='super')return;
+  var s=_lbS(LB.id),lv=(LB.docs[LB.id]||{}).lv||{};if(!s||!lbCan(s))return;
   showM('<div class="shtitle">رصيد '+esc(s.name)+'</div>'+
     '<label class="flbl" for="lb-st">تاريخ المباشرة</label><input class="finp" type="date" id="lb-st" max="'+opsNow().date+'" value="'+UI.attr(lv.start||'')+'"/>'+
     '<label class="flbl" for="lb-y">الرصيد السنوي (يوم)</label><input class="finp" type="number" id="lb-y" min="0" max="90" step="0.5" inputmode="decimal" value="'+UI.attr(lv.annual!=null?lv.annual:lbCfg().annual)+'"/>'+
@@ -121,11 +130,15 @@ function lbParse(st,y,u,as){
   return {v:{start:st,annual:y,used0:u,asOf:u?as:''}};
 }
 // يقرا آخر نسخة من الخادم أول، عشان ما يضيع تعديل سواه جهاز ثاني
+function lbF(v){return [v.start||'',v.annual==null?null:+v.annual,+v.used0||0,v.asOf||''];}
+function lbStamp(x){var sup=curRole==='super';return Object.assign({id:_leNewId(),by:sup?'المدير العام':curUser.name||'',byId:sup?'admin':curUser.id,at:attNowIso(),day:opsNow().date},x);}
 async function lbSave(s,what,fn){
-  if(curRole!=='super')return;
-  var d=await attDoc('empProfiles',s.id),lv=Object.assign({adj:[]},(d&&d.lv)||{});lv=fn(lv);
-  window._lbCh=s.name+': '+what;
-  try{await fbUp('empProfiles',s.id,{subId:s.id,name:(d&&d.name)||s.name||'',lv:lv});}finally{window._lbCh='';}
+  if(!lbCan(s))return;
+  var d=await attDoc('empProfiles',s.id),old=(d&&d.lv)||{},lv=fn(Object.assign({used0:0,asOf:'',adj:[],hist:[]},old)),b=lbF(old),a=lbF(lv);
+  if(JSON.stringify(a)!==JSON.stringify(b))lv.hist=(lv.hist||[]).concat([lbStamp({b:b,a:a})]);
+  else if((lv.adj||[]).length===(old.adj||[]).length)return;
+  window._lbCh=s.name+': '+what;window._lbWas=old.start?'المباشرة '+b[0]+'، السنوي '+lbN(b[1]||0)+'، مستخدم من قبل '+lbN(b[2])+'، الزيادات والخصم '+lbN((old.adj||[]).reduce(function(n,x){return n+(+x.d||0);},0)):'فاضي';
+  try{await fbUp('empProfiles',s.id,{subId:s.id,name:(d&&d.name)||s.name||'',lv:lv});}finally{window._lbCh=window._lbWas='';}
   LB.docs[s.id]=Object.assign({id:s.id},d||{},{lv:lv});if(typeof PF!=='undefined'&&PF.docs)PF.docs[s.id]=LB.docs[s.id];
 }
 function _lbErr(t){var b=document.getElementById('lb-err'),f=document.getElementById('fok');if(b)b.textContent=t;if(f)f.disabled=false;}
@@ -137,7 +150,7 @@ async function lbEditSave(){
 }
 // زيادة أو خصم، أو «خلّ المتبقي كذا» والنظام يحسب الفرق. السبب إجباري
 function lbAdj(){
-  var s=_lbS(LB.id),c=s&&lbOf(s);if(!c||curRole!=='super')return;
+  var s=_lbS(LB.id),c=s&&lbOf(s);if(!c||!lbCan(s))return;
   showM('<div class="shtitle">تعديل رصيد '+esc(s.name)+'</div><div class="fs-13 c-text-2 mb-11">المتبقي الحين '+lbN(c.left)+' يوم</div>'+
     '<label class="flbl" for="lb-k">وش التعديل</label><select class="finp" id="lb-k"><option value="1">زيادة أيام</option><option value="-1">خصم أيام</option><option value="0">خلّ المتبقي يصير</option></select>'+
     '<label class="flbl" for="lb-d">كم يوم</label><input class="finp" type="number" id="lb-d" min="0" max="365" step="0.5" inputmode="decimal"/>'+
@@ -149,12 +162,12 @@ async function lbAdjSave(){
   if(v===''||!(n>=0&&n<=365)||(k&&!n))return _lbErr('اكتب كم يوم');if(!w)return _lbErr('اكتب السبب');
   var d=Math.round((k?k*n:n-c.left)*100)/100;if(!d)return _lbErr('المتبقي هو نفسه');
   document.getElementById('fok').disabled=true;
-  try{await lbSave(s,(d>0?'+':'')+lbN(d)+' يوم، '+w,function(lv){lv.adj=(lv.adj||[]).concat([{id:_leNewId(),d:d,why:w,by:'المدير العام',at:attNowIso()}]);return lv;});lbRows();lbShow(s.id);}
+  try{await lbSave(s,(d>0?'+':'')+lbN(d)+' يوم، '+w,function(lv){lv.adj=(lv.adj||[]).concat([lbStamp({d:d,why:w})]);return lv;});lbRows();lbShow(s.id);}
   catch(e){_lbErr('ما انحفظ: '+(e&&e.message||''));}
 }
 // اللي ناقصهم تاريخ: كلهم في شاشة وحدة، ويتحفظ اللي انكتب له تاريخ بس
 function lbQuick(){
-  LB.qk=LB.list.filter(function(s){return !lbOf(s);});
+  LB.qk=LB.list.filter(function(s){return !lbOf(s)&&lbCan(s);});
   if(!LB.qk.length){alert('كل الموظفين لهم تاريخ مباشرة');return;}
   showM('<div class="shtitle">تعبئة سريعة</div><div class="fs-12 c-text-2 lh-1_7 mb-10">اكتبوا اللي عندكم بس، والباقي يبقى زي ما هو. «استخدم» أيام أخذها لين اليوم.</div>'+
     LB.qk.map(function(s,i){return '<div class="p-9-0 bdt-1-solid-border"><b class="fs-13">'+esc(s.name)+'</b><div class="d-grid gap-6 mt-4" style="grid-template-columns:1.6fr 1fr 1fr">'+
@@ -172,6 +185,7 @@ async function lbQuickSave(){
   catch(e){_lbErr('انحفظ '+n+' من '+W.length+'، ووقف: '+(e&&e.message||''));}
 }
 function lbCfgForm(){
+  if(curRole!=='super')return;
   var c=lbCfg();
   showM('<div class="shtitle">إعدادات الرصيد</div><label class="flbl" for="lc-y">الرصيد السنوي للموظف الجديد (يوم)</label><input class="finp" type="number" id="lc-y" min="0" max="90" step="0.5" value="'+UI.attr(c.annual)+'"/>'+
     '<div class="ui-hint mb-11">يتعبّى لحاله للموظف الجديد، وتغيّرونه لكل موظف. اللي انكتب من قبل ما يتغيّر.</div>'+
@@ -180,6 +194,7 @@ function lbCfgForm(){
     '<div id="lb-err" class="fs-13 c-bad mb-8" role="alert"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="lbCfgSave()">حفظ</button></div>');
 }
 async function lbCfgSave(){
+  if(curRole!=='super')return;
   var y=document.getElementById('lc-y').value.trim(),t=document.getElementById('lc-t').value;if(y===''||!(+y>=0&&+y<=90))return _lbErr('من 0 إلى 90 يوم');
   document.getElementById('fok').disabled=true;
   try{var v={annual:+y,type:t};await fbUp('appConfig','main',{lvBal:v});_appCfg.lvBal=v;fbInvalidate('appConfig');closeM();lbRender();}catch(e){_lbErr('ما انحفظ: '+(e&&e.message||''));}

@@ -44,7 +44,7 @@ function _auVal(k,v){
 }
 // فرق حقل واحد: {f,b,a} أو null
 function _auDiff(k,b,a){
-  if(k==='lv')return {f:'رصيد الإجازات',b:'',a:_auCut(window._lbCh||'تغيّر',300)};
+  if(k==='lv')return {f:'رصيد الإجازات',b:_auCut(window._lbWas||'',300),a:_auCut(window._lbCh||'تغيّر',300)};
   if(k==='lvBal')return {f:'إعدادات رصيد الإجازات',b:'',a:a?'السنوي '+a.annual+' يوم':''};
   if(k==='ui')return {f:'الأيقونات',b:'',a:_auCut(window._uxCh||'تغيّر',300)};
   if(AU_SKIP[k]||JSON.stringify(b===undefined?null:b)===JSON.stringify(a===undefined?null:a))return null;
