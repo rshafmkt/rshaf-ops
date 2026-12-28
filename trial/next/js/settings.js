@@ -466,6 +466,7 @@ function renderQualityHome(body,emp){
   if(customFormsFor(emp).length)cards.push(['forms','📝','النماذج']);
   cards.push(['monthly_review','📊','التقييم الشهري'],['licenses','📋','تراخيص الفروع'],['requests','🛠️','الطلبات']);
   // الأقسام الإضافية التي تختارها له من نموذجه في الإعدادات
+  if(emp.modSet)cards=cards.filter(function(c){var k={q_emp:'emp_rating',q_branch:'branch_rate',visits:'visits',monthly_review:'monthly_review'}[c[0]];return !k||(emp.modules||[]).indexOf(k)>=0;});
   cards=cards.filter(function(c){return !uxHidden(c[0]);}).map(function(c){return [c[0],c[1],uxName(c[0],c[2])];});
   var have={};cards.forEach(function(c){have[c[0]]=1;});
   MODS.forEach(function(m){if(!have[m.id]&&!uxHidden(m.id)&&m.id!=='calendar_edit'&&m.id!=='push_try'&&orgMods(emp).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
