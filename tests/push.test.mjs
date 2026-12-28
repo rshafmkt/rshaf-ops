@@ -48,7 +48,7 @@ const rq = (st, o = {}) => ({ no: 1, title: 'ط', status: st, requesterId: 'H', 
 assert.deepEqual(plan('requests', rq('in_progress'), 'admin'), [['dept:mkt', 'طلب بانتظار تنفيذك'], ['H', 'طلبك انتقل للتنفيذ']]);
 assert.deepEqual(plan('requests', rq('rejected'), 'admin'), [['H', 'تم رفض طلبك']]); assert.deepEqual(plan('requests', rq('done', { confirmBy: 'S' }), 'admin'), [['S', 'طلب بانتظار تأكيد الإغلاق'], ['H', 'تم تنفيذ طلبك']]);
 assert.deepEqual(plan('requests', rq('pending', { cmtUnread: ['H'], log: [{ by: 'admin', at, act: '💬 تعليق' }] }), 'admin'), [['H', 'تعليق جديد على طلب']]);
-assert.equal(one('complaints', { status: 'new', urg: 'urgent', assigneeId: 'S', log: [{ by: 'H', at }] }, 'H'), 'S|شكوى عاجلة مسندة لك'); assert.equal(one('complaints', { status: 'resolved', byId: 'H', log: [{ by: 'S', at }] }, 'S'), 'H|تم حل الشكوى');
+assert.equal(one('complaints', { status: 'new', urg: 'urgent', assigneeId: 'S', log: [{ by: 'H', at }] }, 'H'), 'oradmin:S|شكوى عاجلة مسندة لك'); assert.equal(one('complaints', { status: 'resolved', byId: 'H', log: [{ by: 'S', at }] }, 'S'), 'H|تم حل الشكوى');
 assert.equal(one('tasks', { status: 'pending', empId: 'S', createdBy: 'admin', createdAt: at, title: 'م' }, 'admin'), 'S|مهمة جديدة'); assert.equal(one('tasks', { status: 'pending_approval', empId: 'S', log: [{ by: 'S', at, st: 'pending_approval' }] }, 'S'), 'admin|مهمة بانتظار اعتمادك');
 // تنبيه المهام الفايتة: السجل اليومي صغير، والصيغة القديمة تتحوّل وما تنعاد تنبيهاتها
 { const ids = Array.from({ length: 400 }, (_, i) => 'sched' + i + '_br_1730000000000_2026-12-23'), day = 'opsAlerted_2026-12-23', out = []; let miss = ids.slice(0, 390);

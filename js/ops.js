@@ -931,7 +931,7 @@ async function opsAlertsRefresh(){
   var el=document.getElementById('ops-alerts');if(!el)return;
   if(curRole!=='super'){el.style.display='none';return;}
   try{_opsAlerts=(await opsQuery('opsAlerts',[['seen','EQUAL',false]])).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});}catch(e){console.warn('alerts',e);return;}
-  await ntReady();if(ntOps())_opsAlerts=_opsAlerts.filter(function(a){return a.kind!=='missed'&&a.kind!=='photo';}); // المهام الفائتة والصور لمدير التشغيل
+  // السكربت يكتب هنا المهام الفائتة والصور بس لما ما توصل لمدير التشغيل، فكل اللي فيه يظهر
   if(!_opsAlerts.length){el.style.display='none';el.innerHTML='';return;}
   el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'🔔')+_opsAlerts.length+' تنبيه جديد — للاطلاع</div>'+
     _opsAlerts.slice(0,5).map(function(a){return '<div class="ar-i" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(a.title||'تنبيه')+'</b><small>'+esc(opsAlertTime(a.at))+'</small></div></div>';}).join('')+
@@ -947,7 +947,12 @@ async function opsAlertOpen(id){
   opsAlertsRefresh();
 }
 function opsAlertAll(){
-  showM('<div class="shtitle">التنبيهات الجديدة</div>'+_opsAlerts.map(function(a){return '<div class="ops-row" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="flex-1"><b class="fs-13">'+esc(a.title||'تنبيه')+'</b><div class="fs-11 c-text-3">'+esc(opsAlertTime(a.at))+'</div></span></div>';}).join('')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
+  showM('<div class="shtitle">التنبيهات الجديدة</div>'+_opsAlerts.map(function(a){return '<div class="ops-row" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="flex-1"><b class="fs-13">'+esc(a.title||'تنبيه')+'</b><div class="fs-11 c-text-3">'+esc(opsAlertTime(a.at))+'</div></span></div>';}).join('')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button><button class="fok" onclick="opsAlertSeenAll(this)">تم الاطلاع على الكل</button></div>');
+}
+async function opsAlertSeenAll(btn){
+  if(btn)btn.disabled=true;var L=_opsAlerts.slice(),bad=0,d={seen:true,seenAt:new Date().toISOString(),seenBy:'المدير'};
+  for(var i=0;i<L.length;i+=10)await Promise.all(L.slice(i,i+10).map(function(a){return fbUp('opsAlerts',a.id,d).catch(function(){bad++;});}));
+  closeM();if(bad)alert('لم يُحفظ الاطلاع على '+bad+' تنبيه. يرجى المحاولة مرة أخرى.');opsAlertsRefresh();
 }
 // ══ جرس المهام الفائتة للمدير ══
 // يحسب مهام اليوم اللي فاتت لكل الفروع ويعرض عددها في أعلى الصفحة الرئيسية، ويتحدّث كل 10 دقائق

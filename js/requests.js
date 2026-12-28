@@ -875,7 +875,9 @@ async function certTaskSave(taskId){
     var field=t.certField||'healthCertExpiry',now=new Date().toISOString();
     // 1) بيانات الموظف
     var cu={};cu[field]=d;if(no)cu[field==='healthEduExpiry'?'healthEduNo':'healthCertNo']=no;
-    await fbUp('subEmployees',t.certSubId,cu);
+    try{await fbUp('subEmployees',t.certSubId,cu);}catch(e){
+      if(curRole!=='super'&&e&&e.status===403){if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}alert('لم يتم الحفظ: هذا الموظف لم يعد ضمن فريقك. يُكمل المهمة المدير العام، ويرجى إبلاغه.');return;}
+      throw e;}
     var sb=(subs||[]).find(function(x){return x.id===t.certSubId;});if(sb)Object.assign(sb,cu);
     // 2) المهمة
     var cnote='الشهادة الجديدة: تنتهي '+d+(no?' · رقم '+no:'')+(note?' — '+note:'');
