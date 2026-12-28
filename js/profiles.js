@@ -20,7 +20,7 @@ function pfCheck(f,v){
 // يرجع true لو لازم يعبي الحين. لو القراءة فشلت ما نوقف الحضور.
 async function pfNeeded(s){
   if(s._pfOk)return false;
-  try{var d=await attDoc('empProfiles',s.subId);if(d&&d.reopen!==true){s._pfOk=true;return false;}s._pf=d;return true;}
+  try{var d=await attDoc('empProfiles',s.subId);if(d&&d.vals&&d.reopen!==true){s._pfOk=true;return false;}s._pf=d;return true;}
   catch(e){return false;}
 }
 async function pfForm(body){
@@ -92,7 +92,7 @@ async function pfInit(body){
   }catch(e){PF.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   pfRender();
 }
-function _pfDone(id){var d=PF.docs[id];return !!d&&d.reopen!==true;}
+function _pfDone(id){var d=PF.docs[id];return !!d&&!!d.vals&&d.reopen!==true;}
 function pfRender(){
   if(PF.list.length<=5)PF.q='';
   var add=curRole==='super'||tmHead()?UI.btn({label:'إضافة موظف',icon:'plus',block:true,onclick:'tmAdd()'})+'<div class="mb-10"></div>':'';
@@ -110,14 +110,14 @@ function pfRows(){
   var L=PF.list.filter(function(x){return !q||(x.name+' '+x.sub).indexOf(q)!==-1;});
   if(q&&'المدير العام'.indexOf(q)===-1)me='';
   box.innerHTML=me+(L.length||me?'':UI.empty('user','ما فيه أحد بهذا الاسم'))+L.map(function(x){
-    var has=!!PF.docs[x.id],b=(x.emp?pcCanEmp(x.emp):x.s?pcCanSub(x.s):x.acc)?_pfPin(x.id):'';
+    var has=!!(PF.docs[x.id]&&PF.docs[x.id].vals),b=(x.emp?pcCanEmp(x.emp):x.s?pcCanSub(x.s):x.acc)?_pfPin(x.id):'';
     if(x.emp&&tmCanEdit(x.emp))b+=UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'});
     return '<div class="mb-8 card"'+(has?' role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(x.id)+'" onclick="pfShow(this.getAttribute(\'data-id\'))"':'')+'><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.name)+'</b><div class="fs-12 c-text-2 mt-2">'+esc([x.sub,x.mgr?'مديره: '+x.mgr:'',x.by?'أضافه: '+x.by:''].filter(Boolean).join(' · '))+'</div></div>'+
       (x.np?'':_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+'</div>'+(b?'<div onclick="event.stopPropagation()">'+UI.row(b)+'</div>':'')+'</div>';}).join('');
 }
 function _pfPin(id){return UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('"+id+"')"});}
 function pfShow(id){
-  var d=PF.docs[id],x=PF.list.find(function(p){return p.id===id;});if(!d||!x)return;
+  var d=PF.docs[id],x=PF.list.find(function(p){return p.id===id;});if(!d||!d.vals||!x)return;
   var v=d.vals||{};
   showM('<div class="shtitle">'+esc(x.name)+'</div>'+listItemsFor('profileFields',function(f){return !!v[f.id];}).map(function(f){
     return '<div class="p-9-0 bdt-1-solid-border"><div class="fs-12 c-text-2">'+esc(f.name)+'</div><b class="fs-14" dir="auto">'+(v[f.id]?esc(v[f.id]):'غير متوفر')+'</b></div>';}).join('')+

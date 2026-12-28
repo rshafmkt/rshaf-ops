@@ -29,15 +29,20 @@ function setOpenDet(el){window._detFromSettings=true;openDet(el.getAttribute('da
 function _setSubsHtml(){
   var f=window._setSubFilter||'';
   var q=(window._setSubSearch||'').trim();
-  var h='<button onclick="openAddSub()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-10">+ إضافة موظف</button>';
-  h+='<div class="d-flex gap-6 mb-12">';
-  h+='<select class="m-0 flex-1 finp" onchange="window._setSubFilter=this.value;renderSettings();"><option value="">كل المشرفين</option>'+
+  var h='<button onclick="openAddSub()" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-10">+ إضافة موظف</button>'+bzTools()+(f==='__miss'?'':bzBanner(subs,"window._setSubFilter='__miss';window._setSubBr='';renderSettings();"));
+  var fb=window._setSubBr||'',bl=bzBranches();
+  h+='<div class="d-flex gap-6 mb-8">';
+  h+='<select class="m-0 flex-1 finp" aria-label="المشرف" onchange="window._setSubFilter=this.value;renderSettings();"><option value="">كل المشرفين</option>'+
     orgSups(f).map(function(e){return '<option value="'+e.id+'"'+(f===e.id?' selected':'')+'>'+e.name+'</option>';}).join('')+
-    '<option value="__none"'+(f==='__none'?' selected':'')+'>غير معيّن</option><option value="__leave"'+(f==='__leave'?' selected':'')+'>في إجازة</option></select>';
-  h+='<input class="m-0 flex-1 finp" placeholder="🔍 بحث بالاسم" value="'+esc(q)+'" onchange="window._setSubSearch=this.value;renderSettings();"/></div>';
+    '<option value="__none"'+(f==='__none'?' selected':'')+'>غير معيّن</option><option value="__leave"'+(f==='__leave'?' selected':'')+'>في إجازة</option><option value="__miss"'+(f==='__miss'?' selected':'')+'>ناقص الفرع أو الشفت</option></select>';
+  h+='<select class="m-0 flex-1 finp" aria-label="الفرع" onchange="window._setSubBr=this.value;renderSettings();"><option value="">كل الفروع</option>'+bl.map(function(b){return '<option value="'+esc(b.id)+'"'+(fb===b.id?' selected':'')+'>'+esc(b.id===BZ_DRV?'السائقين':b.name)+'</option>';}).join('')+'</select></div>';
+  h+='<div class="mb-12">';
+  h+='<input class="m-0 finp" placeholder="🔍 بحث بالاسم" value="'+esc(q)+'" onchange="window._setSubSearch=this.value;renderSettings();"/></div>';
   var list=subs.filter(function(s){
     if(f==='__none'&&s.supervisorId)return false;
     if(f==='__leave'&&!isOnLeave(s))return false;
+    if(f==='__miss'&&!bzMiss(s))return false;
+    if(fb){var eb=bzOf(s);if(eb.bid!==fb&&!bl.some(function(b){return b.id===fb&&b.name===eb.name;}))return false;}
     if(f&&f.indexOf('__')!==0&&s.supervisorId!==f)return false;
     if(q&&(s.name||'').indexOf(q)===-1)return false;
     return true;
@@ -45,9 +50,9 @@ function _setSubsHtml(){
   h+='<div class="fs-11 c-text-3 mb-8">'+list.length+' موظف</div>';
   list.forEach(function(s){
     var onLeave=isOnLeave(s),hc=certDaysLeft(s.healthCertExpiry),he=certDaysLeft(s.healthEduExpiry);
-    h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:9px;'+(subCertAlert(s)?RED_BOX:'')+'">';
+    h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:9px;'+(subCertAlert(s)||bzMiss(s)?RED_BOX:'')+'">';
     h+='<div class="fs-14 fw-700">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+(s.isLabEmp?' <span class="fs-10 c-text-3">'+ic('lab')+'معمل</span>':'')+'</div>';
-    h+='<div class="fs-11 c-text-2 m-3-0-6">'+(s.role||'موظف')+' · '+(s.supervisorId?'المشرف: '+_empName(s.supervisorId):'<span class="c-bad">غير معيّن</span>')+(s.phone?' · '+s.phone:'')+'</div>';
+    h+='<div class="fs-11 c-text-2 m-3-0-6">'+(s.role||'موظف')+' · '+(s.supervisorId?'المشرف: '+_empName(s.supervisorId):'<span class="c-bad">غير معيّن</span>')+(s.phone?' · '+s.phone:'')+'</div>'+(bzLine(s)?'<div class="mb-6">'+bzLine(s)+'</div>':'');
     if(s.healthCertExpiry||s.healthEduExpiry){
       h+='<div class="fs-10 mb-6">'+
         (s.healthCertExpiry?'<span style="color:'+(hc<=30?'#DC2626':'#636366')+';">'+ic('stethoscope')+'الشهادة: '+s.healthCertExpiry+(hc<0?' (منتهية)':hc<=30?' ('+hc+' يوم)':'')+'</span> ':'')+
@@ -465,7 +470,7 @@ function renderQualityHome(body,emp){
   var have={};cards.forEach(function(c){have[c[0]]=1;});
   MODS.forEach(function(m){if(!have[m.id]&&!uxHidden(m.id)&&m.id!=='calendar_edit'&&m.id!=='push_try'&&orgMods(emp).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">مدير الجودة · '+qualityBranches('branch_eval').length+' فرع · '+qualitySubs().length+' موظف</div></div><div class="mgrid">';
-  h+=attMineCard()+pfCardHtml()+attTeamCard();
+  h+=attMineCard()+pfCardHtml()+attTeamCard()+pcMineCard();
   cards.forEach(function(c){h+='<div class="mcard"'+(c[0]==='requests'||c[0]==='licenses'?' data-sec="'+c[0]+'"':'')+' onclick="supModById(\''+c[0]+'\')"><div class="mico">'+c[1]+'</div><div class="mname">'+esc(c[2])+'</div></div>';});
   body.innerHTML=h+'</div>';
   pfCardShow();attTeamCardShow();

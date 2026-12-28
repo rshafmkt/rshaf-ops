@@ -202,7 +202,9 @@ service cloud.firestore {
     function pfMgr(who) { return isSupervisor() && (who.matches('emp_.*') ? pfCardMgr(empCard(who.replace('^emp_', ''))) : subDoc(who).get('supervisorId', '') == myEmp()); }
     function pfCardMgr(c) { return c.get('managerId', '') == myEmp()
       || (c.get('managerId', '') == '' && isDeptHead() && c.get('userType', '') == myDept()); }
-    function pfOk() { return request.resource.data.keys().hasOnly(['subId', 'name', 'vals', 'at', 'reopen'])
+    // رصيد الإجازات (lv، js/leavebal.js) في نفس السجل: يقراه صاحبه ومديره المباشر والمدير العام بس، ويكتبه المدير العام بس (من القاعدة العامة).
+    function pfLv() { return request.resource.data.get('lv', null) == (resource == null ? null : resource.data.get('lv', null)); }
+    function pfOk() { return pfLv() && request.resource.data.keys().hasOnly(['subId', 'name', 'vals', 'at', 'reopen', 'lv'])
       && request.resource.data.subId == attSelf() && request.resource.data.vals is map && request.resource.data.vals.size() <= 40
       && request.resource.data.get('reopen', false) == false; }
     // صاحبها: موظف الفرع، أو أي حساب قسم/مشرف (بدون ما ينتظر تفعيل الحضور)
@@ -211,8 +213,10 @@ service cloud.firestore {
       allow get: if pfSelf(who) || pfMgr(who);
       allow read: if isSuper();
       allow create: if pfSelf(who) && pfOk();
-      allow update: if pfSelf(who) && resource.data.get('reopen', false) == true && pfOk();
+      allow update: if pfSelf(who) && (resource.data.get('reopen', false) == true || !('vals' in resource.data)) && pfOk();
     }
+    // موظف الفرع يقرا بطاقته هو، عشان ينحسب رصيده من إجازاته المسجّلة
+    match /subEmployees/{docId} { allow get: if isEmp() && docId == mySub(); }
     match /attLeaves/{docId} {
       allow read: if canAtt() && resource.data.subId == attSelf();
       allow create: if canAtt() && request.resource.data.subId == attSelf() && request.resource.data.status == 'pending';
@@ -604,6 +608,73 @@ service cloud.firestore {
       allow create: if tmHead() && uid != request.auth.uid && request.resource.data.keys().hasOnly(['role', 'empId', 'inc'])
         && request.resource.data.role == 'supervisor' && request.resource.data.inc == '' && tmLogin(request.resource.data.empId);
       allow delete: if tmHead() && resource.data.role == 'supervisor' && tmLogin(resource.data.empId);
+    }
+
+    // ══ نقاط زيارات المدير (js/avpoints.js) ══
+    // المشرف يكتب رده على نقطة وحدة في كل مرة، في زيارات فروعه هو بس، وما يغيّر أي شي ثاني في الزيارة.
+    // النقطة اللي ما تعالجت: يفتح مهمة على نفسه هو بس، بنفس الخصم والمدة، ومربوطة بالزيارة. ما يقدر يعلّمها «انفتحت» بدون المهمة.
+    match /adminVisits/{docId} {
+      function avMine() { return isFieldSup() && keepMine('supId'); }
+      function avK() { return request.resource.data.fixKey; }
+      function avF() { return request.resource.data.fixes[avK()]; }
+      function avT() { return request.resource.data.tasked.values().removeAll(resource.data.get('tasked', {}).values())[0]; }
+      function avTD() { return request.resource.data.tasked.diff(resource.data.get('tasked', {})); }
+      allow update: if avMine() && onlyKeys(['fixes', 'fixKey', 'fixUpdatedAt']) && avK() is string && avK().matches('[ni][0-9]{1,3}')
+        && request.resource.data.fixes.diff(resource.data.get('fixes', {})).affectedKeys().hasOnly([avK()])
+        && avF().keys().hasOnly(['status', 'note', 'at', 'by']) && avF().status in ['done', 'not_done'] && avF().note is string && avF().note.size() > 0 && avF().note.size() <= 500;
+      allow update: if avMine() && onlyKeys(['tasked']) && avTD().addedKeys().size() == 1 && avTD().affectedKeys().size() == 1
+        && getAfter(/databases/$(database)/documents/tasks/$(avT())).data.avVisitId == docId
+        && avTD().addedKeys() == [getAfter(/databases/$(database)/documents/tasks/$(avT())).data.avKey].toSet();
+    }
+    match /tasks/{docId} {
+      function avN() { return request.resource.data; }
+      allow create: if isFieldSup() && docId.matches('avtask_.*') && avN().keys().hasOnly(['empId', 'title', 'description', 'deadlineDays', 'importance', 'status', 'createdAt', 'date', 'createdBy', 'avVisitId', 'avKey', 'branchName'])
+        && avN().empId == myEmp() && avN().importance == 5 && avN().deadlineDays == 1 && avN().status == 'pending' && avN().createdBy == 'system' && dateOk(avN().date) && isToday(avN().date)
+        && docId == 'avtask_' + avN().avVisitId + '_' + avN().avKey && get(/databases/$(database)/documents/adminVisits/$(avN().avVisitId)).data.supId == myEmp()
+        && getAfter(/databases/$(database)/documents/adminVisits/$(avN().avVisitId)).data.tasked[avN().avKey] == docId;
+    }
+
+    // ══ كل موظف يغيّر كلمة سره بنفسه (js/passcode.js _pcSwap): المشرف وحساب القسم وموظف الفرع والمحاسب، وما تشمل حسابات الشفتات ══
+    // عملية وحدة: صلاحية الحساب الجديد نفس صلاحيته حرف بحرف، والقديمة تنحذف معها، والبطاقة تأشر على الجديد.
+    // يعني ما أحد يزيد لنفسه صلاحية، ولا يصير له حسابين، ولا يربط جوال ثاني بدون مديره.
+    function pcOld() { return /databases/$(database)/documents/roles/$(request.auth.uid); }
+    function pcWho() { return hasRole() && role() in ['supervisor', 'staff', 'accountant'] && get(roleDoc()).data.get('paused', '') != 'yes'
+      && request.time.toMillis() / 1000 - request.auth.token.auth_time < 300 && !existsAfter(pcOld()); }
+    // الحساب اللي تأشر عليه بطاقته بعد العملية
+    function pcPtr(uid) { return role() == 'supervisor' ? getAfter(/databases/$(database)/documents/employees/$(myEmp())).data.get('authUid', '') == uid
+      : role() == 'staff' ? getAfter(/databases/$(database)/documents/subEmployees/$(mySub())).data.get('att', {}).get('uid', '') == uid
+      : getAfter(/databases/$(database)/documents/appConfig/main).data.accountants.diff(get(/databases/$(database)/documents/appConfig/main).data.accountants).addedKeys() == [uid].toSet(); }
+    function pcDev(uid) { return !exists(/databases/$(database)/documents/attDevices/$(request.auth.uid))
+      || getAfter(/databases/$(database)/documents/attDevices/$(uid)).data == get(/databases/$(database)/documents/attDevices/$(request.auth.uid)).data; }
+    match /roles/{uid} {
+      allow create: if pcWho() && uid != request.auth.uid && request.resource.data == get(roleDoc()).data && pcPtr(uid) && pcDev(uid);
+      allow delete: if uid == request.auth.uid && pcWho();
+    }
+    match /employees/{empId} {
+      allow update: if pcWho() && role() == 'supervisor' && empId == myEmp() && onlyKeys(['authUid']) && request.resource.data.authUid is string
+        && existsAfter(/databases/$(database)/documents/roles/$(request.resource.data.authUid));
+    }
+    match /subEmployees/{docId} {
+      allow update: if pcWho() && role() == 'staff' && docId == mySub() && onlyKeys(['att']) && request.resource.data.att.diff(resource.data.att).affectedKeys().hasOnly(['uid'])
+        && existsAfter(/databases/$(database)/documents/roles/$(request.resource.data.att.uid));
+    }
+    match /appConfig/main {
+      function acD() { return request.resource.data.accountants.diff(resource.data.accountants); }
+      allow update: if pcWho() && role() == 'accountant' && onlyKeys(['accountants']) && acD().removedKeys() == [request.auth.uid].toSet() && acD().changedKeys().size() == 0
+        && acD().addedKeys().size() == 1 && request.resource.data.accountants.values().toSet() == resource.data.accountants.values().toSet();
+    }
+    match /attDevices/{uid} {
+      allow create: if pcWho() && uid != request.auth.uid && pcPtr(uid) && request.resource.data == get(/databases/$(database)/documents/attDevices/$(request.auth.uid)).data;
+      allow delete: if pcWho() && uid == request.auth.uid;
+    }
+    match /auditLog/{docId} {
+      // سطر واحد معروف بالحرف: «كلمة السر، غيّرها صاحبها»
+      allow create: if pcWho() && role() == 'staff' && request.resource.data.keys().hasOnly(['uid', 'by', 'byName', 'byDept', 'act', 'col', 'doc', 'label', 'ch', 'day', 'at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time && request.resource.data.by == 'sub_' + mySub() && request.resource.data.byDept == ''
+        && request.resource.data.act == 'update' && request.resource.data.col == 'roles' && request.resource.data.doc is string && pcPtr(request.resource.data.doc)
+        && request.resource.data.byName == get(roleDoc()).data.name && request.resource.data.label == get(roleDoc()).data.name
+        && request.resource.data.ch == [{'f': 'كلمة السر', 'b': '', 'a': 'غيّرها صاحبها'}]
+        && dateOk(request.resource.data.day) && isToday(request.resource.data.day);
     }
 
     // «دوام كل الموظفين» (att_all: الموارد البشرية): يقرا الموظفين والحضور وطلبات الإجازة للكل، ويضبط مكان الدوام والساعات

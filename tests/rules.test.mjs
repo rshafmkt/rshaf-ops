@@ -866,6 +866,26 @@ await t('بيانات: المدير العام يقرا الكل', getDocs(colle
 await t('بيانات: المدير العام يسمح بالتعديل', updateDoc(D(sup, 'empProfiles/emp_P1'), { reopen: true }), true);
 await t('بيانات: يعدّلها بعد السماح', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'z' })), true);
 await t('بيانات: وتقفل بعدها', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'w' })), false);
+// رصيد الإجازات (lv) في نفس السجل
+const lvD = { start: '2026-01-01', annual: 21, adj: [] };
+await t('رصيد: المدير العام يكتبه', setDoc(D(sup, 'empProfiles/emp_P1'), { lv: lvD }, { merge: true }), true);
+await t('رصيد: صاحبه يقراه', getDoc(D(p1, 'empProfiles/emp_P1')), true);
+await t('رصيد: زميله ما يقراه', getDoc(D(p2, 'empProfiles/emp_P1')), false);
+await t('رصيد: صاحبه ما يعدّله', updateDoc(D(p1, 'empProfiles/emp_P1'), { 'lv.annual': 90 }), false);
+await updateDoc(D(sup, 'empProfiles/emp_P1'), { reopen: true });
+await t('رصيد: ما يعدّله حتى وبياناته مفتوحة', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { lv: { ...lvD, annual: 90 } })), false);
+await t('رصيد: ما يمسحه وهو يعبي بياناته', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1')), false);
+await t('رصيد: يعبي بياناته والرصيد زي ما هو', setDoc(D(p1, 'empProfiles/emp_P1'), PF('emp_P1', { at: 'q' }), { merge: true }), true);
+await env.withSecurityRulesDisabled(async c => { await deleteDoc(doc(c.firestore(), 'empProfiles/S2')); });
+await t('رصيد: ما يبدأ رصيد لنفسه', setDoc(D(pstB, 'empProfiles/S2'), PF('S2', { lv: lvD })), false);
+await setDoc(D(sup, 'empProfiles/S2'), { subId: 'S2', name: 'n', lv: lvD });
+await t('رصيد: يعبي بياناته بعد ما انكتب رصيده', setDoc(D(pstB, 'empProfiles/S2'), PF('S2'), { merge: true }), true);
+await t('رصيد: وتقفل بعدها', setDoc(D(pstB, 'empProfiles/S2'), PF('S2', { at: 'y2' }), { merge: true }), false);
+await t('رصيد: المشرف المباشر يقراه', getDoc(D(b, 'empProfiles/S2')), true);
+await t('رصيد: مشرف ثاني ما يقراه', getDoc(D(a, 'empProfiles/S2')), false);
+await t('رصيد: المشرف ما يعدّله', updateDoc(D(b, 'empProfiles/S2'), { 'lv.annual': 90 }), false);
+await t('بطاقة: موظف الفرع يقرا بطاقته', getDoc(D(pstB, 'subEmployees/S2')), true);
+await t('بطاقة: وما يقرا بطاقة غيره', getDoc(D(pstB, 'subEmployees/S1')), false);
 // ── موظفين القسم: مدير القسم يضيف ويسمّي ويعطي صلاحيات ──
 await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S = (p, v) => setDoc(doc(f, p), v);
   for (const x of ['TMH', 'TM1', 'TM2', 'TM3']) await S('roles/U_' + x, { role: 'supervisor', empId: x });
@@ -1214,5 +1234,38 @@ await t('وثائق: رقم إقامة ما ينقبل', setDoc(D(sup, 'staffDoc
 await t('وثائق: خانة زيادة ما تنقبل', setDoc(D(sup, 'staffDocs/S4'), sd('S4', 'admin', { file: 'x' })), false);
 await t('وثائق: الموارد البشرية ما تحذف', deleteDoc(D(sdh, 'staffDocs/S2')), false);
 await t('وثائق: المدير العام يحذف', deleteDoc(D(sup, 'staffDocs/S2')), true);
+// ── نقاط زيارات المدير: رد المشرف ومهمة الخصم ──
+await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
+  await setDoc(doc(d, 'adminVisits/V1'), { supId: 'A', note: 'x\ny', deduct: false, fixes: { n1: { status: 'done', note: 'z', at: 't', by: 'a' } } }); await setDoc(doc(d, 'adminVisits/V2'), { supId: 'B', note: 'x' }); });
+const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10), fx = (st = 'done', n = 'تم') => ({ status: st, note: n, at: 't', by: 'a' });
+await t('زيارة: المشرف يرد على نقطة', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx('not_done'), fixKey: 'n0', fixUpdatedAt: 't' }), true);
+await t('زيارة: مشرف ثاني ما يرد', updateDoc(D(b, 'adminVisits/V1'), { 'fixes.n0': fx(), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: ما يغيّر نقطتين سوا', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx(), 'fixes.n1': fx('not_done'), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: ما يشيل الخصم معها', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx(), fixKey: 'n0', fixUpdatedAt: 't', deduct: true }), false);
+await t('زيارة: ما يغيّر الملاحظة', updateDoc(D(a, 'adminVisits/V1'), { note: '' }), false);
+await t('زيارة: بدون ملاحظة يرفض', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx('done', ''), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: حالة غريبة ترفض', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx('x'), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: موظف الفرع ما يرد', updateDoc(D(db('U_stB'), 'adminVisits/V2'), { 'fixes.n0': fx(), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+const avt = (d, o = {}, id, noTk) => { const x = { empId: 'A', title: 't', description: 'd', deadlineDays: 1, importance: 5, status: 'pending', createdAt: 'x', date: today, createdBy: 'system', avVisitId: 'V1', avKey: 'n0', branchName: 'b', ...o }, i = id || 'avtask_' + x.avVisitId + '_' + x.avKey, w = writeBatch(d); w.set(D(d, 'tasks/' + i), x); if (!noTk) w.update(D(d, 'adminVisits/' + x.avVisitId), { ['tasked.' + x.avKey]: i }); return w.commit(); };
+for (const [n, o, id, no] of [['خصم أقل', { importance: 1 }], ['مدة أطول', { deadlineDays: 9 }], ['على غيره', { empId: 'B' }], ['زيارة غيره', { avVisitId: 'V2' }], ['منتهية جاهزة', { status: 'done' }], ['رقم ثاني', {}, 'avtask_zz'], ['بدون ربط الزيارة', {}, null, 1]]) await t('مهمة زيارة: ' + n + ' ترفض', avt(a, o, id, no), false);
+await t('مهمة زيارة: ما تنعلّم بدون مهمة', updateDoc(D(a, 'adminVisits/V1'), { 'tasked.n0': 'avtask_V1_n0' }), false);
+await t('مهمة زيارة: مشرف ثاني ما يفتحها', avt(b), false); await t('مهمة زيارة: المشرف يفتحها على نفسه', avt(a), true); await t('مهمة زيارة: الثانية لنفس الزيارة', avt(a, { avKey: 'n1' }), true);
+await t('مهمة زيارة: ما يشيل علامتها', updateDoc(D(a, 'adminVisits/V1'), { tasked: {} }), false);
+// ── كل موظف يغيّر كلمة سره بنفسه (pcSwap) ──
+const nowS = () => Math.floor(Date.now() / 1000), ctx = (u, ago = 10) => env.authenticatedContext(u, { auth_time: nowS() - ago }).firestore();
+const seedSelf = () => env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v);
+  for (const x of ['nS', 'nS2', 'nE', 'nA']) { await deleteDoc(doc(d, 'roles/' + x)); await deleteDoc(doc(d, 'attDevices/' + x)); }
+  await S('roles/P_st', { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); await S('subEmployees/PS', { name: 'هند', supervisorId: 'A', att: { enabled: true, branchId: 'b', uid: 'P_st' } }); await S('attDevices/P_st', { cred: 'c' });
+  await S('roles/P_e', { role: 'supervisor', empId: 'PE', inc: '' }); await S('employees/PE', { name: 'e', modules: [], authUid: 'P_e' });
+  await S('roles/P_a', { role: 'accountant', name: 'م' }); await S('appConfig/main', { accountants: { P_a: 'م', Z: 'ثاني' }, x: 1 }); await S('roles/P_b', { role: 'branch', branchId: 'BR1' }); });
+const swapS = (d, o = {}) => { const b = writeBatch(d), n = o.n || 'nS'; b.set(D(d, 'roles/' + n), o.role || { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); if (!o.keep) b.delete(D(d, 'roles/P_st')); if (!o.noPtr) b.update(D(d, 'subEmployees/PS'), { 'att.uid': n, ...(o.att || {}) });
+  if (!o.noDev) { b.set(D(d, 'attDevices/' + n), o.dev || { cred: 'c' }); b.delete(D(d, 'attDevices/P_st')); } if (o.two) b.set(D(d, 'roles/nS2'), { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); return b.commit(); };
+for (const [n, o, ago] of [['صلاحية أعلى', { role: { role: 'super' } }], ['فرع ثاني', { role: { role: 'staff', subId: 'S2', name: 'هند', supervisorId: 'A' } }], ['القديمة تبقى', { keep: 1 }], ['بدون البطاقة', { noPtr: 1 }], ['بدون نقل الجوال', { noDev: 1 }], ['جوال ثاني', { dev: { cred: 'z' } }], ['حسابين', { two: 1 }], ['يغيّر مكان دوامه معها', { att: { 'att.branchId': 'q' } }], ['دخول قديم', {}, 900]]) { await seedSelf(); await t('كلمتي: ' + n + ' يرفض', swapS(ctx('P_st', ago), o), false); }
+await seedSelf(); await t('كلمتي: موظف يغيّرها', swapS(ctx('P_st')), true); await t('كلمتي: القديمة ما تقرا', getDoc(D(ctx('P_st'), 'attLogs/PS_2026-01-01')), false);
+const swapE = d => { const b = writeBatch(d); b.set(D(d, 'roles/nE'), { role: 'supervisor', empId: 'PE', inc: '' }); b.delete(D(d, 'roles/P_e')); b.update(D(d, 'employees/PE'), { authUid: 'nE' }); return b.commit(); };
+await t('كلمتي: مدير قسم أو مشرف يغيّرها', swapE(ctx('P_e')), true);
+const swapA = (d, name) => { const b = writeBatch(d); b.set(D(d, 'roles/nA'), { role: 'accountant', name: 'م' }); b.delete(D(d, 'roles/P_a')); b.update(D(d, 'appConfig/main'), { accountants: { nA: name, Z: 'ثاني' } }); return b.commit(); };
+await t('كلمتي: المحاسب ما يغيّر الاسم', swapA(ctx('P_a'), 'غيره'), false); await t('كلمتي: المحاسب يغيّرها', swapA(ctx('P_a'), 'م'), true);
+{ const d = ctx('P_b'), b = writeBatch(d); b.set(D(d, 'roles/nS2'), { role: 'branch', branchId: 'BR1' }); b.delete(D(d, 'roles/P_b')); await t('كلمتي: الشفت المشترك ما يغيّرها', b.commit(), false); }
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

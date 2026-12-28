@@ -86,3 +86,15 @@ node tests/avpoints.test.mjs
 ```
 node tests/struct.test.mjs
 ```
+
+## اختبار رصيد الإجازات
+
+```
+node tests/leavebal.test.mjs
+```
+
+## اختبار فرع وشفت الموظفين
+
+```
+node tests/empbranch.test.mjs
+```
