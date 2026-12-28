@@ -88,7 +88,7 @@ function openDet(id){
   var sh=mySubs.length?mySubs.map(function(s){
     var onLeave=isOnLeave(s);
     return '<div class="sbrow '+(onLeave?'onleave':'')+'"><span class="fs-15">'+ic('user',0,1)+'</span>'+
-      '<div class="sbname">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'<br><span class="fs-10 c-text-3">'+(s.role||'')+'</span></div>'+
+      '<div class="sbname">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'<br><span class="fs-10 c-text-3">'+(s.role||'')+'</span>'+bzLine(s)+'</div>'+
       '<div class="sbbtns">'+
       '<button class="c-warn bg-warn-soft sbbtn" onclick="setLeave(\''+s.id+'\',\''+s.name+'\')">'+ic('leaves',0,1)+'</button>'+
       '<button class="c-brand bg-brand-soft sbbtn" onclick="moveSub(\''+s.id+'\',\''+s.name+'\')">نقل</button>'+
@@ -230,7 +230,7 @@ function renderSubs(){
       '<div class="fs-17 av a1">'+ic('user',0,1)+'</div>'+
       '<div class="ci"><div class="cn">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+
       (s.healthCertExpiry?' '+expBadge(s.healthCertExpiry):'')+
-      '</div><div class="cs">'+(s.role||'موظف فرعي')+' · '+(sup?'مشرف: '+sup.name:'غير معيّن')+'</div></div>'+
+      '</div><div class="cs">'+(s.role||'موظف فرعي')+' · '+(sup?'مشرف: '+sup.name:'غير معيّن')+'</div>'+bzLine(s)+'</div>'+
       '<div class="sbbtns">'+
       '<button class="c-ok bg-ok-soft sbbtn" onclick="editSub(\''+s.id+'\')">تعديل</button>'+
       (onLeave?'<button class="c-ok bg-ok-soft sbbtn" onclick="cancelLeave(\''+s.id+'\')">إلغاء إجازة</button>':
@@ -250,6 +250,7 @@ function subForm(s){
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s?s.healthCertExpiry||'':'')+'"/></div></div>';
   h+='<label class="mt-11 flbl">تعيين للمشرف</label>';
   h+='<select class="finp" id="ss"><option value="">— اختر المشرف —</option>'+supOpts+'</select>';
+  h+=bzFields(s);
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveSub(\''+(s?s.id:'')+'\')">'+( s?'حفظ':'إضافة')+'</button></div>';
   showM(h);
 }
@@ -265,10 +266,12 @@ async function saveSub(id){
   var sup=emps.find(function(e){return e.id===supId;});
   document.getElementById('fok').disabled=true;
   var data={name:name,role:role,phone:phone,healthEduExpiry:hedu,healthCertExpiry:hcert,supervisorId:supId||'',supervisorName:sup?sup.name:''};
+  var old=id?subs.find(function(x){return x.id===id;}):null,bs=bzRead().v,na=bzAtt(old,bs);bzApply(old,data,bs);if(na)data.att=na;
   if(id){
     await fbUp('subEmployees',id,data);
     var i=subs.findIndex(function(x){return x.id===id;});
     if(i!==-1)subs[i]=Object.assign(subs[i],data);
+    await bzAttRole(na);
   } else {
     var res=await fbAdd('subEmployees',Object.assign({},data,{createdAt:new Date().toISOString()}));
     var nid=res.name?res.name.split('/').pop():'';
@@ -278,10 +281,12 @@ async function saveSub(id){
 }
 async function delSub(id){if(!confirm('حذف الموظف الفرعي؟'))return;await fbDel('subEmployees',id);subs=subs.filter(function(x){return x.id!==id;});renderSubs();}
 function moveSub(id,name){
-  var opts=orgSups().map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
-  showM('<div class="shtitle">نقل '+name+'</div>'+
-    '<label class="flbl">المشرف الجديد</label>'+
-    '<select class="finp" id="ns"><option value="">— اختر —</option>'+opts+'</select>'+
+  var s=subs.find(function(x){return x.id===id;})||{},b=bzOf(s);
+  var opts=orgSups(s.supervisorId).map(function(e){return'<option value="'+e.id+'"'+(e.id===s.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
+  showM('<div class="shtitle">نقل '+name+'</div>'+(s.isLabEmp?'':'<div class="fs-12 c-text-2 bg-surface-2 r-9 p-9-11 mb-10">الحالي: '+esc(bzTxt(b))+'</div>')+
+    '<label class="flbl">المشرف</label>'+
+    '<select class="finp" id="ns"><option value="">— اختر —</option>'+opts+'</select>'+bzFields(s)+
+    '<label class="flbl" for="mv-d">من تاريخ</label><input class="finp" id="mv-d" type="date" value="'+bizDate()+'" max="'+bizDate()+'"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="doMove(\''+id+'\')">نقل</button></div>');
 }
@@ -289,19 +294,26 @@ async function doMove(id){
   var nid=document.getElementById('ns').value;
   var sup=emps.find(function(e){return e.id===nid;});
   if(!nid){alert('اختر المشرف الجديد');return;}
-  var prevSup=((subs.find(function(x){return x.id===id;}))||{}).supervisorId||'';
-  if(prevSup===nid){closeM();return;}
+  var s0=subs.find(function(x){return x.id===id;})||{},prevSup=s0.supervisorId||'',day=(document.getElementById('mv-d')||{}).value||bizDate();
+  var rd=s0.isLabEmp?{v:null}:bzRead(true),c0=bzOf(s0),v=rd.v,hs=s0.bsHist||[],last=hs.length?hs[hs.length-1].d:'';
+  if(rd.err){alert(rd.err);return;}
+  if(day>bizDate()){alert('التاريخ بعد اليوم. سجّلوا النقل يوم ما يصير.');return;}
+  if(v&&last&&day<last){alert('آخر نقل له كان '+last+'. اختاروا نفس اليوم أو بعده.');return;}
+  if(prevSup===nid&&(!v||(v.bid===c0.bid&&v.name===c0.name&&v.sh===c0.sh))){closeM();return;}
   var btn=document.getElementById('fok');if(btn)btn.disabled=true;
   // نقل الموظف
-  await fbUp('subEmployees',id,{supervisorId:nid||'',supervisorName:sup?sup.name:''});
+  var up=bzApply(s0,{supervisorId:nid||'',supervisorName:sup?sup.name:''},v,day),na=bzAtt(s0,v);if(na)up.att=na;
+  await fbUp('subEmployees',id,up);await bzAttRole(na);
   var i=subs.findIndex(function(x){return x.id===id;}),mu=((subs[i]||{}).att||{}).uid;
   // حساب حضوره يتبع مشرفه الجديد: إجازاته وطلباته توصل له هو
-  if(mu&&curRole==='super')try{await fbUp('roles',mu,{supervisorId:nid});}catch(e){console.warn('move role',e);}
-  if(i!==-1){subs[i].supervisorId=nid;subs[i].supervisorName=sup?sup.name:'';}
+  if(mu&&prevSup!==nid&&curRole==='super')try{await fbUp('roles',mu,{supervisorId:nid});}catch(e){console.warn('move role',e);}
+  if(i!==-1)Object.assign(subs[i],up);
   // سجل النقل — التقييمات السابقة تبقى للمشرف القديم ولا تُعدَّل
-  var logRec={subId:id,subName:(subs[i]||{}).name||'',fromSupId:prevSup,toSupId:nid||'',date:bizDate(),ts:Date.now()};
-  await fbAdd('subTransferLog',logRec);
-  (window._subTransferLog=window._subTransferLog||[]).push(logRec);
+  if(prevSup!==nid){
+    var logRec={subId:id,subName:(subs[i]||{}).name||'',fromSupId:prevSup,toSupId:nid||'',date:day,ts:Date.now()};
+    await fbAdd('subTransferLog',logRec);
+    (window._subTransferLog=window._subTransferLog||[]).push(logRec);
+  }
   closeM();renderSubs();if(curEmp)openDet(curEmp);
 }
 
