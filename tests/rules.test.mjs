@@ -12,7 +12,7 @@ async function _seal(fsdb, ref, v) {
   const uid = _who.get(fsdb); if (!uid || !v || !['log', 'comments'].some(k => Array.isArray(v[k]) && v[k].length)) return v;
   const o = { ...v }; await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), g = async p => (await getDoc(doc(d, p))).data() || {}; const ro = await g('roles/' + uid);
     const me = ro.role === 'supervisor' ? { by: ro.empId || '', byName: (await g('employees/' + ro.empId)).name || '' } : ro.role === 'staff' ? { by: ro.subId, byName: ro.name || '' } : { by: 'admin', byName: 'المدير العام' }, cur = ref.id && ref.path.split('/').length % 2 === 0 ? await g(ref.path) : {};
-    for (const k of ['log', 'comments']) if (Array.isArray(o[k])) { const w = cur[k] || []; o[k] = o[k].map((x, i) => i < w.length ? (JSON.stringify(_nz(x)) === JSON.stringify(_nz(w[i])) ? w[i] : x) : x && x.by !== undefined ? { byName: x.by === me.by ? me.byName : '', ...x } : { ..._nz(x), ...me }); } });
+    for (const k of ['log', 'comments']) if (Array.isArray(o[k])) { const w = cur[k] || []; o[k] = o[k].map((x, i) => i < w.length ? (JSON.stringify(_nz(x)) === JSON.stringify(_nz(w[i])) ? w[i] : x) : x && x.by !== undefined ? { ...x, byName: x.byName || (x.by === me.by ? me.byName : '') } : { ..._nz(x), ...me }); } });
   return o;
 }
 const _at = (r, v) => _who.get(r.firestore) && /^(teamTasks\/?|tasks\/cor_)/.test(r.path) && v && v.createdAt === undefined ? { createdAt: new Date().toISOString(), ...v } : v; // التطبيق يكتب وقت الإنشاء دايماً
@@ -1397,12 +1397,12 @@ await omSeed();
 await t('نقل: مدير التشغيل ما ينقل من عنده', omU(o), false);
 await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leaveRequests'), { type: 'final_exit', subId: 'M1', requestedBy: 'O', status: 'pending', start: '2026-12-28' }), true); await t('خروج: المدير العام يسجّل', updateDoc(D(sup, 'subEmployees/M1'), { finalExitDate: '2026-12-28' }), true);
 // ── جولة الاختبار 28/12: S1 إلى S10. كل واحد: الثغرة مقفولة، والشغل العادي ماشي ──
-{ const DY = n => ruh(n * 1440 - 240).slice(0, 10), YS = DY(-1), D2 = DY(-2), D3 = DY(-3), ch = (...w) => w.map(who => ({ who, status: 'pending' }));
+{ const DY = n => ruh(n * 1440).slice(0, 10), YS = DY(-1), YB = ruh(-1440 - 240).slice(0, 10), D2 = DY(-2), D3 = DY(-3), ch = (...w) => w.map(who => ({ who, status: 'pending' }));
   await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v);
     for (const [k, x] of [['A', {}], ['B', {}], ['O', { opsMgr: true }]]) { await S('roles/U_z' + k, { role: 'supervisor', empId: 'Z' + k }); await S('employees/Z' + k, { name: 'ز' + k, modules: [], supType: 'branch', ...x }); }
     await S('roles/U_zAM', { role: 'branch', branchId: 'zb', shiftId: 'am' }); await S('roles/U_zAL', { role: 'branch', branchId: 'zb' });
     await S('roles/U_zS', { role: 'staff', subId: 'ZS1', supervisorId: 'ZA', branchId: 'zb', start: '08:00', end: '16:00' }); await S('attGeo/zb', { lat: 26, lng: 43 }); await S('attGeo/_cfg', { radius: 150, grace: 10 });
-    await S('subEmployees/ZS1', { name: 'z', supervisorId: 'ZA', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YS, end: DY(5) }], leaveStart: YS, leaveEnd: DY(5) }); await S('subEmployees/ZS2', { name: 'z2', supervisorId: 'ZB' });
+    await S('subEmployees/ZS1', { name: 'z', supervisorId: 'ZA', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YB, end: DY(5) }], leaveStart: YB, leaveEnd: DY(5) }); await S('subEmployees/ZS2', { name: 'z2', supervisorId: 'ZB' });
     await S('reqConfig/main', { levels: [{ id: 'L1', steps: [], maxCost: 500 }, { id: 'L2', steps: [], maxCost: 0 }, { id: 'L3', steps: ['admin'], maxCost: 0 }, { id: 'L4', steps: ['oversight'], maxCost: 0 }], types: [{ id: 'maint', level: 'L1' }, { id: 'buy', level: 'L3' }, { id: 'op', level: 'L4' }] });
     await S('requests/ZC', { status: 'in_progress', requesterId: 'ZA', certSubId: 'ZS2', certField: 'healthCertExpiry', executor: { who: 'ZO' }, chain: [], log: [{ at: '1', by: 'ZA' }], comments: [{ at: '1', by: 'ZA', text: 'x' }, { at: '2', by: 'admin', text: 'y' }] });
     for (const k of ['1', '2', '3', '4']) await S('attLeaves/ZL' + k, { subId: 'ZS1', status: k === '2' ? 'rejected' : 'pending', from: '2027-02-01', to: '2027-02-03' });
@@ -1427,9 +1427,10 @@ await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leav
   // S3
   const su = x => updateDoc(D(za, 'subEmployees/ZS1'), x); await t('S3: المشرف ما يكتب خروج نهائي', su({ finalExitDate: TD }), false); await t('S3: ولا إجازة من عنده', su({ leaves: [{ start: TD, end: TD }] }), false);
   await t('S3: ولا يمد إجازة', su({ leaveEnd: DY(30) }), false); await t('S3: يعدّل بيانات موظفه', su({ name: 'ن', phone: '05', healthCertExpiry: '2027-01-01', att: { enabled: true, branchId: 'zb', start: '08:00' } }), true);
-  await t('S3: يلغي إجازته الحالية', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YS, end: YS }] }), true); await t('S3: الإلغاء ما يبدّل السجل كله', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2025-01-01', end: '2025-01-05' }, { start: '2025-02-01', end: '2025-02-02' }] }), false);
+  await t('S3: يلغي إجازته الحالية', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YB, end: YB }] }), true); await t('S3: الإلغاء ما يبدّل السجل كله', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2025-01-01', end: '2025-01-05' }, { start: '2025-02-01', end: '2025-02-02' }] }), false);
   await t('84-1: ولا يمسح يوم انحسب', updateDoc(D(zo, 'subEmployees/ZS1'), { leaveStart: '', leaveEnd: '', leaves: [{ start: '2026-01-01', end: '2026-01-05' }] }), false);
   { // 84-1: الإجازات المعتمدة ما تتمدد ولا تنمسح ولا يتغير نوعها
+    const DY = n => ruh(n * 1440 - 240).slice(0, 10); // يوم الشغل (يبدأ 4 الفجر)، نفس lvDay
     const seed = o => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'subEmployees/ZS1'), { name: 'z', supervisorId: 'ZA', ...o })), off = { leaveStart: '', leaveEnd: '' };
     const A = { start: DY(10), end: DY(12), type: 'annual', reqId: 'r1' }, P = { start: DY(-20), end: DY(-18), type: 'annual', reqId: 'r2' }, Q = { start: DY(-40), end: DY(-38), type: 'sick', reqId: 'r3' }, N = { start: DY(-3), end: DY(4), type: 'annual', reqId: 'r4' }, cur = x => ({ leaveStart: x.start, leaveEnd: x.end });
     const go = async (n, from, to, w) => { await seed(from); await t('84-1: ' + n, updateDoc(D(za, 'subEmployees/ZS1'), to), w); await seed(from); await t('84-1 مدير التشغيل: ' + n, updateDoc(D(zo, 'subEmployees/ZS1'), to), w); };
@@ -1441,16 +1442,16 @@ await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leav
     await go('الجاية تنلغي كاملة (الأخيرة)', { leaves: [Q, P, A], ...cur(A) }, { ...off, leaves: [Q, P] }, true);
     await go('الجاية تنلغي كاملة (الأولى)', { leaves: [A, Q, P], ...cur(A) }, { ...off, leaves: [Q, P] }, true);
     await go('الجاية تنلغي كاملة (بالنص)', { leaves: [Q, A, P], ...cur(A) }, { ...off, leaves: [Q, P] }, true);
-    await go('الشغالة تنقطع أمس', { leaves: [Q, N, P], ...cur(N) }, { ...off, leaves: [Q, { ...N, end: YS }, P] }, true);
+    await go('الشغالة تنقطع أمس', { leaves: [Q, N, P], ...cur(N) }, { ...off, leaves: [Q, { ...N, end: YB }, P] }, true);
     await go('الشغالة ما تنمسح', { leaves: [Q, N, P], ...cur(N) }, { ...off, leaves: [Q, P] }, false);
     await go('الشغالة ما تنقطع قبل أمس', { leaves: [Q, N], ...cur(N) }, { ...off, leaves: [Q, { ...N, end: DY(-3) }] }, false);
-    await go('القطع ما يغيّر النوع', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ ...N, end: YS, type: 'unpaid' }] }, false);
-    await go('القطع ما يشيل رقم الطلب', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ start: N.start, end: YS }] }, false);
-    await go('القطع ومعه تعديل على غيرها', { leaves: [P, N], ...cur(N) }, { ...off, leaves: [{ ...P, end: DY(-20) }, { ...N, end: YS }] }, false);
+    await go('القطع ما يغيّر النوع', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ ...N, end: YB, type: 'unpaid' }] }, false);
+    await go('القطع ما يشيل رقم الطلب', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ start: N.start, end: YB }] }, false);
+    await go('القطع ومعه تعديل على غيرها', { leaves: [P, N], ...cur(N) }, { ...off, leaves: [{ ...P, end: DY(-20) }, { ...N, end: YB }] }, false);
     await go('اللي خلصت: التاريخ ينمسح والقائمة نفسها', { leaves: [P], ...cur(P) }, { ...off, leaves: [P] }, true);
     await go('اللي خلصت ما تنمسح', { leaves: [P], ...cur(P) }, { ...off, leaves: [] }, false);
     await go('إجازة قديمة بدون قائمة: تنضاف بتاريخها', { leaveStart: DY(-9), leaveEnd: DY(-7) }, { ...off, leaves: [{ start: DY(-9), end: DY(-7) }] }, true);
-    await go('وشغالة بدون قائمة: تنتهي أمس', { leaveStart: DY(-9), leaveEnd: DY(7) }, { ...off, leaves: [{ start: DY(-9), end: YS }] }, true);
+    await go('وشغالة بدون قائمة: تنتهي أمس', { leaveStart: DY(-9), leaveEnd: DY(7) }, { ...off, leaves: [{ start: DY(-9), end: YB }] }, true);
     await go('وما تتمدد', { leaveStart: DY(-9), leaveEnd: DY(-7) }, { ...off, leaves: [{ start: DY(-9), end: DY(-1) }] }, false);
     await go('تاريخ البطاقة ما يتغير بدون قائمة', { leaves: [A], ...cur(A) }, { leaveStart: DY(1), leaveEnd: DY(50) }, false);
     await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'attLeaves/ZOK'), { subId: 'ZS1', status: 'approved', from: DY(20), to: DY(21) })); const K = { start: DY(20), end: DY(21), type: 'annual', reqId: 'ZOK' };
