@@ -144,7 +144,7 @@ async function doLogin(how){
   }finally{_loggingIn=false;upd();if(!how&&_auth.uid&&window.blOffer)setTimeout(blOffer,400);}
 }
 
-function doLogout(){if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
+function doLogout(){if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();if(window.ltWipe)ltWipe();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
 function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.uxPage)uxPage(el);if(window.rsApplyLang)rsApplyLang();}
@@ -159,6 +159,7 @@ function rsTransition(fn){var t=document.startViewTransition(fn),no=function(){}
 var FB_TTL=3*60*1000;          // مدة صلاحية الكاش (3 دقائق) — بعدها يُعاد الجلب عند الحاجة
 var FB_HISTORY_MONTHS=13;      // المجموعات الكبيرة تُجلب لآخر 13 شهراً فقط (قوائم الأشهر تصل 12 شهراً)
 var FB_DATED={visits2:1,dailyReports:1,empEvals:1,branchEvals:1,housingEvals:1,warehouseEvals:1,customEvals:1};
+var visitsLoaded=false; // js/daily.js و js/visits.js يسألون عنها قبل ما يخلص loadAll
 var _fbCache={};
 
 function fbToast(msg,kind){
@@ -192,6 +193,15 @@ function _fbQuotaResetTxt(){
     return d.toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'});
   }catch(e){return '11 صباحاً';}
 }
+// ── وقت الخادم ── ساعة الجوال ممكن تكون غلط، والأجهزة الثانية تسأل عن «اللي تعدّل بعد كذا». فختم التعديل من وقت الخادم:
+// كل رد فيه وقته (readTime أو commitTime) نحسب منه الفرق. ولو رجعت ساعة الجوال ورا والتطبيق مفتوح، نمشي بعدّاد المتصفح.
+var _srv=null;
+function _srvSee(j){
+  var x=Array.isArray(j)?j[j.length-1]:j,t=x&&(x.commitTime||x.readTime),ms=t?Date.parse(t):NaN;
+  if(!isNaN(ms))_srv={off:ms-Date.now(),at:ms,pf:performance.now()};
+}
+function srvNow(){return _srv?Math.max(Date.now()+_srv.off,_srv.at+(performance.now()-_srv.pf)):Date.now();}
+function srvIso(){return new Date(srvNow()).toISOString();}
 async function _fbFetch(url,opts){
   var delays=[1000,2500,5000,10000];
   for(var a=0;;a++){
@@ -199,7 +209,7 @@ async function _fbFetch(url,opts){
     try{var o=Object.assign({},opts||{});o.headers=await authHeaders(o.headers);r=await fetch(url,o);}catch(e){r=null;}
     if(r&&r.ok){
       if(a>0)fbToast('');
-      var txt=await r.text();return txt?JSON.parse(txt):{};
+      var txt=await r.text(),js=txt?JSON.parse(txt):{};_srvSee(js);return js;
     }
     // 429 «Quota exceeded» = انتهى حد القراءة اليومي المجاني في Firebase — لا فائدة من التكرار
     if(r&&r.status===429){
@@ -251,6 +261,9 @@ async function _fbRunDated(col,since){
 // ── تقليل القراءات: الأشهر القديمة تُحفظ في الجهاز (IndexedDB) وتُحدَّث مرة واحدة يومياً،
 // وكل تحميل يقرأ من Firebase الشهر الحالي والسابق فقط
 var _idbP=null;
+// تخزين الجوال ما رد خلال ثانيتين: نكمّل بدونه، وما نوقف فتح النظام عليه
+var IDB_WAIT=2000;
+function _idbLim(p){return Promise.race([p,new Promise(function(r){setTimeout(function(){r(null);},IDB_WAIT);})]);}
 function _idb(){
   if(_idbP)return _idbP;
   _idbP=new Promise(function(res){
@@ -262,11 +275,12 @@ function _idb(){
       rq.onblocked=function(){res(null);};
     }catch(e){res(null);}
   });
+  _idbP=_idbLim(_idbP);
   return _idbP;
 }
-async function _idbGet(k){var db=await _idb();if(!db)return null;return new Promise(function(res){try{var r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=function(){res(r.result||null);};r.onerror=function(){res(null);};}catch(e){res(null);}});}
-async function _idbSet(k,v){var db=await _idb();if(!db)return;return new Promise(function(res){try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=function(){res();};tx.onerror=function(){res();};}catch(e){res();}});}
-async function _idbDel(k){var db=await _idb();if(!db)return;return new Promise(function(res){try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').delete(k);tx.oncomplete=function(){res();};tx.onerror=function(){res();};}catch(e){res();}});}
+async function _idbGet(k){var db=await _idb();if(!db)return null;return _idbLim(new Promise(function(res){try{var r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=function(){res(r.result||null);};r.onerror=function(){res(null);};}catch(e){res(null);}}));}
+async function _idbSet(k,v){var db=await _idb();if(!db)return;return _idbLim(new Promise(function(res){try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=function(){res();};tx.onerror=tx.onabort=function(){res();};}catch(e){res();}}));}
+async function _idbDel(k){var db=await _idb();if(!db)return;return _idbLim(new Promise(function(res){try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').delete(k);tx.oncomplete=function(){res();};tx.onerror=tx.onabort=function(){res();};}catch(e){res();}}));}
 function _fbRecentSince(){var n=new Date();return fmtDate(new Date(n.getFullYear(),n.getMonth()-1,1));}
 function _rawDate(d){return d&&d.fields&&d.fields.date&&d.fields.date.stringValue||'';}
 function _fbCacheKey(col){return 'dated|'+FB+'|'+col;}
@@ -324,6 +338,8 @@ async function fbAdd(col,data){
 }
 async function fbUp(col,id,data){
   if(FB_DATED[col]){var _o=(_fbCacheDocs(col)||[]).find(function(d){return d.id===id;});_fbTouchDated(col,(_o&&_o.date)||'');if(data&&data.date)_fbTouchDated(col,data.date);}
+  if(data&&FB_LOGS[col])for(var _t=0;;_t++){var _lg=await _fbLogs(col,id,data);if(!_lg)break;
+    try{var _r=await fbTx([{col:col,id:id,data:_lg.data,raw:_lg.raw}]);if(window.pushPing)pushPing(col,id);return _r;}catch(e){if(_t>=2||!await fbRaced(e,col,id,_lg.raw))throw e;}}
   if(window.ltStamp)data=ltStamp(col,data);
   // updateMask لتحديث الحقول المرسلة فقط بدون حذف الباقي
   var fs=toF(data);
@@ -352,7 +368,7 @@ async function fbTx(ws){
     if(w.del)W.push({delete:nm});
     else if(w.add)W.push({update:{name:nm,fields:toF(data)},currentDocument:{exists:false}});
     else{var fs=toF(data);W.push({update:{name:nm,fields:fs},updateMask:{fieldPaths:Object.keys(fs)},currentDocument:{updateTime:w.raw.updateTime}});}
-    var en=window.auSec&&auSec(w.col,w.id,act)?auEntry(w.col,w.id,act,old||(w.del?{}:null),data,false):null;
+    var en=window.auSec&&auSec(w.col,w.id,act)?auEntry(w.col,w.id,act,old||(w.del?{}:null),_fvPlain(data),false):null;
     if(en)A.push({update:{name:root+'/auditLog/'+_auId(),fields:toF(en)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]});
   });
   var r;try{r=await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:W.concat(A)})});}
@@ -365,12 +381,33 @@ async function fbTx(ws){
   });
   return r;
 }
+// هل سبقنا جهاز ثاني؟ القواعد تنفحص قبل الشرط، فالسبق ممكن يجي 403 (السجل زاد). نتأكد من وقت آخر تعديل قبل ما نعيد
+async function fbRaced(e,col,id,raw){
+  if(e&&e.conflict)return true;if(!e||e.status!==403||!raw)return false;
+  try{var n=await attRaw(col,id);return !!n&&n.updateTime!==raw.updateTime;}catch(_){return false;}
+}
+// قائمة تزيد بس: القديم من النسخة الخام بالحرف، والجديد بعده (نفس قاعدة keepL)
+function fbKeep(raw,k,add){
+  var v=raw&&raw.fields&&raw.fields[k]&&raw.fields[k].arrayValue&&raw.fields[k].arrayValue.values||[];
+  return {__fv:{arrayValue:{values:v.concat((add||[]).map(toFVal))}}};
+}
+function _fvPlain(d){var o={};for(var k in d)o[k]=d[k]&&d[k].__fv?parseVal(d[k].__fv):d[k];return o;}
+// السجل والتعليقات والعروض: نضيف سطورنا على آخر نسخة في الخادم، فما يضيع سطر كتبه غيرنا وما يتبدل حرف من القديم
+var FB_LOGS={requests:['log','comments'],teamTasks:['log'],tasks:['log'],complaints:['log'],purchaseRequests:['log','quotes']};
+function _logKey(x){return x&&typeof x==='object'?_safeStr([x.at,x.by,x.act,x.text,x.note,x.st,x.supplier,x.price].map(function(y){return y==null?'':String(y);}).join('|')):_safeStr(JSON.stringify(x));}
+async function _fbLogs(col,id,data){
+  var ks=(FB_LOGS[col]||[]).filter(function(k){return Array.isArray(data[k]);});if(!ks.length||data.createdAt)return null; // createdAt = سجل جديد
+  var raw=null;try{raw=await attRaw(col,id);}catch(e){return null;}if(!raw||!raw.fields)return null;
+  var cur=_fbDoc(raw),d=Object.assign({},data);
+  ks.forEach(function(k){var old=Array.isArray(cur[k])?cur[k]:[],have={};old.forEach(function(x){have[_logKey(x)]=1;});d[k]=fbKeep(raw,k,data[k].filter(function(x){return !have[_logKey(x)];}));});
+  return {data:d,raw:raw};
+}
 // يقرا آخر نسخة، ويحفظ التعديل عليها. لو واحد ثاني حفظ في نفس اللحظة يعيد مرتين. fn(الحالي) ترجّع البيانات الجديدة
 async function fbEdit(col,id,fn){
   for(var i=0;;i++){
     var raw=await attRaw(col,id);if(!raw)throw new Error('السجل ما عاد موجود');
-    var cur=_fbDoc(raw),data=fn(cur);
-    try{await fbTx([{col:col,id:id,data:data,raw:raw}]);return Object.assign(cur,data);}catch(e){if(!e||!e.conflict||i>=2)throw e;}
+    var cur=_fbDoc(raw),data=fn(cur,raw);
+    try{await fbTx([{col:col,id:id,data:data,raw:raw}]);return Object.assign(cur,_fvPlain(data));}catch(e){if(i>=2||!await fbRaced(e,col,id,raw))throw e;}
   }
 }
 async function fbDel(col,id){
@@ -409,7 +446,9 @@ function parseMap(mv){
   for(var k in f){o[k]=parseVal(f[k]);}
   return o;
 }
+// قيمة جاهزة من Firestore بالحرف (fbKeep): تنكتب زي ما هي، بدون تبديل علامات التنصيص
 function toFVal(v){
+  if(v&&v.__fv)return v.__fv;
   if(v===null||v===undefined)return{nullValue:null};
   if(typeof v==='string')return{stringValue:v};
   if(typeof v==='number'){

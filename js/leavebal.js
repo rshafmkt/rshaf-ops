@@ -79,9 +79,10 @@ async function lbLoad(list){
 // البيانات الشخصية (vals) ما تنكتب هنا أبداً. لو ما دخل المدير العام، التعديلات نفسها في سجل التعديلات. الاسترجاع: tools/restore.mjs
 var LB_BAK_N=100;
 function lbBakParts(docs,at){
-  var L=docs.filter(function(d){return d.lv;}).map(function(d){return {id:d.id,name:d.name||'',lv:d.lv};}),P=[],n=Math.max(1,Math.ceil(L.length/LB_BAK_N));
-  for(var i=0;i<n;i++)P.push({at:at,part:i,of:n,data:JSON.stringify(L.slice(i*LB_BAK_N,(i+1)*LB_BAK_N))});
-  return P;
+  var L=docs.filter(function(d){return d.lv;}).map(function(d){return {id:d.id,name:d.name||'',lv:d.lv};}),G=[[]],sz=0;
+  // المستند حده 1 ميجا: نقسم بالحجم كمان، لأن سجل التعديلات يكبر
+  L.forEach(function(x){var b=new TextEncoder().encode(JSON.stringify(x)).length;if(G[G.length-1].length&&(G[G.length-1].length>=LB_BAK_N||sz+b>7e5)){G.push([]);sz=0;}G[G.length-1].push(x);sz+=b;});
+  return G.map(function(g,i){return {at:at,part:i,of:G.length,data:JSON.stringify(g)};});
 }
 async function lbBak(){
   if(!LB_ON||curRole!=='super')return 0;

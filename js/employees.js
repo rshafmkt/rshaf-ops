@@ -509,14 +509,18 @@ async function _saveSubLeave(id,s,e){
 }
 async function _cancelSubLeave(id){
   var sub=subs.find(function(x){return x.id===id;})||{};
-  var today=bizDate(),y=_ymd(today);y.setDate(y.getDate()-1);var yesterday=_fmt(y);
-  var hist=subLeaves(sub).map(function(x){
-    if(x.start===sub.leaveStart){
-      if(x.start>yesterday)return null;            // لم تبدأ بعد → تُلغى بالكامل
-      if(x.end>yesterday)return{start:x.start,end:yesterday}; // قُطعت → تنتهي أمس
+  var today=bizDate(),y=_ymd(today);y.setDate(y.getDate()-1);var yesterday=_fmt(y),hist=[];
+  // على آخر نسخة من البطاقة، والإجازة الحالية بس هي اللي تتغير: النوع ورقم الطلب وباقي الإجازات تبقى بالحرف
+  var c=await fbEdit('subEmployees',id,function(cur,raw){
+    var o=Array.isArray(cur.leaves)?cur.leaves:[],V=(((raw.fields.leaves||{}).arrayValue||{}).values||[]).slice(),s=cur.leaveStart||'',e=cur.leaveEnd||'',k=-1;
+    o.forEach(function(x,i){if(x&&x.start===s&&x.end===e)k=i;});
+    if(s&&k<0){if(s<=yesterday)V.push(toFVal({start:s,end:e>yesterday?yesterday:e}));}   // بطاقة قديمة: التاريخ مو في القائمة
+    else if(s&&e>yesterday){
+      if(s>yesterday)V.splice(k,1);                                                       // لم تبدأ بعد → تُلغى بالكامل
+      else V[k]={mapValue:{fields:Object.assign({},V[k].mapValue.fields,{end:toFVal(yesterday)})}}; // قُطعت → تنتهي أمس
     }
-    return x;
-  }).filter(Boolean);
-  await fbUp('subEmployees',id,{leaveStart:'',leaveEnd:'',leaves:hist});
+    return {leaveStart:'',leaveEnd:'',leaves:{__fv:{arrayValue:{values:V}}}};
+  });
+  hist=c.leaves;
   sub.leaveStart='';sub.leaveEnd='';sub.leaves=hist;
 }

@@ -54,7 +54,9 @@ var OPS = {
   TZ: 'Asia/Riyadh',
   BACKUP_FOLDER: 'نسخ احتياطية — نظام رشف',
   BACKUP_KEEP: 8,
-  BACKUP_AUDIT_DAYS: 35,   // سجل التعديلات يكبر كل يوم: كل نسخة تاخذ آخر 35 يوم، والنسخ أسبوعية فما يطيح شي بينها
+// المجموعات اللي تكبر كل يوم: كل أسبوع ناخذ الجديد بس ومعه آخر كم يوم (اللي ممكن يتعدّل)، في ملف rshaf-history_ لحاله وما ينمسح.
+  // أول مرة تاخذ الكل. الاسترجاع يجمع ملفات التاريخ كلها (tools/restore.mjs --history)
+  BACKUP_HIST: { opsRuns: ['date', 3], attLogs: ['date', 3], auditLog: ['day', 3], incomeShifts: ['date', 35], dailyReports: ['date', 35], visits2: ['date', 35], sweetsOrders: ['date', 35], deliveryProofs: ['date', 35] },
   // كل المجموعات اللي يستخدمها الموقع (roles ما تنقرأ: صلاحيات الدخول فقط)
   COLLECTIONS: ['opsLists','opsSchedules','opsRuns','appConfig','badgeSeen','bonusData','bonusSettings','branchEvals','branchLicenses','branchTransferLog',
     'customEvals','dailyReports','empEvals','empIssues','employees','exemptRequests','formDefs','housingEvals',
@@ -153,22 +155,30 @@ function backupOps() {
   var token = opsSignIn_();
   var stamp = Utilities.formatDate(new Date(), OPS.TZ, 'yyyy-MM-dd_HHmm');
   var blobs = [], counts = [], bad = [];
+  var props = PropertiesService.getScriptProperties(), last = props.getProperty('BK_HIST_AT') || '', today = Utilities.formatDate(new Date(), OPS.TZ, 'yyyy-MM-dd'), hist = [], meta = {}, badH = false;
   OPS.COLLECTIONS.forEach(function (col) {
     // مجموعة وحدة تتعطل ما توقف النسخة كلها
-    var docs; try { docs = col === 'auditLog' ? queryAfter_(token, col, 'day', Utilities.formatDate(new Date(Date.now() - OPS.BACKUP_AUDIT_DAYS * 864e5), OPS.TZ, 'yyyy-MM-dd')) : listCollection_(token, col); } catch (e) { bad.push(col); counts.push(col + ': ' + e.message); return; }
-    counts.push(col + ': ' + docs.length);
-    blobs.push(Utilities.newBlob(JSON.stringify(docs.map(backupClean_)), 'application/json', col + '.json'));
+    var H = OPS.BACKUP_HIST[col], since = H && last ? Utilities.formatDate(new Date(Date.parse(last + 'T00:00:00Z') - H[1] * 864e5), 'UTC', 'yyyy-MM-dd') : '';
+    var docs; try { docs = since ? queryAfter_(token, col, H[0], since) : listCollection_(token, col); } catch (e) { bad.push(col); if (H) badH = true; counts.push(col + ': ' + e.message); return; }
+    // أرصدة الإجازات يكتبها دخول المدير العام: لو قديمة ينبّهنا
+    if (col === 'lvBak') { var p0 = docs.filter(function (d) { return d.id === 'p0'; })[0], lvAt = p0 && p0.fields.at ? p0.fields.at.stringValue : ''; if (!lvAt || Date.parse(today) - Date.parse(lvAt) > 7 * 864e5) bad.push('أرصدة الإجازات قديمة (آخر نسخة ' + (lvAt || 'ما فيه') + ')، يدخل المدير العام النظام مرة وتتحدّث'); }
+    counts.push(col + ': ' + docs.length + (since ? ' (بعد ' + since + ')' : ''));
+    if (H) meta[col] = { field: H[0], since: since };
+    (H ? hist : blobs).push(Utilities.newBlob(JSON.stringify(docs.map(backupClean_)), 'application/json', col + '.json'));
   });
   blobs.push(Utilities.newBlob(counts.join('\n'), 'text/plain', '_counts.txt'));
   var folder = backupFolder_();
   folder.createFile(Utilities.zip(blobs, 'rshaf-system_' + stamp + '.zip'));
+  hist.push(Utilities.newBlob(JSON.stringify({ at: stamp, cols: meta }), 'application/json', '_hist.json'));
+  folder.createFile(Utilities.zip(hist, 'rshaf-history_' + stamp + '.zip'));
+  if (!badH) props.setProperty('BK_HIST_AT', today); // لو تعطلت مجموعة: الأسبوع الجاي ياخذ من آخر تاريخ نجح
   // يبقى آخر BACKUP_KEEP نسخ، والأقدم يروح للسلة
   var files = [], it = folder.getFiles();
   while (it.hasNext()) { var f = it.next(); if (/^rshaf-system_.*\.zip$/.test(f.getName())) files.push(f); }
   files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   files.slice(OPS.BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); });
   Logger.log('backup ' + stamp + '\n' + counts.join('\n'));
-  if (bad.length) throw new Error('النسخة انحفظت، وناقصها: ' + bad.join('، '));
+  if (bad.length) throw new Error('النسخة انحفظت، وانتبهوا: ' + bad.join('، '));
 }
 
 // أي خانة كلمة سر قديمة تنشال من النسخة (الحقل pin من نظام الدخول الأول)
