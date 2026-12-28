@@ -61,3 +61,10 @@ node tests/org.test.mjs
 ```
 node tests/att.test.mjs
 ```
+
+## اختبار الدخول بقفل الجوال (تجربة، ما نزل على النظام)
+
+```
+node tests/biologin.test.mjs
+```
+صفحة التجربة: `trial/` ببيانات وهمية داخل الصفحة. الملفات في `trial/next` ما تنقرا من النظام نفسه.
