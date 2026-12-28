@@ -85,7 +85,7 @@ function bzMonth(list,m){
   return {ms:ms,me:me,br:br,moves:moves,miss:miss,lab:lab,names:Object.keys(br).sort(function(a,b){return (br[a].drv?1:0)-(br[b].drv?1:0)||a.localeCompare(b,'ar');})};
 }
 function bzReport(){
-  showM('<div class="shtitle">تقرير الفروع والشفتات</div><div class="fs-12 c-text-2 mb-10">الموظفون في كل فرع وشفت، والمنتقلون خلال الشهر.</div><label class="flbl" for="bz-m">الشهر</label><input class="finp" id="bz-m" type="month" value="'+bizDate().slice(0,7)+'"/>'+
+  showM('<div class="shtitle">تقرير الفروع والشفتات</div><div class="fs-12 c-text-2 mb-10">الموظفون في كل فرع وشفت، والمنتقلون خلال الشهر.</div><label class="flbl" for="bz-m">الشهر</label><input data-view class="finp" id="bz-m" type="month" value="'+bizDate().slice(0,7)+'"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" onclick="bzPrint(document.getElementById(\'bz-m\').value)">عرض التقرير</button></div>');
 }
 function bzReportHtml(list,m){

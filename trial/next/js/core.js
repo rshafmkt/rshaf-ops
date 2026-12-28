@@ -596,4 +596,4 @@ function showM(html){
   ov.innerHTML='<div class="sheet">'+html+'</div>';
   ov.style.display='flex';
 }
-function closeM(){var ov=document.getElementById('ov');if(ov)ov.style.display='none';setTimeout(_refreshSettingsIfOpen,0);}
+function closeM(){var ov=document.getElementById('ov');if(ov)ov.style.display='none';if(window.opsRecStop)opsRecStop();setTimeout(_refreshSettingsIfOpen,0);}

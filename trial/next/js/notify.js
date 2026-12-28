@@ -21,8 +21,12 @@ function ntHead(dept,notId){return !!dept&&_ntLive().some(function(h){return h.d
 function ntBranchOwned(id){var b=_reqBranchInfo(id);return !!b&&ntHere(b.owner);}
 function ntSup(id){return !!id&&_ntLive().some(function(e){return e.id===id;});}
 function ntHere(id){return ntSup(id)&&!_ntAway.ids[id];}
-// المطلوب منه (بطاقة، أو «dept:قسم») ما يقدر يدخل أحد منهم
-function ntGone(who){if(!who||who==='admin')return false;var d=who.indexOf('dept:')===0?who.slice(5):'';return d?!_ntLive().some(function(e){return userTypeOf(e).id===d;}):!ntSup(who);}
+// المطلوب منه (بطاقة، أو «dept:قسم» أي واحد فيه، أو «head:قسم» مديره) ما يقدر يدخل أحد منهم. نفس تعريف _reqIsMe في js/requests.js
+function ntGone(who){
+  if(!who||/^(admin|oversight|owner|requester)$/.test(who))return false;
+  var d=/^(dept|head):(.*)$/.exec(who);
+  return d?!_ntLive().some(function(e){return userTypeOf(e).id===d[2]&&(d[1]==='dept'||e.deptHead===true);}):!ntSup(who);
+}
 // ينتظر من أكثر من 24 ساعة؟ وبدون تاريخ ينحسب قديم
 var NT_LATE=24*36e5,NT_LATE_TX=' منذ أكثر من 24 ساعة';
 function ntOld(at){return !(Date.now()-Date.parse(at||'')<NT_LATE);}
