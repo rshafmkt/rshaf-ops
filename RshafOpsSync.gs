@@ -77,7 +77,7 @@ function syncOps() {
   // المبيعات: تبويب الشهر المكتمل (ينكتب يوم 1)
   [prev].forEach(function (p) {
     var rows = readSales_(p.y, p.m);
-    if (!rows) { log.push('sales ' + p.y + '-' + p.m + ': ما فيه تبويب'); return; }
+    if (!rows) { log.push('sales ' + p.y + '-' + p.m + ': لا يوجد تبويب'); return; }
     writeImport_(token, 'sales_' + p.y + '_' + p.m, { type: 'sales', year: p.y, month: p.m, source: 'فودكس + رتم (Rshaf Monthly Data)', rows: rows.rows, sheetUpdated: rows.updated });
     log.push('sales ' + p.y + '-' + p.m + ': ' + rows.rows.length + ' فرع');
   });
@@ -93,7 +93,7 @@ function syncOps() {
   // الميزانية: صرف المنصات والمعتمد للشهر اللي فات والحالي — لين ديسمبر 2026 بس، من يناير 2027 الميزانية في «نظام إدارة الميزانية التسويقية» (لو فشلت ما توقف المبيعات والتعليقات)
   [prev, cur].forEach(function (p) {
     var ym = p.y + '-' + (p.m < 10 ? '0' : '') + p.m, key = p.y + '_' + (p.m < 10 ? '0' : '') + p.m;
-    if (ym > '2026-12') { log.push('budget ' + ym + ': في النظام الجديد، ما ينسحب هنا'); return; }
+    if (ym > '2026-12') { log.push('budget ' + ym + ': في النظام الجديد، ولا يُسحب هنا'); return; }
     try {
       var sp = readAdSpend_(ym);
       writeImport_(token, 'adspend_' + key, { type: 'adspend', month: ym, source: 'ميزانية التسويق التلقائية ← ' + OPS.ADSPEND_TAB, rows: sp });
@@ -112,7 +112,7 @@ function syncOps() {
 // لو نفس اليوم والبراند والمنصة انكتب أكثر من مرة، ناخذ آخر صف بس عشان ما ينحسب مرتين.
 function readAdSpend_(ym) {
   var sh = SpreadsheetApp.openById(OPS.ADSPEND_ID).getSheetByName(OPS.ADSPEND_TAB);
-  if (!sh) throw new Error('ما لقيت تبويب ' + OPS.ADSPEND_TAB);
+  if (!sh) throw new Error('لم يُعثر على تبويب ' + OPS.ADSPEND_TAB);
   var v = sh.getDataRange().getDisplayValues(), day = {};
   for (var i = 1; i < v.length; i++) {
     var date = String(v[i][0]).trim(), month = String(v[i][1]).trim() || date.slice(0, 7);
@@ -131,7 +131,7 @@ function readAdSpend_(ym) {
 // المعتمد لكل بند لكل براند في الشهر (للاستيراد بضغطة من صفحة الميزانية، ما يكتب فوق شي لحاله)
 function readBudgetPlan_(ym) {
   var sh = SpreadsheetApp.openById(OPS.BUDGET_PLAN_ID).getSheetByName(OPS.BUDGET_PLAN_TAB);
-  if (!sh) throw new Error('ما لقيت تبويب ' + OPS.BUDGET_PLAN_TAB);
+  if (!sh) throw new Error('لم يُعثر على تبويب ' + OPS.BUDGET_PLAN_TAB);
   var v = sh.getDataRange().getDisplayValues(), out = [];
   for (var i = 1; i < v.length; i++) {
     if (String(v[i][0]).trim() !== ym || !String(v[i][2]).trim()) continue;
@@ -161,7 +161,7 @@ function backupOps() {
     var H = OPS.BACKUP_HIST[col], since = H && last ? Utilities.formatDate(new Date(Date.parse(last + 'T00:00:00Z') - H[1] * 864e5), 'UTC', 'yyyy-MM-dd') : '';
     var docs; try { docs = since ? queryAfter_(token, col, H[0], since) : listCollection_(token, col); } catch (e) { bad.push(col); if (H) badH = true; counts.push(col + ': ' + e.message); return; }
     // أرصدة الإجازات يكتبها دخول المدير العام: لو قديمة ينبّهنا
-    if (col === 'lvBak') { var p0 = docs.filter(function (d) { return d.id === 'p0'; })[0], lvAt = p0 && p0.fields.at ? p0.fields.at.stringValue : ''; if (!lvAt || Date.parse(today) - Date.parse(lvAt) > 7 * 864e5) bad.push('أرصدة الإجازات قديمة (آخر نسخة ' + (lvAt || 'ما فيه') + ')، يدخل المدير العام النظام مرة وتتحدّث'); }
+    if (col === 'lvBak') { var p0 = docs.filter(function (d) { return d.id === 'p0'; })[0], lvAt = p0 && p0.fields.at ? p0.fields.at.stringValue : ''; if (!lvAt || Date.parse(today) - Date.parse(lvAt) > 7 * 864e5) bad.push('أرصدة الإجازات غير محدّثة (آخر نسخة ' + (lvAt || 'لا يوجد') + ')، وتتحدّث عند دخول المدير العام إلى النظام'); }
     counts.push(col + ': ' + docs.length + (since ? ' (بعد ' + since + ')' : ''));
     if (H) meta[col] = { field: H[0], since: since };
     (H ? hist : blobs).push(Utilities.newBlob(JSON.stringify(docs.map(backupClean_)), 'application/json', col + '.json'));
@@ -178,7 +178,7 @@ function backupOps() {
   files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   files.slice(OPS.BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); });
   Logger.log('backup ' + stamp + '\n' + counts.join('\n'));
-  if (bad.length) throw new Error('النسخة انحفظت، وانتبهوا: ' + bad.join('، '));
+  if (bad.length) throw new Error('تم حفظ النسخة، مع ملاحظة: ' + bad.join('، '));
 }
 
 // أي خانة كلمة سر قديمة تنشال من النسخة (الحقل pin من نظام الدخول الأول)
@@ -256,7 +256,7 @@ function opsSignIn_() {
   // تنظيف القيم لو انلصقت مع علامات تنصيص أو مسافات أو فاصلة
   var clean = function (v) { return v ? String(v).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '') : v; };
   var key = clean(p.getProperty('OPS_API_KEY')), email = clean(p.getProperty('OPS_EMAIL')), pass = clean(p.getProperty('OPS_PASSWORD'));
-  if (!key || !email || !pass) throw new Error('أضف OPS_API_KEY وOPS_EMAIL وOPS_PASSWORD في Script Properties');
+  if (!key || !email || !pass) throw new Error('يلزم إضافة OPS_API_KEY وOPS_EMAIL وOPS_PASSWORD في Script Properties');
   var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + key, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ email: email, password: pass, returnSecureToken: true })
@@ -359,10 +359,10 @@ function checkMissedOps() {
   var missed = missedToday_(opsSignIn_(), t.date, t.min).filter(function (m) { return sent.indexOf(alertedKey_(m.id)) < 0; });
   if (missed.length) {
     var lines = missed.map(function (m) { return '• ' + m.branch + ': ' + m.list + ' (' + m.start + ' إلى ' + m.end + ')'; });
-    var text = '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')\n\n' + lines.join('\n') + '\n\nالتفاصيل في موقع نظام رشف ← مهام الفروع اليومية.';
-    opsAlert_('missed', '⚠️ مهام فاتت — ' + missed.length + ' مهمة', text, t.date);
-    if (waOn) waEnqueue_(text, t.date);
-    else emailAlert_(to, '⚠️ مهام فاتت — ' + missed.length + ' مهمة (' + t.date + ')', text);
+    var text = '⚠️ مهام فائتة — ' + missed.length + ' مهمة (' + t.date + ')\n\n' + lines.join('\n') + '\n\nالتفاصيل في موقع نظام رشف ← مهام الفروع اليومية.';
+    if (toOps_('missed', '⚠️ مهام فائتة — ' + missed.length + ' مهمة', text, t.date + '_' + t.min)) { /* وصلت لمدير التشغيل */ }
+    else if (waOn) waEnqueue_(text, t.date);
+    else emailAlert_(to, '⚠️ مهام فائتة — ' + missed.length + ' مهمة (' + t.date + ')', text);
     props.setProperty(key, sent.concat(missed.map(function (m) { return alertedKey_(m.id); })).join(''));
     Object.keys(props.getProperties()).forEach(function (k) { if (/^opsAlerted_/.test(k) && k !== key) props.deleteProperty(k); });
   }
@@ -381,9 +381,9 @@ function dailyOpsSummary() {
   if (!items.length) return;
   var by = {};
   items.forEach(function (x) { var b = by[x.branch] = by[x.branch] || { done: 0, missed: 0 }; if (x.done) b.done++; else b.missed++; });
-  var lines = Object.keys(by).sort().map(function (b) { return '• ' + b + ': خلصت ' + by[b].done + ' — فاتت ' + by[b].missed; });
+  var lines = Object.keys(by).sort().map(function (b) { return '• ' + b + ': اكتملت ' + by[b].done + ' — فائتة ' + by[b].missed; });
   var done = items.filter(function (x) { return x.done; }).length;
-  var text = '📋 ملخص مهام الفروع (' + t.date + ')\nخلصت ' + done + ' من ' + items.length + '\n\n' + lines.join('\n');
+  var text = '📋 ملخص مهام الفروع (' + t.date + ')\nاكتملت ' + done + ' من ' + items.length + '\n\n' + lines.join('\n');
   if (waOn) waEnqueue_(text, t.date); else emailAlert_(to, '📋 ملخص مهام الفروع (' + t.date + ')', text);
 }
 
@@ -397,6 +397,20 @@ function opsAlert_(kind, title, text, date) {
     if (r.getResponseCode() !== 200) Logger.log('opsAlert_ ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
   } catch (e) { Logger.log('opsAlert_ ' + e); }
 }
+// صاحب إشعارات التشغيل (المهام الفائتة، النظافة، صور المهام): مدير التشغيل من بطاقته (opsMgr). بدون مدير تشغيل ترجع للمدير العام
+// يقدر يستلم: بطاقة شغّالة ولها كلمة سر («إيقاف دخول» يفضّي authUid)
+function live_(e) { return !!e && e.deleted !== true && !!e.authUid; }
+function opsOwners_(emps) { return emps.filter(function (e) { return e.opsMgr === true && live_(e) && e.supType !== 'quality'; }).map(function (e) { return e.id; }); }
+// ترجّع true لو انكتب الإشعار لمدير التشغيل. ولو ما فيه مدير تشغيل أو فشلت الكتابة: ينكتب للمدير العام في الشريط الأحمر، والواتساب والإيميل يكمّلون مثل قبل
+function toOps_(kind, title, text, key) {
+  var n = 0;
+  try {
+    var token = opsSignIn_(), ids = opsOwners_(plainDocs_(listCollection_(token, 'employees')));
+    ids.forEach(function (id) { try { notify_(token, kind + '_' + key + '_' + id, { toId: id, kind: kind, title: title, text: text, ref: { col: 'opsRuns', id: '' } }); n++; } catch (e) { Logger.log('toOps_ ' + e.message); } });
+  } catch (e) { Logger.log('toOps_ ' + e.message); }
+  if (!n) opsAlert_(kind, title, text, String(key).slice(0, 10));
+  return n > 0;
+}
 function emailAlert_(to, subject, body) { if (waPaused_()) return; MailApp.sendEmail({ to: to, subject: subject, body: body }); }
 
 // ── طابور رسائل الواتساب: السكربت يجهّزها، وجهاز المكتب يسحبها ويرسلها ثم يأكّد ──
@@ -409,11 +423,11 @@ function waSave_(q) { PropertiesService.getScriptProperties().setProperty('WA_QU
 function waPaused_() { return PropertiesService.getScriptProperties().getProperty('WA_PAUSED') === '1'; }
 function pauseWaAlerts() {
   var p = PropertiesService.getScriptProperties(); p.setProperty('WA_PAUSED', '1'); p.setProperty('WA_QUEUE', '[]');
-  Logger.log('تنبيهات الواتساب والإيميل موقوفة، والطابور فاضي. للرجوع: resumeWaAlerts');
+  Logger.log('تنبيهات الواتساب والبريد موقوفة، ولا توجد رسائل في الانتظار. للاستئناف: resumeWaAlerts');
 }
 function resumeWaAlerts() {
   var p = PropertiesService.getScriptProperties(); p.deleteProperty('WA_PAUSED'); p.setProperty('WA_QUEUE', '[]');
-  Logger.log('تنبيهات الواتساب رجعت تشتغل من الحين.');
+  Logger.log('تم استئناف تنبيهات الواتساب.');
 }
 function waEnqueue_(text, date) {
   if (waPaused_()) return;
@@ -428,13 +442,13 @@ function waFallbackEmail_(to) {
     var q = waQueue_(), keep = [], late = [];
     q.forEach(function (m) { (Date.now() - m.at > WA_FALLBACK_MIN * 60000 ? late : keep).push(m); });
     if (!late.length) return;
-    emailAlert_(to, '⚠️ تنبيهات المهام (الواتساب ما انرسل)', late.map(function (m) { return m.text; }).join('\n\n———\n\n') + '\n\nجهاز المكتب ما أكّد إرسال الواتساب، فانرسلت هنا.');
+    emailAlert_(to, '⚠️ تنبيهات المهام (لم تُرسل عبر الواتساب)', late.map(function (m) { return m.text; }).join('\n\n———\n\n') + '\n\nلم يؤكد جهاز المكتب إرسال الواتساب، فأُرسلت هنا.');
     waSave_(keep);
   } finally { lock.releaseLock(); }
 }
 
 // تجربة: يحط رسالة تجربة في طابور الواتساب، بعدها شغّل جهاز المكتب يدوي ويوصل المدير
-function testWaAlert() { waEnqueue_('✅ تجربة تنبيهات نظام رشف للتشغيل — لو وصلتك هالرسالة فالربط شغّال.', ''); }
+function testWaAlert() { waEnqueue_('✅ تجربة تنبيهات نظام رشف للتشغيل — وصول هذه الرسالة يعني أن الربط يعمل.', ''); }
 
 // تشغيل مرة وحدة: يولّد مفتاح الجسر ويحفظه في Script Properties.
 // انسخ المفتاح من السجل (Execution log) لإعدادات جهاز المكتب، وما يتشارك مع أحد.
@@ -505,11 +519,11 @@ function aiRun() {
   } finally { lock.releaseLock(); }
 }
 // تجربة: يتأكد إن المفتاح شغّال ويطبع الموديل
-function testGemini() { var r = geminiJson_([{ text: 'Return ONLY this JSON: {"ok": true}' }]); Logger.log('Gemini شغّال: ' + JSON.stringify(r) + ' — الموديل: ' + geminiModels_()[0]); }
+function testGemini() { var r = geminiJson_([{ text: 'Return ONLY this JSON: {"ok": true}' }]); Logger.log('Gemini يعمل: ' + JSON.stringify(r) + ' — الموديل: ' + geminiModels_()[0]); }
 
 function geminiKey_() {
   var k = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!k) throw new Error('أضف GEMINI_API_KEY في Script Properties');
+  if (!k) throw new Error('يلزم إضافة GEMINI_API_KEY في Script Properties');
   return String(k).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '');
 }
 // أحدث موديل Flash مجاني متاح للمفتاح (نفس ترتيب نظام الدخل: الأحدث، Flash قبل Lite، الثابت قبل التجريبي)
@@ -541,15 +555,15 @@ function geminiJson_(parts) {
       var code = r.getResponseCode(), txt = r.getContentText();
       if (code === 200) {
         var cand = (JSON.parse(txt).candidates || [])[0], out = cand && cand.content ? (cand.content.parts || []).map(function (p) { return p.text || ''; }).join('').trim() : '';
-        if (!out) { last = new Error('رد فاضي من Gemini'); break; }
-        try { return JSON.parse(out); } catch (e) { var m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); last = new Error('رد Gemini مو JSON'); break; }
+        if (!out) { last = new Error('رد فارغ من Gemini'); break; }
+        try { return JSON.parse(out); } catch (e) { var m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); last = new Error('رد Gemini ليس بصيغة JSON'); break; }
       }
       last = new Error('Gemini ' + code + ': ' + txt.slice(0, 160));
       if (code === 429 || code >= 500) { Utilities.sleep([3000, 8000, 15000][a]); continue; }
       break;   // 404 = الموديل انسحب → اللي بعده، وغيره ما يفيد التكرار
     }
   }
-  throw last || new Error('Gemini ما رد');
+  throw last || new Error('لا يوجد رد من Gemini');
 }
 function imgPart_(dataUrl) {
   var m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(String(dataUrl || ''));
@@ -572,8 +586,9 @@ function patchDoc_(token, col, id, data) {
     method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ fields: fields }) });
   if (r.getResponseCode() !== 200) throw new Error('فشل الكتابة ' + col + '/' + id + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
 }
-function aiNotify_(subject, text, date) {
-  opsAlert_(subject.indexOf('الدخل') >= 0 || subject.indexOf('إقفال') >= 0 ? 'income' : 'photo', subject, text, date);
+function aiNotify_(subject, text, date, opsKey) {
+  if (opsKey) { if (toOps_('photo', subject, text, opsKey)) return; } // صور المهام لمدير التشغيل
+  else opsAlert_(subject.indexOf('الدخل') >= 0 || subject.indexOf('إقفال') >= 0 ? 'income' : 'photo', subject, text, date);
   var p = PropertiesService.getScriptProperties(), to = p.getProperty('OPS_ALERT_EMAILS');
   if (p.getProperty('WA_BRIDGE_KEY')) waEnqueue_(text, date); else if (to) emailAlert_(to, subject, text);
 }
@@ -619,8 +634,8 @@ function mapFoodics_(raw, methods) {
     if (t) vals[t.id] = r2_(vals[t.id] + amt); else if (amt) warn.push('فودكس: بند غير معروف ' + label + ' = ' + amt);
   });
   var total = raw && raw.total_payments != null ? r2_(raw.total_payments) : null;
-  if (total && Math.abs(sum - total) >= 1) warn.push('فودكس: مجموع البنود ' + sum + ' ما يساوي Total Payments ' + total + ' — راجع الورقة');
-  if (raw && raw.readable === false) warn.push('فودكس: الورقة مو واضحة كلها');
+  if (total && Math.abs(sum - total) >= 1) warn.push('فودكس: مجموع البنود ' + sum + ' لا يساوي Total Payments ' + total + ' — يلزم مراجعة الورقة');
+  if (raw && raw.readable === false) warn.push('فودكس: الورقة غير واضحة بالكامل');
   return { vals: vals, total: total, warn: warn };
 }
 function cashTotal_(d) {
@@ -645,7 +660,7 @@ function aiIncome_(token, t0) {
           ai.warnings = ai.warnings.concat(f.warn);
         } else if (p.cat === 'cash') {
           var c = cashTotal_(geminiJson_([{ text: CASH_PROMPT_ }, imgPart_(p.data)]));
-          ai.cashImage = r2_(ai.cashImage + c.total); if (c.confidence === 'low') ai.warnings.push('الكاش: الصورة مو واضحة، عدّه يدوي');
+          ai.cashImage = r2_(ai.cashImage + c.total); if (c.confidence === 'low') ai.warnings.push('الكاش: الصورة غير واضحة، ويلزم العد يدوياً');
         } else if (p.cat === 'network') {
           ai.networkImage = r2_(ai.networkImage + r2_(geminiJson_([{ text: NETWORK_PROMPT_ }, imgPart_(p.data)]).mada));
         }
@@ -665,7 +680,7 @@ function incomeAlerts_(sh, ai, methods) {
   var cashIds = methods.filter(function (m) { return m.isCash; }).map(function (m) { return m.id; }), cardIds = methods.filter(function (m) { return m.isCard; }).map(function (m) { return m.id; });
   if (ai.cashImage > 0 && Math.abs(sumIds(p, cashIds) - ai.cashImage) >= tol) out.push('الكاش: المكتوب ' + sumIds(p, cashIds) + ' والمعدود في الصورة ' + ai.cashImage);
   if (ai.networkImage > 0 && Math.abs(sumIds(p, cardIds) - ai.networkImage) >= tol) out.push('الشبكة: المكتوب ' + sumIds(p, cardIds) + ' وورقة الشبكة ' + ai.networkImage);
-  if (ai.errors.length && !ai.foodics) out.push('ما قدرنا نقرا ورقة فودكس — راجعها يدوي');
+  if (ai.errors.length && !ai.foodics) out.push('تعذّرت قراءة ورقة فودكس — تلزم مراجعتها يدوياً');
   return out;
 }
 
@@ -713,8 +728,8 @@ function aiRefMatch_(token, t0) {
       if (n < 3) { retry = !retry || run.doneAt < retry ? run.doneAt : retry; return; }
     }
     patchDoc_(token, 'opsRuns', run.id, { matches: matches, aiAt: new Date().toISOString() });
-    if (bad.length) aiNotify_('📷 صورة ما تطابق المرجع — ' + run.branchName,
-      '📷 صورة ما تطابق الصور المرجعية\n' + run.branchName + ' · ' + (run.listName || list.name || '') + ' · ' + run.date + '\n\n' + bad.join('\n') + '\n\nالصورة في نظام رشف ← مهام الفروع اليومية.', run.date);
+    if (bad.length) aiNotify_('📷 صورة غير مطابقة للمرجع — ' + run.branchName,
+      '📷 صورة غير مطابقة للصور المرجعية\n' + run.branchName + ' · ' + (run.listName || list.name || '') + ' · ' + run.date + '\n\n' + bad.join('\n') + '\n\nالصورة في نظام رشف ← مهام الفروع اليومية.', run.date, run.id);
   });
   if (retry && (!left || retry < left)) props.setProperty('AI_RUNS_AT', retry);
 }
@@ -738,16 +753,24 @@ function amtNow_(lists, key, def) {
 function managerOf_(emps, empId) {
   var e = emps.filter(function (x) { return x.id === empId; })[0];
   if (!e) return 'admin';
-  if (e.managerId && e.managerId !== empId) return e.managerId;
+  if (e.managerId === 'admin') return 'admin';
+  if (e.managerId && e.managerId !== empId && live_(emps.filter(function (x) { return x.id === e.managerId; })[0])) return e.managerId;
   if (e.supType === 'admin' && e.deptHead !== true) {
     var dept = e.userType || e.supType;
-    var head = emps.filter(function (x) { return x.deptHead === true && (x.userType || x.supType) === dept && x.id !== empId; })[0];
+    var head = emps.filter(function (x) { return x.deptHead === true && live_(x) && (x.userType || x.supType) === dept && x.id !== empId; })[0];
     if (head) return head.id;
+  }
+  // مشرفين الفروع والجودة: مدير قسمهم، وإلا مدير التشغيل
+  if (e.supType !== 'admin' && e.deptHead !== true) {
+    var d = e.userType || e.supType || 'branch', h = emps.filter(function (x) { return x.deptHead === true && live_(x) && (x.userType || x.supType) === d && x.id !== empId; })[0];
+    if (h) return h.id;
+    var op = opsOwners_(emps).filter(function (id) { return id !== empId; })[0];
+    if (op) return op;
   }
   return 'admin';
 }
 function deptHeadOf_(emps, dept) {
-  var head = emps.filter(function (x) { return x.deptHead === true && (x.userType || x.supType) === dept; })[0];
+  var head = emps.filter(function (x) { return x.deptHead === true && live_(x) && (x.userType || x.supType) === dept; })[0];
   return head ? head.id : 'admin';
 }
 // تنبيه برقم ثابت: لو موجود من قبل (409) ما يتكرر
@@ -788,7 +811,7 @@ function preventiveTasks_(token, lists) {
     var now = new Date().toISOString();
     if (createOnce_(token, 'tasks', 'prev_' + e.id + '_' + due.replace(/-/g, ''), {
       empId: e.ownerId, title: 'صيانة وقائية: ' + (e.name || '') + (e.branchName ? ' — ' + e.branchName : ''),
-      description: 'موعد الصيانة الوقائية الدورية (كل ' + every + ' يوم) كان ' + due + '. لما تخلص اضغط «تم التنفيذ» وتنسجل على الجهاز.',
+      description: 'موعد الصيانة الوقائية الدورية (كل ' + every + ' يوم) كان ' + due + '. بعد الانتهاء يُضغط «تم التنفيذ» ويُسجل على الجهاز.',
       links: [], deadlineDays: 2, importance: 0, status: 'pending', createdAt: now, date: today, createdBy: 'system', createdByName: 'النظام',
       branchId: e.branchId || '', branchName: e.branchName || '', source: { type: 'preventive', eqId: e.id, due: due }, log: [] })) made++;
   });
@@ -828,7 +851,7 @@ function escalateOverdue() {
     soon.push({ col: 'tasks', id: t.id, to: t.empId, title: t.title, due: due });
     if (now - due < graceMs) return;
     esc('tasks', t.id, managerOf_(emps, t.empId), '⏰ مهمة متأخرة: ' + (t.title || ''),
-      'المسؤول: ' + nameOf(t.empId) + ' — فات موعدها ' + Utilities.formatDate(new Date(due), OPS.TZ, 'yyyy-MM-dd HH:mm') + (t.branchName ? ' — ' + t.branchName : ''));
+      'المسؤول: ' + nameOf(t.empId) + ' — تجاوزت موعدها ' + Utilities.formatDate(new Date(due), OPS.TZ, 'yyyy-MM-dd HH:mm') + (t.branchName ? ' — ' + t.branchName : ''));
   });
   // 2) الطلبات المفتوحة: المهلة حسب الأولوية من إعدادات الطلبات (بالساعات)
   var cfg = getDoc_(token, 'reqConfig', 'main') || {};
@@ -857,9 +880,9 @@ function escalateOverdue() {
   plainDocs_(listCollection_(token, 'circulars')).forEach(function (ci) {
     var at = Date.parse(ci.at || ''); if (isNaN(at) || now - at < remindMs || ci.archived === true) return;
     var read = {}; plainDocs_(listCollection_(token, 'circulars/' + ci.id + '/reads')).forEach(function (r) { if (r.empId) read[r.empId] = 1; });
-    emps.filter(function (e) { return e.authUid && !read[e.id] && (ci.audAll === true || (ci.deptIds || []).indexOf(e.userType || e.supType || 'branch') >= 0); })
+    emps.filter(function (e) { return live_(e) && !read[e.id] && (ci.audAll === true || (ci.deptIds || []).indexOf(e.userType || e.supType || 'branch') >= 0); })
       .forEach(function (e) {
-        if (notify_(token, 'circ_' + ci.id + '_' + e.id, { toId: e.id, kind: 'circular', title: '📢 تذكير: تعميم ما قرأته', text: ci.title || '', ref: { col: 'circulars', id: ci.id } })) made++;
+        if (notify_(token, 'circ_' + ci.id + '_' + e.id, { toId: e.id, kind: 'circular', title: '📢 تذكير: تعميم غير مقروء', text: ci.title || '', ref: { col: 'circulars', id: ci.id } })) made++;
       });
   });
   }, 'تذكير التعاميم');
@@ -887,7 +910,7 @@ function stockGetAll_(paths) {
     var rs = UrlFetchApp.fetchAll(paths.slice(i, i + STOCK.BATCH).map(function (p) {
       return { url: STOCK.BASE + p, muteHttpExceptions: true, headers: { Accept: 'application/json' } }; }));
     rs.forEach(function (r) {
-      if (r.getResponseCode() !== 200) throw new Error('منيو رشف رجّع ' + r.getResponseCode());
+      if (r.getResponseCode() !== 200) throw new Error('قائمة رشف أعادت ' + r.getResponseCode());
       var j = JSON.parse(r.getContentText()); out.push(j && j.data !== undefined ? j.data : j);
     });
   }
@@ -977,7 +1000,7 @@ function checkAppStock() {
     var lbl = function (x) { return (x.isNew ? '🆕 ' : '') + (x.kind === 'item' ? x.item : x.option + ' (إضافة في ' + x.item + ')') + ' — ' + (x.state === 'oos' ? 'نفدت' : 'مخفي'); };
     var text = list.slice(0, 10).map(lbl).join('\n') + (list.length > 10 ? '\n… و' + (list.length - 10) + ' غيرها' : '');
     var title = '🛑 ' + list.length + ' منتج/إضافة متوقفة في تطبيق رشف — ' + (ob ? ob.name : b.name);
-    var to = {}; to[ob && ob.owner ? ob.owner : 'admin'] = 1; (cfg.extra || []).forEach(function (id) { to[id] = 1; });
+    var to = {}; to[ob && live_(emps.filter(function (e) { return e.id === ob.owner; })[0]) ? ob.owner : opsOwners_(emps)[0] || 'admin'] = 1; (cfg.extra || []).forEach(function (id) { to[id] = 1; });
     Object.keys(to).forEach(function (id) {
       if (notify_(token, 'stk_' + b.id.slice(0, 8) + '_' + stamp + '_' + id, { toId: id, kind: 'stock', title: title, text: text, ref: { col: 'appStock', id: b.id } })) sent++;
     });
@@ -1011,28 +1034,28 @@ function syncInv() {
   var ss = SpreadsheetApp.openById(OPS.INV_SHEET_ID), tabs = {};
   Object.keys(INV.COLS).forEach(function (n) { tabs[n] = invRows_(ss.getSheetByName(n), n); });
   var d = invBuild_(tabs);
-  if (!d.sys.foodics.at) { Logger.log('inv: جهاز المكتب ما كتب بيانات للحين'); return; }
+  if (!d.sys.foodics.at) { Logger.log('inv: لم يكتب جهاز المكتب بيانات بعد'); return; }
   var data = JSON.stringify(d), props = PropertiesService.getScriptProperties();
   var sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, data, Utilities.Charset.UTF_8));
-  if (props.getProperty('INV_SIG') === sig) { Logger.log('inv: ما تغيّر'); return; }
+  if (props.getProperty('INV_SIG') === sig) { Logger.log('inv: لا تغيير'); return; }
   setDoc_(opsSignIn_(), 'invReports', 'current', { updated: d.sys.foodics.at, data: data });
   props.setProperty('INV_SIG', sig);
-  Logger.log('inv: انكتب. معلّق ' + d.pending.length + '، تعديلات ' + d.adj.length + '، جرد ' + d.counts.length + '، أماكن ' + d.places.length);
+  Logger.log('inv: تمت الكتابة. معلّق ' + d.pending.length + '، تعديلات ' + d.adj.length + '، جرد ' + d.counts.length + '، أماكن ' + d.places.length);
 }
 function invRows_(sh, name) {
-  if (!sh) throw new Error('inv: تبويب ناقص ' + name);
+  if (!sh) throw new Error('inv: تبويب مفقود ' + name);
   var v = sh.getDataRange().getDisplayValues(), H = (v[0] || []).map(function (x) { return String(x).trim(); });
-  var ix = INV.COLS[name].map(function (c) { var i = H.indexOf(c); if (i < 0) throw new Error('inv: عمود ناقص ' + name + '.' + c); return i; });
+  var ix = INV.COLS[name].map(function (c) { var i = H.indexOf(c); if (i < 0) throw new Error('inv: عمود مفقود ' + name + '.' + c); return i; });
   return v.slice(1).map(function (r) { return ix.map(function (i) { return String(r[i] == null ? '' : r[i]).trim(); }); }).filter(function (r) { return r.join(''); });
 }
 function invBuild_(t) {
-  var pick = function (m, k, w) { if (!m[k]) throw new Error('inv: قيمة مو معروفة في ' + w + ': ' + k); return m[k]; };
+  var pick = function (m, k, w) { if (!m[k]) throw new Error('inv: قيمة غير معروفة في ' + w + ': ' + k); return m[k]; };
   var at = function (s, w, must) {
     var m = /^(\d{4}-\d\d-\d\d)(?:[ T](\d{1,2}):(\d\d))?/.exec(s);
-    if (!m) { if (s || must) throw new Error('inv: تاريخ غلط في ' + w + ': ' + s); return ''; }
+    if (!m) { if (s || must) throw new Error('inv: تاريخ غير صحيح في ' + w + ': ' + s); return ''; }
     return m[1] + (m[2] ? ' ' + ('0' + m[2]).slice(-2) + ':' + m[3] : '');
   };
-  var num = function (s, w) { if (s === '') return null; if (!/^\d+$/.test(s)) throw new Error('inv: رقم غلط في ' + w + ': ' + s); return Number(s); };
+  var num = function (s, w) { if (s === '') return null; if (!/^\d+$/.test(s)) throw new Error('inv: رقم غير صحيح في ' + w + ': ' + s); return Number(s); };
   var once = function (L, w) { var o = {}; L.forEach(function (x) { var k = x.sys + '|' + x.no; if (o[k]) throw new Error('inv: رقم مكرر في ' + w + ': ' + x.no); o[k] = 1; }); return L; };
   var info = {}; t.Info.forEach(function (r) { info[r[0]] = r[1]; });
   var sys = function (n) { return { at: at(info[n + ' Updated'] || '', 'Info'), st: info[n + ' Status'] || '' }; };
@@ -1087,7 +1110,7 @@ function syncMkt() {
     if (m && (!newest[m[1]] || f.getLastUpdated() > newest[m[1]].getLastUpdated())) newest[m[1]] = f;
   }
   var dates = Object.keys(newest).sort().reverse();
-  if (!dates.length) { Logger.log('mkt: ما فيه ملفات جديدة في المجلد'); return; }
+  if (!dates.length) { Logger.log('mkt: لا توجد ملفات جديدة في المجلد'); return; }
   var props = PropertiesService.getScriptProperties(), seen = JSON.parse(props.getProperty('MKT_SEEN') || '{}');
   // آخر يومين ينراجعون كل ساعة عشان ردود قوقل ماب، والأقدم مرة وحدة
   var todo = dates.filter(function (d, i) { return i < 2 || !seen[d]; });
@@ -1096,19 +1119,19 @@ function syncMkt() {
   var token = '', log = [], done = [];
   todo.forEach(function (d) {
     var rep;
-    try { rep = JSON.parse(newest[d].getBlob().getDataAsString('UTF-8')); } catch (e) { log.push(d + ': الملف ما انقرا ' + e.message); return; }
-    if (rep.brand !== 'rshaf' || rep.date !== d || !rep.v2) { log.push(d + ': الملف مو تقرير رشف لهذا اليوم، انترك'); return; }
+    try { rep = JSON.parse(newest[d].getBlob().getDataAsString('UTF-8')); } catch (e) { log.push(d + ': تعذّرت قراءة الملف ' + e.message); return; }
+    if (rep.brand !== 'rshaf' || rep.date !== d || !rep.v2) { log.push(d + ': الملف ليس تقرير رشف لهذا اليوم، تم تجاوزه'); return; }
     var x = mktSplit_(rep.v2);
     x.mkt.reviews = reviews ? reviews[d] || [] : null;
     var a = JSON.stringify(x.mkt), b = JSON.stringify(x.sales);
     var sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, a + b, Utilities.Charset.UTF_8));
     done.push(d);
-    if (seen[d] === sig) { log.push(d + ': ما تغيّر'); return; }
+    if (seen[d] === sig) { log.push(d + ': لا تغيير'); return; }
     token = token || opsSignIn_();
     setDoc_(token, 'mktDaily', d, { date: d, updated: String(rep.updated || ''), data: a });
     setDoc_(token, 'mktSales', d, { date: d, updated: String(rep.updated || ''), data: b });
     seen[d] = sig;
-    log.push(d + ': انكتب (' + (reviews ? x.mkt.reviews.length + ' تعليق' : 'التعليقات غير متوفرة: ' + revErr) + ')');
+    log.push(d + ': تمت الكتابة (' + (reviews ? x.mkt.reviews.length + ' تعليق' : 'التعليقات غير متوفرة: ' + revErr) + ')');
   });
   if (token) {
     var old = getDoc_(token, 'mktDaily', '_index'), all = {};
@@ -1142,7 +1165,7 @@ function mktSplit_(v) {
 // تعليقات قوقل ماب للأيام المطلوبة: الفرع والنجوم والتعليق والرد. بدون اسم العميل.
 function mktReviews_(dates) {
   var v = SpreadsheetApp.openById(OPS.REVIEWS_ID).getSheetByName(OPS.REVIEWS_TAB).getDataRange().getValues(), h = v[0], out = {};
-  var c = {}; ['الفرع', 'التاريخ', 'النجوم', 'التعليق', 'الرد'].forEach(function (n) { c[n] = h.indexOf(n); if (c[n] < 0) throw new Error('ما لقيت عمود ' + n); });
+  var c = {}; ['الفرع', 'التاريخ', 'النجوم', 'التعليق', 'الرد'].forEach(function (n) { c[n] = h.indexOf(n); if (c[n] < 0) throw new Error('لم يُعثر على عمود ' + n); });
   var orig = function (t) { return String(t || '').split('(Translated by Google)')[0].replace(/^\s*\(Original\)\s*/, '').trim(); };
   dates.forEach(function (d) { out[d] = []; });
   for (var i = 1; i < v.length; i++) {
@@ -1176,16 +1199,16 @@ function setupPush() { pushConfig_(false); }
 function pushTrialOnly() { pushConfig_(false); }
 function pushOpenAll() { pushConfig_(true); }
 function pushConfig_(all) {
-  if (typeof BigInt !== 'function') throw new Error('محرك السكربت ما يدعم BigInt. فعّل V8 من Project Settings');
+  if (typeof BigInt !== 'function') throw new Error('محرك السكربت لا يدعم BigInt. يلزم تفعيل V8 من Project Settings');
   var p = PropertiesService.getScriptProperties(), url = String(p.getProperty('PUSH_URL') || '').trim();
-  if (!PUSH.URL.test(url)) throw new Error('افتح رابط الـ Web app في المتصفح وآخره ‎?action=pushurl‎ (لازم يرد ok:true)، وبعدها شغّل setupPush');
+  if (!PUSH.URL.test(url)) throw new Error('يُفتح رابط الـ Web app في المتصفح وآخره ‎?action=pushurl‎ (يلزم أن يرد ok:true)، ثم يُشغّل setupPush');
   // نتأكد إن الرابط يرد من نسخة فيها الإشعارات قبل ما يوصل للموقع
   var r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: '{"action":"hello"}', muteHttpExceptions: true });
-  if (r.getContentText().indexOf('bad action') < 0) throw new Error('رابط الـ Web app ما يرد (' + r.getResponseCode() + '). انشر نسخة جديدة: Deploy ← Manage deployments ← New version');
+  if (r.getContentText().indexOf('bad action') < 0) throw new Error('رابط الـ Web app لا يستجيب (' + r.getResponseCode() + '). يلزم نشر نسخة جديدة: Deploy ← Manage deployments ← New version');
   if (!p.getProperty('PUSH_PRIV')) p.setProperty('PUSH_PRIV', b64u_(big2bytes_(randScalar_())));
   var pub = b64u_(pubBytes_(ecMul_(bytes2big_(unb64u_(p.getProperty('PUSH_PRIV'))), EC.G)));
   writeImport_(opsSignIn_(), 'push', { kind: 'push', key: pub, api: url, all: all });
-  Logger.log('إشعارات الجوال جاهزة: ' + (all ? 'مفتوحة للكل' : 'تجربة بس'));
+  Logger.log('إشعارات الجوال جاهزة: ' + (all ? 'مفتوحة للكل' : 'للتجربة فقط'));
 }
 
 // الموقع ينادي هنا: {action:'ping', col, id, idToken} أو {action:'test', idToken}
@@ -1213,7 +1236,7 @@ function pushTest_(d) {
   var me = pushCaller_(d.idToken);
   if (!pushOnce_('pt:' + me, 20)) return 0;
   Utilities.sleep(8000); // وقت يقفل فيه النظام
-  return pushTo_(pushToken_(), [me], { title: 'تجربة تنبيهات نظام رشف', text: 'وصلك التنبيه والنظام مقفل. كل شي تمام.' });
+  return pushTo_(pushToken_(), [me], { title: 'تجربة تنبيهات نظام رشف', text: 'وصل التنبيه والنظام مغلق. الإعداد سليم.' });
 }
 function pushPing_(d) {
   var col = String(d.col || ''), id = String(d.id || '');
@@ -1231,33 +1254,34 @@ function pushPlan_(col, d, me, now) {
   var norm = function (x) { return x === 'super' ? 'admin' : x || ''; }, cut = function (s) { return String(s || '').slice(0, 110); };
   if (col === 'chats') {
     if (norm(d.lastBy) !== me || !(now - Date.parse(d.lastAt || '') < PUSH.FRESH_MS)) return [];
-    return [{ to: d.members || [], stamp: d.lastAt, title: 'رسالة جديدة من ' + cut(d.lastByName), text: d.type === 'group' ? cut(d.name) : 'افتح النظام عشان تقراها' }];
+    return [{ to: d.members || [], stamp: d.lastAt, title: 'رسالة جديدة من ' + cut(d.lastByName), text: d.type === 'group' ? cut(d.name) : 'للقراءة يرجى فتح النظام' }];
   }
   var L = d.log || [], l = L[L.length - 1] || { at: d.createdAt, by: d.createdBy, act: 'create' };
   if (norm(l.by) !== me || !(now - Date.parse(l.at || '') < PUSH.FRESH_MS)) return [];
+  var orAdmin = function (who) { return who && who !== 'admin' && who.indexOf(':') < 0 ? 'oradmin:' + who : who; }; // قراره مطلوب: لو دخوله موقوف يوصل المدير العام
   var out = [], add = function (to, title, text) { if (to && (!Array.isArray(to) || to.length)) out.push({ to: [].concat(to), stamp: l.at, title: title, text: cut(text) }); };
   if (col === 'teamTasks') {
-    if (d.status === 'review' && l.act === 'submit') add(['head:' + (d.dept || ''), 'admin'], 'مهمة تنتظر اعتمادك', d.title + ' · ' + (d.assigneeName || ''));
-    else if (l.act === 'create' || (l.act === 'edit' && d.seen === false && l.note)) add(d.assigneeId, 'انسندت لك مهمة جديدة', d.title);
-    else if (l.act === 'fix') add(d.assigneeId, 'رجعت لك مهمة للتعديل', d.title);
-    else if (l.act === 'approve') add(d.assigneeId, 'انعتمدت مهمتك', d.title);
+    if (d.status === 'review' && l.act === 'submit') add((/^(super|admin)$/.test(d.createdBy || '') ? ['admin'] : []).concat('headoradmin:' + (d.dept || '') + ':' + (d.assigneeId || '')), 'مهمة بانتظار اعتمادك', d.title + ' · ' + (d.assigneeName || ''));
+    else if (l.act === 'create' || (l.act === 'edit' && d.seen === false && l.note)) add(d.assigneeId, 'أُسندت لك مهمة جديدة', d.title);
+    else if (l.act === 'fix') add(d.assigneeId, 'أُعيدت إليك مهمة للتعديل', d.title);
+    else if (l.act === 'approve') add(d.assigneeId, 'تم اعتماد مهمتك', d.title);
     else if (l.act === 'note' || l.act === 'reopen') add(d.assigneeId, 'تحديث على مهمتك', d.title);
   } else if (col === 'requests') {
     var nm = '#' + (d.no || '') + ' ' + (d.title || '');
     if (/💬/.test(l.act || '')) { add(d.cmtUnread || [], 'تعليق جديد على طلب', nm); return out; }
     var who = d.status === 'pending' ? ((d.chain || [])[d.step || 0] || {}).who : d.status === 'in_progress' ? (d.executor || {}).who : d.status === 'done' ? (d.confirmBy || d.requesterId) : d.status === 'needs_info' ? d.requesterId : '';
-    var W = { pending: 'طلب ينتظر موافقتك', in_progress: 'طلب ينتظر تنفيذك', done: 'طلب ينتظر تأكيدك للإغلاق', needs_info: 'طلب يحتاج توضيح منك' };
-    if (who && who !== me) add(who, W[d.status], nm);
-    if (d.requesterId && d.requesterId !== who) add(d.requesterId, { in_progress: 'طلبك انتقل للتنفيذ', done: 'طلبك تنفّذ', closed: 'طلبك انقفل', rejected: 'طلبك انرفض', pending: 'طلبك تحرّك', cancelled: 'طلبك انلغى' }[d.status] || 'تحديث على طلبك', nm);
+    var W = { pending: 'طلب بانتظار موافقتك', in_progress: 'طلب بانتظار تنفيذك', done: 'طلب بانتظار تأكيد الإغلاق', needs_info: 'طلب يحتاج توضيح منك' };
+    if (who && who !== me) add(d.status === 'pending' || d.status === 'in_progress' ? orAdmin(who) : who, W[d.status], nm);
+    if (d.requesterId && d.requesterId !== who) add(d.requesterId, { in_progress: 'طلبك انتقل للتنفيذ', done: 'تم تنفيذ طلبك', closed: 'تم إغلاق طلبك', rejected: 'تم رفض طلبك', pending: 'طلبك تحرّك', cancelled: 'تم إلغاء طلبك' }[d.status] || 'تحديث على طلبك', nm);
   } else if (col === 'complaints') {
     var tx = '#' + (d.no || '') + ' · ' + (d.branchName || '');
-    if (d.status === 'new') add(d.assigneeId, d.urg === 'urgent' ? 'شكوى عاجلة مسندة لك' : 'شكوى مسندة لك', tx);
-    else add(d.byId, d.status === 'resolved' ? 'انحلّت الشكوى' : 'الشكوى قيد المعالجة', tx);
+    if (d.status === 'new') add(orAdmin(d.assigneeId), d.urg === 'urgent' ? 'شكوى عاجلة مسندة لك' : 'شكوى مسندة لك', tx);
+    else add(d.byId, d.status === 'resolved' ? 'تم حل الشكوى' : 'الشكوى قيد المعالجة', tx);
   } else if (col === 'tasks') {
-    if (d.status === 'pending_approval') add(d.reviewerId || 'admin', 'مهمة تنتظر اعتمادك', d.title);
-    else if (d.status === 'returned') add(d.empId, 'رجعت لك مهمة للتعديل', d.title);
+    if (d.status === 'pending_approval') add(orAdmin(d.reviewerId || 'admin'), 'مهمة بانتظار اعتمادك', d.title);
+    else if (d.status === 'returned') add(d.empId, 'أُعيدت إليك مهمة للتعديل', d.title);
     else if (d.status === 'pending') add(d.empId, 'مهمة جديدة', d.title);
-    else if (d.status === 'done') add(d.empId, 'انعتمدت مهمتك', d.title);
+    else if (d.status === 'done') add(d.empId, 'تم اعتماد مهمتك', d.title);
   }
   return out;
 }
@@ -1267,7 +1291,11 @@ function pushPeople_(token, to) {
   to.forEach(function (x) {
     x = String(x || ''); if (!x) return;
     if (x === 'super') x = 'admin';
-    if (/^(dept|head):/.test(x)) { var dp = x.slice(5); all().forEach(function (e) { if ((e.userType || e.supType) === dp && (x[0] === 'd' || e.deptHead === true)) ids[e.id] = 1; }); }
+    if (x.indexOf('headoradmin:') === 0) { // مدير القسم غير المسؤول نفسه، ولو ما فيه: المدير العام
+      var a = x.split(':'), hs = all().filter(function (e) { return e.deptHead === true && live_(e) && e.id !== a[2] && (e.userType || e.supType) === a[1]; });
+      if (hs.length) hs.forEach(function (e) { ids[e.id] = 1; }); else ids.admin = 1;
+    } else if (x.indexOf('oradmin:') === 0) { var o = x.slice(8); ids[live_(all().filter(function (e) { return e.id === o; })[0]) ? o : 'admin'] = 1; }
+    else if (/^(dept|head):/.test(x)) { var dp = x.slice(5), any = 0; all().forEach(function (e) { if (live_(e) && (e.userType || e.supType) === dp && (x[0] === 'd' || e.deptHead === true)) { ids[e.id] = 1; any = 1; } }); if (!any) ids.admin = 1; }
     else ids[x] = 1;
   });
   Object.keys(ids).forEach(function (id) { var g = getDoc_(token, 'delegations', id); if (g) { g.id = id; var t = delegateOf_([g], id, Date.now()); if (t) ids[t] = 1; } });
@@ -1283,7 +1311,7 @@ function pushTo_(token, people, msg) {
         var c = gone ? 410 : pushSend_(s, msg);
         if (c === 404 || c === 410) UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + OPS.PROJECT + '/databases/(default)/documents/pushSubs/' + encodeURIComponent(s.id), { method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token } });
         else if (c >= 200 && c < 300) n++;
-        else console.warn('push ' + String(s.endpoint).split('/')[2] + ' رجّع ' + c);
+        else console.warn('push ' + String(s.endpoint).split('/')[2] + ' أعاد ' + c);
       } catch (e) { console.warn('push: ' + e.message); }
     });
   });
@@ -1304,7 +1332,7 @@ function pushDue_(token, list) {
     var left = t.due - now, st = left > 0 && left < 24 * 36e5 ? 's' : left <= 0 && left > -12 * 36e5 ? 'l' : ''; if (!st || !t.to) return;
     var k = t.id + st + Math.round(t.due / 6e4).toString(36); if (done[k] || Object.keys(done).length > 150) return;
     done[k] = now;
-    try { n += pushTo_(token, [t.to], { title: st === 's' ? 'باقي أقل من 24 ساعة على التسليم' : 'مهمة متأخرة عليك', text: String(t.title || '').slice(0, 110), col: t.col, id: t.id }); } catch (e) { console.warn('push: ' + e.message); }
+    try { n += pushTo_(token, [t.to], { title: st === 's' ? 'متبقٍ أقل من 24 ساعة على التسليم' : 'مهمة متأخرة عليك', text: String(t.title || '').slice(0, 110), col: t.col, id: t.id }); } catch (e) { console.warn('push: ' + e.message); }
   });
   p.setProperty('PUSH_DUE', JSON.stringify(done));
   return n;

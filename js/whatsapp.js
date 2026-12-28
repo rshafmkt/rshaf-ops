@@ -74,13 +74,13 @@ function openAddWARecord(){
 
   var html='<div class="shtitle">تسجيل ملاحظة واتس</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8">';
-  html+='<div><label class="flbl">المشرف *</label><select class="mb-0 finp" id="wa-emp"><option value="">— اختر —</option>'+empOpts+'</select></div>';
-  html+='<div><label class="flbl">القروب</label><select class="mb-0 finp" id="wa-group"><option value="">— اختر —</option>'+groupOpts+'</select></div>';
+  html+='<div><label class="flbl">المشرف *</label><select class="mb-0 finp" id="wa-emp"><option value="">— اختيار —</option>'+empOpts+'</select></div>';
+  html+='<div><label class="flbl">القروب</label><select class="mb-0 finp" id="wa-group"><option value="">— اختيار —</option>'+groupOpts+'</select></div>';
   html+='</div>';
   html+='<label class="mt-10 flbl">أو اسم مخصص (اختياري)</label>';
   html+='<input class="finp" id="wa-custom" placeholder="اسم مخصص..."/>';
   html+='<label class="flbl">الملاحظة *</label>';
-  html+='<textarea class="rsz-none h-70 finp" id="wa-note" rows="3" placeholder="اكتب الملاحظة..."></textarea>';
+  html+='<textarea class="rsz-none h-70 finp" id="wa-note" rows="3" placeholder="الملاحظة..."></textarea>';
   html+='<label class="flbl">تاريخ الرسالة *</label>';
   html+='<input class="finp" id="wa-date" type="date" value="'+today+'"/>';
   html+='<label class="flbl">قيمة الخصم</label>';
@@ -119,7 +119,7 @@ async function saveWARecord(){
   var note=(document.getElementById('wa-note').value||'').trim();
   var date=(document.getElementById('wa-date').value||'').trim();
   var deduct=window._waDeduct===5?5:parseInt((document.getElementById('wa-dcust-val')||{value:'0'}).value)||0;
-  if(!empId){alert('اختر المشرف');return;}
+  if(!empId){alert('يرجى اختيار المشرف');return;}
   if(!note){alert('الملاحظة مطلوبة');return;}
   if(!date){alert('التاريخ مطلوب');return;}
   if(deduct<1){alert('قيمة الخصم يجب أن تكون 1 على الأقل');return;}
@@ -143,10 +143,10 @@ async function deleteWARecord(docId){
 // ── إدارة القروبات (مشتركة لكل المشرفين) ──
 function openManageGroups(){
   var groups=window._waGroupsList||[];
-  var html='<div class="shtitle">'+ic('phone')+'قروبات الواتس</div>';
+  var html='<div class="shtitle">'+ic('phone')+'مجموعات الواتساب</div>';
   html+='<div id="mg-list">';
   if(!groups.length){
-    html+='<div class="ta-center p-16 c-text-3 fs-13">لا توجد قروبات بعد</div>';
+    html+='<div class="ta-center p-16 c-text-3 fs-13">لا توجد مجموعات بعد</div>';
   } else {
     groups.forEach(function(g,i){
       html+='<div class="d-flex ai-center jc-space-between p-9 bg-surface r-9 mb-6">';

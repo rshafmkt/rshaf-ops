@@ -77,7 +77,7 @@ function bonusCalculatorHtml(list,month,year){
   var h='<div class="bg-surface r-13 bd-1_5-solid-brand p-13 mt-14">';
   h+='<div class="d-flex jc-space-between ai-center mb-4"><div class="fs-14 fw-800">'+ic('calculator')+'حاسبة توزيع البونص</div>'+
     '<button onclick="exportBonusCalcPDF('+month+','+year+')" class="p-7-12 bg-dc2626 c-fff bd-none r-8 fs-12 fw-700 cur-pointer">'+ic('file')+'PDF</button></div>';
-  h+='<div class="fs-10 c-text-3 mb-10 lh-1_7">لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ريال (تُقسم بالتساوي)، المشرف '+amt('bonusSup',year,month)+' ريال، مدير التشغيل '+amt('bonusOps',year,month)+' ريال. أدخل عدد موظفي كل فرع، وعدد ملاحظات كل مشرف خلال الشهر (كل ملاحظة تخصم '+amt('noteDeduct',year,month)+' ريال من نصيبه).</div>';
+  h+='<div class="fs-10 c-text-3 mb-10 lh-1_7">لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ريال (تُقسم بالتساوي)، المشرف '+amt('bonusSup',year,month)+' ريال، مدير التشغيل '+amt('bonusOps',year,month)+' ريال. يُدخل عدد موظفي كل فرع، وعدد ملاحظات كل مشرف خلال الشهر (كل ملاحظة تخصم '+amt('noteDeduct',year,month)+' ريال من نصيبه).</div>';
   h+='<div class="ofx-auto"><table class="w-100p bc-collapse ta-center"><tr>'+
     ['الفرع','المبيعات','البونص','الموظفون','نصيب الموظفين','للموظف','المشرف','مدير التشغيل'].map(function(x){return '<th style="'+th+'">'+x+'</th>';}).join('')+'</tr>';
   var shown=0;
@@ -147,7 +147,7 @@ function exportBonusCalcPDF(month,year){
     '<h2>نصيب المشرفين</h2><table><tr><th>المشرف</th><th>من فروعه</th><th>مدير التشغيل</th><th>الملاحظات</th><th>الصافي</th></tr>'+(sups||'<tr><td colspan="5">—</td></tr>')+'</table>'+
     '<div class="tot">إجمالي نصيب الموظفين: <b>'+_sar(sumEmp)+'</b></div>'+
     '<p class="mt-16">تاريخ الإصدار: '+new Date().toLocaleString('ar-SA')+'</p></body></html>';
-  var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
 async function saveBonusEmpCount(el,month,year){
@@ -543,9 +543,9 @@ function openBonusDataEntry(month,year){
   }).join('');
 
   var html='<div class="shtitle">'+ic('edit')+'إدخال بيانات البونص</div>';
-  html+='<label class="flbl">اختر الفرع</label>';
+  html+='<label class="flbl">يرجى اختيار الفرع</label>';
   html+='<select class="finp" id="bde-branch" onchange="loadBonusEntryData('+month+','+year+')">';
-  html+='<option value="">— اختر فرع —</option>'+branchOpts;
+  html+='<option value="">— اختيار فرع —</option>'+branchOpts;
   html+='</select>';
   html+='<div id="bde-form" class="mt-10"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
@@ -568,7 +568,7 @@ async function bonusMapsHint(item,month,year){
     window._bdeMaps={rows:imp.rows,item:item};
     var h='<div class="bg-brand-soft r-9 p-10 fs-12">';
     h+='<div class="fw-700 c-4285f4 mb-6">'+ic('visits')+'من شيت تعليقات قوقل ماب</div>';
-    h+='<select class="mb-6 fs-12 p-6 finp" id="bde-mapsel" onchange="bonusMapsShow()"><option value="">— اختر الفرع في قوقل ماب —</option>'+
+    h+='<select class="mb-6 fs-12 p-6 finp" id="bde-mapsel" onchange="bonusMapsShow()"><option value="">— اختيار الفرع في قوقل ماب —</option>'+
       names.map(function(n){return '<option'+(n===pick?' selected':'')+'>'+n+'</option>';}).join('')+'</select>';
     h+='<div id="bde-mapsval"></div></div>';
     box.innerHTML=h;bonusMapsShow();
@@ -579,7 +579,7 @@ function bonusMapsShow(){
   var r=(window._bdeMaps.rows||[]).find(function(x){return x.name===sel.value;});
   if(!r){el.innerHTML='';return;}
   el.innerHTML='<div class="d-flex ai-center jc-space-between gap-8"><span>شكاوى (3'+ic('star')+'أو أقل): <b>'+(r.neg||0)+'</b> · إيجابية (4'+ic('star')+'فأكثر): <b>'+(r.pos||0)+'</b></span>'+
-    '<button onclick="bonusMapsUse()" class="flex-none p-6-12 bg-4285f4 c-fff bd-none r-8 fs-12 fw-700 cur-pointer">استخدم الرقم</button></div>';
+    '<button onclick="bonusMapsUse()" class="flex-none p-6-12 bg-4285f4 c-fff bd-none r-8 fs-12 fw-700 cur-pointer">استخدام الرقم</button></div>';
 }
 async function bonusMapsUse(){
   var sel=document.getElementById('bde-mapsel');var r=(window._bdeMaps.rows||[]).find(function(x){return x.name===sel.value;});if(!r)return;
@@ -625,7 +625,7 @@ function loadBonusEntryData(month,year){
   // معاينة النتيجة
   html+='<div id="bde-preview" class="mt-10 bg-surface r-8 p-10 ta-center bd-1-solid-border">';
   html+='<div class="fs-11 c-text-3 mb-4">معاينة التأثير</div>';
-  html+='<div class="fs-13 c-text-2">اكتب الأرقام لترى النتيجة</div>';
+  html+='<div class="fs-13 c-text-2">تُكتب الأرقام لعرض النتيجة</div>';
   html+='</div>';
   html+='</div>';
 
@@ -667,7 +667,7 @@ function updateBonusEntryPreview(month,year){
 
 async function saveBonusEntry(month,year){
   var bid=(document.getElementById('bde-branch')||{value:''}).value;
-  if(!bid){alert('اختر فرعاً');return;}
+  if(!bid){alert('يرجى اختيار فرع');return;}
   var item=window._bdeQualified&&window._bdeQualified.find(function(x){return x.bid===bid;});
   if(!item)return;
   var neg=parseInt((document.getElementById('bde-neg')||{value:0}).value)||0;

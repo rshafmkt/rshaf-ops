@@ -303,14 +303,14 @@ async function importSalesFromSystem(){
   await loadAppCfg(true);
   var imp=await _loadImport('sales',year,month);
   if(!imp||!imp.rows||!imp.rows.length){
-    preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'ما فيه بيانات '+_monthName(month)+' '+year+' في سيستم التقارير. بيانات الشهر تنكتب يوم 1 من الشهر اللي بعده.</div>';
+    preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'لا توجد بيانات '+_monthName(month)+' '+year+' في نظام التقارير. تُكتب بيانات الشهر يوم 1 من الشهر التالي.</div>';
     return;
   }
   var names=imp.rows.map(function(r){return r.name;});
   var map=_branchMap();
   window._impSales={rows:imp.rows,names:names,month:month,year:year,updatedAt:imp.updatedAt||''};
-  var h='<div class="fs-11 c-text-2 mb-6">المصدر: '+(imp.source||'سيستم التقارير')+(imp.updatedAt?' · آخر تحديث '+String(imp.updatedAt).slice(0,16).replace('T',' '):'')+'</div>';
-  h+='<div class="fs-11 c-text-2 mb-8">تأكد إن كل فرع مربوط باسمه الصحيح، وبعدها اضغط «اعتماد».</div>';
+  var h='<div class="fs-11 c-text-2 mb-6">المصدر: '+(imp.source||'نظام التقارير')+(imp.updatedAt?' · آخر تحديث '+String(imp.updatedAt).slice(0,16).replace('T',' '):'')+'</div>';
+  h+='<div class="fs-11 c-text-2 mb-8">يرجى التأكد من ربط كل فرع باسمه الصحيح، ثم الضغط على «اعتماد».</div>';
   _allSiteBranches().forEach(function(item,idx){
     var saved=(map[item.bid||item.branch.name]||{}).sales;
     var pick=saved&&names.indexOf(saved)>-1?saved:_matchExt(item.branch.name,names);
@@ -336,7 +336,7 @@ async function applySalesImport(){
     parsed.push({branchName:item.branch.name,branchId:item.bid,empId:item.emp.id,actualSales:Math.round(sales*100)/100,actualAvg:orders?Math.round(sales/orders*100)/100:0,source:'auto'});
     pairs.push({bid:item.bid,name:item.branch.name,ext:ext});
   }
-  if(!parsed.length){alert('ما فيه أي فرع مربوط');return;}
+  if(!parsed.length){alert('لا يوجد أي فرع مربوط');return;}
   await _saveBranchMap('sales',pairs);
   window._parsedActual=parsed;
   var fok=document.getElementById('fok');if(fok)fok.disabled=false;
@@ -357,11 +357,11 @@ function openUploadActual(){
   html+='<div><label class="flbl">الشهر</label><select class="mb-0 finp" id="ua-month">'+monthOpts+'</select></div>';
   html+='<div><label class="flbl">السنة</label><select class="mb-0 finp" id="ua-year">'+yearOpts+'</select></div>';
   html+='</div>';
-  html+='<button onclick="importSalesFromSystem()" class="w-100p p-11 bg-brand-soft c-brand bd-none r-10 fs-13 fw-700 cur-pointer mb-10">'+ic('download')+'استيراد من سيستم التقارير (فودكس + رتم)</button>';
+  html+='<button onclick="importSalesFromSystem()" class="w-100p p-11 bg-brand-soft c-brand bd-none r-10 fs-13 fw-700 cur-pointer mb-10">'+ic('download')+'استيراد من نظام التقارير (فودكس + رتم)</button>';
   html+='<label class="flbl">أو ملف Excel</label>';
   html+='<div class="bg-surface bd-2-dashed-border-2 r-10 p-20 ta-center mb-10 cur-pointer" onclick="document.getElementById(\'ua-file\').click()">';
   html+='<div class="fs-28 mb-6">'+ic('folder',0,1)+'</div>';
-  html+='<div class="fs-12 c-text-2" id="ua-file-label">اضغط لاختيار ملف Excel</div>';
+  html+='<div class="fs-12 c-text-2" id="ua-file-label">اختيار ملف Excel</div>';
   html+='</div>';
   html+='<input type="file" id="ua-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelFile(this)"/>';
   html+='<div id="ua-preview" class="maxh-200 ofy-auto mb-8"></div>';
@@ -513,7 +513,7 @@ function renderParsedPreview(){
   var preview=document.getElementById('ua-preview');
   var parsed=window._parsedActual||[];
   if(!preview||!parsed.length)return;
-  var h='<div class="fs-11 fw-700 c-brand mb-6">✓ '+parsed.length+' فرع — اضغط ✏️ لتعديل أي قراءة</div>';
+  var h='<div class="fs-11 fw-700 c-brand mb-6">✓ '+parsed.length+' فرع — ✏️ لتعديل أي قراءة</div>';
   parsed.forEach(function(r,idx){
     h+='<div class="d-flex ai-center jc-space-between p-6-0 bdb-1-solid-border">';
     h+='<span class="fs-12 fw-600 flex-1">'+r.branchName+'</span>';

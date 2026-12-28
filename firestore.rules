@@ -39,6 +39,12 @@ service cloud.firestore {
     function hmNow(h) { return h is string && h.matches('[0-9]{2}:[0-9]{2}')
       && math.abs(int(h.split(':')[0]) * 60 + int(h.split(':')[1]) - ruh().hours() * 60 - ruh().minutes()) <= 10; }
     // قائمة تزيد بس (سجل، تعليقات، عروض): القديم كله نفسه بالحرف، والجديد بعده
+    // الاسم اللي يطلع في الشاشة تتبدّل فيه علامات الكود (_safeStr في js/core.js)، فنقبل نفس الاسم بالشكلين
+    function nmOk(n, raw) { return n == raw || (raw is string && n == raw.replace('<', '\u2039').replace('>', '\u203A').replace('\\x22', '\u201D').replace('\\x27', '\u2019').replace('\\x5C', '\u2216').replace('\\x60', '\u02CB')); }
+    // فرع من فروع المشرف نفسه (القائمة في بطاقته)
+    function brIs(b, i, id) { return b.size() > i && b[i] is map && b[i].get('branchId', '') == id; }
+    function brMine(id) { let b = myCard().get('branches', []); return id != '' && b is list && (brIs(b, 0, id) || brIs(b, 1, id) || brIs(b, 2, id) || brIs(b, 3, id) || brIs(b, 4, id) || brIs(b, 5, id) || brIs(b, 6, id) || brIs(b, 7, id)
+      || brIs(b, 8, id) || brIs(b, 9, id) || brIs(b, 10, id) || brIs(b, 11, id) || brIs(b, 12, id) || brIs(b, 13, id) || brIs(b, 14, id) || brIs(b, 15, id) || brIs(b, 16, id) || brIs(b, 17, id) || brIs(b, 18, id) || brIs(b, 19, id)); }
     function keepL(k) { let o = resource.data.get(k, []); let n = request.resource.data.get(k, []); return !(o is list) || o.size() == 0 || (n is list && n.size() >= o.size() && n[0:o.size()] == o); }
     function notFuture(d) { return dateOk(d) && int(d.replace('-', '')) <= dayNum(ruh()); }
     function dateOk(d) { return d is string && d.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
@@ -116,7 +122,7 @@ service cloud.firestore {
     function bxNew() { return isBranch() && request.resource.data.branchId == myBranch() && dateOk(request.resource.data.date); }
     match /faultReports/{docId} {
       allow create: if bxNew() && request.resource.data.status == 'new';
-      allow update: if isFieldSup() && noRo('branch_ops') && resource.data.status == 'new' && onlyKeys(['status', 'requestId', 'requestNo'])
+      allow update: if isFieldSup() && noRo('branch_ops') && resource.data.status == 'new' && (isOpsMgr() || brMine(resource.data.get('branchId', ''))) && onlyKeys(['status', 'requestId', 'requestNo'])
         && request.resource.data.status in ['converted', 'closed'];
     }
     match /deliveryProofs/{docId} {
@@ -239,7 +245,7 @@ service cloud.firestore {
     //   تعديل البيانات (hist): قبل = المكتوب الحين بالضبط. أو زيادة وخصم (adj) بسبب. والقديم في السجلين ما يتغير ولا ينمسح.
     function lbWho(who) { return pfMgr(who) && (!who.matches('emp_.*') || orgEmp(who.replace('^emp_', ''))); }
     function lbF(x) { return [x.get('start', ''), x.get('annual', null), x.get('used0', 0), x.get('asOf', '')]; }
-    function lbBy(e) { return e.byId == myEmp() && e.by == myCard().get('name', '') && dateOk(e.day) && isToday(e.day) && e.at is string && e.at.size() <= 40 && e.id is string && e.id.size() <= 40; }
+    function lbBy(e) { return e.byId == myEmp() && nmOk(e.by, myCard().get('name', '')) && dateOk(e.day) && isToday(e.day) && e.at is string && e.at.size() <= 40 && e.id is string && e.id.size() <= 40; }
     function lbPlus(n, o) { return n is list && n.size() == o.size() + 1 && (o.size() == 0 || n[0:o.size()] == o); }
     function lbHist(v, o) { let e = v.hist[v.hist.size() - 1]; return v.adj == o.get('adj', []) && lbPlus(v.hist, o.get('hist', [])) && lbBy(e)
       && e.keys().hasOnly(['id', 'by', 'byId', 'at', 'day', 'b', 'a']) && e.b == lbF(o) && e.a == lbF(v); }
@@ -473,7 +479,7 @@ service cloud.firestore {
         && ttTo(request.resource.data.get('assigneeId', ''));
       // مدير القسم: ما يغيّر حالة مهمة مسندة له أو هو اللي أرسل شغلها، وما ينقل مهمة مسندة له لغيره.
       // كذا ما يقدر يعتمد شغله بنفسه بأي طريق (حتى لو حوّلها لنفسه أو منها). اعتمادها للمدير العام.
-      allow update: if ttMgr(resource.data) && ttMgr(request.resource.data) && noRo('team_tasks')
+      allow update: if ttMgr(resource.data) && ttMgr(request.resource.data) && noRo('team_tasks') && keepL('log')
         && (request.resource.data.get('assigneeId', '') == resource.data.get('assigneeId', '') || ttTo(request.resource.data.get('assigneeId', '')))
         && (resource.data.get('assigneeId', '') != myEmp() || request.resource.data.get('assigneeId', '') == myEmp())
         && (request.resource.data.get('status', '') == resource.data.get('status', '')
@@ -739,7 +745,7 @@ service cloud.firestore {
       allow create: if pcWho() && role() == 'staff' && request.resource.data.keys().hasOnly(['uid', 'by', 'byName', 'byDept', 'act', 'col', 'doc', 'label', 'ch', 'day', 'at'])
         && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time && request.resource.data.by == 'sub_' + mySub() && request.resource.data.byDept == ''
         && request.resource.data.act == 'update' && request.resource.data.col == 'roles' && request.resource.data.doc is string && pcPtr(request.resource.data.doc)
-        && request.resource.data.byName == get(roleDoc()).data.name && request.resource.data.label == get(roleDoc()).data.name
+        && nmOk(request.resource.data.byName, get(roleDoc()).data.name) && nmOk(request.resource.data.label, get(roleDoc()).data.name)
         && request.resource.data.ch == [{'f': 'كلمة السر', 'b': '', 'a': 'غيّرها صاحبها'}]
         && dateOk(request.resource.data.day) && isToday(request.resource.data.day);
     }
@@ -810,7 +816,7 @@ service cloud.firestore {
     // للي تحته بس، وما يضيف لنفسه، ولا يكتبها معتمدة. الرصيد ما ينقص لين تنعتمد.
     function laDay(d) { return d is string && d.matches('20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]'); }
     function laOk(r) { return r.keys().hasOnly(['subId', 'name', 'supervisorId', 'branchName', 'type', 'from', 'to', 'days', 'note', 'status', 'at', 'addBy', 'addByName'])
-      && r.status == 'pending' && r.addBy == myEmp() && r.addByName == myCard().get('name', '')
+      && r.status == 'pending' && r.addBy == myEmp() && nmOk(r.addByName, myCard().get('name', ''))
       && laDay(r.from) && laDay(r.to) && r.from <= r.to && r.days is int && r.days >= 1 && r.days <= 180
       && r.type is string && r.type.size() <= 40 && r.name is string && r.name.size() <= 80 && r.branchName is string && r.branchName.size() <= 80
       && r.note is string && r.note.size() <= 300 && r.at is string && r.at.size() <= 40; }
@@ -826,7 +832,7 @@ service cloud.firestore {
     }
 
     // الموظفين الفرعيين: المشرف يعدّل موظفينه هو (وما ينقلهم لغيره)،
-    // ومدير التشغيل يسجّل الإجازات، وأي مشرف يحدّث تاريخ الشهادة الصحية من نظام الطلبات
+    // ومدير التشغيل يسجّل الإجازات، ومشرف الموظف نفسه يحدّث تاريخ الشهادة الصحية من مهمة التجديد
     function subChg() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // إلغاء إجازة (نفس _cancelSubLeave)، للإجازة المسجلة الحين بس (leaveStart و leaveEnd):
     //   ما بدأت: تنشال. بدأت: تنتهي أمس، وباقي بياناتها نفسها. غيرها ما يتغير فيه حرف، فما ترجع إجازة منخصمة من الرصيد.
@@ -851,7 +857,7 @@ service cloud.firestore {
       allow update: if isSupervisor() && noRo('employees') && keepMine('supervisorId') && !subChg().hasAny(['finalExitDate', 'finalExitAt', 'finalExitNote'])
         && (!subChg().hasAny(['leaves', 'leaveStart', 'leaveEnd']) || lvAdd(docId) || lvCut());
       allow update: if isOpsMgr() && onlyKeys(['leaveStart', 'leaveEnd', 'leaves']) && (lvAdd(docId) || lvCut());
-      allow update: if isFieldSup() && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
+      allow update: if isFieldSup() && keepMine('supervisorId') && onlyKeys(['healthCertExpiry', 'healthEduExpiry', 'healthCertNo', 'healthEduNo']);
     }
     // طلبات الإجازة: مدير التشغيل يرفعها ويعتمدها
     match /leaveRequests/{docId} {
@@ -864,7 +870,7 @@ service cloud.firestore {
       allow update: if isSupervisor() && subDoc(resource.data.subId).get('supervisorId', '') == myEmp()
         && (lvHr() ? (resource.data.status == 'pending' && (request.resource.data.status == 'hr' ? onlyKeys(['status', 'headBy', 'headAt'])
           : (request.resource.data.status == 'rejected' && onlyKeys(['status', 'decidedBy', 'decidedAt']))))
-          : (resource.data.status == 'pending' && onlyKeys(['status', 'decidedBy', 'decidedAt']) && request.resource.data.decidedBy == myCard().get('name', '') && request.resource.data.status in ['approved', 'rejected']));
+          : (resource.data.status == 'pending' && onlyKeys(['status', 'decidedBy', 'decidedAt']) && nmOk(request.resource.data.decidedBy, myCard().get('name', '')) && request.resource.data.status in ['approved', 'rejected']));
     }
     // فك ربط جوال موظف من موظفينه (أو جوال حساب انحذف)
     match /attDevices/{uid} {

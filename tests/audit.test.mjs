@@ -8,9 +8,9 @@ assert.equal(c.auSec('employees', 'x', 'update'), '', 'مطفي: ما ينكتب
 const E = (col, b, d, act = 'update') => c.auEntry(col, 'x', act, b, d);
 let e = E('employees', { name: 'ا', role: 'قديم', phone: '1' }, { role: 'جديد', phone: '0555123456', pin: '1234567890', authUid: 'tok', modules: ['income'] });
 assert.equal(e.by, 'admin'); assert(!/0555123456|1234567890|tok/.test(JSON.stringify(e)));
-assert(e.ch.some(x => x.f === 'المسمى' && x.b === 'قديم' && x.a === 'جديد')); assert(e.ch.some(x => x.a === 'انضاف: الدخل'));
+assert(e.ch.some(x => x.f === 'المسمى' && x.b === 'قديم' && x.a === 'جديد')); assert(e.ch.some(x => x.a === 'إضافة: الدخل'));
 assert.equal(E('employees', { name: 'ا' }, { name: 'ا', updatedAt: 'x' }), null);
-assert.equal(E('appLists', { labProducts: [{ id: '1', name: 'كيك' }] }, { labProducts: [{ id: '2', name: 'براوني' }] }).ch[0].a, 'انضاف: براوني | انشال: كيك');
+assert.equal(E('appLists', { labProducts: [{ id: '1', name: 'كيك' }] }, { labProducts: [{ id: '2', name: 'براوني' }] }).ch[0].a, 'إضافة: براوني | إزالة: كيك');
 assert(!/سر/.test(JSON.stringify(E('appConfig', {}, { whatever: 'سر' }))));
 assert.equal(c.auSec('attLogs', 'x', 'create'), ''); assert(c.auSec('tasks', 'x', 'delete')); assert.equal(c.auSec('tasks', 'x', 'update'), '');
 c.curRole = 'branch'; assert.equal(c.auSec('equipment', 'x', 'update'), '');

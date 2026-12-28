@@ -327,7 +327,7 @@ function renderLabAdminPage(body){
   h+='<div class="bg-brand-soft r-12 p-13 mb-14">';
   h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المعمل</div>';
   h+='<label class="c-brand flbl">مشرف المعمل</label>';
-  h+='<div class="d-flex gap-8 mb-10"><select class="mb-0 flex-1 finp" id="lab-sup-sel"><option value="">— اختر —</option>'+supOpts+'</select>'+
+  h+='<div class="d-flex gap-8 mb-10"><select class="mb-0 flex-1 finp" id="lab-sup-sel"><option value="">— اختيار —</option>'+supOpts+'</select>'+
     '<button onclick="saveLabSup()" class="p-8-14 bg-navy c-fff bd-none r-8 fs-12 fw-600 cur-pointer">حفظ</button></div>';
   h+='<div class="d-grid cols-1fr-1fr gap-10">'+
     '<div class="bg-surface r-9 p-10 ta-center">'+
@@ -371,7 +371,7 @@ function renderLabAdminPage(body){
   var empEvalReq=settings.empEvalCount||1;
   h+='<div class="sechd">موظفو المعمل ('+labEmps.length+')</div>';
   if(!labEmps.length){
-    h+='<div class="fs-12 c-text-3 p-10 bg-surface r-9">لا يوجد موظفون — اضغط إدارة موظفي المعمل</div>';
+    h+='<div class="fs-12 c-text-3 p-10 bg-surface r-9">لا يوجد موظفون — من إدارة موظفي المعمل</div>';
   } else {
     labEmps.forEach(function(sub){
       var subEvals=(window._empEvals||[]).filter(function(e){return e.subId===sub.id&&e.evaluatorRole!=='quality'&&(e.date||'').startsWith(monthKey);});
@@ -398,7 +398,7 @@ function adjLabSetting(key,delta){
 
 async function saveLabSup(){
   var sel=document.getElementById('lab-sup-sel');
-  if(!sel||!sel.value){alert('اختر مشرفاً');return;}
+  if(!sel||!sel.value){alert('يرجى اختيار مشرف');return;}
   if(!window._labSettings)window._labSettings={evalCount:2,empEvalCount:1};
   window._labSettings.supId=sel.value;
   await saveLabSettingsToDb();
@@ -431,7 +431,7 @@ function openLabEmpMgmt(){
       '<button data-sid="'+s.id+'" onclick="removeLabEmp(this)" class="p-4-10 bg-bad-soft c-bad bd-none r-6 fs-11 cur-pointer">إزالة</button>'+
       '</div>';
   }).join('');
-  var otherOpts='<option value="">— اختر موظفاً —</option>'+
+  var otherOpts='<option value="">— اختيار موظف —</option>'+
     others.map(function(s){
       var sup=emps.find(function(e){return e.id===s.supervisorId;});
       return '<option value="'+s.id+'">'+s.name+(sup?' ('+sup.name+')':'')+'</option>';
@@ -448,7 +448,7 @@ function openLabEmpMgmt(){
 
 async function addLabEmp(){
   var subId=document.getElementById('lab-add-sub').value;
-  if(!subId){alert('اختر موظفاً');return;}
+  if(!subId){alert('يرجى اختيار موظف');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   await fbUp('subEmployees',subId,{isLabEmp:true});
   var i=subs.findIndex(function(x){return x.id===subId;});
@@ -951,7 +951,7 @@ function openBranchEvalForm(branchIdx,branchId,branchName,fromVisit){
   _beCats().forEach(function(cat){totalItems+=cat.items.length;});
   var html='<div class="shtitle">تقييم فرع — '+branchName+'</div>';
   if(isQualityUser()){
-    html+=UI.note('كل زيارة للفرع = تقييم. حفظ التقييم يسجّل الزيارة تلقائياً بنفس التاريخ والوردية.','info','info');
+    html+=UI.note('كل زيارة للفرع = تقييم. حفظ التقييم يسجّل الزيارة تلقائياً بالتاريخ والوردية نفسيهما.','info','info');
     html+='<label class="flbl">تاريخ الزيارة</label><input class="finp" id="be-date" type="date" value="'+today+'" max="'+today+'"/>';
   } else html+='<div class="fs-11 c-text-3 ta-center mb-8">'+today+'</div>';
   html+='<div class="mb-10">';
@@ -1050,7 +1050,7 @@ async function saveBranchEvalForm(){
   closeM();
   var body=document.getElementById('sup-mod-body');
   if(body){if(isQualityUser()){if(window._beFromVisit)renderSupVisitsPage(body,window._supPeriodKey);else renderQBranchPage(body);}else renderBranchEvalsList(body);}
-  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')'+(corN?'\nانفتحت '+corN+' مهمة تصحيح لمشرف الفرع (ما تقفل إلا بصورة إثبات)':''));
+  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')'+(corN?'\nتم فتح '+corN+' مهمة تصحيح لمشرف الفرع (تُغلق بصورة إثبات)':''));
   if(corN&&typeof tkHomeAlert==='function')tkHomeAlert();
 }
 

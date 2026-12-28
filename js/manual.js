@@ -58,7 +58,7 @@ async function mnInit(body){
   // صفحة المدير العام وصفحة الأقسام منفصلتين: نفضّي القديمة عشان ما يبقى نص الدليل فيها
   if(_mn.body&&_mn.body!==body)_mn.body.innerHTML='';
   _mn.body=body;_mn.docs=[];_mn.qs=[];
-  if(!mnCan()){body.innerHTML=UI.empty('lock','دليل التشغيل للإدارة بس');return;}
+  if(!mnCan()){body.innerHTML=UI.empty('lock','دليل التشغيل للإدارة فقط');return;}
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{
     var sup=curRole==='super',d=_mnDept();
@@ -66,7 +66,7 @@ async function mnInit(body){
       sup?fbGet('policyQuestions',{fresh:true}):opsQuery('policyQuestions',[['byId','EQUAL',curUser.id]])]);
     _mn.docs=(r[0]||[]).filter(function(x){return x&&(x.sections||[]).length;}).sort(function(a,b){return a.id==='all'?-1:b.id==='all'?1:0;});
     _mn.qs=(r[1]||[]).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});
-  }catch(e){body.innerHTML=UI.empty('alert',e&&e.status===403?'ما عندك صلاحية على دليل التشغيل':'تعذّر التحميل')+UI.btn({label:'حاول مرة ثانية',variant:'soft',block:true,onclick:'mnInit(_mn.body)'});return;}
+  }catch(e){body.innerHTML=UI.empty('alert',e&&e.status===403?'لا توجد صلاحية على دليل التشغيل':'تعذّر التحميل')+UI.btn({label:'إعادة المحاولة',variant:'soft',block:true,onclick:'mnInit(_mn.body)'});return;}
   if(_mn.tab==='edit'&&curRole!=='super')_mn.tab='ask';
   mnRender();
 }
@@ -74,12 +74,12 @@ function _mnAll(){var o=[];_mn.docs.forEach(function(d){d.sections.forEach(funct
 function mnTab(t){_mn.tab=t;mnRender();}
 function mnRender(){
   var nw=_mn.qs.filter(function(q){return q.status==='new';}).length,sup=curRole==='super';
-  var tabs=[['ask','اسأل الدليل'],['idx','الفهرس'],['qs',(sup?'أسئلة الموظفين':'أسئلتي')+(sup&&nw?' ('+nw+')':'')]];if(sup)tabs.push(['edit','تحديث الدليل']);
+  var tabs=[['ask','سؤال الدليل'],['idx','الفهرس'],['qs',(sup?'أسئلة الموظفين':'أسئلتي')+(sup&&nw?' ('+nw+')':'')]];if(sup)tabs.push(['edit','تحديث الدليل']);
   _mn.body.innerHTML=UI.tabs(tabs,_mn.tab,'mnTab')+'<div id="mn-tab" class="rs-in"></div>';
   ({ask:_mnAsk,idx:_mnIdx,qs:_mnQs,edit:_mnEdit})[_mn.tab]();
 }
 function _mnEl(){return document.getElementById('mn-tab');}
-function _mnNone(){return UI.empty('file',curRole==='super'?'الدليل ما انرفع للحين. ارفعه من «تحديث الدليل».':'الدليل ما انرفع للحين');}
+function _mnNone(){return UI.empty('file',curRole==='super'?'لم يُرفع الدليل بعد. الرفع من «تحديث الدليل».':'لم يُرفع الدليل بعد');}
 function _mnCard(s,i,snip){
   return '<button type="button" class="ch-item" onclick="mnOpen(\''+UI.attr(s.d)+'\','+s.i+')"><span class="ch-tx"><b>'+(s.n?'<bdi>'+esc(s.n)+'</bdi> · ':'')+esc(s.t)+'</b>'+
     '<small style="white-space:normal">'+(snip||'')+'</small>'+(_mn.docs.length>1?'<small>'+esc(_mnDeptName(s.d))+'</small>':'')+'</span></button>';
@@ -92,15 +92,15 @@ function _mnSnip(s,q){
 }
 function _mnAsk(){
   if(!_mn.docs.length){_mnEl().innerHTML=_mnNone();return;}
-  _mnEl().innerHTML='<form onsubmit="event.preventDefault();mnGo()"><label class="flbl" for="mn-q">اكتب سؤالك بكلامك</label><input class="finp" id="mn-q" maxlength="300" placeholder="مثال: متى نبدأ إغلاق الفرع؟" value="'+UI.attr(_mn.q)+'"/>'+
-    '<button type="submit" class="ui-btn ui-btn-primary ui-block">'+UI.icon('search',18)+'<span>اسأل الدليل</span></button></form><div id="mn-res" class="ch-list"></div>';
+  _mnEl().innerHTML='<form onsubmit="event.preventDefault();mnGo()"><label class="flbl" for="mn-q">نص السؤال</label><input class="finp" id="mn-q" maxlength="300" placeholder="مثال: متى يبدأ إغلاق الفرع؟" value="'+UI.attr(_mn.q)+'"/>'+
+    '<button type="submit" class="ui-btn ui-btn-primary ui-block">'+UI.icon('search',18)+'<span>سؤال الدليل</span></button></form><div id="mn-res" class="ch-list"></div>';
   if(_mn.q)_mnRes();
 }
 function mnGo(){_mn.q=document.getElementById('mn-q').value.trim();if(_mn.q)_mnRes();}
 function _mnRes(){
   var r=mnSearch(_mn.q,_mnAll()),el=document.getElementById('mn-res');
-  el.innerHTML=(r.length?'<div class="sechd">أقرب البنود لسؤالك</div>'+r.map(function(x,i){return _mnCard(x.s,i,_mnSnip(x.s,_mn.q));}).join(''):UI.empty('search','ما لقيت جواب في الدليل'))+
-    (curRole==='super'?'':'<div class="mt-10">'+UI.btn({label:r.length?'ما لقيت جوابي، أرسل السؤال للإدارة':'أرسل السؤال للإدارة',icon:'send',variant:'soft',block:true,id:'mn-send',onclick:'mnSend()'})+'</div>');
+  el.innerHTML=(r.length?'<div class="sechd">أقرب البنود لسؤالك</div>'+r.map(function(x,i){return _mnCard(x.s,i,_mnSnip(x.s,_mn.q));}).join(''):UI.empty('search','لا يوجد جواب في الدليل'))+
+    (curRole==='super'?'':'<div class="mt-10">'+UI.btn({label:r.length?'لم أجد الجواب، إرسال السؤال للإدارة':'إرسال السؤال للإدارة',icon:'send',variant:'soft',block:true,id:'mn-send',onclick:'mnSend()'})+'</div>');
 }
 async function mnSend(){
   var b=document.getElementById('mn-send');b.disabled=true;
@@ -124,9 +124,9 @@ function mnOpen(did,i){
 function _mnQs(){
   var sup=curRole==='super';
   _mnEl().innerHTML=_mn.qs.length?_mn.qs.map(function(q,i){
-    return UI.card(UI.head(esc(q.question),(sup?esc(q.byName||'')+' · ':'')+'<bdi>'+esc(String(q.at||'').slice(0,10))+'</bdi>',UI.chip(q.status==='answered'?'تجاوب':'ينتظر الإدارة',q.status==='answered'?'ok':'warn'))+
+    return UI.card(UI.head(esc(q.question),(sup?esc(q.byName||'')+' · ':'')+'<bdi>'+esc(String(q.at||'').slice(0,10))+'</bdi>',UI.chip(q.status==='answered'?'تجاوب':'بانتظار الإدارة',q.status==='answered'?'ok':'warn'))+
       (q.answer?'<div class="fs-14 lh-1_7 mt-4" style="white-space:pre-wrap">'+esc(q.answer)+'</div>':'')+
-      (sup?UI.row(UI.btn({label:q.answer?'تعديل الجواب':'جاوب',variant:'soft',small:true,onclick:"mnAns('"+UI.attr(q.id)+"')"})):''),{i:i});}).join(''):UI.empty('message',sup?'ما فيه أسئلة':'ما أرسلت أسئلة للحين');
+      (sup?UI.row(UI.btn({label:q.answer?'تعديل الجواب':'إجابة',variant:'soft',small:true,onclick:"mnAns('"+UI.attr(q.id)+"')"})):''),{i:i});}).join(''):UI.empty('message',sup?'لا توجد أسئلة':'لا توجد أسئلة مرسلة');
 }
 function mnAns(id){
   var q=_mn.qs.find(function(x){return x.id===id;});if(!q)return;
@@ -134,7 +134,7 @@ function mnAns(id){
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="mnAnsSave(\''+UI.attr(id)+'\')">حفظ</button></div>');
 }
 async function mnAnsSave(id){
-  var a=document.getElementById('mn-a').value.trim();if(!a){alert('اكتب الجواب');return;}
+  var a=document.getElementById('mn-a').value.trim();if(!a){alert('الجواب مطلوب');return;}
   document.getElementById('fok').disabled=true;
   var up={answer:a,status:'answered',answeredAt:new Date().toISOString()};
   try{await fbUp('policyQuestions',id,up);Object.assign(_mn.qs.find(function(x){return x.id===id;}),up);closeM();mnRender();}
@@ -143,30 +143,30 @@ async function mnAnsSave(id){
 
 // ── تحديث الدليل (المدير العام بس) ──
 function _mnEdit(){
-  var dp=[{id:'all',name:'كل الإدارة (الدليل المشترك)'}].concat(_ciDepts().filter(function(d){return d.id!=='all';}).map(function(d){return {id:d.id,name:'قسم '+d.name+' بس'};}));
-  _mnEl().innerHTML=UI.note('الدليل يظهر للإدارة بس. موظفين الفروع ويوزرات الشفت والمشرفين ما يشوفونه، إلا اللي تعلّم له قسم «دليل التشغيل» في حسابه.','info','lock')+
-    '<label class="flbl" for="mn-d">لمين هذا الدليل؟</label><select class="finp" id="mn-d" onchange="_mnLoad()">'+dp.map(function(d){return '<option value="'+UI.attr(d.id)+'">'+esc(d.name)+'</option>';}).join('')+'</select>'+
+  var dp=[{id:'all',name:'كل الإدارة (الدليل المشترك)'}].concat(_ciDepts().filter(function(d){return d.id!=='all';}).map(function(d){return {id:d.id,name:'قسم '+d.name+' فقط'};}));
+  _mnEl().innerHTML=UI.note('يظهر الدليل للإدارة فقط، ولمن يُفعّل له قسم «دليل التشغيل» في حسابه.','info','lock')+
+    '<label class="flbl" for="mn-d">الفئة المستهدفة من الدليل</label><select class="finp" id="mn-d" onchange="_mnLoad()">'+dp.map(function(d){return '<option value="'+UI.attr(d.id)+'">'+esc(d.name)+'</option>';}).join('')+'</select>'+
     '<label class="flbl" for="mn-t">نص الدليل</label><textarea class="finp" id="mn-t" rows="12" placeholder="# 1.1 فتح الفرع&#10;نص البند هنا&#10;&#10;# 1.2 إغلاق الفرع&#10;نص البند هنا"></textarea>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-10">ابدأ عنوان كل بند بعلامة # ورقمه، مثل: # 4.2 إغلاق الفرع</div>'+
-    UI.btn({label:'راجع البنود',icon:'eye',block:true,onclick:'mnPreview()'})+'<div id="mn-pv" class="mt-10"></div>';
+    '<div class="fs-12 c-text-2 lh-1_7 mb-10">يبدأ عنوان كل بند بعلامة # ورقمه، مثل: # 4.2 إغلاق الفرع</div>'+
+    UI.btn({label:'مراجعة البنود',icon:'eye',block:true,onclick:'mnPreview()'})+'<div id="mn-pv" class="mt-10"></div>';
   _mnLoad();
 }
 function _mnLoad(){var id=document.getElementById('mn-d').value,d=_mn.docs.find(function(x){return x.id===id;});document.getElementById('mn-t').value=d?mnText(d.sections):'';document.getElementById('mn-pv').innerHTML='';_mn.draft=null;}
 function mnPreview(){
   var id=document.getElementById('mn-d').value,secs=mnParse(document.getElementById('mn-t').value),pv=document.getElementById('mn-pv');_mn.draft=null;
-  if(!secs.length){alert('الصق نص الدليل أول');return;}
+  if(!secs.length){alert('نص الدليل مطلوب');return;}
   var size=new Blob([JSON.stringify(secs)]).size;
-  if(size>850000){pv.innerHTML=UI.note('النص أكبر من الحد لنسخة وحدة. قسّمه على الأقسام.','bad','alert');return;}
+  if(size>850000){pv.innerHTML=UI.note('النص أكبر من الحد لنسخة واحدة. يلزم تقسيمه على الأقسام.','bad','alert');return;}
   var seen={},dup=[],mt=secs.filter(function(s){return !s.x;}).length;secs.forEach(function(s){if(s.n){if(seen[s.n])dup.push(s.n);seen[s.n]=1;}});
   _mn.draft={id:id,sections:secs};
   pv.innerHTML='<div class="sechd">'+secs.length+' بند</div>'+(dup.length?UI.note('أرقام مكررة: <bdi>'+esc(dup.join('، '))+'</bdi>','warn','alert'):'')+(mt?UI.note(mt+' بند بدون نص (ممكن عناوين فصول)','warn','alert'):'')+
     '<div class="card mb-12" style="max-height:44vh;overflow-y:auto">'+secs.map(function(s){return '<div class="ops-row"><span class="flex-1">'+(s.n?'<bdi>'+esc(s.n)+'</bdi> · ':'')+esc(s.t)+'</span><small class="c-text-3">'+s.x.length+' حرف</small></div>';}).join('')+'</div>'+
-    UI.btn({label:'اعتمد النسخة وانشرها للإدارة',icon:'check',variant:'ok',block:true,id:'mn-ok',onclick:'mnSave()'});
+    UI.btn({label:'اعتماد النسخة ونشرها للإدارة',icon:'check',variant:'ok',block:true,id:'mn-ok',onclick:'mnSave()'});
 }
 async function mnSave(){
   var f=_mn.draft;if(!f||curRole!=='super')return;
   // تغيّر النص بعد المراجعة: يراجع مرة ثانية
-  if(document.getElementById('mn-d').value!==f.id||JSON.stringify(mnParse(document.getElementById('mn-t').value))!==JSON.stringify(f.sections)){alert('النص تغيّر بعد المراجعة. راجع البنود مرة ثانية.');mnPreview();return;}
+  if(document.getElementById('mn-d').value!==f.id||JSON.stringify(mnParse(document.getElementById('mn-t').value))!==JSON.stringify(f.sections)){alert('تغيّر النص بعد المراجعة. تلزم مراجعة البنود مرة أخرى.');mnPreview();return;}
   var old=_mn.docs.find(function(x){return x.id===f.id;});
   if(!confirm('نشر '+f.sections.length+' بند في «'+_mnDeptName(f.id)+'»؟'+(old?' النسخة الحالية تنتقل للأرشيف.':'')))return;
   document.getElementById('mn-ok').disabled=true;

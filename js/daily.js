@@ -160,7 +160,7 @@ function exportAdminReport(){
     '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th class="ta-center">عدد</th><th>ملاحظات الزيارة</th></tr>'+branchRows+'</table>'+
     (report.generalNote?'<div class="st">ملاحظات عامة</div><div class="bg-surface r-9 p-12 lh-1_8">'+report.generalNote+'</div>':'')+
     '<div class="st">المنصات</div><table>'+platRows+'</table></body></html>';
-  var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);
 }
 
@@ -171,7 +171,7 @@ async function loadAndRenderDaily(){
   if(!empSel||!dateSel)return;
   var empId=empSel.value, date=dateSel.value;
   var emp=emps.find(function(e){return e.id===empId;});
-  if(!emp||!date){document.getElementById('dr-content').innerHTML='<div class="load-st">اختر المشرف واليوم</div>';return;}
+  if(!emp||!date){document.getElementById('dr-content').innerHTML='<div class="load-st">يلزم اختيار المشرف واليوم</div>';return;}
   var el=document.getElementById('dr-content');
   el.innerHTML='<div class="load-st">جاري التحميل...</div>';
   if(!visitsLoaded){visitsList=await fbGet('visits2');visitsLoaded=true;}
@@ -198,7 +198,7 @@ async function loadAndRenderDaily(){
   h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* = إجباري</span></div>';
   h+='<div class="bg-surface r-12 bd-1-solid-border p-14 mb-13">';
   h+='<label class="flbl">ملاحظات عامة <span class="c-bad">*</span></label>';
-  h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
+  h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="الملاحظات...">'+(existRpt.generalNote||'')+'</textarea>';
   platList().forEach(function(p){
     var sk=pltKey(p),pl=esc(p.name);
     h+='<label class="flbl">'+pl+(platReq(p)?' <span class="c-bad">*</span>':' <span class="c-text-3 fs-10">(اختياري)</span>')+'</label>';
@@ -210,7 +210,7 @@ async function loadAndRenderDaily(){
   h+='<button onclick="exportAdminReport()" class="p-13 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer">'+ic('printer')+'PDF</button>';
   h+='</div>';
   var saved=existRpt.savedAt?true:false;
-  if(saved){h+='<div class="ta-center p-10 bg-ok-soft r-10 mb-10 cur-pointer" onclick="exportAdminReport()">'+ic('check')+'تم الحفظ · '+new Date(existRpt.savedAt).toLocaleDateString('ar')+'<br><small>اضغط لفتح PDF</small></div>';}
+  if(saved){h+='<div class="ta-center p-10 bg-ok-soft r-10 mb-10 cur-pointer" onclick="exportAdminReport()">'+ic('check')+'تم الحفظ · '+new Date(existRpt.savedAt).toLocaleDateString('ar')+'<br><small>فتح PDF</small></div>';}
   window._rptEmpId=empId;window._rptDate=date;window._rptVisited=visitedList;
   el.innerHTML=h;
 }
@@ -218,7 +218,7 @@ async function loadAndRenderDaily(){
 async function loadSupDailyContent(){
   if(!curUser)return;
   var dateEl=document.getElementById('sdr-date');if(!dateEl)return;
-  var date=dateEl.value;if(!date){alert('حدد اليوم');return;}
+  var date=dateEl.value;if(!date){alert('اليوم مطلوب');return;}
   var el=document.getElementById('sdr-content');if(!el)return;
   el.innerHTML='<div class="load-st">جاري التحميل...</div>';
   if(!visitsLoaded){visitsList=await fbGet('visits2');visitsLoaded=true;}
@@ -228,7 +228,7 @@ async function loadSupDailyContent(){
   var dayVisits=visitsList.filter(function(v){return v.empId===emp.id&&v.date===date;});
   var visitedList=_visitedBranches(branches,dayVisits);
   var rptKey=emp.id+'_'+date+'_rpt';var existRpt=dailyReports[rptKey]||{};
-  var h=visitedList.length?'<div class="sechd">الفروع المزارة ('+visitedList.length+')</div>':'<div class="bg-warn-soft r-10 p-10 mb-10 fs-12 c-warn ta-center">لا توجد زيارات هذا اليوم — يمكنك كتابة ملاحظاتك</div>';
+  var h=visitedList.length?'<div class="sechd">الفروع المزارة ('+visitedList.length+')</div>':'<div class="bg-warn-soft r-10 p-10 mb-10 fs-12 c-warn ta-center">لا توجد زيارات هذا اليوم — يمكن كتابة الملاحظات</div>';
   visitedList.forEach(function(obj){
     var b=obj.b,i=obj.i;
     var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
@@ -241,7 +241,7 @@ async function loadSupDailyContent(){
   h+='<div class="sechd">ملاحظات التقرير <span class="c-bad fs-10">* = إجباري</span></div>';
   h+='<div class="bg-surface r-12 bd-1-solid-border p-14 mb-13">';
   h+='<label class="flbl">ملاحظات عامة <span class="c-bad">*</span></label>';
-  h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="اكتب ملاحظاتك...">'+(existRpt.generalNote||'')+'</textarea>';
+  h+='<textarea class="rsz-none h-72 mb-11 finp" id="rpt-general" rows="3" placeholder="الملاحظات...">'+(existRpt.generalNote||'')+'</textarea>';
   platList().forEach(function(p){var sk=pltKey(p),pl=esc(p.name);
     h+='<label class="flbl">'+pl+(platReq(p)?' <span class="c-bad">*</span>':' <span class="c-text-3 fs-10">(اختياري)</span>')+'</label>';
     h+='<input class="mb-9 finp" id="rpt-'+sk+'" value="'+(existRpt[sk]||'')+'" placeholder="ملاحظة '+pl+'..."/>';
@@ -304,7 +304,7 @@ function exportSupReport(){
     '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th class="ta-center">عدد</th><th>ملاحظات</th></tr>'+brRows+'</table>'+
     (report.generalNote?'<div class="st">ملاحظات عامة</div><div class="bg-surface r-8 p-11 lh-1_8">'+report.generalNote+'</div>':'')+
     '<div class="st">المنصات</div><table>'+plRows+'</table></body></html>';
-  var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);
 }
 
@@ -352,7 +352,7 @@ function printMonthlyReview(empId,monthStr){
     '<div><div class="fs-15 fw-600">الزيارات الأسبوعية</div><div class="fs-12 c-text-3">'+(avg>=90?'ممتاز':avg>=70?'جيد جداً':avg>=50?'جيد':'يحتاج تحسين')+'</div></div></div>'+
     '<table><thead><tr><th>الأسبوع</th><th class="ta-center">الزيارات</th><th class="ta-center">النسبة</th></tr></thead><tbody>'+weekRows+'</tbody>'+
     '<tfoot><tr class="bg-surface fw-700"><td class="p-8-10">المتوسط</td><td></td><td style="padding:8px 10px;text-align:center;color:'+c+';">'+avg+'%</td></tr></tfoot></table></body></html>';
-  var w=window.open('','_blank');if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
 
@@ -504,7 +504,7 @@ function _calcSupSections(emp,year,month){
     var waDeduct=Math.min(waPts,war.deductions);
     var waEarned=waPts-waDeduct;
     var waPct=Math.round(waEarned/waPts*100);
-    sections.push({icon:'💬',label:'التفاعل مع الواتس',pts:waPts,pct:waPct,earned:waEarned,deduction:waDeduct,detail:war.count+' ملاحظة'+(waDeduct>0?' · خصم '+waDeduct:'')});
+    sections.push({icon:'💬',label:'التفاعل مع الواتساب',pts:waPts,pct:waPct,earned:waEarned,deduction:waDeduct,detail:war.count+' ملاحظة'+(waDeduct>0?' · خصم '+waDeduct:'')});
   }
 
   // 9. مشاكل الموظفين
@@ -830,7 +830,7 @@ var FORM_BRANCH=[
   {sec:'المظهر',items:[
     'الشعر قصير',
     'أظافر مقصوصة',
-    'زي العمل نظيف ومرتب',
+    'مثل العمل نظيف ومرتب',
     'كاب نظيف وسليم',
     'لا يصدر منه رائحة كريهة',
   ]},
@@ -877,7 +877,7 @@ var FORM_LAB=[
   {sec:'المظهر',items:[
     'الشعر قصير',
     'أظافر مقصوصة',
-    'زي العمل نظيف ومرتب',
+    'مثل العمل نظيف ومرتب',
     'حذاء سليم وغير مقطوع',
     'لا يصدر منه رائحة كريهة',
   ]},
@@ -889,7 +889,7 @@ async function drPlatTasks(empId,date){
   var r=dailyReports[empId+'_'+date+'_rpt'];if(!r)return;
   await loadTasks();
   var rows=platList(r).filter(function(p){return (r[pltKey(p)]||'').trim();});
-  var h='<div class="shtitle">ملاحظات المنصات ← مهمة</div><div class="fs-11 c-text-3 mb-8">'+esc(date)+' · كل ملاحظة تقدر تحوّلها مهمة للمشرف بضغطة، وتتابعها من «المهام».</div>';
+  var h='<div class="shtitle">ملاحظات المنصات ← مهمة</div><div class="fs-11 c-text-3 mb-8">'+esc(date)+' · يمكن تحويل كل ملاحظة إلى مهمة للمشرف، ومتابعتها من «المهام».</div>';
   rows.forEach(function(p){var k=pltKey(p),id='plat_'+r.id+'_'+k,done=_tasks.some(function(t){return t.id===id;});
     h+='<div class="ui-card mb-8" style="padding:10px 12px"><div class="fw-700 fs-13">'+esc(p.name)+'</div><div class="fs-12 lh-1_8 mb-6">'+esc(r[k])+'</div>'+
       (done?UI.chip('تحوّلت مهمة','ok'):'<label class="flbl">المدة (أيام)</label><input class="finp" type="number" min="1" max="30" value="3" id="dpt-d-'+k+'"/>'+UI.btn({label:'حوّلها مهمة',block:true,onclick:"drPlatToTask('"+empId+"','"+date+"','"+k+"',this)"}))+'</div>';});
@@ -905,6 +905,6 @@ async function drPlatToTask(empId,date,k,btn){
   var data={empId:empId,title:'متابعة ملاحظة '+p.name,description:(r[k]||'').trim()+'\n(من التقرير اليومي '+date+')',links:[],
     deadlineDays:days,importance:0,status:'pending',createdAt:new Date().toISOString(),date:bizDate(),createdBy:'admin',source:'dailyReport',reportId:r.id,platform:k};
   try{await fbUp('tasks',id,data);data.id=id;if(!_tasks.some(function(t){return t.id===id;}))_tasks.push(data);
-    if(window.fbToast)fbToast('انفتحت مهمة للمشرف');drPlatTasks(empId,date);}
+    if(window.fbToast)fbToast('تم فتح مهمة للمشرف');drPlatTasks(empId,date);}
   catch(e){alert('تعذّر: '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='حوّلها مهمة';}}
 }
