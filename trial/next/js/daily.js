@@ -395,7 +395,7 @@ function initSupReview(body){
     fbGet('visits2'),fbGet('labSettings'),fbGet('warehouseEvals'),
     fbGet('warehouseSettings'),fbGet('employees'),fbGet('empEvals'),
     fbGet('branchEvals'),fbGet('housingEvals'),fbGet('dailyReports'),
-    fbGet('waRecords'),fbGet('empIssues'),fbGet('tasks')
+    fbGet('waRecords'),fbGet('empIssues'),tkFetch()
   ]).then(function(res){
     visitsList=res[0]; visitsLoaded=true;
     var ls=res[1]||[];

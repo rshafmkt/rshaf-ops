@@ -126,6 +126,11 @@ function _cmBrands(){return listItems('brands').filter(function(b){return b.id!=
 function _cmTags(c){return (c.urg&&c.urg!=='normal'&&CM_URG[c.urg]?UI.chip(CM_URG[c.urg][0],CM_URG[c.urg][1])+' ':'')+(c.brand?UI.chip(esc(listName('brands',c.brand)),'info')+' ':'')+(c.type?UI.chip(esc(listName('complaintTypes',c.type)),'neutral'):'');}
 function cmFlt(k,v){CM[k]=v;cmRender();}
 function cmIsMgr(){return curRole==='super'||(!!curUser&&(curUser.modules||[]).indexOf('complaints')>=0);}
+// «قراءة الخاص به» بس: المسندة له واللي سجّلها هو
+async function cmFetch(){
+  if(acCan('complaints','R'))return fbGet('complaints',{fresh:true});var o={},me=cmMe();
+  (await Promise.all([opsQuery('complaints',[['assigneeId','EQUAL',me]]),opsQuery('complaints',[['byId','EQUAL',me]])])).forEach(function(r){r.forEach(function(c){o[c.id]=c;});});return Object.keys(o).map(function(k){return o[k];});
+}
 function cmMe(){return _dgMe();}
 function cmMeName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
 async function cmInit(body){
@@ -133,7 +138,7 @@ async function cmInit(body){
   CM.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{if(!emps.length&&curRole==='super')emps=await fbGet('employees');}catch(e){}
   await loadLists();
-  try{CM.list=cmIsMgr()?await fbGet('complaints',{fresh:true}):await opsQuery('complaints',[['assigneeId','EQUAL',cmMe()]]);}
+  try{CM.list=cmIsMgr()?await cmFetch():await opsQuery('complaints',[['assigneeId','EQUAL',cmMe()]]);}
   catch(e){CM.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   CM.list.sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
   cmRender();
@@ -145,7 +150,7 @@ function cmRender(){
   var mgr=cmIsMgr(),h='';
   if(mgr)h+=UI.tabs([['list','الشكاوى'],['report','التقرير']],CM.tab,'cmTab');
   if(CM.tab==='report'&&mgr){CM.body.innerHTML=h+cmReportHtml();return;}
-  if(mgr)h+=UI.btn({label:'+ تسجيل شكوى',block:true,onclick:"cmForm('')"});
+  if(mgr&&acCan('complaints','c'))h+=UI.btn({label:'+ تسجيل شكوى',block:true,onclick:"cmForm('')"});
   var L=CM.list.filter(function(c){return (!CM.st||c.status===CM.st)&&(!CM.brand||c.brand===CM.brand)&&(!CM.type||c.type===CM.type);});
   // المفتوحة العاجلة فوق، والباقي بالأحدث
   var rk=function(c){return c.status==='resolved'?9:CM_URG[_cmUrg(c)][2];};L=L.slice().sort(function(a,b){return rk(a)-rk(b)||(b.createdAt||'').localeCompare(a.createdAt||'');});
@@ -169,10 +174,10 @@ function cmOpen(id){
     '<div class="fs-12 lh-1_8 mb-8">'+esc(c.desc||'')+'</div>'+UI.meta('المسؤول: '+esc(c.assigneeName||'—'),'user')+
     (c.resolution?'<div class="sechd">الحل</div><div class="fs-12 lh-1_8">'+esc(c.resolution)+'</div><div class="fs-11 c-text-3">'+esc((c.resolvedAt||'').slice(0,16).replace('T',' '))+'</div>':'');
   var acts='';
-  if((mine||mgr)&&c.status==='new')acts+=UI.btn({label:'بدأت المعالجة',variant:'soft',onclick:"cmSet('"+id+"','in_progress')"});
-  if((mine||mgr)&&c.status!=='resolved')acts+=UI.btn({label:'تم الحل',onclick:"cmResolveForm('"+id+"')"});
-  if(mgr&&c.status==='resolved')acts+=UI.btn({label:'إعادة فتح',variant:'soft',onclick:"cmSet('"+id+"','in_progress','أعيد فتحها')"});
-  if(mgr)acts+=UI.btn({label:'تعديل / إسناد',variant:'soft',onclick:"cmForm('"+id+"')"});
+  if((mine||mgr&&acCan('complaints','e'))&&c.status==='new')acts+=UI.btn({label:'بدأت المعالجة',variant:'soft',onclick:"cmSet('"+id+"','in_progress')"});
+  if((mine||mgr&&acCan('complaints','e'))&&c.status!=='resolved')acts+=UI.btn({label:'تم الحل',onclick:"cmResolveForm('"+id+"')"});
+  if(mgr&&acCan('complaints','e')&&c.status==='resolved')acts+=UI.btn({label:'إعادة فتح',variant:'soft',onclick:"cmSet('"+id+"','in_progress','أعيد فتحها')"});
+  if(mgr&&acCan('complaints','e'))acts+=UI.btn({label:'تعديل / إسناد',variant:'soft',onclick:"cmForm('"+id+"')"});
   if(acts)h+='<div class="d-flex gap-8 mt-10" style="flex-wrap:wrap">'+acts+'</div>';
   if((c.log||[]).length)h+='<div class="sechd">السجل</div>'+c.log.map(function(l){return '<div class="fs-11 c-text-3">'+esc((l.at||'').slice(0,16).replace('T',' '))+' · '+esc(l.byName||'')+' · '+esc(l.act||'')+(l.note?' ('+esc(l.note)+')':'')+'</div>';}).join('');
   h+='<div class="fbrow"><button class="fok" onclick="closeM()">إغلاق</button></div>';

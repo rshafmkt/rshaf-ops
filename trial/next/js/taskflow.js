@@ -26,7 +26,7 @@ function _tfGraceH(){try{return amt('escGraceH');}catch(e){return 24;}}
 function tfEscalated(t){return !!t.escalatedAt||(_taskOverdue(t)&&-_taskDue(t).left>_tfGraceH()*36e5);}
 function _tfMe(){return curRole==='super'?'admin':(curUser&&curUser.id)||'';}
 function _tfMeName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
-function _tfWho(id){if(!id)return '';if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name:'';}
+function _tfWho(id){if(!id)return '';if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name:tkName(id);}
 function _tfTime(iso){var d=new Date(iso);if(isNaN(d))return '';
   return d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'short',day:'numeric',month:'numeric',timeZone:'Asia/Riyadh'})+' '+d.toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Riyadh'});}
 function tfLogAdd(t,st,note){
@@ -38,6 +38,7 @@ function _tfCanReview(t){
   if(curRole==='super')return true;
   if(!curUser||t.empId===curUser.id)return false;
   // الإضافة 12: بديل المراجع (أو بديل المدير العام للمهام اللي يعتمدها هو) خلال فترة التفويض
+  if(acGrant('tasks','a')&&tkCan(t,'a'))return true;
   return t.reviewerId===curUser.id||(typeof dgIsFor==='function'&&dgIsFor(t.reviewerId||'admin'));
 }
 function _tfMyReview(t){return !!curUser&&t.status==='pending_approval'&&_tfCanReview(t);}
@@ -169,7 +170,7 @@ function tfDetails(id){
 function tfRerender(){
   var b1=document.getElementById('tasks-body');
   var pg=document.getElementById('pg-tasks');
-  if(b1&&pg&&pg.classList.contains('on'))renderTasksAdmin(b1);
+  if(curRole==='super'&&b1&&pg&&pg.classList.contains('on'))renderTasksAdmin(b1);
   var b2=document.getElementById('sup-mod-body');
   if(b2&&window._supModId==='tasks')renderSupTasksPage(b2);
   if(window._tfListOpen)tfOpenMine(true);
@@ -187,7 +188,7 @@ function tfReviewSectionHtml(){
 async function tkHomeAlert(){
   if(curRole!=='supervisor'||!curUser||_isAdmUser())return; // القسم الإداري ما له مهام فروع، والقواعد تمنعها عنه
   var host=document.getElementById('sup-body');if(!host||!host.parentNode)return;
-  try{if(!_tasksLoaded){_tasks=await fbGet('tasks');_tasksLoaded=true;}}catch(e){return;}
+  try{if(!_tasksLoaded){_tasks=await tkFetch();_tasksLoaded=true;}}catch(e){return;}
   var me=curUser.id;
   var cor=(_tasks||[]).filter(function(t){return t.empId===me&&t.needsProof&&!_taskClosed(t)&&t.status!=='pending_approval';});
   if(typeof dgLoad==='function')await dgLoad();
@@ -271,7 +272,7 @@ async function nfOpen(id){
   if(ref.col==='appStock'&&window.stkInit&&(curRole==='super'||(curUser&&!isAdminKind(curUser)))){if(curRole==='super')return modClick('app_stock','توفر منتجات التطبيق','🛑');return supModById('app_stock');}
   if(ref.col==='requests'&&window.openRequestById)return openRequestById(ref.id);
   if(ref.col==='tasks'){
-    try{_tasks=await fbGet('tasks',{fresh:true});_tasksLoaded=true;}catch(e){}
+    try{_tasks=await tkFetch(true);_tasksLoaded=true;}catch(e){}
     if(_tfFind(ref.id))return tfDetails(ref.id);
   }
   showM('<div class="shtitle">'+esc(n.title||'تنبيه')+'</div><div class="fs-13 mb-10">'+esc(n.text||'')+'</div><div class="fs-11 c-text-3">'+_tfTime(n.at)+'</div><div class="fbrow"><button class="fok" onclick="closeM()">تم</button></div>');
