@@ -253,7 +253,8 @@ async function attSaveStaff(){
     var place={branchId:bid,branchName:a.branchName,start:st,end:en};
     // بدون إدارة مباشرة: مكان الدوام والوقت بس في حساب الموظف
     if(a.uid&&!uid)await fbUp('roles',a.uid,dir?Object.assign({role:'staff',subId:s.id,name:s.name,supervisorId:s.supervisorId||''},place):place);
-    await fbUp('subEmployees',s.id,{att:a});s.att=a;
+    var up={att:a};if(b&&(curRole==='super'||s.supervisorId===(curUser||{}).id)&&s.branchName&&b.id!==s.branchId&&s.branchId!==BZ_DRV)bzApply(s,up,{bid:b.id,name:b.name,sh:bzOf(s).sh}); // فرعه في بطاقته يتبع مكان دوامه
+    await fbUp('subEmployees',s.id,up);Object.assign(s,up);
     if(uid){window._pcWho=s.name;await pcLinkSub(s,uid);}
     closeM();attRender();if(uid)tmDone(s.name,pin,had);
   }catch(e){alert((e&&e.pc?'':'تعذّر الحفظ: ')+(e&&e.message||''));btn.disabled=false;}

@@ -92,3 +92,9 @@ node tests/struct.test.mjs
 ```
 node tests/leavebal.test.mjs
 ```
+
+## اختبار فرع وشفت الموظفين
+
+```
+node tests/empbranch.test.mjs
+```

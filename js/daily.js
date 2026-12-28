@@ -369,7 +369,7 @@ function editSubFromSup(id){
     '<div class="fgrid">'+
     '<div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s.healthEduExpiry||'')+'"/></div>'+
     '<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s.healthCertExpiry||'')+'"/></div>'+
-    '</div>'+
+    '</div>'+bzFields(s)+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="saveSubFromSup(window._editSubId)">حفظ</button></div>');
 }
@@ -381,7 +381,8 @@ async function saveSubFromSup(id){
   var hcert=(document.getElementById('shc').value||'').trim();
   document.getElementById('fok').disabled=true;
   var data={name:name,role:role,phone:phone,healthEduExpiry:hedu,healthCertExpiry:hcert};
-  await fbUp('subEmployees',id,data);
+  var s0=subs.find(function(x){return x.id===id;}),bs=bzRead().v,na=bzAtt(s0,bs);bzApply(s0,data,bs);if(na)data.att=na;
+  await fbUp('subEmployees',id,data);await bzAttRole(na);
   var i=subs.findIndex(function(x){return x.id===id;});
   if(i!==-1)subs[i]=Object.assign(subs[i],data);
   closeM();
