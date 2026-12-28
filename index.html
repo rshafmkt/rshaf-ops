@@ -146,6 +146,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
     <div class="lsub" data-en="Enter your 10-digit passcode">أدخل كلمة السر للدخول</div>
   </div>
   <div class="pbox">
+    <div id="bl-top" style="display:none"><button type="button" class="lbtn bl-btn" onclick="doLogin(blSignIn)"><span aria-hidden="true">👆</span> <span data-en="Sign in with phone lock">دخول ببصمة الجوال</span></button><div class="bl-or"><span data-en="or type your passcode">أو اكتب كلمة السر</span> · <button type="button" onclick="blAskOff()" data-en="Turn off here">وقّفها هنا</button></div></div>
     <div class="pdisp" id="pdisp" role="status" aria-label="كلمة السر"></div>
     <div class="npad">
       <button class="nb" onclick="add('1')">1</button>
@@ -162,6 +163,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
       <button class="nb nd" onclick="del()">⌫</button>
     </div>
     <button class="lbtn" id="lbtn" disabled onclick="doLogin()" data-en="Sign in">دخول</button>
+    <label id="bl-opt" class="bl-opt" style="display:none"><input type="checkbox" onchange="_bl.want=this.checked"/> <span data-en="Next time, sign in with my phone lock">المرة الجاية أدخل ببصمة الجوال</span></label>
     <div class="lerr" id="lerr"></div>
     <div class="lhint" data-en="You can type the digits on your keyboard and press Enter">تقدر تكتب الأرقام من الكيبورد وتضغط Enter</div>
   </div>
@@ -607,6 +609,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <script src="js/ops.js"></script>
 <script src="js/files.js"></script>
 <script src="js/att.js"></script>
+<script src="js/biologin.js"></script>
 <script src="js/income.js"></script>
 <script src="js/cal.js"></script>
 <script src="js/lists.js"></script>

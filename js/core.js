@@ -90,13 +90,14 @@ function _loginErr(msg){
   p='';upd();
 }
 var _loggingIn=false;
-async function doLogin(){
+// how: طريقة دخول بدل كلمة السر (blSignIn من js/biologin.js)
+async function doLogin(how){
   if(_loggingIn)return;_loggingIn=true;
   var btn=document.getElementById('lbtn');btn.disabled=true;
   var pin=p;
   try{
-    try{await authSignIn(pin);}
-    catch(e){_loginErr(_isBadLogin(e)?L('كلمة السر غير صحيحة','Wrong passcode'):L('تعذّر الاتصال بالخادم — ','Could not reach the server — ')+(e&&e.message||'')+L('. حاول بعد قليل','. Try again shortly'));return;}
+    try{await (how?how():authSignIn(pin));}
+    catch(e){_loginErr(e&&e.bl?e.message:_isBadLogin(e)?L('كلمة السر غير صحيحة','Wrong passcode'):L('تعذّر الاتصال بالخادم — ','Could not reach the server — ')+(e&&e.message||'')+L('. حاول بعد قليل','. Try again shortly'));return;}
     var r=null;
     try{r=await authRoleOf(_auth.uid);}
     catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. حاول بعد قليل');return;}
@@ -139,7 +140,7 @@ async function doLogin(){
     }
     authSignOut();
     _loginErr(L('هذا الحساب غير مفعّل — راجع المدير','This account is not active — contact your manager'));
-  }finally{_loggingIn=false;upd();}
+  }finally{_loggingIn=false;upd();if(!how&&_auth.uid&&window.blOffer)setTimeout(blOffer,400);}
 }
 
 function doLogout(){if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
