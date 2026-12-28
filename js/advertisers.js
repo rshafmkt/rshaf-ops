@@ -27,14 +27,14 @@ function advBrands(){
   return '<div class="adv-brands">'+Object.keys(window.ADS_BRANDS).map(function(k){var x=window.ADS_BRANDS[k];
     return '<button style="--c:'+x.color+'" aria-pressed="'+(k===ADV.b)+'" aria-label="'+x.name+'" onclick="advBrand(\''+k+'\')"><img src="img/brands/'+x.logo+'" alt=""/></button>';}).join('')+'</div>';
 }
-function advBrand(k){ADV.b=k;ADV.tab='pending';ADV.camp=null;ADV.month='';ADV.sel={};advInit(ADV.body);}
+function advBrand(k){ADV.b=k;ADV.focus='';ADV.tab='pending';ADV.camp=null;ADV.month='';ADV.sel={};advInit(ADV.body);}
 async function advInit(body){
-  var b=ADV.b;ADV.body=body;ADV.d=null;
+  var b=ADV.b,focus=ADV.focus;ADV.body=body;ADV.d=null;ADV.focus='';
   if(!advB().api){body.innerHTML=advBrands()+UI.empty('link','صفحة '+advB().name+' جاهزة وبانتظار ربط الشيت');return;}
   body.innerHTML=advBrands()+'<div class="load-st">جاري التحميل...</div>';
   // لو بدّل البراند والرد في الطريق، الرد القديم ما ينعرض تحت براند ثاني
-  try{var d=await advApi('team_list');if(b!==ADV.b)return;ADV.d=d;advRender();}
-  catch(e){if(b===ADV.b)body.innerHTML=advBrands()+UI.empty('alert',esc(e.message))+UI.btn({label:'إعادة المحاولة',variant:'soft',block:true,onclick:'advInit(ADV.body)'});}
+  try{var d=await advApi('team_list');if(b!==ADV.b)return;ADV.d=d;advRender();if(focus)advFocus(focus);}
+  catch(e){if(b===ADV.b)ADV.focus=focus;if(b===ADV.b)body.innerHTML=advBrands()+UI.empty('alert',esc(e.message))+UI.btn({label:'إعادة المحاولة',variant:'soft',block:true,onclick:'advInit(ADV.body)'});}
 }
 // الفلتر: الحملة والشهر (شهر التسجيل). null = الحملة الشغالة أول ما يفتح
 function advPick(k,v){ADV[k]=v;ADV.sel={};advRender();}
@@ -47,10 +47,21 @@ function advFilter(d){
   return '<div class="adv-filter"><label>الحملة<select class="finp" onchange="advPick(\'camp\',this.value)">'+opt('','كل الحملات',!ADV.camp)+d.camps.map(function(c){return opt(c.id,c.name+(c.state?' ('+ADV_CAMP[c.state][0]+')':c.id===d.current?' (نشطة)':''),c.id===ADV.camp);}).join('')+'</select></label>'+
     '<label>الشهر<select class="finp" onchange="advPick(\'month\',this.value)">'+opt('','كل الشهور',!ADV.month)+Object.keys(ms).sort().reverse().map(function(m){return opt(m,mn(m),m===ADV.month);}).join('')+'</select></label></div>';
 }
+// فتح بطاقة المعلن من التنبيه (js/inbox.js). all: تنبيه مجمّع يفتح قائمة الطلبات
+function advFocus(id){
+  if(id==='all'){ADV.sel={};ADV.camp='';ADV.month='';ADV.tab='pending';advRender();return;}
+  var i=ADV.d.people.findIndex(function(p){return p.alert===id;});
+  ADV.sel={};
+  if(i<0){ADV.camp='';ADV.month='';ADV.tab='pending';advRender();fbToast('تمت معالجة هذا الطلب');return;}
+  var p=ADV.d.people[i];ADV.camp=p.camp;ADV.month='';ADV.tab=advTabOf(p);advRender();
+  var c=document.getElementById('adv-p'+i);if(c){c.scrollIntoView({block:'center'});c.focus({preventScroll:true});}
+}
+// المعتمد الذي يطلب فرعاً آخر يظهر مع الطلبات حتى يُرد عليه، ويبقى معتمداً على فرعه الحالي
+function advTabOf(p){return p.move?'pending':ADV_STEP[p.step][2];}
 function advTab(t){ADV.tab=t;ADV.sel={};advRender();}
 function advRender(){
   var d=ADV.d;if(ADV.camp===null)ADV.camp=d.current||'';
-  var P=d.people.filter(advIn),sel=(d.camps||[]).filter(function(c){return c.id===ADV.camp;})[0],n=function(t){return P.filter(function(p){return ADV_STEP[p.step][2]===t;}).length;};
+  var P=d.people.filter(advIn),sel=(d.camps||[]).filter(function(c){return c.id===ADV.camp;})[0],n=function(t){return P.filter(function(p){return advTabOf(p)===t;}).length;};
   if(!d.open&&!(d.camps&&d.people.length)){ADV.body.innerHTML=advBrands()+UI.empty('list','لا توجد حملة نشطة');return;}
   var num=function(v,l,t){return '<div class="adv-num'+(t&&v?' '+t:'')+'"><b>'+v+'</b><span>'+l+'</span></div>';};
   var h=advBrands()+advAlert(d)+advFilter(d)+'<div class="adv-top" style="--c:'+advB().color+'"><h2>'+esc(sel?sel.name:d.camps?'كل الحملات':d.name)+'</h2><div class="adv-nums">'+num(d.free,'كود متاح',d.free<10?'warn':'')+num(P.filter(function(p){return p.coded;}).length,'استلموا الكود')+
@@ -60,12 +71,12 @@ function advRender(){
   h+='<div class="adv-tabs" role="tablist">'+ADV_TABS.map(function(t){var k=n(t[0]);return '<button role="tab" aria-selected="'+(t[0]===ADV.tab)+'" onclick="advTab(\''+t[0]+'\')"><b>'+k+'</b>'+t[1]+'</button>';}).join('')+'</div>';
   h+=advBar(P);
   var c=0;
-  d.people.forEach(function(p,i){if(advIn(p)&&ADV_STEP[p.step][2]===ADV.tab)h+=advCard(p,i,c++);});
+  d.people.forEach(function(p,i){if(advIn(p)&&advTabOf(p)===ADV.tab)h+=advCard(p,i,c++);});
   if(!c)h+=UI.empty('list',ADV_EMPTY[ADV.tab]);
   ADV.body.innerHTML=h+(d.texts?UI.row(UI.btn({label:'المستبعدين ('+d.banned.length+')',icon:'ban',small:true,grow:true,variant:'soft',onclick:'advBanned()'})+UI.btn({label:'نصوص الرسائل',icon:'edit',small:true,grow:true,variant:'soft',onclick:'advTexts()'})):'')+UI.btn({label:'تحديث',icon:'refresh',variant:'ghost',block:true,onclick:'advInit(ADV.body)'});
 }
 function advCard(p,i,k){
-  var st=ADV_STEP[p.step],b=[],a=function(label,what,variant){b.push(UI.btn({label:label,small:true,variant:variant,onclick:'advSet('+i+',\''+what+'\',this)'}));};
+  var st=p.move?['طلب تغيير الفرع','warn']:ADV_STEP[p.step],b=[],a=function(label,what,variant){b.push(UI.btn({label:label,small:true,variant:variant,onclick:'advSet('+i+',\''+what+'\',this)'}));};
   var h=UI.head(esc(p.name),esc(p.branch),UI.chip(st[0],st[1]));
   if(p.ban)h+=UI.note('مستبعد: '+esc(p.ban),'warn','alert');
   h+=UI.meta('<a href="https://www.tiktok.com/@'+encodeURIComponent(p.handle)+'" target="_blank" rel="noopener" dir="ltr">@'+esc(p.handle)+'</a> · <span dir="ltr">'+esc(p.phone)+'</span>'+(p.license?' · موثوق: '+esc(p.license):''),'user');
@@ -79,6 +90,7 @@ function advCard(p,i,k){
   if(/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(p.video))h+=UI.meta('<a href="'+UI.attr(p.video)+'" target="_blank" rel="noopener">فتح الفيديو</a>'+(p.videoCheck?' · '+esc(p.videoCheck):'')+(p.views?' · '+esc(p.views)+' مشاهدة':''),'link');
   if(p.told&&p.told.indexOf(p.step+' ')===0)h+=UI.meta('فُتحت له رسالة واتساب '+advWhen(p.told.slice(p.step.length+1)),'whatsapp');
   if(p.notes)h+=UI.note(esc(p.notes),'warn','info');
+  if(p.move){a('اعتماد الفرع الجديد','move_ok','ok');a('رفض تغيير الفرع','move_no','danger-soft');}
   if(p.step==='pending'||p.step==='rejected')a('اعتماد','accept','ok');
   if(p.step==='pending')a('رفض','reject','danger-soft');
   if(p.step==='arrive'&&!p.skip)a('تجاوز فحص الصورة','skip_photo','soft');
@@ -88,7 +100,7 @@ function advCard(p,i,k){
   if(advMsg(p))b.push(UI.btn({label:p.step==='arrive'?'تبليغه بالاعتماد':'ذكّره واتساب',icon:'whatsapp',small:true,variant:'soft',onclick:'advWa('+i+')'}));
   if(ADV.d.texts)b.push(p.ban?UI.btn({label:'إلغاء الاستبعاد',small:true,variant:'soft',onclick:'advFree('+i+',0,this)'}):UI.btn({label:'استبعاد',small:true,variant:'danger-soft',onclick:'advBan('+i+')'}));
   if(ADV.d.texts&&p.step==='pending')h='<label class="adv-sel"><input type="checkbox"'+(ADV.sel[advKey(p)]?' checked':'')+' onchange="advSel('+i+',this.checked)"/><span>تحديد</span></label>'+h;
-  return UI.card('<div class="adv-card">'+h+'</div>'+(b.length?UI.row(b.join('')):''),{i:k});
+  return UI.card('<div class="adv-card" id="adv-p'+i+'" tabindex="-1">'+h+'</div>'+(b.length?UI.row(b.join('')):''),{i:k});
 }
 // ══ نصوص الرسايل: الأساسي هنا، والفريق يعدّله لكل براند من «نصوص الرسايل» ══
 var ADV_TXT={
@@ -160,7 +172,7 @@ function advBar(P){
     var all=P.filter(function(p){return p.step==='pending';}).length,n=Object.keys(ADV.sel).length;if(!all)return '';
     return '<div class="adv-bar"><label class="adv-sel"><input type="checkbox"'+(n===all?' checked':'')+' onchange="advAll(this.checked)"/><span>تحديد الكل ('+all+')</span></label>'+UI.btn({label:n?'اعتماد المحدد ('+n+')':'اعتماد المحدد',small:true,variant:'ok',disabled:!n,onclick:'advBulk(this)'})+'</div>';
   }
-  var step={active:'arrive',code:'code'}[ADV.tab],W=step?P.filter(function(p){return p.step===step;}):[],left=W.filter(function(p){return !advTold(p);}).length;
+  var step={active:'arrive',code:'code'}[ADV.tab],W=step?P.filter(function(p){return p.step===step&&!p.move;}):[],left=W.filter(function(p){return !advTold(p);}).length;
   if(!W.length)return '';
   return '<div class="adv-bar"><span>'+(left?(step==='arrive'?'لم تصلهم رسالة الاعتماد: ':'لم يصلهم تذكير الفيديو: ')+left:'تم فتح الرسالة للجميع')+'</span>'+(left?UI.btn({label:step==='arrive'?'تبليغ الجميع':'تذكير الجميع',icon:'whatsapp',small:true,variant:'ok',onclick:'advQueue(\''+step+'\')'}):'')+'</div>';
 }
@@ -169,17 +181,17 @@ async function advBulk(b){
   if(!L.length||!confirm('اعتماد '+L.length+' من الطلبات؟'))return;
   b.disabled=true;
   try{
-    var R=await advApi('team_bulk',{what:'accept',list:L.map(function(p){return {camp:p.camp,phone:p.phone};})}),ok=[];
+    var R=await advApi('team_bulk',{what:'accept',list:L.map(function(p){return {camp:p.camp,phone:p.phone,rev:p.rev};})}),ok=[];
     R.forEach(function(r){var i=d.people.findIndex(function(p){return p.camp===r.camp&&p.phone===r.phone;});if(r.ok&&i>=0){d.people[i]=Object.assign(r.person,{past:d.people[i].past,level:d.people[i].level});ok.push(d.people[i]);}});
     if(d!==ADV.d)return;
     ADV.sel={};
     if(ok.length<L.length)alert('تم اعتماد '+ok.length+' من '+L.length+'. تغيّرت حالة الباقي، يرجى تحديث القائمة.');else fbToast('تم اعتماد '+ok.length);
     if(!ok.length){advRender();return;}
-    ADV.tab='active';advRender();advStartQ(ok);
+    advBell();ADV.tab='active';advRender();advStartQ(ok);
   }catch(e){b.disabled=false;alert(e.message);}
 }
 // ══ طابور الرسايل: ضغطة لكل شخص، والواتساب يفتح برسالته جاهزة ══
-function advQueue(step){advStartQ(ADV.d.people.filter(function(p){return advIn(p)&&p.step===step&&!advTold(p);}));}
+function advQueue(step){advStartQ(ADV.d.people.filter(function(p){return advIn(p)&&p.step===step&&!p.move&&!advTold(p);}));}
 function advStartQ(list){ADV.q={list:list,at:0,sent:0};advStep();}
 function advStep(){
   var q=ADV.q,p=q.list[q.at];
@@ -215,7 +227,9 @@ async function advBanGo(i,b){
   catch(e){b.disabled=false;alert(e.message);}
 }
 // نحدّث القائمة ونبقى على نفس التبويب
-async function advReload(){var b=ADV.b;try{var d=await advApi('team_list');if(b===ADV.b){ADV.d=d;advRender();}}catch(e){alert(e.message);}}
+// الطلب المعالج يختفي من الجرس مباشرة
+function advBell(){if(window.ibRefresh)ibRefresh('adv');}
+async function advReload(){advBell();var b=ADV.b;try{var d=await advApi('team_list');if(b===ADV.b){ADV.d=d;advRender();}}catch(e){alert(e.message);}}
 async function advFree(i,fromList,b){
   var x=fromList?ADV.d.banned[i]:ADV.d.people[i];
   if(!confirm('إلغاء الاستبعاد؟ يصبح التسجيل في الحملات متاحاً له من جديد.'))return;
@@ -269,7 +283,7 @@ async function advSet(i,what,b){
   var p=ADV.d.people[i];
   if(/reject|_no$/.test(what)&&!confirm('تأكيد الرفض؟'))return;
   b.disabled=true;var d=ADV.d;
-  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:what}),{past:p.past,level:p.level});if(d===ADV.d)advRender();fbToast('تم الحفظ');}
+  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:what,rev:p.rev}),{past:p.past,level:p.level});if(d===ADV.d)advRender();fbToast('تم الحفظ');advBell();}
   catch(e){b.disabled=false;alert(e.message);}
 }
 // الفرع يتغيّر لين ياخذ الكود. المعلن يغيّره بنفسه قبل الاعتماد، وبعده الفريق من هنا
@@ -282,7 +296,7 @@ async function advBranchGo(i,b){
   var d=ADV.d,p=d.people[i],v=document.getElementById('adv-br').value;
   if(v===p.branch){closeM();return;}
   b.disabled=true;
-  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:'branch',branch:v}),{past:p.past,level:p.level});if(d!==ADV.d)return;closeM();fbToast('تغيير الفرع إلى '+v);advRender();}
+  try{d.people[i]=Object.assign(await advApi('team_set',{phone:p.phone,camp:p.camp,what:'branch',branch:v,rev:p.rev}),{past:p.past,level:p.level});if(d!==ADV.d)return;closeM();fbToast('تغيير الفرع إلى '+v);advRender();advBell();}
   catch(e){b.disabled=false;alert(e.message);}
 }
 async function advPhoto(i){
