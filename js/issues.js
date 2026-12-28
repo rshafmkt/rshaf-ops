@@ -80,12 +80,12 @@ function openAddIssue(){
 
   var html='<div class="shtitle">'+ic('alert')+'تسجيل مشكلة</div>';
   html+='<label class="flbl">المشرف *</label>';
-  html+='<select class="finp" id="is-emp" onchange="loadSubsForIssue()"><option value="">— اختر —</option>'+empOpts+'</select>';
+  html+='<select class="finp" id="is-emp" onchange="loadSubsForIssue()"><option value="">— اختيار —</option>'+empOpts+'</select>';
   html+='<label class="flbl">اسم الموظف *</label>';
   html+='<div class="d-flex gap-8">';
-  html+='<select class="flex-1 mb-0 finp" id="is-sub"><option value="">— اختر من القائمة —</option></select>';
+  html+='<select class="flex-1 mb-0 finp" id="is-sub"><option value="">— اختيار من القائمة —</option></select>';
   html+='</div>';
-  html+='<input class="mt-6 finp" id="is-sub-custom" placeholder="أو اكتب الاسم مباشرة..."/>';
+  html+='<input class="mt-6 finp" id="is-sub-custom" placeholder="أو كتابة الاسم مباشرة..."/>';
   html+='<label class="flbl">المشكلة *</label>';
   html+='<textarea class="rsz-none h-60 finp" id="is-issue" rows="2" placeholder="وصف المشكلة..."></textarea>';
   html+='<label class="flbl">سبب الخصم</label>';
@@ -103,7 +103,7 @@ function loadSubsForIssue(){
   var empId=(document.getElementById('is-emp')||{value:''}).value;
   var sel=document.getElementById('is-sub');if(!sel)return;
   var empSubs=subs.filter(function(s){return s.supervisorId===empId;});
-  sel.innerHTML='<option value="">— اختر من القائمة —</option>'+
+  sel.innerHTML='<option value="">— اختيار من القائمة —</option>'+
     empSubs.map(function(s){return'<option value="'+s.name+'">'+s.name+'</option>';}).join('');
 }
 
@@ -116,7 +116,7 @@ async function saveIssue(){
   var reason=(document.getElementById('is-reason').value||'').trim();
   var date=(document.getElementById('is-date').value||'').trim();
   var deduct=parseInt((document.getElementById('is-deduct')||{value:'5'}).value)||0;
-  if(!empId){alert('اختر المشرف');return;}
+  if(!empId){alert('يرجى اختيار المشرف');return;}
   if(!empName){alert('اسم الموظف مطلوب');return;}
   if(!issue){alert('المشكلة مطلوبة');return;}
   if(!date){alert('التاريخ مطلوب');return;}

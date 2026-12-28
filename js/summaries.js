@@ -16,9 +16,9 @@ function openEvalSummary(){
   // فترة من — إلى
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-10">';
   html+='<div><label class="fs-10 flbl">من شهر</label>';
-  html+='<select class="mb-0 finp" id="es-from-m">'+monthOpts+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-from-m">'+monthOpts+'</select></div>';
   html+='<div><label class="fs-10 flbl">السنة</label>';
-  html+='<select class="mb-0 finp" id="es-from-y">'+yearOpts+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-from-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-12">';
   html+='<div><label class="fs-10 flbl">إلى شهر</label>';
@@ -29,9 +29,9 @@ function openEvalSummary(){
     var mn2=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][mi2-1];
     monthOpts2+='<option value="'+mi2+'"'+(mi2===curMonth?' selected':'')+'>'+mn2+'</option>';
   }
-  html+='<select class="mb-0 finp" id="es-to-m">'+monthOpts2+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-to-m">'+monthOpts2+'</select></div>';
   html+='<div><label class="fs-10 flbl">السنة</label>';
-  html+='<select class="mb-0 finp" id="es-to-y">'+yearOpts+'</select></div>';
+  html+='<select data-view class="mb-0 finp" id="es-to-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div id="es-results"></div>';
   html+='<div class="fbrow">';
@@ -157,7 +157,7 @@ function exportEvalSummaryPDF(){
     +'</body></html>';
 
   var w=window.open('','_blank');
-  if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();
   setTimeout(function(){w.print();},500);
 }
@@ -202,7 +202,7 @@ function adminTransferSub(){
 async function saveTransferSub(){
   var subId=(document.getElementById('tr-sub')||{value:''}).value;
   var supId=(document.getElementById('tr-sup')||{value:''}).value;
-  if(!subId||!supId){alert('اختر الموظف والمشرف');return;}
+  if(!subId||!supId){alert('يرجى اختيار الموظف والمشرف');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   await fbUp('subEmployees',subId,{supervisorId:supId});
   var sub=subs.find(function(s){return s.id===subId;});if(sub)sub.supervisorId=supId;
@@ -262,12 +262,12 @@ function openBranchEvalSummary(){
 
   var html='<div class="shtitle">'+ic('chart')+'ملخص تقييمات الفروع</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-10">';
-  html+='<div><label class="fs-10 flbl">من شهر</label><select class="mb-0 finp" id="bs-from-m">'+monthOpts+'</select></div>';
-  html+='<div><label class="fs-10 flbl">السنة</label><select class="mb-0 finp" id="bs-from-y">'+yearOpts+'</select></div>';
+  html+='<div><label class="fs-10 flbl">من شهر</label><select data-view class="mb-0 finp" id="bs-from-m">'+monthOpts+'</select></div>';
+  html+='<div><label class="fs-10 flbl">السنة</label><select data-view class="mb-0 finp" id="bs-from-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8 mb-12">';
-  html+='<div><label class="fs-10 flbl">إلى شهر</label><select class="mb-0 finp" id="bs-to-m">'+monthOpts2+'</select></div>';
-  html+='<div><label class="fs-10 flbl">السنة</label><select class="mb-0 finp" id="bs-to-y">'+yearOpts+'</select></div>';
+  html+='<div><label class="fs-10 flbl">إلى شهر</label><select data-view class="mb-0 finp" id="bs-to-m">'+monthOpts2+'</select></div>';
+  html+='<div><label class="fs-10 flbl">السنة</label><select data-view class="mb-0 finp" id="bs-to-y">'+yearOpts+'</select></div>';
   html+='</div>';
   html+='<div id="bs-results"></div>';
   html+='<div class="fbrow">';
@@ -390,7 +390,7 @@ function exportBranchSummaryPDF(){
     '<div class="footer">نظام رشف · '+new Date().toLocaleDateString('ar-SA')+'</div>'+
     '</body></html>';
   var w=window.open('','_blank');
-  if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();
   setTimeout(function(){w.print();},500);
 }
@@ -452,7 +452,7 @@ function adminTransferBranch(){
 async function saveTransferBranch(){
   var val=(document.getElementById('tb-branch')||{value:''}).value;
   var newSupId=(document.getElementById('tb-sup')||{value:''}).value;
-  if(!val||!newSupId){alert('اختر الفرع والمشرف');return;}
+  if(!val||!newSupId){alert('يرجى اختيار الفرع والمشرف');return;}
   var parts=val.split('|');
   var bid=parts[0], oldEmpId=parts[1];
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}

@@ -9,10 +9,10 @@ function _pfNum(v){return String(v||'').replace(/[٠-٩]/g,function(c){return '�
 // ترجع نص الخطأ، أو فاضي لو القيمة سليمة
 function pfCheck(f,v){
   var n=L(f.name,f.nameEn||f.name);
-  if(!v)return f.req===false?'':L('عبّي «'+n+'»','Fill in “'+n+'”');
-  if(f.kind==='هوية أو جواز'&&!/^[A-Za-z0-9]{6,15}$/.test(v))return L('«'+n+'» أرقام أو حروف إنجليزية بس، بدون مسافات','“'+n+'” must be letters and digits only');
-  if(f.kind==='جوال'&&!/^\+?\d{8,15}$/.test(v))return L('«'+n+'» مو صحيح، مثال: 05xxxxxxxx أو +2010xxxxxxxx','“'+n+'” is not valid, e.g. 05xxxxxxxx or +2010xxxxxxxx');
-  if(f.kind==='تاريخ'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return L('اختر «'+n+'»','Choose “'+n+'”');
+  if(!v)return f.req===false?'':L('حقل مطلوب: «'+n+'»','Fill in “'+n+'”');
+  if(f.kind==='هوية أو جواز'&&!/^[A-Za-z0-9]{6,15}$/.test(v))return L('«'+n+'» أرقام أو حروف إنجليزية فقط، بدون مسافات','“'+n+'” must be letters and digits only');
+  if(f.kind==='جوال'&&!/^\+?\d{8,15}$/.test(v))return L('«'+n+'» غير صحيح، مثال: 05xxxxxxxx أو +2010xxxxxxxx','“'+n+'” is not valid, e.g. 05xxxxxxxx or +2010xxxxxxxx');
+  if(f.kind==='تاريخ'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return L('يلزم اختيار «'+n+'»','Choose “'+n+'”');
   return '';
 }
 
@@ -27,7 +27,7 @@ async function pfForm(body){
   await loadLists();
   var old=(curStaff._pf&&curStaff._pf.vals)||{};
   body.innerHTML='<div class="card"><b class="fs-16">'+L('بياناتك الشخصية','Your details')+'</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('تعبيها مرة وحدة بس، فراجعها قبل الحفظ. يشوفها مديرك المباشر والمدير العام بس.','You fill this in once, so check it before saving. Only your direct manager and the general manager can see it.')+'</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('تُعبأ مرة واحدة فقط، ويلزم مراجعتها قبل الحفظ. تظهر لمديرك المباشر والمدير العام فقط.','You fill this in once, so check it before saving. Only your direct manager and the general manager can see it.')+'</div>'+
     listItems('profileFields').map(function(f){
       var t=f.kind==='تاريخ'?'type="date"':f.kind==='جوال'?'type="tel" maxlength="20" dir="ltr"':f.kind==='هوية أو جواز'?'type="text" maxlength="20" dir="ltr"':'type="text" maxlength="200"';
       return '<label class="flbl" for="pf-'+UI.attr(f.id)+'">'+esc(L(f.name,f.nameEn||f.name))+(f.req===false?' <span class="c-text-3">('+L('اختياري','optional')+')</span>':'')+'</label><input class="finp" id="pf-'+UI.attr(f.id)+'" '+t+' autocomplete="off" value="'+UI.attr(old[f.id]||'')+'"/>';
@@ -47,8 +47,8 @@ async function pfSave(){
   catch(e){
     btn.disabled=false;
     // عطل في الحفظ ما يمنع تسجيل الحضور
-    if(s.only){box.textContent='ما انحفظت البيانات. حاول مرة ثانية.';return;}
-    box.innerHTML=L('ما انحفظت البيانات. حاول مرة ثانية، أو ','Could not save. Try again, or ')+'<button type="button" class="bd-none c-brand fw-700 cur-pointer" style="background:none" onclick="curStaff._pfOk=true;attMeInit()">'+L('سجّل حضورك وعبّيها بعدين','check in now and fill it in later')+'</button>';
+    if(s.only){box.textContent='لم تُحفظ البيانات. يرجى المحاولة مرة أخرى.';return;}
+    box.innerHTML=L('لم تُحفظ البيانات. يرجى المحاولة مرة أخرى، أو ','Could not save. Try again, or ')+'<button type="button" class="bd-none c-brand fw-700 cur-pointer" style="background:none" onclick="curStaff._pfOk=true;attMeInit()">'+L('تسجيل الحضور، والتعبئة لاحقاً','check in now and fill it in later')+'</button>';
   }
 }
 
@@ -97,10 +97,10 @@ function pfRender(){
   if(PF.list.length<=5)PF.q='';
   var add=curRole==='super'||tmHead()?UI.btn({label:'إضافة موظف',icon:'plus',block:true,onclick:'tmAdd()'})+'<div class="mb-10"></div>':'';
   if(curRole!=='super'&&window.auCan&&auCan())add+=UI.btn({label:'سجل تعديلات القسم',icon:'clock',variant:'soft',small:true,onclick:"onSupModClick('audit','سجل التعديلات')"})+'<div class="mb-10"></div>';
-  if(!PF.list.length&&curRole!=='super'){PF.body.innerHTML=add+UI.empty('user','ما فيه موظفين تحتك');return;}
+  if(!PF.list.length&&curRole!=='super'){PF.body.innerHTML=add+UI.empty('user','لا يوجد موظفون تابعون لك');return;}
   var n=PF.list.filter(function(x){return _pfDone(x.id);}).length;
-  PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">عبّى بياناته '+n+' من '+PF.list.filter(function(x){return !x.np;}).length+'. الموظف يعبيها من «أكمل بياناتك» أول ما يدخل، أو أول مرة يسجّل فيها حضوره.</div>'+
-    (PF.list.length>5?'<input class="finp" type="search" aria-label="دوّر بالاسم" placeholder="دوّر بالاسم" value="'+UI.attr(PF.q)+'" oninput="PF.q=this.value;pfRows()"/>':'')+'<div class="pf-rows"></div>';
+  PF.body.innerHTML=add+'<div class="fs-12 c-text-2 lh-1_7 mb-10">اكتملت بياناته '+n+' من '+PF.list.filter(function(x){return !x.np;}).length+'. يعبئها الموظف من «إكمال البيانات» عند أول دخول، أو عند أول تسجيل حضور.</div>'+
+    (PF.list.length>5?'<input class="finp" type="search" aria-label="البحث بالاسم" placeholder="البحث بالاسم" value="'+UI.attr(PF.q)+'" oninput="PF.q=this.value;pfRows()"/>':'')+'<div class="pf-rows"></div>';
   pfRows();
 }
 function pfRows(){
@@ -109,11 +109,11 @@ function pfRows(){
   var me=curRole==='super'?'<div class="mb-8 card"><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">المدير العام</b><div class="fs-12 c-text-2 mt-2">حسابك أنت</div></div></div>'+UI.row(_pfPin('me'))+'</div>':'';
   var L=PF.list.filter(function(x){return !q||(x.name+' '+x.sub).indexOf(q)!==-1;});
   if(q&&'المدير العام'.indexOf(q)===-1)me='';
-  box.innerHTML=me+(L.length||me?'':UI.empty('user','ما فيه أحد بهذا الاسم'))+L.map(function(x){
+  box.innerHTML=me+(L.length||me?'':UI.empty('user','لا توجد نتائج بهذا الاسم'))+L.map(function(x){
     var has=!!(PF.docs[x.id]&&PF.docs[x.id].vals),b=(x.emp?pcCanEmp(x.emp):x.s?pcCanSub(x.s):x.acc)?_pfPin(x.id):'';
     if(x.emp&&tmCanEdit(x.emp))b+=UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'});
     return '<div class="mb-8 card"'+(has?' role="button" tabindex="0" style="cursor:pointer" data-id="'+UI.attr(x.id)+'" onclick="pfShow(this.getAttribute(\'data-id\'))"':'')+'><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.name)+'</b><div class="fs-12 c-text-2 mt-2">'+esc([x.sub,x.mgr?'مديره: '+x.mgr:'',x.by?'أضافه: '+x.by:''].filter(Boolean).join(' · '))+'</div></div>'+
-      (x.np?'':_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('ينتظر تعديله','warn'):UI.chip('ما عبّاها','neutral'))+'</div>'+(b?'<div onclick="event.stopPropagation()">'+UI.row(b)+'</div>':'')+'</div>';}).join('');
+      (x.np?'':_pfDone(x.id)?UI.chip('مكتملة','ok'):has?UI.chip('بانتظار تعديله','warn'):UI.chip('لم يعبئها','neutral'))+'</div>'+(b?'<div onclick="event.stopPropagation()">'+UI.row(b)+'</div>':'')+'</div>';}).join('');
 }
 function _pfPin(id){return UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('"+id+"')"});}
 function pfShow(id){
@@ -121,8 +121,8 @@ function pfShow(id){
   var v=d.vals||{};
   showM('<div class="shtitle">'+esc(x.name)+'</div>'+listItemsFor('profileFields',function(f){return !!v[f.id];}).map(function(f){
     return '<div class="p-9-0 bdt-1-solid-border"><div class="fs-12 c-text-2">'+esc(f.name)+'</div><b class="fs-14" dir="auto">'+(v[f.id]?esc(v[f.id]):'غير متوفر')+'</b></div>';}).join('')+
-    '<div class="fs-11 c-text-3 mt-8">انحفظت '+esc(String(d.at||'').slice(0,10))+'</div>'+
-    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button>'+(curRole==='super'&&d.reopen!==true?'<button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="pfReopen(this.getAttribute(\'data-id\'))">اسمح له يعدّلها</button>':'')+'</div>');
+    '<div class="fs-11 c-text-3 mt-8">تم الحفظ '+esc(String(d.at||'').slice(0,10))+'</div>'+
+    '<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button>'+(curRole==='super'&&d.reopen!==true?'<button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="pfReopen(this.getAttribute(\'data-id\'))">السماح بالتعديل</button>':'')+'</div>');
 }
 async function pfReopen(id){
   document.getElementById('fok').disabled=true;

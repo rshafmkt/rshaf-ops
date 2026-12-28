@@ -65,9 +65,9 @@ function tfActionsHtml(t,isAdmin){
     if(t.reqId&&t.certSubId){ // مهمة شهادة صحية من الطلبات: نفس التأكيد القديم
       if(st==='pending'||st==='late')b.push(_tfBtn('✓ تأكيد التنفيذ','supConfirmTask(\''+id+'\')'));
     } else {
-      if(['pending','late','returned'].indexOf(st)!==-1)b.push(_tfBtn('ابدأ التنفيذ','tfSet(\''+id+'\',\'in_progress\')','bg-surface-2 c-text'));
+      if(['pending','late','returned'].indexOf(st)!==-1)b.push(_tfBtn('بدء التنفيذ','tfSet(\''+id+'\',\'in_progress\')','bg-surface-2 c-text'));
       if(['pending','late','returned','in_progress'].indexOf(st)!==-1)
-        b.push(t.needsProof?_tfBtn(ic('camera')+'صوّر بعد التصحيح وأرسل','tfProofForm(\''+id+'\')'):_tfBtn('أرسل للاعتماد','supConfirmTask(\''+id+'\')'));
+        b.push(t.needsProof?_tfBtn(ic('camera')+'تصوير بعد التصحيح وإرسال','tfProofForm(\''+id+'\')'):_tfBtn('إرسال للاعتماد','supConfirmTask(\''+id+'\')'));
       if(st==='in_progress')b.push(_tfBtn('إيقاف مؤقت','tfReasonForm(\''+id+'\',\'on_hold\')','bg-surface-2 c-text'));
       if(st==='on_hold')b.push(_tfBtn('استئناف التنفيذ','tfSet(\''+id+'\',\'in_progress\')'));
       if(st==='pending_approval')b.push('<div class="w-100p fs-12 fw-700 c-0d9488 bg-f0fdfa r-8 p-8 ta-center">بانتظار اعتماد '+esc(_tfReviewerName(t))+'</div>');
@@ -97,7 +97,7 @@ async function tfSet(id,to,note,extra){
   if(to==='done'){upd.completedAt=now;upd.approvedBy=_tfMe();}
   var ob=(to==='done'||to==='returned')?_tfOnBehalf(t):'';
   if(ob){var obn=ob==='admin'?'المدير العام':(dgFromName(ob)||_tfWho(ob));upd.onBehalfOf=ob;upd.log[upd.log.length-1].note=((note||'')+' (نيابة عن '+obn+')').trim();}
-  try{await fbUp('tasks',id,upd);}catch(e){alert('ما انحفظت — '+(e.message||''));return false;}
+  try{await fbUp('tasks',id,upd);}catch(e){alert('لم تُحفظ — '+(e.message||''));return false;}
   Object.assign(t,upd);if(to==='done')_avTaskDone(t);
   if(to==='pending_approval'&&typeof eqPrevDone==='function')eqPrevDone(t);
   tfRerender();
@@ -113,7 +113,7 @@ function tfReasonForm(id,to){
 }
 async function tfReasonSave(id,to){
   var note=(document.getElementById('tf-reason').value||'').trim();
-  if(!note){alert('اكتب السبب');return;}
+  if(!note){alert('السبب مطلوب');return;}
   var b=document.getElementById('tf-ok');b.disabled=true;
   if(await tfSet(id,to,note))closeM();else b.disabled=false;
 }
@@ -122,9 +122,9 @@ var _tfProof=null;
 function tfProofForm(id){
   var t=_tfFind(id);if(!t)return;_tfProof=null;
   showM('<div class="shtitle">إثبات التصحيح</div><div class="fs-12 c-text-2 ta-center mb-10">'+esc(t.title||'')+'</div>'+
-    '<label class="ui-drop">'+UI.icon('camera',18)+'<span>صوّر بعد التصحيح</span><input type="file" accept="image/*" capture="environment" hidden onchange="tfProofPick(this)"/></label>'+
+    '<label class="ui-drop">'+UI.icon('camera',18)+'<span>تصوير بعد التصحيح</span><input type="file" accept="image/*" capture="environment" hidden onchange="tfProofPick(this)"/></label>'+
     '<div id="tf-proof-th" class="mb-8"></div>'+
-    '<div class="fs-11 c-text-3 mb-8">ما تقفل المهمة بدون الصورة. اللي قيّم الفرع يراجعها ويعتمدها أو يرجّعها.</div>'+
+    '<div class="fs-11 c-text-3 mb-8">لا تُغلق المهمة بدون الصورة. يراجعها مقيّم الفرع ثم يعتمدها أو يعيدها.</div>'+
     '<label class="flbl">ملاحظة (اختياري)</label><textarea class="finp" id="tf-pn" rows="2"></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">رجوع</button><button class="fok" id="tf-ok" onclick="tfProofSave(\''+id+'\')">إرسال للاعتماد</button></div>');
 }
@@ -135,13 +135,13 @@ async function tfProofPick(input){
 }
 async function tfProofSave(id){
   var t=_tfFind(id);if(!t)return;
-  if(!_tfProof){alert('صوّر بعد التصحيح أول');return;}
+  if(!_tfProof){alert('يلزم التصوير بعد التصحيح أولاً');return;}
   var b=document.getElementById('tf-ok');b.disabled=true;b.textContent='جاري الرفع...';
   var fid='proof_'+id+'_'+Date.now(),note=(document.getElementById('tf-pn').value||'').trim();
   try{await fbUp('taskFiles',fid,{taskId:id,kind:'proof',name:'إثبات.jpg',type:'image/jpeg',data:_tfProof,at:new Date().toISOString(),by:_tfMe()});}
   catch(e){alert('تعذّر رفع الصورة — '+(e.message||''));b.disabled=false;b.textContent='إرسال للاعتماد';return;}
   var ok=await tfSet(id,'pending_approval',note||'تم التصحيح',{proofFid:fid,submittedAt:new Date().toISOString(),completedNote:note||'تم التصحيح'});
-  if(ok){_tfProof=null;closeM();if(window.fbToast){fbToast('✓ انرسلت للاعتماد','ok');setTimeout(function(){fbToast('');},2500);}}else{b.disabled=false;b.textContent='إرسال للاعتماد';}
+  if(ok){_tfProof=null;closeM();if(window.fbToast){fbToast('✓ أُرسلت للاعتماد','ok');setTimeout(function(){fbToast('');},2500);}}else{b.disabled=false;b.textContent='إرسال للاعتماد';}
 }
 // شاشة 3: شريط الحالة + السبب + التصعيد + سجل المهمة
 function tfDetails(id){
@@ -156,13 +156,13 @@ function tfDetails(id){
   }
   h+='<div class="mb-8"><span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;background:'+((TASK_ST[t.status]||{}).bg||'#F2F2F7')+';color:'+((TASK_ST[t.status]||{}).c||'#636366')+';">'+((TASK_ST[t.status]||{}).n||t.status)+'</span></div>';
   h+=tfReasonHtml(t);
-  if(tfEscalated(t))h+='<div class="mt-7 r-8 p-7-10 fs-11 bg-bad-soft c-bad"><b>تصعّدت تلقائياً</b> — فات موعدها بأكثر من '+_tfGraceH()+' ساعة'+(t.escalatedTo?'، ووصل تنبيه لـ'+esc(_tfWho(t.escalatedTo)||'المدير'):'، والتنبيه يوصل لمدير المسؤول')+'.</div>';
+  if(tfEscalated(t))h+='<div class="mt-7 r-8 p-7-10 fs-11 bg-bad-soft c-bad"><b>تم تصعيدها تلقائياً</b> — تجاوزت موعدها بأكثر من '+_tfGraceH()+' ساعة'+(t.escalatedTo?'، ووصل تنبيه لـ'+esc(_tfWho(t.escalatedTo)||'المدير'):'، ويصل التنبيه إلى مدير المسؤول')+'.</div>';
   if(t.source&&t.source.type==='visit')h+='<div class="mt-7 fs-11 c-text-2">من تقييم '+esc(t.branchName||'')+' — البند: '+esc(t.source.item||'')+'</div>';
   var log=(Array.isArray(t.log)?t.log:[]).slice().reverse();
   h+='<div class="sechd">سجل المهمة</div>';
   if(t.createdAt)log.push({st:'pending',at:t.createdAt,byName:t.createdByName||(t.createdBy==='admin'?'المدير العام':t.createdBy==='recurring'?'شهرية ثابتة':''),note:'',first:1});
   h+='<div class="tt-log">'+log.map(function(l){
-    return '<div><b>'+(l.first?'انفتحت':((TASK_ST[l.st]||{}).n||esc(l.st)))+'</b>'+(l.byName?' — '+esc(l.byName):'')+'<small>'+_tfTime(l.at)+'</small>'+(l.note?'<div class="tt-note">'+esc(l.note)+'</div>':'')+'</div>';}).join('')+'</div>';
+    return '<div><b>'+(l.first?'تم فتح':((TASK_ST[l.st]||{}).n||esc(l.st)))+'</b>'+(l.byName?' — '+esc(l.byName):'')+'<small>'+_tfTime(l.at)+'</small>'+(l.note?'<div class="tt-note">'+esc(l.note)+'</div>':'')+'</div>';}).join('')+'</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(h);
 }
@@ -209,7 +209,7 @@ function tfOpenMine(keep){
   var h='<div class="shtitle">الإجراءات التصحيحية</div>';
   if(rv.length)h+='<div class="sechd c-0d9488">بانتظار مراجعتك ('+rv.length+')</div>'+rv.map(function(t){return _renderTaskCard(t,false);}).join('');
   if(cor.length)h+='<div class="sechd">مسندة لك ('+cor.length+')</div>'+cor.map(function(t){return _renderTaskCard(t,false);}).join('');
-  if(!rv.length&&!cor.length)h+=UI.empty('tasks','ما فيه شي مفتوح');
+  if(!rv.length&&!cor.length)h+=UI.empty('tasks','لا يوجد شيء مفتوح');
   h+='<div class="fbrow"><button class="fcancel" onclick="window._tfListOpen=false;closeM()">إغلاق</button></div>';
   var ov=document.getElementById('ov');
   if(keep&&!(ov&&ov.style.display==='flex')){window._tfListOpen=false;return;}
@@ -252,7 +252,7 @@ async function nfHomeAlert(){
   var old=document.getElementById('nf-alert');
   if(!_nf.length){if(old)old.remove();return;}
   var el=old||document.createElement('div');el.id='nf-alert';el.className='alert-red';el.setAttribute('role','alert');
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+_nf.length+' تنبيه — اضغط عشان تطّلع</div>'+
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+_nf.length+' تنبيه — للاطلاع</div>'+
     _nf.slice(0,4).map(function(n){return '<div class="ar-i" data-id="'+UI.attr(n.id)+'" onclick="nfOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(n.title||'تنبيه')+'</b><small>'+esc(n.text||'')+'</small></div></div>';}).join('')+
     (_nf.length>4?'<div class="ar-i" onclick="nfAll()"><span class="bg-transparent ar-dot"></span><b>عرض الكل ('+_nf.length+')</b></div>':'');
   el.style.display='';

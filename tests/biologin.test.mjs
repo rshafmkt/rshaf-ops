@@ -22,7 +22,7 @@ roles = { A: { role: 'staff' } }; net = good;
 
 login('A'); await on(); const rec = store.rs_bio_trial; assert(rec, 'تفعّلت'); assert(!/SECRET|REFRESH/.test(Buffer.from(JSON.parse(rec).ct, 'base64url').toString() + rec), 'الجلسة مشفّرة'); assert.deepEqual(Object.keys(JSON.parse(rec)).sort(), ['ct', 'id', 'iv', 'salt', 'v']);
 out(); await c.blSignIn(); assert.equal(c._auth.uid, 'A'); assert.equal(c._auth.refresh, 'SECRET-REFRESH|A');
-out(); bio = false; await fails(/ما تمت البصمة/); assert(store.rs_bio_trial, 'بصمة غلط ما تمسح التفعيل'); bio = true;
+out(); bio = false; await fails(/لم تتم البصمة/); assert(store.rs_bio_trial, 'بصمة غلط ما تمسح التفعيل'); bio = true;
 net = async () => { throw new Error('net'); }; await fails(/الاتصال/); assert(store.rs_bio_trial, 'بدون إنترنت ما تنمسح'); net = async () => J({}, 503); await fails(/الاتصال/); net = good;
 // بصمة صحيحة من مفتاح ثاني، أو نص متلاعب فيه: ما ينفك
 const t = JSON.parse(rec), ct = Buffer.from(t.ct, 'base64url'); ct[3] ^= 1; store.rs_bio_trial = JSON.stringify({ ...t, ct: b64(ct) }); await fails(/توقف/); assert(!store.rs_bio_trial);
@@ -33,9 +33,9 @@ store.rs_bio_trial = rec; net = async () => J({ error: { message: 'USER_DISABLED
 store.rs_bio_trial = rec; roles.A = { role: 'branch' }; await fails(/توقف/); roles.A = { role: 'staff' };
 login('B', 'branch'); sheet = ''; c._bl.want = true; c.blOffer(); assert.equal(sheet, ''); assert(/مشترك/.test(alerts.pop()));
 // جوال بدون PRF: ما تتفعّل ولا ينحفظ شي
-mode = 'none'; login('A'); await on(); assert(!store.rs_bio_trial); assert(/ما يدعمها/.test(els['bl-msg'].textContent));
+mode = 'none'; login('A'); await on(); assert(!store.rs_bio_trial); assert(/غير مدعومة على هذا الجوال أو المتصفح\. يمكن تحديث الجوال، أو المتابعة بكلمة السر\./.test(els['bl-msg'].textContent));
 // جوال يعطي السر في ثاني بصمة
-mode = 'late'; await on(); assert(!store.rs_bio_trial); assert(/باقي خطوة/.test(els['bl-msg'].textContent)); await c.blEnroll(); assert(store.rs_bio_trial); out(); await c.blSignIn(); assert.equal(c._auth.uid, 'A');
+mode = 'late'; await on(); assert(!store.rs_bio_trial); assert(/خطوة متبقية: التأكيد بالبصمة مرة أخرى\./.test(els['bl-msg'].textContent)); await c.blEnroll(); assert(store.rs_bio_trial); out(); await c.blSignIn(); assert.equal(c._auth.uid, 'A');
 // مفتاح الحضور على نفس الجوال ما ينمسح لما تتفعّل (رقم مستخدم مختلف)
 const att = 'attkey'; keys[att] = { u: b64(new TextEncoder().encode('A')), s: new Uint8Array(32) }; mode = 'both'; login('A'); await on(); assert(keys[att], 'مفتاح الحضور باقي');
 c.blAskOff(); assert(!store.rs_bio_trial);

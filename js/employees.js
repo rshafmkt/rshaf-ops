@@ -114,25 +114,25 @@ async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=em
 
 // ── ADD/EDIT EMP ──
 function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+acTile(m.id)+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
-function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">فعّل أقساماً لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
+function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">يلزم تفعيل أقسام لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
 function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=selM[id]?false:/^x_/.test(id)?'ro':true;if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);rlFormHint();}
 function empForm(e){
   var pts=e?e.points||{}:{};
   var h='<div class="shtitle">'+(e?'تعديل '+e.name:'إضافة مستخدم')+'</div>';
   var st=supType(e);
   h+='<label class="flbl">النوع</label><select class="finp" id="m-utype" onchange="_empTypeChange(this)">'+userTypeOptions(e)+'</select>';
-  h+='<div class="ui-hint mb-11">الأنواع (محاسب، تسويق، موارد بشرية...) تنضاف من الإعدادات ← القوائم ← أنواع المستخدمين.</div>';
+  h+='<div class="ui-hint mb-11">تُضاف الأنواع (محاسب، تسويق، موارد بشرية...) من الإعدادات ← القوائم ← أنواع المستخدمين.</div>';
   h+='<label class="flbl">الاسم</label><input class="finp" id="m-name" value="'+(e?e.name||'':'')+'" placeholder="مثال: خالد العتيبي"/>';
   h+='<label class="flbl">المسمى الوظيفي</label>'+tmTitleField('m-role',e?e.role||'':'');
   h+='<label class="flbl">الجوال</label><input class="finp" id="m-phone" type="tel" value="'+(e?e.phone||'':'')+'" placeholder="05xxxxxxxx"/>';
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
-  h+='<div class="mt-11">'+pcField('m-pin',{label:'كلمة السر',ph:e&&e.authUid?'فاضية = تبقى الحالية':'',phones:[e&&e.phone]})+'</div>';
-  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'مدير الجودة تظهر له دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. اختر أدناه أي أقسام إضافية تظهر له. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
+  h+='<div class="mt-11">'+pcField('m-pin',{label:'كلمة السر',ph:e&&e.authUid?'فارغة = تبقى الحالية':'',phones:[e&&e.phone]})+'</div>';
+  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'تظهر لمدير الجودة دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. تُحدد أدناه الأقسام الإضافية. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
   h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
-  h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يشوف كل طلبات موظفي قسمه ومراسلاتهم)</label>';
+  h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يطلع على كل طلبات موظفي قسمه ومراسلاتهم)</label>';
   // الإضافة 3: المدير المباشر (يوصله تنبيه التصعيد). فاضي = مدير القسم للأقسام الإدارية، وإلا المدير العام
-  h+='<label class="flbl">المدير المباشر (يوصله تنبيه التأخير ويشوف بياناته)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو المدير العام)</option><option value="admin"'+(e&&e.managerId==='admin'?' selected':'')+'>المدير العام</option>'+
+  h+='<label class="flbl">المدير المباشر (يصله تنبيه التأخير ويطلع على البيانات)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو المدير العام)</option><option value="admin"'+(e&&e.managerId==='admin'?' selected':'')+'>المدير العام</option>'+
     (emps||[]).filter(function(x){return !e||x.id!==e.id;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e&&e.managerId===x.id?' selected':'')+'>'+esc(x.name||'')+'</option>';}).join('')+'</select>';
   h+='<div id="m-supmods">'+rlField(e);
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
@@ -218,7 +218,7 @@ async function saveEmp(){
 async function _linkPin(e,uid,mods){
   window._pcWho=e.name;
   try{await pcLinkEmp(e,uid,mods);return '';}
-  catch(x){return x&&x.pc?x.message:'انحفظت البيانات، بس كلمة السر ما اكتملت. احفظها مرة ثانية. ('+(x&&x.message||'')+')';}
+  catch(x){return x&&x.pc?x.message:'تم حفظ البيانات، ولم تكتمل كلمة السر. يرجى حفظها مرة أخرى. ('+(x&&x.message||'')+')';}
   finally{window._pcWho='';}
 }
 
@@ -253,7 +253,7 @@ function subForm(s){
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="she" type="date" value="'+(s?s.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="shc" type="date" value="'+(s?s.healthCertExpiry||'':'')+'"/></div></div>';
   h+='<label class="mt-11 flbl">تعيين للمشرف</label>';
-  h+='<select class="finp" id="ss"><option value="">— اختر المشرف —</option>'+supOpts+'</select>';
+  h+='<select class="finp" id="ss"><option value="">— اختيار المشرف —</option>'+supOpts+'</select>';
   h+=bzFields(s);
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveSub(\''+(s?s.id:'')+'\')">'+( s?'حفظ':'إضافة')+'</button></div>';
   showM(h);
@@ -289,7 +289,7 @@ function moveSub(id,name){
   var opts=orgSups(s.supervisorId).map(function(e){return'<option value="'+e.id+'"'+(e.id===s.supervisorId?' selected':'')+'>'+e.name+'</option>';}).join('');
   showM('<div class="shtitle">نقل '+name+'</div>'+(s.isLabEmp?'':'<div class="fs-12 c-text-2 bg-surface-2 r-9 p-9-11 mb-10">الحالي: '+esc(bzTxt(b))+'</div>')+
     '<label class="flbl">المشرف</label>'+
-    '<select class="finp" id="ns"><option value="">— اختر —</option>'+opts+'</select>'+bzFields(s)+
+    '<select class="finp" id="ns"><option value="">— اختيار —</option>'+opts+'</select>'+bzFields(s)+
     '<label class="flbl" for="mv-d">من تاريخ</label><input class="finp" id="mv-d" type="date" value="'+bizDate()+'" max="'+bizDate()+'"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="doMove(\''+id+'\')">نقل</button></div>');
@@ -297,17 +297,17 @@ function moveSub(id,name){
 async function doMove(id){
   var nid=document.getElementById('ns').value;
   var sup=emps.find(function(e){return e.id===nid;});
-  if(!nid){alert('اختر المشرف الجديد');return;}
+  if(!nid){alert('يلزم اختيار المشرف الجديد');return;}
   var s0=subs.find(function(x){return x.id===id;})||{},prevSup=s0.supervisorId||'',day=(document.getElementById('mv-d')||{}).value||bizDate();
   var rd=s0.isLabEmp?{v:null}:bzRead(true),c0=bzOf(s0),v=rd.v,hs=s0.bsHist||[],last=hs.length?hs[hs.length-1].d:'';
   if(rd.err){alert(rd.err);return;}
-  if(day>bizDate()){alert('التاريخ بعد اليوم. سجّلوا النقل يوم ما يصير.');return;}
-  if(v&&last&&day<last){alert('آخر نقل له كان '+last+'. اختاروا نفس اليوم أو بعده.');return;}
+  if(day>bizDate()){alert('التاريخ لاحق لليوم. يُسجَّل النقل في يومه.');return;}
+  if(v&&last&&day<last){alert('آخر نقل له كان '+last+'. يلزم اختيار اليوم نفسه أو بعده.');return;}
   if(prevSup===nid&&(!v||(v.bid===c0.bid&&v.name===c0.name&&v.sh===c0.sh))){closeM();return;}
   var btn=document.getElementById('fok');if(btn)btn.disabled=true;
   // نقل الموظف
   var up=bzApply(s0,{supervisorId:nid||'',supervisorName:sup?sup.name:''},v,day),na=bzAtt(s0,v);if(na)up.att=na;
-  try{await fbUp('subEmployees',id,up);}catch(e){alert('ما انحفظ النقل: '+(e&&e.message||'حاولوا مرة ثانية'));if(btn)btn.disabled=false;return;}
+  try{await fbUp('subEmployees',id,up);}catch(e){alert('لم يُحفظ النقل: '+(e&&e.message||'يرجى المحاولة مرة أخرى'));if(btn)btn.disabled=false;return;}
   var i=subs.findIndex(function(x){return x.id===id;}),mu=((subs[i]||{}).att||{}).uid,rx=mu&&prevSup!==nid&&(curRole==='super'||omCanMove())?{supervisorId:nid}:null;
   await bzAttRole(na,rx);
   // حساب حضوره يتبع مشرفه الجديد: إجازاته وطلباته توصل له هو
@@ -334,7 +334,7 @@ function setLeave(id,name){
 }
 async function saveLeave(id){
   var s=document.getElementById('ls').value,e=document.getElementById('le').value;
-  if(!s||!e){alert('حدد التاريخين');return;}
+  if(!s||!e){alert('التاريخان مطلوبان');return;}
   document.getElementById('fok').disabled=true;
   if(e<s){alert('نهاية الإجازة قبل بدايتها');document.getElementById('fok').disabled=false;return;}
   var cf=_lvConflicts(id,s,e);
@@ -510,14 +510,18 @@ async function _saveSubLeave(id,s,e){
 }
 async function _cancelSubLeave(id){
   var sub=subs.find(function(x){return x.id===id;})||{};
-  var today=bizDate(),y=_ymd(today);y.setDate(y.getDate()-1);var yesterday=_fmt(y);
-  var hist=subLeaves(sub).map(function(x){
-    if(x.start===sub.leaveStart){
-      if(x.start>yesterday)return null;            // لم تبدأ بعد → تُلغى بالكامل
-      if(x.end>yesterday)return{start:x.start,end:yesterday}; // قُطعت → تنتهي أمس
+  var today=bizDate(),y=_ymd(today);y.setDate(y.getDate()-1);var yesterday=_fmt(y),hist=[];
+  // على آخر نسخة من البطاقة، والإجازة الحالية بس هي اللي تتغير: النوع ورقم الطلب وباقي الإجازات تبقى بالحرف
+  var c=await fbEdit('subEmployees',id,function(cur,raw){
+    var o=Array.isArray(cur.leaves)?cur.leaves:[],V=(((raw.fields.leaves||{}).arrayValue||{}).values||[]).slice(),s=cur.leaveStart||'',e=cur.leaveEnd||'',k=-1;
+    o.forEach(function(x,i){if(x&&x.start===s&&x.end===e)k=i;});
+    if(s&&k<0){if(s<=yesterday)V.push(toFVal({start:s,end:e>yesterday?yesterday:e}));}   // بطاقة قديمة: التاريخ مو في القائمة
+    else if(s&&e>yesterday){
+      if(s>yesterday)V.splice(k,1);                                                       // لم تبدأ بعد → تُلغى بالكامل
+      else V[k]={mapValue:{fields:Object.assign({},V[k].mapValue.fields,{end:toFVal(yesterday)})}}; // قُطعت → تنتهي أمس
     }
-    return x;
-  }).filter(Boolean);
-  await fbUp('subEmployees',id,{leaveStart:'',leaveEnd:'',leaves:hist});
+    return {leaveStart:'',leaveEnd:'',leaves:{__fv:{arrayValue:{values:V}}}};
+  });
+  hist=c.leaves;
   sub.leaveStart='';sub.leaveEnd='';sub.leaves=hist;
 }

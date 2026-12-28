@@ -143,10 +143,10 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
     <img class="llogo" src="icons/logo-navy.png" alt="رشف" width="150" height="76"/>
     <div class="logo">ر</div>
     <div class="ltitle" data-en="Operations">نظام التشغيل</div>
-    <div class="lsub" data-en="Enter your 10-digit passcode">أدخل كلمة السر للدخول</div>
+    <div class="lsub" data-en="Enter your 10-digit passcode">كلمة السر للدخول</div>
   </div>
   <div class="pbox">
-    <div id="bl-top" style="display:none"><button type="button" class="lbtn bl-btn" onclick="doLogin(blSignIn)"><span aria-hidden="true">👆</span> <span data-en="Sign in with phone lock">دخول ببصمة الجوال</span></button><div class="bl-or"><span data-en="or type your passcode">أو اكتب كلمة السر</span> · <button type="button" onclick="blAskOff()" data-en="Turn off here">وقّفها هنا</button></div></div>
+    <div id="bl-top" style="display:none"><button type="button" class="lbtn bl-btn" onclick="doLogin(blSignIn)"><span aria-hidden="true">👆</span> <span data-en="Sign in with phone lock">دخول ببصمة الجوال</span></button><div class="bl-or"><span data-en="or type your passcode">أو كلمة السر</span> · <button type="button" onclick="blAskOff()" data-en="Turn off here">إيقافها هنا</button></div></div>
     <div class="pdisp" id="pdisp" role="status" aria-label="كلمة السر"></div>
     <div class="npad">
       <button class="nb" onclick="add('1')">1</button>
@@ -163,9 +163,9 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
       <button class="nb nd" onclick="del()">⌫</button>
     </div>
     <button class="lbtn" id="lbtn" disabled onclick="doLogin()" data-en="Sign in">دخول</button>
-    <label id="bl-opt" class="bl-opt" style="display:none"><input type="checkbox" onchange="_bl.want=this.checked"/> <span data-en="Next time, sign in with my phone lock">المرة الجاية أدخل ببصمة الجوال</span></label>
+    <label id="bl-opt" class="bl-opt" style="display:none"><input type="checkbox" onchange="_bl.want=this.checked"/> <span data-en="Next time, sign in with my phone lock">الدخول ببصمة الجوال في المرة القادمة</span></label>
     <div class="lerr" id="lerr"></div>
-    <div class="lhint" data-en="You can type the digits on your keyboard and press Enter">تقدر تكتب الأرقام من الكيبورد وتضغط Enter</div>
+    <div class="lhint" data-en="You can type the digits on your keyboard and press Enter">يمكن كتابة الأرقام من لوحة المفاتيح ثم Enter</div>
   </div>
   <div class="lfoot">RSHAF OPS</div>
   </div>
@@ -183,7 +183,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
     </div>
   </div>
   <div class="body">
-    <div class="greet"><div class="gname">مرحباً، صالح 👋</div><div class="gsub" id="home-date">اختر القسم المطلوب</div></div>
+    <div class="greet"><div class="gname">مرحباً 👋</div><div class="gsub" id="home-date">الأقسام</div></div>
     <div class="alert-red" id="ops-alerts" style="display:none;" role="alert"></div>
     <div class="today-card" id="ops-today-card" style="display:none;" onclick="opsBellOpen()" role="button" tabindex="0"></div>
     <div class="attn" id="ops-attn" style="display:none;"></div>
@@ -545,7 +545,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <div id="pg-whatsapp" class="pg">
   <div class="bbar">
     <button class="bbtn" onclick="go('pg-home')">&#8592;</button>
-    <span class="btitle">التفاعل مع الواتس</span>
+    <span class="btitle">التفاعل مع الواتساب</span>
   </div>
   <div class="body" id="whatsapp-body"></div>
 </div>
@@ -623,6 +623,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <script src="js/lists.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 <script src="js/core.js"></script>
+<script src="js/light.js"></script>
 <script src="js/employees.js"></script>
 <script src="js/home.js"></script>
 <script src="js/leaves.js"></script>
@@ -673,9 +674,11 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 <script src="js/mktdash.js"></script>
 <script src="js/invreports.js"></script>
 <script src="js/manual.js"></script>
+<script src="js/notify.js"></script>
 <script src="js/inbox.js"></script>
 <script src="js/chat.js"></script>
 <script src="js/push.js"></script>
+<script src="js/sheet.js"></script>
 <script src="js/update.js"></script>
 </body>
 </html>

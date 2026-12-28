@@ -148,7 +148,7 @@ async function cancelLeaveAndRefresh(id){
 function renderSupEmployees(body){
   if(!curUser)return;var om=omSee();if(om&&window._omAll)return omAll(body);
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id;});
-  var h=(om?omTabs(false):'')+'<div class="greet"><div class="gname">موظفوني الفرعيون</div><div class="gsub">'+mySubs.length+' موظف</div></div>'+bzBanner(mySubs);
+  var h=(om?omTabs(false):'')+'<div class="greet"><div class="gname">الموظفون الفرعيون</div><div class="gsub">'+mySubs.length+' موظف</div></div>'+bzBanner(mySubs);
   if(!mySubs.length){h+='<div class="empty-st"><div class="fs-40">'+ic('user',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';body.innerHTML=h;return;}
   h+=mySubs.map(function(s){
     var onLeave=isOnLeave(s);

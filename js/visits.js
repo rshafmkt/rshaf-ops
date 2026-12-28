@@ -27,9 +27,9 @@ function renderVisits(){
   }
   var sel=document.getElementById('visits-emp-sel');if(!sel)return;
   var empId=sel.value;
-  if(!empId){body.innerHTML='<div class="load-st">اختر موظفاً</div>';return;}
+  if(!empId){body.innerHTML='<div class="load-st">يرجى اختيار موظف</div>';return;}
   var emp=emps.find(function(e){return e.id===empId;});
-  if(!emp){body.innerHTML='<div class="load-st">اختر موظفاً</div>';return;}
+  if(!emp){body.innerHTML='<div class="load-st">يرجى اختيار موظف</div>';return;}
   var branches=(emp.branches||[]).filter(function(b){return b&&b.name;});
   var curP=periodOf(bizDate());
   var P=window._adminVisitPeriod?periodFromKey(window._adminVisitPeriod):curP;
@@ -65,7 +65,7 @@ function renderVisits(){
     '<div class="d-flex gap-6">'+'<button onclick="openAdminExemption(this)" data-empid="'+empId+'" data-wk="'+week+'" class="fs-10 c-warn bg-warn-soft bd-none r-6 p-3-8 cur-pointer">'+ic('zap')+'إعفاء</button>'+'<button onclick="openVisitSettings(\''+empId+'\')" class="fs-10 c-brand bg-none bd-none cur-pointer">'+ic('settings')+'إعداد</button>'+'</div>'+
     '</div></div>';
   if(!branches.length&&!getOversightBranches(emp,wkSat,wkFri).length){
-    h+='<div class="empty-st"><div class="fs-36">'+ic('visits',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع<br>اضغط إعداد '+ic('settings')+'</div></div>';
+    h+='<div class="empty-st"><div class="fs-36">'+ic('visits',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع<br>زر إعداد '+ic('settings')+'</div></div>';
     body.innerHTML=h;return;
   }
   if(branches.length)h+='<div class="sechd">الفروع</div>';
@@ -210,7 +210,7 @@ function renderReview(){
   if(!emps.length){body.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('chart',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون</div></div>';return;}
   var sel=document.getElementById('rev-month');
   var monthStr=sel?sel.value:'';
-  if(!monthStr){body.innerHTML='<div class="load-st">اختر الشهر</div>';return;}
+  if(!monthStr){body.innerHTML='<div class="load-st">يرجى اختيار الشهر</div>';return;}
   var parts=monthStr.split('-');
   var year=parseInt(parts[0]),month=parseInt(parts[1])-1;
   var h='';
@@ -304,10 +304,10 @@ function openVisitModal(empId,idx,brName,brId,dateDefault){
   var todayV=visitsList.filter(function(v){return v.empId===empId&&vMatchBranch(v,brId,idx)&&v.date===today;});
   var mc=todayV.filter(function(v){return v.time==='morning';}).length;
   var ec=todayV.filter(function(v){return v.time==='evening';}).length;
-  window._mornCount=mc; window._eveCount=ec;
+  window._mornCount=mc; window._eveCount=ec;window._vBase={m:mc,e:ec};
   showM('<div class="shtitle">'+brName+'</div>'+
     '<label class="flbl">تاريخ الزيارة</label>'+
-    '<input class="finp" id="vdate" type="date" value="'+today+'" onchange="updateAdminVisitDate()"/>'+
+    '<input class="finp" id="vdate" type="date" max="'+today+'" value="'+today+'" onchange="updateAdminVisitDate()"/>'+
     '<div class="d-grid cols-1fr-1fr gap-12 mb-14">'+
     '<div class="bg-warn-soft bd-2-solid-warn r-14 p-16 ta-center">'+
     '<div class="fs-28 mb-4">'+ic('sun',0,1)+'</div>'+
@@ -335,9 +335,7 @@ function updateAdminVisitDate(){
   var dateEl=document.getElementById('vdate');if(!dateEl)return;
   var date=dateEl.value;
   var empId=window._vEmpId; var idx=window._vIdx;
-  var v=visitsList.filter(function(x){return x.empId===empId&&vMatchBranch(x,window._vBrId,idx)&&x.date===date;});
-  window._mornCount=v.filter(function(x){return x.time==='morning';}).length;
-  window._eveCount=v.filter(function(x){return x.time==='evening';}).length;
+  var c=vCounts(vOfDay(empId,window._vBrId,idx,date));window._mornCount=c.m;window._eveCount=c.e;window._vBase=c;
   var mc=document.getElementById('amc');var ec=document.getElementById('aec');
   if(mc)mc.textContent=window._mornCount;
   if(ec)ec.textContent=window._eveCount;
@@ -348,31 +346,49 @@ function adjAdminVisit(type,delta){
   else{window._eveCount=Math.max(0,(window._eveCount||0)+delta);var el=document.getElementById('aec');if(el)el.textContent=window._eveCount;}
 }
 
+// ── حفظ زيارات يوم لفرع ── نكتب الفرق بس وفي عملية وحدة: لو انقطع النت، الزيارات القديمة باقية زي ما هي.
+// الزيارات الموجودة تبقى بملاحظاتها وتقييمها، والزايد ينحذف منه اللي بدون تقييم أول.
+function vCounts(L){return {m:L.filter(function(v){return v.time==='morning';}).length,e:L.filter(function(v){return v.time==='evening';}).length};}
+function vOfDay(empId,brId,idx,date){return visitsList.filter(function(v){return String(v.empId)===String(empId)&&vMatchBranch(v,brId,idx)&&v.date===date;});}
+async function vSaveDay(o){
+  if(o.date>bizDate())throw new Error('لا يمكن تسجيل زيارة بتاريخ قادم');
+  // آخر نسخة من الخادم، مو اللي في الشاشة
+  var srv=(await opsQuery('visits2',[['empId','EQUAL',o.empId],['date','EQUAL',o.date]])).filter(function(v){return vMatchBranch(v,o.brId,o.idx);}),now=vCounts(srv);
+  if(now.m!==o.base.m||now.e!==o.base.e){
+    visitsList=visitsList.filter(function(v){return !(String(v.empId)===String(o.empId)&&vMatchBranch(v,o.brId,o.idx)&&v.date===o.date);}).concat(srv);
+    var er=new Error('تغيّرت زيارات هذا اليوم من جهاز آخر (صباحي '+now.m+'، مسائي '+now.e+'). تم تحديث العدد، يرجى مراجعته والحفظ من جديد');er.changed=now;throw er;
+  }
+  var W=[],add=[],gone={},wk=getWeekKeyForDate(o.date),noted=!o.note;
+  [['morning',o.m-now.m],['evening',o.e-now.e]].forEach(function(t){
+    var L=srv.filter(function(v){return v.time===t[0];}),n=t[1];
+    if(n<0)L.sort(function(a,b){return (a.evalId?1:0)-(b.evalId?1:0)||(a.note?1:0)-(b.note?1:0);}).slice(0,-n).forEach(function(v){gone[v.id]=1;W.push({col:'visits2',id:v.id,del:1,raw:{name:v.id,fields:toF(v)}});});
+    for(var i=0;i<n;i++){var d={empId:o.empId,branchIdx:o.idx,branchId:o.brId,time:t[0],note:noted?'':o.note,date:o.date,weekKey:wk,createdAt:new Date().toISOString()},id=_auId();noted=true;W.push({col:'visits2',id:id,add:d});add.push(Object.assign({id:id},d));}
+  });
+  // ما انضافت زيارة جديدة: الملاحظة على أول زيارة باقية
+  var keep=srv.filter(function(v){return !gone[v.id];}),up=null;
+  if(!noted&&keep.length){up=keep.find(function(v){return !v.note;})||keep[0];var raw=await attRaw('visits2',up.id);if(raw)W.push({col:'visits2',id:up.id,data:{note:up.note?up.note+' | '+o.note:o.note},raw:raw});else up=null;}
+  if(W.length)try{await fbTx(W);}catch(e){
+    // الرد ضاع بعد ما انحفظت: نتأكد من أول زيارة أضفناها، أو من الملاحظة
+    var ok=false;if(e&&(e.conflict||e.status===403))try{var c=add.length||up?await attRaw('visits2',add.length?add[0].id:up.id):null;ok=!!c&&(!!add.length||_fbDoc(c).note===(up.note?up.note+' | '+o.note:o.note));}catch(_){}
+    if(!ok)throw e;
+  }
+  if(up)up.note=up.note?up.note+' | '+o.note:o.note;
+  visitsList=visitsList.filter(function(v){return !(String(v.empId)===String(o.empId)&&vMatchBranch(v,o.brId,o.idx)&&v.date===o.date);}).concat(keep,add);
+}
+function vSaveErr(e,fok,show){if(e&&e.changed){window._mornCount=e.changed.m;window._eveCount=e.changed.e;show();}alert(e&&e.changed?e.message:'لم يتم الحفظ، والزيارات السابقة كما هي: '+(e&&e.message||''));if(fok){fok.disabled=false;fok.textContent='اعتماد ✓';}}
 async function saveAdminVisitCounts(empId,idx){
   empId=String(empId); idx=parseInt(idx);
   var dateEl=document.getElementById('vdate');
   var date=dateEl?dateEl.value:'';
-  if(!date){alert('حدد التاريخ');return;}
+  if(!date){alert('التاريخ مطلوب');return;}
   var tMorn=parseInt(window._mornCount)||0;
   var tEve=parseInt(window._eveCount)||0;
   var note=(document.getElementById('vn').value||'').trim();
-  var wk=getWeekKeyForDate(date);
   var fok=document.getElementById('fok');
   if(fok){fok.disabled=true;fok.textContent='جاري الحفظ...';}
   var brId=window._vBrId||'';
-  var toDelete=visitsList.filter(function(v){return String(v.empId)===empId&&vMatchBranch(v,brId,idx)&&v.date===date;});
-  for(var d=0;d<toDelete.length;d++){await fbDel('visits2',toDelete[d].id);}
-  visitsList=visitsList.filter(function(v){return !(String(v.empId)===empId&&vMatchBranch(v,brId,idx)&&v.date===date);});
-  for(var m=0;m<tMorn;m++){
-    var data={empId:empId,branchIdx:idx,branchId:brId,time:'morning',note:m===0?note:'',date:date,weekKey:wk,createdAt:new Date().toISOString()};
-    var res=await fbAdd('visits2',data);var nid=res&&res.name?res.name.split('/').pop():'v'+Date.now()+m;
-    visitsList.push(Object.assign({id:nid},data));
-  }
-  for(var e=0;e<tEve;e++){
-    var data={empId:empId,branchIdx:idx,branchId:brId,time:'evening',note:e===0&&!tMorn?note:'',date:date,weekKey:wk,createdAt:new Date().toISOString()};
-    var res=await fbAdd('visits2',data);var nid=res&&res.name?res.name.split('/').pop():'v'+Date.now()+e;
-    visitsList.push(Object.assign({id:nid},data));
-  }
+  try{await vSaveDay({empId:empId,brId:brId,idx:idx,date:date,m:tMorn,e:tEve,note:note,base:window._vBase||{m:0,e:0}});}
+  catch(e){vSaveErr(e,fok,updateAdminVisitDate);return;}
   closeM(); renderVisits();
 }
 
@@ -517,11 +533,11 @@ function ovBranchesSectionHtml(emp,wkSat,wkFri,isAdmin){
     if(!n)_not.push(b.name);else if(t&&c<t)_part.push(b.name+' ('+c+'/'+t+')');else _vis.push(b.name+(n>1?' ('+n+')':''));
   });
   var _nm=function(L){return L.map(esc).join('، ');};
-  var h='<div class="ui-card"><b class="fs-13">زار '+(ov.length-_not.length)+' من '+ov.length+' فرع '+(s===_fmt(periodOf(bizDate()).start)?'هذا الأسبوع':'في هالفترة')+'</b>'+
-    (_not.length?UI.note('ما زارها ('+_not.length+'): '+_nm(_not),'bad','x'):UI.note('زار كل الفروع','ok','check'))+
+  var h='<div class="ui-card"><b class="fs-13">زار '+(ov.length-_not.length)+' من '+ov.length+' فرع '+(s===_fmt(periodOf(bizDate()).start)?'هذا الأسبوع':'في هذه الفترة')+'</b>'+
+    (_not.length?UI.note('لم يزرها ('+_not.length+'): '+_nm(_not),'bad','x'):UI.note('زار كل الفروع','ok','check'))+
     (_part.length?UI.note('زيارات ناقصة ('+_part.length+'): '+_nm(_part),'warn','clock'):'')+
     (_vis.length?UI.note('مكتملة ('+_vis.length+'): '+_nm(_vis),'ok','check'):'')+'</div>';
-  h+='<div class="sechd">'+(supType(emp)==='quality'?'🔍 فروع الجودة — اضغط على الفرع للزيارة والتقييم':'👁️ فروع مدير التشغيل — زيارة فقط')+'</div><div class="d-grid cols-1fr-1fr gap-10 mb-14">';
+  h+='<div class="sechd">'+(supType(emp)==='quality'?'🔍 فروع الجودة — للزيارة والتقييم':'👁️ فروع مدير التشغيل — زيارة فقط')+'</div><div class="d-grid cols-1fr-1fr gap-10 mb-14">';
   ov.forEach(function(b){
     var bv=(visitsList||[]).filter(function(v){return v.empId===emp.id&&v.branchId===b.branchId&&v.date>=s&&v.date<=e;});
     var mV=bv.filter(function(v){return v.time==='morning';}).length,eV=bv.length-mV;
@@ -640,7 +656,7 @@ function renderSupVisitsPage(body, selectedWeek){
     '<div class="h-7 bg-surface-2 r-4 of-hidden"><div style="height:100%;width:'+pct+'%;background:'+pctColor+';border-radius:4px;"></div></div></div>';
   h+='<div class="mt-8 mb-12">'+((window._exemptRequests||[]).find(function(r){return r.empId===emp.id&&r.weekKey===week&&r.status==="pending";})?'<div class="bg-warn-soft r-7 p-6-10 fs-11 c-warn">'+ic('hourglass')+'طلب قيد المراجعة</div>':((window._exemptRequests||[]).find(function(r){return r.empId===emp.id&&r.weekKey===week&&r.status==="approved";})?'<div class="bg-ok-soft r-7 p-6-10 fs-11 c-ok fw-600">✓ موافق على الإعفاء</div>':'<button onclick="openExemptRequestFn()" class="w-100p p-7 bg-surface c-text-2 bd-1-dashed-border-2 r-7 fs-11 cur-pointer">'+ic('zap')+'طلب إعفاء من زيارة</button>'))+'</div>';
   if(!branches.length&&!getOversightBranches(emp,wkSat,wkFri).length){h+='<div class="empty-st"><div class="fs-36">'+ic('visits',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';body.innerHTML=h;return;}
-  h+=branches.length?'<div class="sechd">الفروع — اضغط لتسجيل</div><div class="d-grid cols-1fr-1fr gap-10 mb-14">':'<div>';
+  h+=branches.length?'<div class="sechd">الفروع — لتسجيل</div><div class="d-grid cols-1fr-1fr gap-10 mb-14">':'<div>';
   branches.forEach(function(b,i){
     var brV=weekVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var mV=brV.filter(function(v){return v.time==='morning';}).length;
@@ -687,9 +703,9 @@ function openSupVisitModal(idx,ovBid){
   window._svBrId=b.branchId||''; var todayV=visitsList.filter(function(v){return v.empId===emp.id&&vMatchBranch(v,b.branchId,idx)&&v.date===today;});
   var mc=todayV.filter(function(v){return v.time==='morning';}).length;
   var ec=todayV.filter(function(v){return v.time==='evening';}).length;
-  window._mornCount=mc;window._eveCount=ec;
+  window._mornCount=mc;window._eveCount=ec;window._vBase={m:mc,e:ec};
   showM('<div class="shtitle">'+brName+'</div>'+
-    '<label class="flbl">تاريخ الزيارة</label><input class="finp" id="svdate" type="date" value="'+today+'"/>'+
+    '<label class="flbl">تاريخ الزيارة</label><input class="finp" id="svdate" type="date" max="'+today+'" value="'+today+'" onchange="updateSupVisitDate()"/>'+
     '<div class="d-grid cols-1fr-1fr gap-12 mb-14">'+
     '<div class="bg-warn-soft bd-2-solid-warn r-14 p-16 ta-center">'+
     '<div class="fs-28">'+ic('sun',0,1)+'</div><div class="fs-12 fw-600 c-warn mb-10">صباحي</div>'+
@@ -706,11 +722,17 @@ function openSupVisitModal(idx,ovBid){
     '<button onclick="adjVisit(1,1)" class="w-34 h-34 bg-navy-2 c-fff bd-none r-50p fs-20 cur-pointer">+</button>'+
     '</div></div></div>'+
     '<label class="flbl">الملاحظة <span class="c-bad">*</span> (إجبارية)</label>'+
-    '<input class="finp" id="svn" placeholder="اكتب ملاحظة الزيارة..." required/>'+
+    '<input class="finp" id="svn" placeholder="ملاحظة الزيارة..." required/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="saveSupVisitCounts('+idx+')">اعتماد ✓</button></div>');
 }
 
+// تغيّر التاريخ: العدد يصير عدد زيارات اليوم المختار، مو اليوم الحالي
+function updateSupVisitDate(){
+  var x=document.getElementById('svdate');if(!x||!curUser)return;
+  var c=vCounts(vOfDay(curUser.id,window._svBrId||'',window._supVisitBranchIdx,x.value));window._mornCount=c.m;window._eveCount=c.e;window._vBase=c;
+  var a=document.getElementById('mc'),b=document.getElementById('ec');if(a)a.textContent=c.m;if(b)b.textContent=c.e;
+}
 function adjVisit(type,delta){
   if(type===0){window._mornCount=Math.max(0,(window._mornCount||0)+delta);var el=document.getElementById('mc');if(el)el.textContent=window._mornCount;}
   else{window._eveCount=Math.max(0,(window._eveCount||0)+delta);var el=document.getElementById('ec');if(el)el.textContent=window._eveCount;}
@@ -722,16 +744,12 @@ async function saveSupVisitCounts(idx){
   var note=(document.getElementById('svn').value||'').trim();
   if(!note){alert('الملاحظة إجبارية');return;}
   var dateEl=document.getElementById('svdate');
-  var date=dateEl?dateEl.value:bizDate();
-  var wk=getWeekKeyForDate(date);
+  var date=dateEl?dateEl.value:bizDate();if(!date){alert('التاريخ مطلوب');return;}
   var tMorn=parseInt(window._mornCount)||0,tEve=parseInt(window._eveCount)||0;
   var fok=document.getElementById('fok');if(fok){fok.disabled=true;fok.textContent='جاري...';}
   var brId=window._svBrId||'';
-  var toDelete=visitsList.filter(function(v){return v.empId===curUser.id&&vMatchBranch(v,brId,idx)&&v.date===date;});
-  for(var d=0;d<toDelete.length;d++){await fbDel('visits2',toDelete[d].id);}
-  visitsList=visitsList.filter(function(v){return!(v.empId===curUser.id&&vMatchBranch(v,brId,idx)&&v.date===date);});
-  for(var m=0;m<tMorn;m++){var data={empId:curUser.id,branchIdx:idx,branchId:brId,time:'morning',note:m===0?note:'',date:date,weekKey:wk,createdAt:new Date().toISOString()};var res=await fbAdd('visits2',data);visitsList.push(Object.assign({id:res&&res.name?res.name.split('/').pop():'v'+Date.now()},data));}
-  for(var e=0;e<tEve;e++){var data={empId:curUser.id,branchIdx:idx,branchId:brId,time:'evening',note:e===0&&!tMorn?note:'',date:date,weekKey:wk,createdAt:new Date().toISOString()};var res=await fbAdd('visits2',data);visitsList.push(Object.assign({id:res&&res.name?res.name.split('/').pop():'v'+Date.now()},data));}
+  try{await vSaveDay({empId:curUser.id,brId:brId,idx:idx,date:date,m:tMorn,e:tEve,note:note,base:window._vBase||{m:0,e:0}});}
+  catch(e){vSaveErr(e,fok,updateSupVisitDate);return;}
   closeM();
   renderSupVisitsPage(document.getElementById('sup-mod-body'));
 }
@@ -847,9 +865,19 @@ async function saveBranchEdit2(empId,idx){
   // نغيّر خانات النموذج بس. باقي إعدادات الفرع (الإشراف، الجودة، المعمل، التقييمات المطلوبة، إخفاء التراخيص) تبقى زي ما هي
   branches[idx]=Object.assign({},branches[idx],{name:name,region:region,targetMorning:tm,targetEvening:te,weeklyTarget:tm+te,monthlyTarget:mt,startDate:bsd,branchId:branches[idx].branchId||''});
   document.getElementById('fok').disabled=true;
-  await fbUp('employees',empId,{branches:branches});
+  // نقرا البطاقة من جديد قبل الحفظ: تعديل واحد ثاني على فرع ثاني ما يضيع
+  var o=(emp.branches||[])[idx],nb=branches[idx];
+  try{branches=(await fbEdit('employees',empId,function(c){return {branches:brPut(c.branches,o,idx,nb)};})).branches;}
+  catch(e){alert('لم يُحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;return;}
   var i=emps.findIndex(function(x){return x.id===empId;});if(i!==-1)emps[i].branches=branches;
   closeM();openVisitSettings(empId);
+}
+// يحط الفرع nb مكان الفرع o في آخر قائمة محفوظة (برقمه، وللقديم بدون رقم بمكانه واسمه). nb=null يحذفه
+function brPut(list,o,idx,nb){
+  var L=[].concat(list||[]),k=o&&o.branchId?L.findIndex(function(b){return b&&b.branchId===o.branchId;}):(L[idx]&&o&&L[idx].name===o.name?idx:-1);
+  if(k<0&&!nb)return L; // انحذف قبل
+  if(k<0)throw new Error('تم حذف الفرع أو نقله من جهاز آخر. يرجى إغلاق الصفحة وفتحها من جديد');
+  if(nb)L[k]=nb;else L.splice(k,1);return L;
 }
 
 async function addBranch2(empId){
@@ -859,9 +887,10 @@ async function addBranch2(empId){
   var bwte=parseInt((document.getElementById('bwt-e')||{value:'1'}).value)||0;
   var emp=emps.find(function(e){return e.id===empId;});if(!emp)return;
   var bstart=(document.getElementById('b-start')||{value:''}).value||'';
-  var branches=[].concat(emp.branches||[],{name:name,region:region,targetMorning:bwtm,targetEvening:bwte,weeklyTarget:bwtm+bwte,monthlyTarget:0,branchId:genBranchId(),startDate:bstart});
+  var nb={name:name,region:region,targetMorning:bwtm,targetEvening:bwte,weeklyTarget:bwtm+bwte,monthlyTarget:0,branchId:genBranchId(),startDate:bstart},branches;
   document.getElementById('fok').disabled=true;
-  await fbUp('employees',empId,{branches:branches});
+  try{branches=(await fbEdit('employees',empId,function(c){return {branches:(c.branches||[]).some(function(b){return b&&b.branchId===nb.branchId;})?c.branches:[].concat(c.branches||[],nb)};})).branches;}
+  catch(e){alert('لم يُحفظ: '+(e&&e.message||''));document.getElementById('fok').disabled=false;return;}
   var i=emps.findIndex(function(x){return x.id===empId;});if(i!==-1)emps[i].branches=branches;
   closeM();openVisitSettings(empId);
 }
@@ -869,8 +898,8 @@ async function addBranch2(empId){
 async function delBranch2(empId,idx){
   if(!confirm('حذف هذا الفرع؟'))return;
   var emp=emps.find(function(e){return e.id===empId;});if(!emp)return;
-  var branches=[].concat(emp.branches||[]);branches.splice(idx,1);
-  await fbUp('employees',empId,{branches:branches});
+  var o=(emp.branches||[])[idx],branches;
+  try{branches=(await fbEdit('employees',empId,function(c){return {branches:brPut(c.branches,o,idx,null)};})).branches;}catch(e){alert('لم يتم الحذف: '+(e&&e.message||''));return;}
   var i=emps.findIndex(function(x){return x.id===empId;});if(i!==-1)emps[i].branches=branches;
   renderVisits();
 }
@@ -883,13 +912,13 @@ function transferBranch(fromEmpId,branchIdx){
   showM('<div class="shtitle">نقل فرع</div>'+
     '<div class="ta-center fs-14 fw-700 c-brand mb-14">'+b.name+'</div>'+
     '<div class="fs-11 c-text-3 ta-center mb-12">سيتم نقل جميع السجلات التاريخية تلقائياً</div>'+
-    '<label class="flbl">نقل إلى</label><select class="finp" id="tbto"><option value="">— اختر —</option>'+opts+'</select>'+
+    '<label class="flbl">نقل إلى</label><select class="finp" id="tbto"><option value="">— اختيار —</option>'+opts+'</select>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="doTransferBranch(window._tfFromId,window._tfIdx)">نقل ✓</button></div>');
 }
 
 async function doTransferBranch(fromEmpId,branchIdx){
-  var toEmpId=document.getElementById('tbto').value;if(!toEmpId){alert('اختر مشرفاً');return;}
+  var toEmpId=document.getElementById('tbto').value;if(!toEmpId){alert('يرجى اختيار مشرف');return;}
   var fromEmp=emps.find(function(e){return e.id===fromEmpId;});
   var toEmp=emps.find(function(e){return e.id===toEmpId;});if(!fromEmp||!toEmp)return;
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري النقل...';}

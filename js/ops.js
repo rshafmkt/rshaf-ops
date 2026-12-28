@@ -20,7 +20,7 @@ var OPS_DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء
 var OPS_DAYS_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 var OPS_ST_EN={done:'Done',missed:'Missed',open:'Open now',next:'Upcoming'};
 var OPS_CAM={photo:1,camera:1};
-var OPS_ST={done:['خلصت','#16A34A','#ECFDF5'],missed:['فاتت','#DC2626','#FEF2F2'],open:['متاحة الحين','#003B72','#E8EFF8'],next:['جاية','#636366','#F2F2F7']};
+var OPS_ST={done:['اكتملت','#16A34A','#ECFDF5'],missed:['فائتة','#DC2626','#FEF2F2'],open:['متاحة حالياً','#003B72','#E8EFF8'],next:['قادمة','#636366','#F2F2F7']};
 var _ops={lists:[],scheds:[],runs:{},tab:'today',date:''};
 var curBranch=null;
 
@@ -163,11 +163,11 @@ async function opsRenderToday(){
   _ops.runs=opsIndex(runs);
   var items=opsItemsFor(_ops.date,opsAllBranches(),_ops.runs,opsNow());
   var day=document.getElementById('ops-day');
-  if(!items.length){day.innerHTML='<div class="empty-st">ما فيه مهام مجدولة في هذا اليوم. أضف جدولة من تبويب «الجدولة».</div>';return;}
+  if(!items.length){day.innerHTML='<div class="empty-st">لا توجد مهام مجدولة في هذا اليوم. الإضافة من تبويب «الجدولة».</div>';return;}
   var tot={done:0,missed:0,open:0,next:0};items.forEach(function(i){tot[i.status]++;});
   var h='<div class="d-grid cols-repeat-4-minmax-0-1fr gap-6 mb-12">'+
     ['done','missed','open','next'].map(function(k){var c=OPS_ST[k];return '<div class="ops-stat" style="background:'+c[2]+';color:'+c[1]+';"><b data-count="'+tot[k]+'">'+tot[k]+'</b><span>'+c[0]+'</span></div>';}).join('')+'</div>';
-  h+='<div class="fs-12 c-text-2 mb-10">نسبة الإنجاز (من المهام اللي انتهى وقتها أو خلصت): <b>'+opsPct(tot.done,tot.missed)+'</b></div>';
+  h+='<div class="fs-12 c-text-2 mb-10">نسبة الإنجاز (من المهام المنتهي وقتها أو المكتملة): <b>'+opsPct(tot.done,tot.missed)+'</b></div>';
   var byB={};items.forEach(function(i){(byB[i.b.id]=byB[i.b.id]||{b:i.b,items:[]}).items.push(i);});
   Object.keys(byB).forEach(function(k){
     var g=byB[k],d=0,m=0;g.items.forEach(function(i){if(i.status==='done')d++;if(i.status==='missed')m++;});
@@ -196,7 +196,7 @@ async function opsShowRun(id){
       if(/^data:image\//.test(data))h+='<img src="'+data+'" class="maxw-100p r-9"/>'+(a.live?'<div class="fs-11 c-ok mt-3">📷 تصوير مباشر من الكاميرا</div>':'')+opsMatchHtml((r.matches||{})[st.id]||a.match);
       else if(/^data:audio\//.test(data))h+='<audio controls src="'+data+'" class="w-100p"></audio>';
       else if(data)h+='<a href="'+data+'" download="file" class="fs-12">'+ic('paperclip')+'تنزيل الملف</a>';
-      else h+='<div class="fs-12 c-text-3">الملف انحذف بعد '+amt('opsKeepDays')+' يوم</div>';
+      else h+='<div class="fs-12 c-text-3">حُذف الملف بعد '+amt('opsKeepDays')+' يوم</div>';
     }
     else if(st.type==='yes_no')h+='<div class="fs-13">'+(v===true||v==='true'?'نعم':'لا')+'</div>';
     else if(st.type==='ok'||st.type==='check')h+='<div class="fs-13 c-ok">✓ تم</div>';
@@ -207,13 +207,38 @@ async function opsShowRun(id){
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(h);
 }
-// حذف الصور الأقدم من 14 يوم (يشتغل لما المدير يفتح الصفحة)
-async function opsPurgeOld(){
+// حذف صور المهام الأقدم من 14 يوم (opsPhotos بس: السجل والصور المرجعية وباقي الصور ما تنلمس). الحذف نهائي.
+// يشتغل لما المدير العام يفتح صفحة المهام، ولين 200 كل مرة. يقرا التاريخ بس وما ينزّل الصور
+// PG_AUTO: حذف يومي لحاله أول ما يدخل المدير العام، ولين PG_MAX. موقف، وما يتشغّل إلا بموافقة صريحة من فاطمة
+var PG_AUTO=false,PG_MAX=5000;
+// اليوم من الخادم، عشان جوال تاريخه غلط ما يحذف صور جديدة. لو ما عرفناه ما نحذف شي
+async function opsSrvDay(){
+  var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsLists'}],select:{fields:[{fieldPath:'active'}]},limit:1}})});
+  var t=Date.parse(((r||[])[0]||{}).readTime||'');return isNaN(t)?'':new Date(t+3*36e5).toISOString().slice(0,10);
+}
+async function opsPurgeCut(){
+  if(typeof _listsOk!=='undefined'&&!_listsOk)return '';
+  var srv=await opsSrvDay(),me=opsNow().date;if(!srv)return '';
+  return opsAddDays(srv<me?srv:me,-Math.max(14,amt('opsKeepDays')));
+}
+async function opsPurgeOld(max){
+  if(curRole!=='super')return 0;
+  var n=0;max=max||200;
   try{
-    var cut=opsAddDays(opsNow().date,-Math.max(14,amt('opsKeepDays')));
-    var old=await opsQuery('opsPhotos',[['date','LESS_THAN',cut]]);
-    for(var i=0;i<old.length&&i<200;i++)await fbDel('opsPhotos',old[i].id);
-  }catch(e){}
+    var cut=await opsPurgeCut();if(!/^\d{4}-\d{2}-\d{2}$/.test(cut))return 0;
+    while(n<max){
+      var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsPhotos'}],select:{fields:[{fieldPath:'date'}]},where:_ltF('date','LESS_THAN',cut),orderBy:[{field:{fieldPath:'date'},direction:'ASCENDING'}],limit:Math.min(200,max-n)}})});
+      var old=(r||[]).filter(function(x){var d=x&&x.document&&_rawDate(x.document);return d&&d<cut;}).map(function(x){return {delete:x.document.name};});
+      if(!old.length)break;
+      await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:old})});n+=old.length;
+    }
+  }catch(e){console.warn('purge',e);}
+  return n;
+}
+async function opsPurgeAuto(){
+  if(!PG_AUTO||curRole!=='super')return 0;
+  var d=opsNow().date;try{if(localStorage.getItem('pgDay')===d)return 0;localStorage.setItem('pgDay',d);}catch(e){}
+  return opsPurgeOld(PG_MAX);
 }
 
 // ── التقرير ──
@@ -228,7 +253,7 @@ function opsRenderReport(){
 }
 async function opsRunReport(){
   var from=document.getElementById('ops-rf').value,to=document.getElementById('ops-rt').value;
-  if(!from||!to||from>to){alert('اختر فترة صحيحة');return;}
+  if(!from||!to||from>to){alert('يرجى اختيار فترة صحيحة');return;}
   if(opsAddDays(from,92)<to){alert('أقصى فترة 3 شهور');return;}
   _ops.rFrom=from;_ops.rTo=to;
   var out=document.getElementById('ops-rep');out.innerHTML='<div class="load-st">جاري التحميل...</div>';
@@ -245,10 +270,10 @@ async function opsRunReport(){
     if(!rows.length)return '';
     return '<div class="sechd">'+title+'</div><div class="p-4-12 mb-12 card">'+rows.map(function(r){
       var p=r.done+r.missed?Math.round(r.done/(r.done+r.missed)*100):0;
-      return '<div class="p-8-0 bdb-1-solid-border"><div class="d-flex jc-space-between fs-12 mb-4"><b>'+r.n+'</b><span>'+r.done+' خلصت · '+r.missed+' فاتت · <b class="c-brand">'+opsPct(r.done,r.missed)+'</b></span></div>'+
+      return '<div class="p-8-0 bdb-1-solid-border"><div class="d-flex jc-space-between fs-12 mb-4"><b>'+r.n+'</b><span>'+r.done+' اكتملت · '+r.missed+' فائتة · <b class="c-brand">'+opsPct(r.done,r.missed)+'</b></span></div>'+
         '<div class="h-6 bg-surface-2 r-3 of-hidden"><div style="height:100%;width:'+p+'%;background:'+(p>=80?'#16A34A':p>=50?'#D97706':'#DC2626')+';"></div></div></div>';}).join('')+'</div>';
   }
-  out.innerHTML=(table('حسب الفرع',byB)+table('حسب القائمة',byL))||'<div class="empty-st">ما فيه مهام في هذي الفترة</div>';
+  out.innerHTML=(table('حسب الفرع',byB)+table('حسب القائمة',byL))||'<div class="empty-st">لا توجد مهام في هذه الفترة</div>';
 }
 
 // ── القوائم ──
@@ -259,7 +284,7 @@ function opsRenderLists(){
   var haveEn={};act.forEach(function(l){if(l.nameEn)haveEn[l.nameEn]=1;});
   var left=OPS_SEED_RM.filter(function(x){return !haveEn[x.en];}).length,oldN=act.filter(function(l){return l.desc==='من ريموتلي';}).length;
   if(left||oldN)h+='<button onclick="opsImportRemotely()" class="w-100p p-10 bg-brand-soft c-brand bd-none r-11 fs-12 fw-700 cur-pointer mb-12 d-flex ai-center jc-center gap-6">'+(window.rsIcon?rsIcon('download',17):'')+(left?'استيراد قوائم ريموتلي الحالية ('+left+' قائمة مع الجدولة)':'إيقاف قوائم الاستيراد القديم ('+oldN+')')+'</button>';
-  if(!act.length)h+='<div class="empty-st">ما فيه قوائم</div>';
+  if(!act.length)h+='<div class="empty-st">لا توجد قوائم</div>';
   var refLeft=opsRefSeedLeft(act);
   if(refLeft)h+='<button onclick="opsImportRefs()" class="w-100p p-10 bg-brand-soft c-brand bd-none r-11 fs-12 fw-700 cur-pointer mb-12 d-flex ai-center jc-center gap-6">'+(window.rsIcon?rsIcon('camera',17):'')+'استيراد الصور المرجعية من الإدارة ('+refLeft+' خطوة)</button>';
   var _i;
@@ -279,7 +304,7 @@ function opsStepRow(st,i){
     '<div class="d-grid cols-1fr-auto gap-6 ai-center"><select class="m-0 finp os-type" onchange="var x=this.closest(\'.ops-step\').querySelector(\'.os-extra\');x.style.display=(this.value===\'select\'||this.value===\'number\')?\'block\':\'none\';x.placeholder=this.value===\'select\'?\'الخيارات، بينها فاصلة\':\'المدى والوحدة مثل 0-10 درجة\';">'+types+'</select>'+
     '<label class="fs-12 ws-nowrap"><input type="checkbox" class="os-req"'+(st.required!==false?' checked':'')+'/> إجبارية</label></div>'+
     '<input class="finp os-extra" value="'+esc(extra)+'" placeholder="'+(st.type==='number'?'المدى والوحدة مثل 0-10 درجة':'الخيارات، بينها فاصلة')+'" style="margin:6px 0 0;display:'+(st.type==='select'||st.type==='number'?'block':'none')+';"/>'+
-    (OPS_CAM[st.type]?(window._opsEditId&&st.id?'<button type="button" class="ref-btn" data-sid="'+esc(st.id)+'" onclick="opsRefs(this.getAttribute(\'data-sid\'))">'+(window.rsIcon?rsIcon('camera',15):'')+'الصور المرجعية ('+(st.refCount||0)+' من '+OPS_REF_MAX+')</button>':'<div class="fs-11 c-text-3 mt-6">احفظ القائمة أول عشان تضيف صور مرجعية لهذي الخطوة</div>'):'')+
+    (OPS_CAM[st.type]?(window._opsEditId&&st.id?'<button type="button" class="ref-btn" data-sid="'+esc(st.id)+'" onclick="opsRefs(this.getAttribute(\'data-sid\'))">'+(window.rsIcon?rsIcon('camera',15):'')+'الصور المرجعية ('+(st.refCount||0)+' من '+OPS_REF_MAX+')</button>':'<div class="fs-11 c-text-3 mt-6">يلزم حفظ القائمة أولاً لإضافة صور مرجعية لهذه الخطوة</div>'):'')+
     '<input type="hidden" class="os-refc" value="'+(st.refCount||0)+'"/><input type="hidden" class="os-refn" value="'+esc(st.refNote||'')+'"/><input type="hidden" class="os-desc" value="'+esc(st.desc||'')+'"/>'+
     '<input type="hidden" class="os-id" value="'+esc(st.id||('s'+Date.now().toString(36)+i))+'"/></div>';
 }
@@ -288,7 +313,7 @@ function opsEditList(id){
   window._opsEditId=id;
   var h='<div class="shtitle">'+(id?'تعديل قائمة':'قائمة جديدة')+'</div>'+
     '<label class="flbl">اسم القائمة</label><input class="finp" id="ol-name" value="'+esc(l.name)+'"/>'+
-    '<label class="flbl">الاسم بالإنجليزي (اختياري، يظهر للموظف لما يختار English)</label><input class="finp" id="ol-name-en" dir="ltr" value="'+esc(l.nameEn||'')+'"/>'+
+    '<label class="flbl">الاسم بالإنجليزي (اختياري، يظهر عند اختيار English)</label><input class="finp" id="ol-name-en" dir="ltr" value="'+esc(l.nameEn||'')+'"/>'+
     '<label class="flbl">وصف (اختياري)</label><input class="finp" id="ol-desc" value="'+esc(l.desc||'')+'"/>'+
     '<div class="sechd">الخطوات</div><div id="ol-steps">'+(l.steps||[]).map(opsStepRow).join('')+'</div>'+
     '<button onclick="document.getElementById(\'ol-steps\').insertAdjacentHTML(\'beforeend\',opsStepRow({type:\'photo\',required:true},Date.now()))" class="w-100p p-9 bg-surface-2 bd-none r-10 fs-12 fw-700 cur-pointer mb-10">+ خطوة</button>'+
@@ -310,7 +335,7 @@ async function opsSaveList(){
     if(st.type==='number'&&ex){var m=ex.match(/^\s*(-?[\d.]+)?\s*-\s*(-?[\d.]+)?\s*(.*)$/);if(m){if(m[1])st.min=parseFloat(m[1]);if(m[2])st.max=parseFloat(m[2]);if(m[3])st.unit=m[3].trim();}else st.unit=ex;}
     steps.push(st);
   });
-  if(!steps.length)bad='أضف خطوة وحدة على الأقل';
+  if(!steps.length)bad='يلزم إضافة خطوة واحدة على الأقل';
   if(bad){alert(bad);return;}
   document.getElementById('fok').disabled=true;
   var data={name:name,nameEn:(document.getElementById('ol-name-en').value||'').trim(),desc:document.getElementById('ol-desc').value.trim(),steps:steps,active:true,updatedAt:new Date().toISOString()};
@@ -334,7 +359,7 @@ function opsRenderScheds(){
   var el=document.getElementById('ops-tab'),br=opsAllBranches(),bn={};br.forEach(function(b){bn[b.id]=b.name;});
   var act=_ops.scheds.filter(function(s){return s.active!==false;}).sort(function(a,b){return opsMin(a.start)-opsMin(b.start);});
   var h='<button onclick="opsNewSched()" class="w-100p p-12 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer mb-12 d-flex ai-center jc-center gap-6">'+(window.rsIcon?rsIcon('plus',18):'')+'جدولة جديدة</button>';
-  if(!act.length)h+='<div class="empty-st">ما فيه جدولات</div>';
+  if(!act.length)h+='<div class="empty-st">لا توجد جدولات</div>';
   act.forEach(function(s){
     var days=(s.days||[]).length===7?'كل يوم':(s.days||[]).map(function(d){return OPS_DAYS[d];}).join('، ');
     h+='<div class="mb-8 card rs-in"><div class="d-flex jc-space-between ai-center gap-8"><div class="list-row"><span class="list-ico">'+(window.rsIcon?rsIcon('calendar',20):'')+'</span><b class="fs-14">'+s.listName+'</b></div>'+
@@ -349,7 +374,7 @@ function opsRenderScheds(){
 }
 function opsNewSched(){
   var lists=_ops.lists.filter(function(l){return l.active!==false;});
-  if(!lists.length){alert('أضف قائمة أول');return;}
+  if(!lists.length){alert('يلزم إضافة قائمة أولاً');return;}
   var h='<div class="shtitle">جدولة جديدة</div><label class="flbl">القائمة</label><select class="finp" id="os-list">'+lists.map(function(l){return '<option value="'+l.id+'">'+l.name+'</option>';}).join('')+'</select>'+
     '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">تبدأ الساعة</label><input class="finp" id="os-start" type="time" value="10:00"/></div>'+
     '<div><label class="flbl">مدة السماح (دقيقة)</label><input class="finp" id="os-win" type="number" min="5" max="1440" value="60"/></div></div>'+
@@ -365,17 +390,17 @@ async function opsSaveSched(){
   var days=[].map.call(document.querySelectorAll('.os-day:checked'),function(c){return parseInt(c.value,10);});
   var brs=[].map.call(document.querySelectorAll('.os-br:checked'),function(c){return c.value;});
   var start=document.getElementById('os-start').value,win=parseInt(document.getElementById('os-win').value,10)||60;
-  if(!/^\d\d:\d\d$/.test(start)){alert('اختر وقت البداية');return;}
-  if(!days.length){alert('اختر يوم واحد على الأقل');return;}
-  if(!brs.length){alert('اختر فرع واحد على الأقل');return;}
-  if(opsMin(start)+win>1440){alert('المهمة لازم تخلص قبل نهاية اليوم');return;}
+  if(!/^\d\d:\d\d$/.test(start)){alert('وقت البداية مطلوب');return;}
+  if(!days.length){alert('يلزم اختيار يوم واحد على الأقل');return;}
+  if(!brs.length){alert('يلزم اختيار فرع واحد على الأقل');return;}
+  if(opsMin(start)+win>1440){alert('يلزم إنجاز المهمة قبل نهاية اليوم');return;}
   document.getElementById('fok').disabled=true;
   var shEl=document.getElementById('os-shift'),shId=shEl?shEl.value:'';
   await fbAdd('opsSchedules',{listId:lid,listName:l.name,start:start,windowMin:win,days:days,branchIds:brs,shiftId:shId,from:opsNow().date,active:true,createdAt:new Date().toISOString()});
   await opsLoadDefs(true);closeM();renderOpsAdmin();
 }
 async function opsStopSched(id){
-  if(!confirm('إيقاف الجدولة من بكرة؟ مهام اليوم تبقى.'))return;
+  if(!confirm('إيقاف الجدولة ابتداءً من الغد؟ تبقى مهام اليوم.'))return;
   await fbUp('opsSchedules',id,{active:false,until:opsNow().date});
   await opsLoadDefs(true);renderOpsAdmin();
 }
@@ -384,13 +409,13 @@ async function opsStopSched(id){
 function opsRenderLogins(){
   var el=document.getElementById('ops-tab'),auth=(_appCfg&&_appCfg.branchAuth)||{},sa=(_appCfg&&_appCfg.shiftAuth)||{},shifts=opsShifts();
   var ic=function(k,n){return window.rsIcon?rsIcon(k,n):'';};
-  var h='<div class="fs-12 c-text-2 mb-10 lh-1_7">كل شفت في كل فرع له يوزر مستقل (كلمة سر من 10 أرقام). «إيقاف مؤقت» يمنع الدخول وترجعه بـ«تشغيل»، و«إلغاء» يحذف اليوزر نهائياً. الموظف يدخل بيوزر شفته ويشوف مهام فرعه وشفته بس، والتنفيذ ينحفظ باسم الشفت.</div>';
+  var h='<div class="fs-12 c-text-2 mb-10 lh-1_7">لكل شفت في كل فرع حساب مستقل (كلمة سر من 10 أرقام). «إيقاف مؤقت» يمنع الدخول ويُستأنف بـ«تشغيل»، و«إلغاء» يحذف الحساب نهائياً. يعرض حساب الشفت مهام فرعه وشفته فقط، ويُحفظ التنفيذ باسم الشفت.</div>';
   h+='<div class="mb-12 card rs-in"><div class="d-flex jc-space-between ai-center gap-8"><b class="fs-14 d-inline-flex ai-center gap-6">'+ic('clock',18)+'الشفتات</b>'+
     '<button onclick="opsEditShifts()" class="p-7-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">تعديل</button></div>'+
     '<div class="d-flex wrap-wrap gap-6 mt-9">'+shifts.map(function(x){return '<span class="shift-tag">'+esc(x.name)+(x.nameEn?' · <span dir="ltr">'+esc(x.nameEn)+'</span>':'')+'</span>';}).join('')+'</div></div>';
   var pz=(_appCfg&&_appCfg.opsPaused)||{},p10=(_appCfg&&_appCfg.shiftPin10)||{},nOld=0;
   opsAllBranches().forEach(function(b){var m=sa[b.id]||{};shifts.forEach(function(x){if(m[x.id]&&!p10[m[x.id]])nOld++;});});
-  if(nOld)h+=UI.note(nOld+' شفت لسه على كلمة سر قديمة، وممكن تكون 5 أرقام وسهلة التخمين. اضغط «تغيير» وولّد 10 أرقام، وسلّمها للشفت قبل بداية دوامه، لأن القديمة تتوقف مباشرة.','warn','alert');
+  if(nOld)h+=UI.note(nOld+' شفت بكلمة سر قديمة قد تكون 5 أرقام وسهلة التخمين. يلزم توليد 10 أرقام من «تغيير» وتسليمها للشفت قبل بداية دوامه، لأن القديمة تتوقف مباشرة.','warn','alert');
   opsAllBranches().forEach(function(b){
     var m=sa[b.id]||{},on=shifts.filter(function(x){return m[x.id];}).length,pb=pz[b.id]||{};
     var nPz=shifts.filter(function(x){return m[x.id]&&pb[x.id];}).length;
@@ -399,7 +424,7 @@ function opsRenderLogins(){
       '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" onclick="opsCancelBranch(this)" class="flex-1 p-7-10 bg-bad-soft c-bad bd-none r-8 fs-12 fw-700 cur-pointer">إلغاء دخول الفرع</button></div>';
     shifts.forEach(function(x){
       var paused=m[x.id]&&pb[x.id];
-      h+='<div class="cur-default ops-row"><span class="flex-1">'+esc(x.name)+'</span><span style="font-size:12px;color:'+(paused?'#B45309':m[x.id]?'#16A34A':'#8E8E93')+';">'+(paused?'موقوف':m[x.id]?'مفعّل'+(p10[m[x.id]]?'':' · كلمة قديمة'):'بدون يوزر')+'</span>'+
+      h+='<div class="cur-default ops-row"><span class="flex-1">'+esc(x.name)+'</span><span style="font-size:12px;color:'+(paused?'#B45309':m[x.id]?'#16A34A':'#8E8E93')+';">'+(paused?'موقوف':m[x.id]?'مفعّل'+(p10[m[x.id]]?'':' · كلمة قديمة'):'بدون حساب')+'</span>'+
         (m[x.id]?'<button data-id="'+esc(b.id)+'" data-shift="'+esc(x.id)+'" data-p="'+(paused?'0':'1')+'" onclick="opsPauseShift(this)" class="p-6-10 '+(paused?'bg-ok-soft c-ok':'bg-warn-soft c-warn')+' bd-none r-8 fs-12 fw-700 cur-pointer">'+(paused?'تشغيل':'إيقاف')+'</button>'+
           '<button data-id="'+esc(b.id)+'" data-shift="'+esc(x.id)+'" onclick="opsCancelShift(this)" class="p-6-10 bg-bad-soft c-bad bd-none r-8 fs-12 fw-700 cur-pointer">إلغاء</button>':'')+
         '<button data-id="'+esc(b.id)+'" data-n="'+esc(b.name)+'" data-shift="'+esc(x.id)+'" onclick="opsBranchPin(this)" class="p-6-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">'+(m[x.id]?'تغيير':'تفعيل')+'</button></div>';
@@ -411,7 +436,7 @@ function opsRenderLogins(){
 }
 function opsEditShifts(){
   var rows=opsShifts().map(function(x){return opsShiftRow(x);}).join('');
-  showM('<div class="shtitle">الشفتات</div><div class="fs-12 c-text-2 mb-10">الاسم بالعربي والإنجليزي. حذف شفت يوقف يوزراته.</div><div id="sh-rows">'+rows+'</div>'+
+  showM('<div class="shtitle">الشفتات</div><div class="fs-12 c-text-2 mb-10">الاسم بالعربي والإنجليزي. حذف الشفت يوقف حساباته.</div><div id="sh-rows">'+rows+'</div>'+
     '<button onclick="document.getElementById(\'sh-rows\').insertAdjacentHTML(\'beforeend\',opsShiftRow({}))" class="w-100p p-9 bg-surface-2 bd-none r-10 fs-12 fw-700 cur-pointer mb-10">+ شفت</button>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="opsSaveShifts()">حفظ</button></div>');
 }
@@ -426,7 +451,7 @@ async function opsSaveShifts(){
     var n=r.querySelector('.sh-n').value.trim(),en=r.querySelector('.sh-en').value.trim();
     if(!n)bad='كل شفت يحتاج اسم';out.push({id:r.querySelector('.sh-id').value,name:n,nameEn:en});
   });
-  if(!out.length)bad='لازم شفت واحد على الأقل';
+  if(!out.length)bad='يلزم شفت واحد على الأقل';
   if(bad){alert(bad);return;}
   document.getElementById('fok').disabled=true;
   try{
@@ -457,7 +482,7 @@ async function opsPauseShift(btn){
 }
 async function opsPauseBranch(btn){
   var bid=btn.getAttribute('data-id'),on=btn.getAttribute('data-p')==='1',m=((_appCfg&&_appCfg.shiftAuth)||{})[bid]||{};
-  if(on&&!confirm('إيقاف كل شفتات الفرع مؤقتاً؟ ما أحد يقدر يدخل لين تضغط «تشغيل الفرع».'))return;
+  if(on&&!confirm('إيقاف كل شفتات الفرع مؤقتاً؟ يتوقف الدخول حتى «تشغيل الفرع».'))return;
   btn.disabled=true;
   try{await _opsSetPaused(bid,Object.keys(m),on);}catch(e){alert('تعذّر: '+(e&&e.message||''));}
   renderOpsAdmin();
@@ -471,20 +496,20 @@ async function _opsCancel(bid,sids){
   await fbUp('appConfig','main',{shiftAuth:sa,opsPaused:pz});_appCfg.shiftAuth=sa;_appCfg.opsPaused=pz;
 }
 async function opsCancelShift(btn){
-  if(!confirm('إلغاء يوزر هذا الشفت نهائياً؟ كلمة السر تتوقف، ولو احتجته ترجع تفعّله بكلمة جديدة.'))return;
+  if(!confirm('إلغاء حساب هذا الشفت نهائياً؟ تتوقف كلمة السر، ويمكن تفعيله لاحقاً بكلمة جديدة.'))return;
   btn.disabled=true;
   try{await _opsCancel(btn.getAttribute('data-id'),[btn.getAttribute('data-shift')]);}catch(e){alert('تعذّر: '+(e&&e.message||''));}
   renderOpsAdmin();
 }
 async function opsCancelBranch(btn){
   var bid=btn.getAttribute('data-id'),m=((_appCfg&&_appCfg.shiftAuth)||{})[bid]||{};
-  if(!confirm('إلغاء دخول كل شفتات «'+btn.getAttribute('data-n')+'» نهائياً؟ الفرع نفسه وسجلاته ما تنحذف.'))return;
+  if(!confirm('إلغاء دخول كل شفتات «'+btn.getAttribute('data-n')+'» نهائياً؟ لا يُحذف الفرع ولا سجلاته.'))return;
   btn.disabled=true;
   try{await _opsCancel(bid,Object.keys(m));}catch(e){alert('تعذّر: '+(e&&e.message||''));}
   renderOpsAdmin();
 }
 async function opsStopLegacy(bid){
-  if(!confirm('إيقاف الدخول العام القديم لهذا الفرع؟ الموظفين يدخلون بيوزرات الشفتات بعدها.'))return;
+  if(!confirm('إيقاف الدخول العام القديم لهذا الفرع؟ يصبح الدخول بحسابات الشفتات.'))return;
   var auth=Object.assign({},(_appCfg&&_appCfg.branchAuth)||{}),old=auth[bid];
   if(old){try{await fbDel('roles',old);}catch(e){}}
   delete auth[bid];await fbUp('appConfig','main',{branchAuth:auth});_appCfg.branchAuth=auth;renderOpsAdmin();
@@ -493,12 +518,12 @@ function opsBranchPin(btn){
   var sh=btn.getAttribute('data-shift')||'';
   window._opsPinB={id:btn.getAttribute('data-id'),name:btn.getAttribute('data-n'),shift:sh};
   showM('<div class="shtitle">كلمة سر — '+esc(window._opsPinB.name)+(sh?' · شفت '+esc(opsShiftName(sh)):'')+'</div>'+pcField('ob-pin')+
-    '<div class="fs-11 c-text-3 mb-10">اكتبها في مكان آمن قبل الحفظ. القديمة تتوقف. كل شفت كلمته مختلفة.</div>'+
+    '<div class="fs-11 c-text-3 mb-10">يلزم حفظها في مكان آمن قبل المتابعة. تتوقف الكلمة القديمة. لكل شفت كلمة مختلفة.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="opsSaveBranchPin()">حفظ</button></div>');
 }
 async function opsSaveBranchPin(){
   var pr=pcRead('ob-pin'),pin=pr.pin,b=window._opsPinB;
-  if(!pin||pr.err){alert(pin?'كلمة السر: '+pr.err:'اكتب كلمة السر');return;}
+  if(!pin||pr.err){alert(pin?'كلمة السر: '+pr.err:'كلمة السر مطلوبة');return;}
   var btn=document.getElementById('fok');btn.disabled=true;
   try{
     var uid=await pcAccount(pin),old='';
@@ -522,37 +547,39 @@ async function opsSaveBranchPin(){
 }
 
 // ══ صفحة الفرع ══
-async function opsBranchInit(){
+// keep: بعد ما تخلص مهمة، نرسم الشاشة من اللي عندنا وما نقرا شي من جديد (كان 57 قراءة بعد كل مهمة)
+async function opsBranchInit(keep){
+  keep=keep===true&&_ops.day===opsNow().date&&!!_ops.scheds.length;
   rsApplyLang();
   var sh=curBranch.shiftId?(L(curBranch.shiftName,curBranch.shiftNameEn)||''):'';
   document.getElementById('br-title').textContent=curBranch.name+(sh?' · '+sh:'');
-  var body=document.getElementById('br-body');body.innerHTML='<div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>';
+  var body=document.getElementById('br-body');if(!keep)body.innerHTML='<div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>';
   try{
-    await opsLoadDefs(true);
+    if(!keep)await opsLoadDefs(true);
     var now=opsNow();
-    var runs=await opsQuery('opsRuns',[['branchId','EQUAL',curBranch.id],['date','EQUAL',now.date]]);
-    _ops.runs=opsIndex(runs);
+    if(!keep)_ops.runs=opsIndex(await opsQuery('opsRuns',[['branchId','EQUAL',curBranch.id],['date','EQUAL',now.date]]));
+    _ops.day=now.date;
     var items=opsItemsFor(now.date,[{id:curBranch.id,name:curBranch.name}],_ops.runs,now);
     // يوزر الشفت يشوف مهام شفته والمهام اللي لكل الشفتات
     if(curBranch.shiftId)items=items.filter(function(x){return !x.s.shiftId||x.s.shiftId===curBranch.shiftId;});
     _ops.branchItems=items;
     var bd=items.filter(function(x){return x.status==='done';}).length,bo=items.filter(function(x){return x.status==='open';}).length;
     var h='<div class="bg-surface r-14 sh-0-1-3-rgba-0-0-0-_06 p-13 mb-12 bsum"><div class="d-flex jc-space-between ai-center mb-8"><b class="fs-15">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' <span class="fw-500 c-text-2 fs-13">'+now.date+'</span></b>'+
-      '<span class="fs-13 fw-700 c-ok">'+L('خلصت '+bd+' من '+items.length,'Done '+bd+' of '+items.length)+'</span></div>'+opsBar(bd,items.length)+
-      (bo?'<div class="fs-12 c-brand fw-700 mt-8">'+L('👇 عندك '+bo+' مهمة متاحة الحين، اضغط عليها وابدأ','👇 '+bo+' task'+(bo>1?'s':'')+' open now. Tap to start')+'</div>':'')+'</div>';
-    if(!items.length)h+='<div class="empty-st">'+L('ما فيه مهام اليوم','No tasks today')+'</div>';
+      '<span class="fs-13 fw-700 c-ok">'+L('اكتملت '+bd+' من '+items.length,'Done '+bd+' of '+items.length)+'</span></div>'+opsBar(bd,items.length)+
+      (bo?'<div class="fs-12 c-brand fw-700 mt-8">'+L('👇 لديك '+bo+' مهمة متاحة حالياً للبدء','👇 '+bo+' task'+(bo>1?'s':'')+' open now. Tap to start')+'</div>':'')+'</div>';
+    if(!items.length)h+='<div class="empty-st">'+L('لا توجد مهام اليوم','No tasks today')+'</div>';
     items.forEach(function(i,k){
       var can=i.status==='open',nm=opsLName(opsListById(i.s.listId),i.s.listName);
       h+='<div class="card'+(can?' ops-open-pulse':'')+'" '+(can?'onclick="opsOpenRun('+k+')" style="cursor:pointer;':'style="')+'padding:13px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(can?'border:2px solid var(--brand);':'')+'">'+
         '<div class="flex-none ta-center dir-ltr fs-12 c-text-2 lh-1_3">'+i.s.start+'<br>'+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
-        '<div class="flex-1"><b class="fs-14">'+nm+'</b>'+(i.run&&i.run.by?'<div class="fs-11 c-text-3">'+esc(i.run.by)+'</div>':'')+'</div>'+(can?'<span class="flex-none bg-navy c-fff fs-13 fw-700 p-9-14 r-10">'+L('ابدأ ←','Start →')+'</span>':opsChip(i.status))+'</div>';
+        '<div class="flex-1"><b class="fs-14">'+nm+'</b>'+(i.run&&i.run.by?'<div class="fs-11 c-text-3">'+esc(i.run.by)+'</div>':'')+'</div>'+(can?'<span class="flex-none bg-navy c-fff fs-13 fw-700 p-9-14 r-10">'+L('بدء ←','Start →')+'</span>':opsChip(i.status))+'</div>';
     });
     if(window.incCloseForm)h+='<button class="inc-close-btn" onclick="incCloseForm()">'+(window.rsIcon?rsIcon('income',20):'🧾')+'<span>'+L('إقفال الشفت (الدخل)','Close shift (income)')+'</span></button>';
     if(window.calOpenBranch)h+='<button class="inc-close-btn cal-open-btn" onclick="calOpenBranch()">'+(window.rsIcon?rsIcon('calendar',20):'📅')+'<span>'+L('تقويم الشهر (الفعاليات والعروض)','Monthly calendar (events & offers)')+'</span></button>';
     if(window.bxBranchButtons)h+=bxBranchButtons();
     h+='<button onclick="opsBranchInit()" class="w-100p p-10 bg-surface-2 bd-none r-10 fs-12 cur-pointer mt-6">↻ '+L('تحديث','Refresh')+'</button>';
-    body.innerHTML=h;if(window.calHomeAlert)calHomeAlert();if(window.ciHomeAlert)ciHomeAlert();if(window.stkBranchAlert)stkBranchAlert();if(window.incBranchFix)incBranchFix();
-  }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، اضغط تحديث','Could not load. Tap refresh')+'</div><button onclick="opsBranchInit()" class="w-100p p-10">↻ '+L('تحديث','Refresh')+'</button>';}
+    body.innerHTML=h;if(keep)return;if(window.calHomeAlert)calHomeAlert();if(window.ciHomeAlert)ciHomeAlert();if(window.stkBranchAlert)stkBranchAlert();if(window.incBranchFix)incBranchFix();
+  }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، يرجى التحديث','Could not load. Tap refresh')+'</div><button onclick="opsBranchInit()" class="w-100p p-10">↻ '+L('تحديث','Refresh')+'</button>';}
 }
 function _opsNames(){try{return JSON.parse(localStorage.getItem('opsNames_'+curBranch.id)||'[]');}catch(e){return [];}}
 function opsField(st){
@@ -562,18 +589,18 @@ function opsField(st){
     case 'ok':case 'check':h+='<label class="fs-14"><input type="checkbox" id="'+id+'" class="w-22 h-22 va-middle"/> '+L('تم','Done')+'</label>';break;
     case 'yes_no':h+='<div class="d-flex gap-8"><label class="flex-1 bg-surface-2 p-10 r-9 ta-center"><input type="radio" name="'+id+'" value="true"/> '+L('نعم','Yes')+'</label><label class="flex-1 bg-surface-2 p-10 r-9 ta-center"><input type="radio" name="'+id+'" value="false"/> '+L('لا','No')+'</label></div>';break;
     // الصور: كاميرا مباشرة داخل البرنامج فقط، ما فيه اختيار من الاستديو
-    case 'photo':case 'camera':if(st.refCount>0)h+='<button type="button" class="ref-show" onclick="opsShowRefs(\''+st.id+'\',this)">'+L('👀 شوف شكل المطلوب ('+st.refCount+' صورة)','👀 See how it should look ('+st.refCount+')')+'</button><div class="ref-strip" id="'+id+'-refs"></div>';
-      h+='<input type="hidden" id="'+id+'"/><button type="button" class="cam-btn" id="'+id+'-btn" onclick="opsCam(\''+st.id+'\')">'+(window.rsIcon?rsIcon('camera',19):'📷')+'<span>'+L('صوّر الحين','Take photo')+'</span></button><div class="cam-prev" id="'+id+'-prev"></div><div class="cam-note">'+L('تصوير مباشر من الكاميرا فقط، بدون رفع من الاستديو','Live camera only. Gallery uploads are not allowed')+'</div>';break;
+    case 'photo':case 'camera':if(st.refCount>0)h+='<button type="button" class="ref-show" onclick="opsShowRefs(\''+st.id+'\',this)">'+L('👀 عرض الشكل المطلوب ('+st.refCount+' صورة)','👀 See how it should look ('+st.refCount+')')+'</button><div class="ref-strip" id="'+id+'-refs"></div>';
+      h+='<input type="hidden" id="'+id+'"/><button type="button" class="cam-btn" id="'+id+'-btn" onclick="opsCam(\''+st.id+'\')">'+(window.rsIcon?rsIcon('camera',19):'📷')+'<span>'+L('تصوير الآن','Take photo')+'</span></button><div class="cam-prev" id="'+id+'-prev"></div><div class="cam-note">'+L('تصوير مباشر من الكاميرا فقط، بدون رفع من الاستديو','Live camera only. Gallery uploads are not allowed')+'</div>';break;
     case 'file':h+='<input type="file" id="'+id+'" accept="application/pdf" class="m-0 finp"/><div class="cam-note">'+L('ملف PDF فقط','PDF only')+'</div>';break;
     case 'voice':h+='<div class="d-flex gap-8 ai-center"><button type="button" id="'+id+'-btn" onclick="opsRec(\''+st.id+'\')" class="p-10-14 bg-bad-soft c-bad bd-none r-9 fw-700 cur-pointer">'+ic('mic')+L('تسجيل','Record')+'</button><span id="'+id+'-st" class="fs-12 c-text-2"></span></div>'+
       '<input type="file" id="'+id+'" accept="audio/*" class="m-8-0-0 finp"/>';break;
     case 'number':h+='<div class="d-flex gap-8 ai-center"><input type="number" inputmode="decimal" id="'+id+'" class="m-0 finp"'+(st.min!=null?' min="'+st.min+'"':'')+(st.max!=null?' max="'+st.max+'"':'')+'/>'+(st.unit?'<span class="fs-12">'+st.unit+'</span>':'')+'</div>';break;
     case 'text':h+='<textarea id="'+id+'" class="m-0 finp" rows="2" maxlength="1000"></textarea>';break;
-    case 'select':h+='<select id="'+id+'" class="m-0 finp"><option value="">'+L('— اختر —','— Choose —')+'</option>'+(st.options||[]).map(function(o){return '<option>'+o+'</option>';}).join('')+'</select>';break;
+    case 'select':h+='<select id="'+id+'" class="m-0 finp"><option value="">'+L('— اختيار —','— Choose —')+'</option>'+(st.options||[]).map(function(o){return '<option>'+o+'</option>';}).join('')+'</select>';break;
     case 'date':h+='<input type="date" id="'+id+'" class="m-0 finp"/>';break;
     case 'time':h+='<input type="time" id="'+id+'" class="m-0 finp"/>';break;
     case 'datetime':h+='<input type="datetime-local" id="'+id+'" class="m-0 finp"/>';break;
-    case 'stopwatch':h+='<div class="d-flex gap-8 ai-center"><button type="button" onclick="opsSW(\''+st.id+'\')" id="'+id+'-btn" class="p-10-14 bg-brand-soft c-brand bd-none r-9 fw-700 cur-pointer">▶ '+L('ابدأ','Start')+'</button><input type="number" id="'+id+'" class="m-0 w-110 finp" readonly placeholder="'+L('ثانية','sec')+'"/></div>';break;
+    case 'stopwatch':h+='<div class="d-flex gap-8 ai-center"><button type="button" onclick="opsSW(\''+st.id+'\')" id="'+id+'-btn" class="p-10-14 bg-brand-soft c-brand bd-none r-9 fw-700 cur-pointer">▶ '+L('بدء','Start')+'</button><input type="number" id="'+id+'" class="m-0 w-110 finp" readonly placeholder="'+L('ثانية','sec')+'"/></div>';break;
   }
   return h+'</div>';
 }
@@ -584,7 +611,7 @@ function opsOpenRun(k){
   window._opsCur={item:i,list:list,media:{},sw:{}};
   var names=_opsNames(),n=(list.steps||[]).length;
   window._opsStepN=0;
-  var h='<div class="run-head"><div class="mb-4 shtitle">'+opsLName(list)+'</div><div class="run-meta">'+L(n+' خطوة · لين ',n+' step'+(n>1?'s':'')+' · until ')+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
+  var h='<div class="run-head"><div class="mb-4 shtitle">'+opsLName(list)+'</div><div class="run-meta">'+L(n+' خطوة · حتى ',n+' step'+(n>1?'s':'')+' · until ')+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
     '<div class="pbar run-bar"><i id="run-bar" class="w-0p an-none"></i></div></div>'+(list.desc&&!rsEn()?'<div class="fs-12 c-text-2 mb-8">'+list.desc+'</div>':'')+
     '<label class="flbl">'+L('اسمك','Your name')+' <span class="c-bad">*</span></label><input class="finp" id="of-by" list="of-names" value="'+esc(names[0]||'')+'" autocomplete="off"/><datalist id="of-names">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist>'+
     (list.steps||[]).map(opsField).join('')+
@@ -609,14 +636,22 @@ function opsRunProgress(){
 // ── الكاميرا داخل البرنامج: تصوير مباشر فقط (getUserMedia)، والصورة عليها ختم ──
 // rsCamera({facing:'environment'|'user', stamp:'نص الختم', max:1280}) ← Promise بالصورة (data URL) أو null لو انقفلت
 function opsStamp(){var n=opsNow();return n.date+' '+opsHHMM(n.min);}
+// لو الصورة لسه أكبر من الحد: نصغّر القياس درجتين بالكثير (الختم يبقى مقري)، وبعدها ناخذها كيف ما طلعت
+function rsShrink(cv,data,lim){
+  for(var i=0;i<2&&data.length>lim;i++){
+    var c2=document.createElement('canvas');c2.width=Math.round(cv.width*.85);c2.height=Math.round(cv.height*.85);
+    c2.getContext('2d').drawImage(cv,0,0,c2.width,c2.height);cv=c2;data=cv.toDataURL('image/jpeg',.42);
+  }
+  return data;
+}
 function rsCamera(o){
   o=o||{};
   return new Promise(function(resolve){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert(L('الكاميرا غير متاحة في هذا المتصفح. افتح البرنامج من كروم أو سفاري على الجوال.','Camera is not available in this browser. Open the app in Chrome or Safari on the phone.'));resolve(null);return;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert(L('الكاميرا غير متاحة في هذا المتصفح. يرجى فتح البرنامج من كروم أو سفاري على الجوال.','Camera is not available in this browser. Open the app in Chrome or Safari on the phone.'));resolve(null);return;}
     var ov=document.createElement('div');ov.className='cam-ov';ov.setAttribute('role','dialog');ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;flex-direction:column;';
     ov.innerHTML='<video playsinline autoplay muted style="flex:1;min-height:0;width:100%;object-fit:cover;'+((o.facing==='user')?'transform:scaleX(-1);':'')+'"></video><div class="cam-msg"></div><div class="cam-flash"></div>'+
       (o.hint?'<div class="cam-hint">'+esc(o.hint)+'</div>':'')+
-      '<div class="flex-none d-flex jc-space-around ai-center p-18-0 cam-bar"><button type="button" class="cam-x" aria-label="'+L('إغلاق','Close')+'">✕</button><button type="button" class="cam-shot" aria-label="'+L('صوّر','Capture')+'"></button><button type="button" class="cam-flip" aria-label="'+L('الكاميرا الثانية','Switch camera')+'">⟲</button></div>';
+      '<div class="flex-none d-flex jc-space-around ai-center p-18-0 cam-bar"><button type="button" class="cam-x" aria-label="'+L('إغلاق','Close')+'">✕</button><button type="button" class="cam-shot" aria-label="'+L('تصوير','Capture')+'"></button><button type="button" class="cam-flip" aria-label="'+L('الكاميرا الثانية','Switch camera')+'">⟲</button></div>';
     document.body.appendChild(ov);
     var video=ov.querySelector('video'),msg=ov.querySelector('.cam-msg'),facing=o.facing||'environment',stream=null,done=false;
     function stop(){if(stream)stream.getTracks().forEach(function(t){t.stop();});stream=null;}
@@ -624,9 +659,9 @@ function rsCamera(o){
       stop();msg.textContent='';
       try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:960}},audio:false});
         video.srcObject=stream;video.style.transform=facing==='user'?'scaleX(-1)':'';try{await video.play();}catch(e){}}
-      catch(e){msg.textContent=L('ما قدرنا نفتح الكاميرا. اسمح للبرنامج يستخدم الكاميرا من إعدادات المتصفح وحاول مرة ثانية.','Could not open the camera. Allow camera access for this app in the browser settings and try again.');}
+      catch(e){msg.textContent=L('تعذّر فتح الكاميرا. يرجى السماح بها من إعدادات المتصفح ثم المحاولة مرة أخرى.','Could not open the camera. Allow camera access for this app in the browser settings and try again.');}
     }
-    function finish(v){if(done)return;done=true;stop();ov.remove();resolve(v);}
+    function finish(v){if(done)return;done=true;stop();ov.remove();if(v&&window.shShot)shShot();resolve(v);}
     ov.querySelector('.cam-x').onclick=function(){finish(null);};
     ov.querySelector('.cam-flip').onclick=function(){facing=facing==='environment'?'user':'environment';start();};
     ov.querySelector('.cam-shot').onclick=function(){
@@ -641,15 +676,19 @@ function rsCamera(o){
       try{g.direction='rtl';}catch(e){}g.textAlign='right';g.fillText(stamp,cv.width-Math.round(fs*.7),cv.height-bh/2);
       var q=.72,data=cv.toDataURL('image/jpeg',q);
       while(data.length>(o.maxLen||850000)&&q>.3){q-=.1;data=cv.toDataURL('image/jpeg',q);}
+      if(o.small)data=rsShrink(cv,data,o.maxLen);
       var fl=ov.querySelector('.cam-flash');fl.classList.add('on');try{if(navigator.vibrate)navigator.vibrate(20);}catch(e){}
       setTimeout(function(){finish(data);},160);
     };
     start();
   });
 }
+// صورة المهمة تنحفظ صغيرة: 13 فرع يصورون حوالي 900 صورة باليوم، والمساحة المجانية 1 جيجا.
+// 960 بكسل تكفي الشاشة ومقارنة الصور المرجعية، وفوق 64 ألف حرف (48 ك.ب) تنضغط زيادة
+var OPS_PIC={max:960,maxLen:64000,small:1};
 async function opsCam(sid){
   var c=window._opsCur;if(!c)return;
-  var data=await rsCamera({stamp:curBranch.name+(curBranch.shiftName?' · '+curBranch.shiftName:'')});
+  var data=await rsCamera(Object.assign({stamp:curBranch.name+(curBranch.shiftName?' · '+curBranch.shiftName:'')},OPS_PIC));
   if(!data||window._opsCur!==c)return;
   c.media[sid]=data;(c.live=c.live||{})[sid]=new Date().toISOString();
   var pv=document.getElementById('of-'+sid+'-prev');if(pv)pv.innerHTML='<img src="'+data+'" alt=""/>';
@@ -666,14 +705,14 @@ function opsMatchHtml(m){
 }
 async function opsRefs(sid){
   var lid=window._opsEditId,l=_ops.lists.find(function(x){return x.id===lid;});if(!l)return;
-  var st=(l.steps||[]).find(function(x){return x.id===sid;});if(!st){alert('احفظ القائمة أول');return;}
+  var st=(l.steps||[]).find(function(x){return x.id===sid;});if(!st){alert('يلزم حفظ القائمة أولاً');return;}
   window._opsRefCtx={lid:lid,sid:sid};
   showM('<div class="shtitle">الصور المرجعية — '+esc(st.name)+'</div><div class="load-st">جاري التحميل...</div>');
   var refs=[];try{refs=await opsQuery('opsRefs',[['listId','EQUAL',lid],['stepId','EQUAL',sid]]);}catch(e){}
   window._opsRefList=refs;
   var h='<div class="shtitle">الصور المرجعية — '+esc(st.name)+'</div>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-10">ارفع صور توضّح الشكل الصحيح بعد التنفيذ (لين '+OPS_REF_MAX+' صورة). الموظف يشوفها قبل ما يصوّر، والذكاء الاصطناعي يقارن صورته فيها، ولو ما تطابقت يوصل تنبيه للمسؤول.</div>'+
-    '<label class="flbl">وش المطلوب يبان في الصورة؟ (يساعد المقارنة)</label><textarea class="finp" id="rf-note" rows="2" placeholder="مثال: الأرضية نظيفة وناشفة، بدون بقع أو أكياس">'+esc(st.refNote||'')+'</textarea>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-10">صور توضّح الشكل الصحيح بعد التنفيذ (حتى '+OPS_REF_MAX+' صورة). تظهر للموظف قبل التصوير، ويقارن الذكاء الاصطناعي صورته بها، ويصل تنبيه للمسؤول عند عدم التطابق.</div>'+
+    '<label class="flbl">المطلوب ظهوره في الصورة (يساعد في المقارنة)</label><textarea class="finp" id="rf-note" rows="2" placeholder="مثال: الأرضية نظيفة وجافة، بدون بقع أو أكياس">'+esc(st.refNote||'')+'</textarea>'+
     '<div class="ref-grid">'+refs.map(function(r){return '<div class="ref-cell"><img src="'+r.data+'" alt=""/><button type="button" data-id="'+esc(r.id)+'" onclick="opsDelRef(this.getAttribute(\'data-id\'))" aria-label="حذف">✕</button></div>';}).join('')+'</div>'+
     (refs.length<OPS_REF_MAX?'<label class="ref-add">+ إضافة صور ('+refs.length+' من '+OPS_REF_MAX+')<input type="file" accept="image/*" multiple style="display:none;" onchange="opsAddRefs(this)"/></label>':'<div class="fs-12 c-text-3 m-8-0">وصلت الحد ('+OPS_REF_MAX+' صورة)</div>')+
     '<div class="fbrow"><button class="fcancel" onclick="opsEditList(window._opsRefCtx.lid)">رجوع للقائمة</button><button class="fok" id="fok" onclick="opsSaveRefNote()">حفظ</button></div>';
@@ -686,7 +725,7 @@ async function opsRefCount(n,note){
 }
 async function opsAddRefs(inp){
   var files=[].slice.call(inp.files||[]),have=(window._opsRefList||[]).length,room=OPS_REF_MAX-have;
-  if(!files.length)return;if(files.length>room){alert('تقدر تضيف '+room+' صورة بس');files=files.slice(0,room);}
+  if(!files.length)return;if(files.length>room){alert('يمكن إضافة '+room+' صورة فقط');files=files.slice(0,room);}
   var c=window._opsRefCtx;
   for(var i=0;i<files.length;i++){
     try{var d=await _reqCompress(files[i]);await fbAdd('opsRefs',{listId:c.lid,stepId:c.sid,data:d,at:new Date().toISOString()});}
@@ -720,35 +759,38 @@ async function opsShowRefs(sid,btn){
 }
 // احتفال صغير بعد الإنهاء
 function opsCelebrate(name){
-  var d=document.createElement('div');d.className='done-burst';d.innerHTML='<div class="done-card"><svg viewBox="0 0 52 52" width="76" height="76"><circle cx="26" cy="26" r="24" fill="none"/><path fill="none" d="M15 27l7 7 15-16"/></svg><b>'+L('أحسنت!','Well done!')+'</b><span>'+esc(name||'')+' '+L('انحفظت','saved')+'</span></div>';
+  var d=document.createElement('div');d.className='done-burst';d.innerHTML='<div class="done-card"><svg viewBox="0 0 52 52" width="76" height="76"><circle cx="26" cy="26" r="24" fill="none"/><path fill="none" d="M15 27l7 7 15-16"/></svg><b>'+L('أحسنت!','Well done!')+'</b><span>'+esc(name||'')+' '+L('تم الحفظ','saved')+'</span></div>';
   document.body.appendChild(d);try{if(navigator.vibrate)navigator.vibrate(30);}catch(e){}
   setTimeout(function(){d.classList.add('out');},1300);setTimeout(function(){d.remove();},1700);
 }
 // ساعة الإيقاف
 function opsSW(sid){
   var c=window._opsCur,b=document.getElementById('of-'+sid+'-btn'),inp=document.getElementById('of-'+sid);
-  if(c.sw[sid]&&c.sw[sid].t){clearInterval(c.sw[sid].t);c.sw[sid].t=null;b.textContent='▶ '+L('كمّل','Resume');return;}
+  if(c.sw[sid]&&c.sw[sid].t){clearInterval(c.sw[sid].t);c.sw[sid].t=null;b.textContent='▶ '+L('استئناف','Resume');return;}
   var base=parseInt(inp.value,10)||0,t0=Date.now();
-  c.sw[sid]={t:setInterval(function(){inp.value=base+Math.floor((Date.now()-t0)/1000);},500)};b.textContent='⏸ '+L('وقّف','Pause');
+  c.sw[sid]={t:setInterval(function(){inp.value=base+Math.floor((Date.now()-t0)/1000);},500)};b.textContent='⏸ '+L('إيقاف','Pause');
 }
+// النافذة انقفلت والتسجيل شغّال: المايك يوقف معها (closeM في js/core.js)
+function opsRecStop(){var c=window._opsCur;if(c&&c.rec&&c.rec.state==='recording')c.rec.stop();}
 // تسجيل الصوت (أقصى دقيقتين)
 async function opsRec(sid){
   var c=window._opsCur,b=document.getElementById('of-'+sid+'-btn'),st=document.getElementById('of-'+sid+'-st');
   if(c.rec&&c.rec.state==='recording'){c.rec.stop();return;}
   try{
     var stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(window._opsCur!==c||document.getElementById('ov').style.display==='none'){stream.getTracks().forEach(function(t){t.stop();});return;} // انقفلت النافذة قبل السماح بالمايك
     var rec=new MediaRecorder(stream),chunks=[];c.rec=rec;
     rec.ondataavailable=function(e){chunks.push(e.data);};
     rec.onstop=function(){stream.getTracks().forEach(function(t){t.stop();});clearTimeout(c.recT);
       var blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});var fr=new FileReader();
       fr.onload=function(){c.media[sid]=fr.result;st.textContent=L('✓ تسجيل جاهز (','✓ Recording ready (')+Math.round(blob.size/1024)+' KB)';b.textContent='🎙️ '+L('إعادة','Redo');};fr.readAsDataURL(blob);};
-    rec.start();b.textContent='⏹ '+L('إيقاف','Stop');st.textContent=L('جاري التسجيل...','Recording...');c.recT=setTimeout(function(){if(rec.state==='recording')rec.stop();},120000);
-  }catch(e){st.textContent=L('التسجيل غير متاح، ارفع ملف صوت','Recording not available, upload an audio file');}
+    rec.start();if(window.shShot)shShot();b.textContent='⏹ '+L('إيقاف','Stop');st.textContent=L('جاري التسجيل...','Recording...');c.recT=setTimeout(function(){if(rec.state==='recording')rec.stop();},120000);
+  }catch(e){st.textContent=L('التسجيل غير متاح، يمكن رفع ملف صوتي','Recording not available, upload an audio file');}
 }
 function _opsReadFile(f){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error(L('تعذّر قراءة الملف','Could not read the file')));};fr.readAsDataURL(f);});}
 async function opsSubmit(){
   var c=window._opsCur,i=c.item,list=c.list,btn=document.getElementById('fok');
-  var by=document.getElementById('of-by').value.trim();if(!by){alert(L('اكتب اسمك','Enter your name'));return;}
+  var by=document.getElementById('of-by').value.trim();if(!by){alert(L('الاسم مطلوب','Enter your name'));return;}
   var answers={},media=[],miss='';
   for(var k=0;k<(list.steps||[]).length;k++){
     var st=list.steps[k],el=document.getElementById('of-'+st.id),v=null,nm=opsSName(st);
@@ -756,42 +798,51 @@ async function opsSubmit(){
     else if(st.type==='yes_no'){var r=document.querySelector('input[name="of-'+st.id+'"]:checked');v=r?r.value==='true':null;}
     else if(OPS_CAM[st.type]){
       v=c.media[st.id]||null;
-      if(v&&v.length>900000){alert(L('الصورة «'+nm+'» كبيرة، صوّرها مرة ثانية','Photo "'+nm+'" is too large, retake it'));return;}
+      if(v&&v.length>900000){alert(L('الصورة «'+nm+'» كبيرة، يلزم إعادة التصوير','Photo "'+nm+'" is too large, retake it'));return;}
       if(v){media.push({step:st.id,data:v,live:true});v='pending';}
     }
     else if(OPS_MEDIA[st.type]){
       var f=el&&el.files&&el.files[0];
       if(f){
-        if(st.type==='file'&&f.type!=='application/pdf'){alert(L('«'+nm+'» لازم يكون ملف PDF','"'+nm+'" must be a PDF file'));return;}
+        if(st.type==='file'&&f.type!=='application/pdf'){alert(L('«'+nm+'» يلزم أن يكون ملف PDF','"'+nm+'" must be a PDF file'));return;}
         if(f.size>650*1024){alert(L('الملف «'+nm+'» أكبر من 650 ك.ب','File "'+nm+'" is larger than 650 KB'));return;}v=await _opsReadFile(f);
       }else if(c.media[st.id])v=c.media[st.id];
-      if(v&&v.length>900000){alert(L('الملف «'+nm+'» كبير، صغّره وحاول مرة ثانية','File "'+nm+'" is too large'));return;}
+      if(v&&v.length>900000){alert(L('الملف «'+nm+'» كبير، يلزم تصغيره والمحاولة مرة أخرى','File "'+nm+'" is too large'));return;}
       if(v){media.push({step:st.id,data:v});v='pending';}
     }
-    else if(st.type==='number'){if(el.value!==''){v=parseFloat(el.value);if(isNaN(v)||(st.min!=null&&v<st.min)||(st.max!=null&&v>st.max)){alert(L('«'+nm+'» لازم يكون رقم'+(st.min!=null&&st.max!=null?' بين '+st.min+' و'+st.max:''),'"'+nm+'" must be a number'+(st.min!=null&&st.max!=null?' between '+st.min+' and '+st.max:'')));return;}}}
-    else if(st.type==='stopwatch'){if(c.sw[st.id]&&c.sw[st.id].t){alert(L('وقّف ساعة الإيقاف أول','Stop the stopwatch first'));return;}v=el.value===''?null:parseInt(el.value,10);}
+    else if(st.type==='number'){if(el.value!==''){v=parseFloat(el.value);if(isNaN(v)||(st.min!=null&&v<st.min)||(st.max!=null&&v>st.max)){alert(L('«'+nm+'» يلزم أن يكون رقماً'+(st.min!=null&&st.max!=null?' بين '+st.min+' و'+st.max:''),'"'+nm+'" must be a number'+(st.min!=null&&st.max!=null?' between '+st.min+' and '+st.max:'')));return;}}}
+    else if(st.type==='stopwatch'){if(c.sw[st.id]&&c.sw[st.id].t){alert(L('يلزم تحديد ساعة الإيقاف أولاً','Stop the stopwatch first'));return;}v=el.value===''?null:parseInt(el.value,10);}
     else v=(el.value||'').trim()||null;
     if(v===null&&st.required!==false&&!miss)miss=nm;
     if(v!==null)answers[st.id]={v:v};
   }
   if(miss){alert(L('الخطوة «'+miss+'» إجبارية','Step "'+miss+'" is required'));return;}
-  if(opsStatus(i.s,i.date,null,opsNow())!=='open'){alert(L('انتهى وقت هذي المهمة','The time for this task is over'));closeM();opsBranchInit();return;}
+  if(opsStatus(i.s,i.date,null,opsNow())!=='open'){alert(L('انتهى وقت هذه المهمة','The time for this task is over'));closeM();opsBranchInit();return;}
   btn.disabled=true;btn.textContent=L('جاري الحفظ...','Saving...');
   try{
     for(var m=0;m<media.length;m++){
       var doc={runId:i.id,stepId:media[m].step,branchId:curBranch.id,date:i.date,data:media[m].data,at:new Date().toISOString()};
       if(media[m].live){doc.live=true;doc.takenAt=(c.live||{})[media[m].step]||doc.at;}
-      var res=await fbAdd('opsPhotos',doc);
-      answers[media[m].step]={v:'media:'+(res&&res.name?res.name.split('/').pop():'')};
+      // لو انقطع النت وضغط مرة ثانية: الصورة اللي ارتفعت ما تنرفع من جديد
+      var up=(c.up=c.up||{})[doc.stepId];
+      if(!up||up.data!==doc.data){var res=await fbAdd('opsPhotos',doc);up=c.up[doc.stepId]={data:doc.data,id:res&&res.name?res.name.split('/').pop():''};}
+      answers[media[m].step]={v:'media:'+up.id};
       if(media[m].live)answers[media[m].step].live=true;
     }
     var run={scheduleId:i.s.id,listId:list.id,listName:list.name,branchId:curBranch.id,branchName:curBranch.name,date:i.date,
-      status:'done',by:by,doneAt:new Date().toISOString(),answers:answers};
+      status:'done',by:by,doneAt:srvIso(),answers:answers};
     if(curBranch.shiftId){run.shiftId=curBranch.shiftId;run.shiftName=curBranch.shiftName||'';}
-    await fbUp('opsRuns',i.id,run);
+    try{await fbUp('opsRuns',i.id,run);}
+    catch(e){
+      // جوال ثاني خلصها قبلنا: ما نكتب فوق شغله
+      var was=null;if(e&&e.status===403)try{was=await attDoc('opsRuns',i.id);}catch(_){}
+      if(!was||was.status!=='done')throw e;
+      if(was.by!==run.by||was.doneAt!==run.doneAt){_ops.runs[i.id]=was;closeM();alert(L('أنجز هذه المهمة '+(was.by||'زميلك')+' من جوال آخر، وتم حفظ عمله','This task was already completed by '+(was.by||'a colleague')+' on another phone. Their work is saved'));opsBranchInit(true);return;}
+    }
     var names=_opsNames().filter(function(n){return n!==by;});names.unshift(by);
     try{localStorage.setItem('opsNames_'+curBranch.id,JSON.stringify(names.slice(0,15)));}catch(e){}
-    closeM();opsCelebrate(opsLName(list));opsBranchInit();
+    _ops.runs[i.id]=Object.assign({id:i.id},run);
+    closeM();opsCelebrate(opsLName(list));opsBranchInit(true);
   }catch(e){btn.disabled=false;btn.textContent=L('إعادة المحاولة','Retry');alert(L('تعذّر الحفظ: ','Could not save: ')+(e&&e.message||''));}
 }
 
@@ -816,16 +867,16 @@ var OPS_SEED_EN={
 };
 // الشفتات: الصباحي 02:00–14:00 والمسائي 14:00–02:00. فحص صندوق الكاش مبدّل عن ريموتلي (قرار فاطمة 9/12) عشان كل شفت يفحص قبل ما يسلّم.
 // قوائم ريموتلي الحالية (قراءة 9/12: 18 قائمة أنشأها المدير 8/12، كل الفروع، AM = الشفت الصباحي و PM = المسائي)
-var OPS_SEED_RM=[{"n":"غسل وتنظيف حاوية النفايات الخارجية","en":"Wash and clean the outdoor waste container","steps":[{"n":"غسل وتنظيف حاوية النفايات الخارجية — صورة بعد التنظيف","en":"Wash and clean the outdoor waste container - photo after cleaning","t":"camera"}],"sc":[["09:00",60,[0,3],"am"]]},{"n":"غسيل الأواني","en":"Dishwashing","steps":[{"n":"غسل أدوات الاستخدام اليومي بالصابون","en":"Wash daily-use utensils with soap","t":"camera"}],"sc":[["12:00",60,[0,1,2,3,4,5,6],"am"],["00:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"متطلبات تنظيف المعدات","en":"Equipment Cleaning Requirements","steps":[{"n":"الثلاجة نظيفة من الداخل","en":"Fridge is clean inside","t":"camera"},{"n":"الثلاجة نظيفة من الخارج","en":"Fridge is clean outside","t":"camera"},{"n":"الفريزر نظيف من الداخل","en":"Freezer is clean inside","t":"camera"},{"n":"الفريزر نظيف من الخارج","en":"Freezer is clean outside","t":"camera"},{"n":"المايكرويف نظيف من الداخل","en":"Microwave is clean inside","t":"camera"}],"sc":[["12:00",60,[0,1,2,3,4,5,6],"am"],["00:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"مراجعة تواريخ صلاحية الحلويات","en":"Sweets Expiry Dates Review","steps":[{"n":"مراجعة تواريخ صلاحية الحلويات","en":"Review the sweets expiry dates","t":"select","o":["التواريخ سليمة / Dates are fine","يوجد منتج منتهي / An expired product was found"]}],"sc":[["11:00",30,[0,1,2,3,4,5,6],"am"],["23:00",30,[0,1,2,3,4,5,6],"pm"]]},{"n":"تنظيف الأماكن المخفية","en":"Blind Spots Cleaning","steps":[{"n":"تنظيف خلف وتحت الثلاجات — صورة 1","en":"Clean behind and under the fridges - photo 1","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت الثلاجات — صورة 2","en":"Clean behind and under the fridges - photo 2","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 1","en":"Clean behind and under the machines - photo 1","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 2","en":"Clean behind and under the machines - photo 2","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 3","en":"Clean behind and under the machines - photo 3","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 4","en":"Clean behind and under the machines - photo 4","t":"camera","d":"تأكد ما فيه حشرات ميتة / Make sure there are no dead insects"}],"sc":[["04:00",120,[0,1,2,3,4,5,6],"am"]]},{"n":"متطلبات تنظيف المكان","en":"Place Cleaning Requirements","steps":[{"n":"تنظيف الطاولات — صورة 1","en":"Clean the tables - photo 1","t":"camera"},{"n":"تنظيف الطاولات — صورة 2","en":"Clean the tables - photo 2","t":"camera"},{"n":"تنظيف الطاولات — صورة 3","en":"Clean the tables - photo 3","t":"camera"},{"n":"تنظيف الأرضيات — صورة 1","en":"Clean the floors - photo 1","t":"camera"},{"n":"تنظيف الأرضيات — صورة 2","en":"Clean the floors - photo 2","t":"camera"}],"sc":[["02:00",60,[0,1,2,3,4,5,6],"am"],["07:00",60,[0,1,2,3,4,5,6],"am"],["11:00",60,[0,1,2,3,4,5,6],"am"],["14:00",60,[0,1,2,3,4,5,6],"pm"],["19:00",60,[0,1,2,3,4,5,6],"pm"],["23:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"كل الإضاءات شغّالة (داخل وخارج)","en":"All Lights Working (Indoor & Outdoor)","steps":[{"n":"الإضاءة الداخلية شغّالة","en":"Indoor lights are working","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 1","en":"Outdoor lights are working - photo 1","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 2","en":"Outdoor lights are working - photo 2","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 3","en":"Outdoor lights are working - photo 3","t":"camera"}],"sc":[["02:00",30,[0,1,2,3,4,5,6],"am"]]},{"n":"اللوحة سليمة وشغّالة","en":"Sign Is Intact and Working","steps":[{"n":"التأكد إن اللوحة سليمة وشغّالة","en":"Make sure the sign is intact and working","t":"camera"}],"sc":[["02:00",30,[0,1,2,3,4,5,6],"am"]]},{"n":"فحص أجهزة تطبيقات التوصيل","en":"Delivery Apps Devices Check","steps":[{"n":"جاهز: المنتجات مفتوحة وغير المتوفر مقفل","en":"Jahez: products open, unavailable items closed","t":"check"},{"n":"هنقرستيشن: المنتجات مفتوحة وغير المتوفر مقفل","en":"HungerStation: products open, unavailable items closed","t":"check"},{"n":"أوردر: المنتجات مفتوحة وغير المتوفر مقفل","en":"Order: products open, unavailable items closed","t":"check"},{"n":"نينجا: المنتجات مفتوحة وغير المتوفر مقفل","en":"Ninja: products open, unavailable items closed","t":"check"},{"n":"ذا شفز: المنتجات مفتوحة وغير المتوفر مقفل","en":"The Chefz: products open, unavailable items closed","t":"check"},{"n":"كيتا: المنتجات مفتوحة وغير المتوفر مقفل","en":"Keeta: products open, unavailable items closed","t":"check"}],"sc":[["02:00",20,[0,1,2,3,4,5,6],"am"],["07:00",20,[0,1,2,3,4,5,6],"am"],["14:00",20,[0,1,2,3,4,5,6],"pm"],["19:00",20,[0,1,2,3,4,5,6],"pm"]]},{"n":"تنظيف الطواحين اليومي","en":"Daily Grinders Cleaning","steps":[{"n":"تنظيف طاحونة الإسبريسو بأقراص التنظيف","en":"Clean the espresso grinder with cleaning tablets","t":"camera"},{"n":"تنظيف طاحونة الفلتر بأقراص التنظيف","en":"Clean the filter grinder with cleaning tablets","t":"camera"}],"sc":[["01:00",180,[0,1,2,3,4,6],"am"]]},{"n":"تنظيف الطواحين الأسبوعي","en":"Weekly Grinders Cleaning","steps":[{"n":"فك وتنظيف طاحونة الإسبريسو","en":"Disassemble and clean the espresso grinder","t":"camera"},{"n":"فك وتنظيف طاحونة الفلتر","en":"Disassemble and clean the filter grinder","t":"camera"}],"sc":[["01:00",180,[5],"am"]]},{"n":"غسيل حافظات قهوة اليوم","en":"Coffee of the Day Dispensers Washing","steps":[{"n":"غسل حافظات قهوة اليوم بالمنظف الكيميائي","en":"Wash the coffee-of-the-day dispensers with chemical cleaner","t":"camera"}],"sc":[["01:00",180,[2,4,6],"am"]]},{"n":"تنظيف السيرفرات وأباريق البخار بالكيميائي","en":"Servers & Steam Pitchers Chemical Cleaning","steps":[{"n":"غسل سيرفرات القهوة بالمنظف الكيميائي","en":"Wash the coffee servers with chemical cleaner","t":"camera"},{"n":"غسل أباريق البخار بالمنظف الكيميائي","en":"Wash the steam pitchers with chemical cleaner","t":"camera"}],"sc":[["01:00",180,[0,3,6],"am"]]},{"n":"استخلاص قهوة اليوم","en":"Coffee of the Day Extraction","steps":[{"n":"معايرة تدفق الماء لماكينة قهوة اليوم — صورة","en":"Calibrate water flow of the coffee-of-the-day machine - photo","t":"camera"},{"n":"قراءة معايرة تدفق الماء (اكتب الرقم)","en":"Water flow calibration reading (enter the number)","t":"number"}],"sc":[["01:00",180,[0,1,2,3,4,5,6],"am"]]},{"n":"تنظيف ماكينة الإسبريسو","en":"Espresso Machine Cleaning","steps":[{"n":"تنظيف عصا البخار 1 بالمنظف","en":"Clean steam wand 1 with cleaner","t":"camera"},{"n":"تنظيف عصا البخار 2 بالمنظف","en":"Clean steam wand 2 with cleaner","t":"camera"},{"n":"باك فلش للماكينة — المجموعة 1 (صورة أثناء التنظيف)","en":"Backflush the machine - group 1 (photo during cleaning)","t":"camera"},{"n":"باك فلش للماكينة — المجموعة 2 (صورة أثناء التنظيف)","en":"Backflush the machine - group 2 (photo during cleaning)","t":"camera"},{"n":"نقع السلات في المنظف الكيميائي","en":"Soak the baskets in chemical cleaner","t":"camera"},{"n":"فك وتنظيف الشاور سكرين بعد الباك فلش","en":"Remove and clean the shower screens after backflush","t":"camera"},{"n":"قياس ملوحة الماء — صورة القراءة","en":"Measure water salinity - photo of the reading","t":"camera"},{"n":"قراءة ملوحة الماء (اكتب الرقم)","en":"Water salinity reading (enter the number)","t":"number"}],"sc":[["01:00",180,[0,1,2,3,4,5,6],"am"]]},{"n":"عمليات تنظيف السبت","en":"Saturday Cleaning Operations","steps":[{"n":"تنظيف فلتر المكيف","en":"Clean the AC filter","t":"camera"},{"n":"غسل ماكينة الثلج من الداخل مع الفلتر","en":"Wash the ice maker inside, including its filter","t":"camera"},{"n":"غسل ماكينة الثلج من الخارج","en":"Wash the ice maker outside","t":"camera"}],"sc":[["01:00",720,[6],"am"]]},{"n":"تنظيف الزجاج واللوحة والمنطقة المحيطة","en":"Clean Glass, Sign & Surrounding Area","steps":[{"n":"تنظيف الزجاج","en":"Clean the glass","t":"camera"},{"n":"تنظيف اللوحة","en":"Clean the sign","t":"camera"},{"n":"تنظيف المنطقة المحيطة","en":"Clean the surrounding area","t":"camera"}],"sc":[["01:00",720,[0,1,2,3,4,5,6],"am"]]},{"n":"فحص صندوق الكاش","en":"Cash Box Check","steps":[{"n":"فحص صندوق الكاش","en":"Check the cash box","t":"select","o":["مكتمل / Complete","ناقص / Short"]}],"sc":[["01:00",20,[0,1,2,3,4,5,6],"pm"],["13:00",20,[0,1,2,3,4,5,6],"am"]]}];
+var OPS_SEED_RM=[{"n":"غسل وتنظيف حاوية النفايات الخارجية","en":"Wash and clean the outdoor waste container","steps":[{"n":"غسل وتنظيف حاوية النفايات الخارجية — صورة بعد التنظيف","en":"Wash and clean the outdoor waste container - photo after cleaning","t":"camera"}],"sc":[["09:00",60,[0,3],"am"]]},{"n":"غسيل الأواني","en":"Dishwashing","steps":[{"n":"غسل أدوات الاستخدام اليومي بالصابون","en":"Wash daily-use utensils with soap","t":"camera"}],"sc":[["12:00",60,[0,1,2,3,4,5,6],"am"],["00:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"متطلبات تنظيف المعدات","en":"Equipment Cleaning Requirements","steps":[{"n":"الثلاجة نظيفة من الداخل","en":"Fridge is clean inside","t":"camera"},{"n":"الثلاجة نظيفة من الخارج","en":"Fridge is clean outside","t":"camera"},{"n":"الفريزر نظيف من الداخل","en":"Freezer is clean inside","t":"camera"},{"n":"الفريزر نظيف من الخارج","en":"Freezer is clean outside","t":"camera"},{"n":"المايكرويف نظيف من الداخل","en":"Microwave is clean inside","t":"camera"}],"sc":[["12:00",60,[0,1,2,3,4,5,6],"am"],["00:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"مراجعة تواريخ صلاحية الحلويات","en":"Sweets Expiry Dates Review","steps":[{"n":"مراجعة تواريخ صلاحية الحلويات","en":"Review the sweets expiry dates","t":"select","o":["التواريخ سليمة / Dates are fine","يوجد منتج منتهي / An expired product was found"]}],"sc":[["11:00",30,[0,1,2,3,4,5,6],"am"],["23:00",30,[0,1,2,3,4,5,6],"pm"]]},{"n":"تنظيف الأماكن المخفية","en":"Blind Spots Cleaning","steps":[{"n":"تنظيف خلف وتحت الثلاجات — صورة 1","en":"Clean behind and under the fridges - photo 1","t":"camera","d":"التأكد من عدم وجود حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت الثلاجات — صورة 2","en":"Clean behind and under the fridges - photo 2","t":"camera","d":"التأكد من عدم وجود حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 1","en":"Clean behind and under the machines - photo 1","t":"camera","d":"التأكد من عدم وجود حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 2","en":"Clean behind and under the machines - photo 2","t":"camera","d":"التأكد من عدم وجود حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 3","en":"Clean behind and under the machines - photo 3","t":"camera","d":"التأكد من عدم وجود حشرات ميتة / Make sure there are no dead insects"},{"n":"تنظيف خلف وتحت المكائن — صورة 4","en":"Clean behind and under the machines - photo 4","t":"camera","d":"التأكد من عدم وجود حشرات ميتة / Make sure there are no dead insects"}],"sc":[["04:00",120,[0,1,2,3,4,5,6],"am"]]},{"n":"متطلبات تنظيف المكان","en":"Place Cleaning Requirements","steps":[{"n":"تنظيف الطاولات — صورة 1","en":"Clean the tables - photo 1","t":"camera"},{"n":"تنظيف الطاولات — صورة 2","en":"Clean the tables - photo 2","t":"camera"},{"n":"تنظيف الطاولات — صورة 3","en":"Clean the tables - photo 3","t":"camera"},{"n":"تنظيف الأرضيات — صورة 1","en":"Clean the floors - photo 1","t":"camera"},{"n":"تنظيف الأرضيات — صورة 2","en":"Clean the floors - photo 2","t":"camera"}],"sc":[["02:00",60,[0,1,2,3,4,5,6],"am"],["07:00",60,[0,1,2,3,4,5,6],"am"],["11:00",60,[0,1,2,3,4,5,6],"am"],["14:00",60,[0,1,2,3,4,5,6],"pm"],["19:00",60,[0,1,2,3,4,5,6],"pm"],["23:00",60,[0,1,2,3,4,5,6],"pm"]]},{"n":"كل الإضاءات شغّالة (داخل وخارج)","en":"All Lights Working (Indoor & Outdoor)","steps":[{"n":"الإضاءة الداخلية شغّالة","en":"Indoor lights are working","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 1","en":"Outdoor lights are working - photo 1","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 2","en":"Outdoor lights are working - photo 2","t":"camera"},{"n":"الإضاءة الخارجية شغّالة — صورة 3","en":"Outdoor lights are working - photo 3","t":"camera"}],"sc":[["02:00",30,[0,1,2,3,4,5,6],"am"]]},{"n":"اللوحة سليمة وشغّالة","en":"Sign Is Intact and Working","steps":[{"n":"التأكد من أن اللوحة سليمة وتعمل","en":"Make sure the sign is intact and working","t":"camera"}],"sc":[["02:00",30,[0,1,2,3,4,5,6],"am"]]},{"n":"فحص أجهزة تطبيقات التوصيل","en":"Delivery Apps Devices Check","steps":[{"n":"جاهز: المنتجات مفتوحة وغير المتوفر مقفل","en":"Jahez: products open, unavailable items closed","t":"check"},{"n":"هنقرستيشن: المنتجات مفتوحة وغير المتوفر مقفل","en":"HungerStation: products open, unavailable items closed","t":"check"},{"n":"أوردر: المنتجات مفتوحة وغير المتوفر مقفل","en":"Order: products open, unavailable items closed","t":"check"},{"n":"نينجا: المنتجات مفتوحة وغير المتوفر مقفل","en":"Ninja: products open, unavailable items closed","t":"check"},{"n":"ذا شفز: المنتجات مفتوحة وغير المتوفر مقفل","en":"The Chefz: products open, unavailable items closed","t":"check"},{"n":"كيتا: المنتجات مفتوحة وغير المتوفر مقفل","en":"Keeta: products open, unavailable items closed","t":"check"}],"sc":[["02:00",20,[0,1,2,3,4,5,6],"am"],["07:00",20,[0,1,2,3,4,5,6],"am"],["14:00",20,[0,1,2,3,4,5,6],"pm"],["19:00",20,[0,1,2,3,4,5,6],"pm"]]},{"n":"تنظيف الطواحين اليومي","en":"Daily Grinders Cleaning","steps":[{"n":"تنظيف طاحونة الإسبريسو بأقراص التنظيف","en":"Clean the espresso grinder with cleaning tablets","t":"camera"},{"n":"تنظيف طاحونة الفلتر بأقراص التنظيف","en":"Clean the filter grinder with cleaning tablets","t":"camera"}],"sc":[["01:00",180,[0,1,2,3,4,6],"am"]]},{"n":"تنظيف الطواحين الأسبوعي","en":"Weekly Grinders Cleaning","steps":[{"n":"فك وتنظيف طاحونة الإسبريسو","en":"Disassemble and clean the espresso grinder","t":"camera"},{"n":"فك وتنظيف طاحونة الفلتر","en":"Disassemble and clean the filter grinder","t":"camera"}],"sc":[["01:00",180,[5],"am"]]},{"n":"غسيل حافظات قهوة اليوم","en":"Coffee of the Day Dispensers Washing","steps":[{"n":"غسل حافظات قهوة اليوم بالمنظف الكيميائي","en":"Wash the coffee-of-the-day dispensers with chemical cleaner","t":"camera"}],"sc":[["01:00",180,[2,4,6],"am"]]},{"n":"تنظيف السيرفرات وأباريق البخار بالكيميائي","en":"Servers & Steam Pitchers Chemical Cleaning","steps":[{"n":"غسل سيرفرات القهوة بالمنظف الكيميائي","en":"Wash the coffee servers with chemical cleaner","t":"camera"},{"n":"غسل أباريق البخار بالمنظف الكيميائي","en":"Wash the steam pitchers with chemical cleaner","t":"camera"}],"sc":[["01:00",180,[0,3,6],"am"]]},{"n":"استخلاص قهوة اليوم","en":"Coffee of the Day Extraction","steps":[{"n":"معايرة تدفق الماء لماكينة قهوة اليوم — صورة","en":"Calibrate water flow of the coffee-of-the-day machine - photo","t":"camera"},{"n":"قراءة معايرة تدفق الماء (كتابة الرقم)","en":"Water flow calibration reading (enter the number)","t":"number"}],"sc":[["01:00",180,[0,1,2,3,4,5,6],"am"]]},{"n":"تنظيف ماكينة الإسبريسو","en":"Espresso Machine Cleaning","steps":[{"n":"تنظيف عصا البخار 1 بالمنظف","en":"Clean steam wand 1 with cleaner","t":"camera"},{"n":"تنظيف عصا البخار 2 بالمنظف","en":"Clean steam wand 2 with cleaner","t":"camera"},{"n":"باك فلش للماكينة — المجموعة 1 (صورة أثناء التنظيف)","en":"Backflush the machine - group 1 (photo during cleaning)","t":"camera"},{"n":"باك فلش للماكينة — المجموعة 2 (صورة أثناء التنظيف)","en":"Backflush the machine - group 2 (photo during cleaning)","t":"camera"},{"n":"نقع السلات في المنظف الكيميائي","en":"Soak the baskets in chemical cleaner","t":"camera"},{"n":"فك وتنظيف الشاور سكرين بعد الباك فلش","en":"Remove and clean the shower screens after backflush","t":"camera"},{"n":"قياس ملوحة الماء — صورة القراءة","en":"Measure water salinity - photo of the reading","t":"camera"},{"n":"قراءة ملوحة الماء (كتابة الرقم)","en":"Water salinity reading (enter the number)","t":"number"}],"sc":[["01:00",180,[0,1,2,3,4,5,6],"am"]]},{"n":"عمليات تنظيف السبت","en":"Saturday Cleaning Operations","steps":[{"n":"تنظيف فلتر المكيف","en":"Clean the AC filter","t":"camera"},{"n":"غسل ماكينة الثلج من الداخل مع الفلتر","en":"Wash the ice maker inside, including its filter","t":"camera"},{"n":"غسل ماكينة الثلج من الخارج","en":"Wash the ice maker outside","t":"camera"}],"sc":[["01:00",720,[6],"am"]]},{"n":"تنظيف الزجاج واللوحة والمنطقة المحيطة","en":"Clean Glass, Sign & Surrounding Area","steps":[{"n":"تنظيف الزجاج","en":"Clean the glass","t":"camera"},{"n":"تنظيف اللوحة","en":"Clean the sign","t":"camera"},{"n":"تنظيف المنطقة المحيطة","en":"Clean the surrounding area","t":"camera"}],"sc":[["01:00",720,[0,1,2,3,4,5,6],"am"]]},{"n":"فحص صندوق الكاش","en":"Cash Box Check","steps":[{"n":"فحص صندوق الكاش","en":"Check the cash box","t":"select","o":["مكتمل / Complete","ناقص / Short"]}],"sc":[["01:00",20,[0,1,2,3,4,5,6],"pm"],["13:00",20,[0,1,2,3,4,5,6],"am"]]}];
 async function opsImportRemotely(){
   var have={};_ops.lists.forEach(function(l){if(l.active!==false&&l.nameEn)have[l.nameEn]=l;});
   var brs=opsAllBranches().map(function(b){return b.id;});
-  if(!brs.length){alert('أضف الفروع للمشرفين أول');return;}
+  if(!brs.length){alert('يلزم إضافة الفروع للمشرفين أولاً');return;}
   var todo=OPS_SEED_RM.filter(function(x){return !have[x.en];}),nS=todo.reduce(function(s,x){return s+x.sc.length;},0);
   var old=_ops.lists.filter(function(l){return l.active!==false&&l.desc==='من ريموتلي';});
   if(!todo.length&&!old.length){alert('قوائم ريموتلي موجودة');return;}
   if(todo.length&&!confirm('استيراد '+todo.length+' قائمة و'+nS+' جدولة من ريموتلي على '+brs.length+' فرع (الصباحي AM والمسائي PM)؟'))return;
-  var stopOld=old.length&&confirm('إيقاف القوائم القديمة ('+old.length+' قائمة، استيراد 7/12)؟ ما تنحذف، تقدر ترجعها.');
+  var stopOld=old.length&&confirm('إيقاف القوائم القديمة ('+old.length+' قائمة، استيراد 7/12)؟ لا تُحذف، ويمكن إرجاعها.');
   var now=new Date().toISOString(),from=opsNow().date;
   for(var i=0;i<todo.length;i++){
     var x=todo[i];
@@ -857,7 +908,7 @@ async function opsImportRefs(){
   var todo=[];act.forEach(function(l){var m=OPS_REF_SEED[l.nameEn];Object.keys(m).forEach(function(i){var st=(l.steps||[])[+i];if(st&&!(st.refCount>0))todo.push({l:l,st:st,fs:m[i]});});});
   if(!todo.length){alert('الصور المرجعية موجودة');return;}
   var nImg=todo.reduce(function(a,x){return a+x.fs.length;},0);
-  if(!confirm('إضافة '+nImg+' صورة مرجعية على '+todo.length+' خطوة؟ الخطوات اللي فيها صور من قبل ما تتغيّر.'))return;
+  if(!confirm('إضافة '+nImg+' صورة مرجعية على '+todo.length+' خطوة؟ الخطوات التي لها صور لا تتغيّر.'))return;
   showM('<div class="shtitle">استيراد الصور المرجعية</div><div class="load-st" id="rf-prog">0 من '+todo.length+'</div>');
   var bad=0,byList={};
   for(var k=0;k<todo.length;k++){var x=todo[k],ok=0;
@@ -871,7 +922,7 @@ async function opsImportRefs(){
     var steps=(l.steps||[]).map(function(st){var o=Object.assign({},st);if(cnt[o.id])o.refCount=(o.refCount||0)+cnt[o.id];return o;});
     try{await fbUp('opsLists',lid,{steps:steps});l.steps=steps;}catch(e){bad++;}
   }
-  closeM();if(bad)alert('خلص، بس '+bad+' صورة ما انرفعت. اضغط الزر مرة ثانية.');
+  closeM();if(bad)alert('اكتمل، ولكن '+bad+' صورة لم تُرفع. يرجى الضغط على الزر مرة أخرى.');
   await opsLoadDefs(true);renderOpsAdmin();
 }
 
@@ -883,8 +934,9 @@ async function opsAlertsRefresh(){
   var el=document.getElementById('ops-alerts');if(!el)return;
   if(curRole!=='super'){el.style.display='none';return;}
   try{_opsAlerts=(await opsQuery('opsAlerts',[['seen','EQUAL',false]])).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});}catch(e){console.warn('alerts',e);return;}
+  // السكربت يكتب هنا المهام الفائتة والصور بس لما ما توصل لمدير التشغيل، فكل اللي فيه يظهر
   if(!_opsAlerts.length){el.style.display='none';el.innerHTML='';return;}
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'🔔')+_opsAlerts.length+' تنبيه جديد — اضغط عشان تطّلع</div>'+
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'🔔')+_opsAlerts.length+' تنبيه جديد — للاطلاع</div>'+
     _opsAlerts.slice(0,5).map(function(a){return '<div class="ar-i" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(a.title||'تنبيه')+'</b><small>'+esc(opsAlertTime(a.at))+'</small></div></div>';}).join('')+
     (_opsAlerts.length>5?'<div class="ar-i" onclick="opsAlertAll()"><span class="bg-transparent ar-dot"></span><b>عرض الكل ('+_opsAlerts.length+')</b></div>':'');
   el.style.display='block';
@@ -898,23 +950,37 @@ async function opsAlertOpen(id){
   opsAlertsRefresh();
 }
 function opsAlertAll(){
-  showM('<div class="shtitle">التنبيهات الجديدة</div>'+_opsAlerts.map(function(a){return '<div class="ops-row" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="flex-1"><b class="fs-13">'+esc(a.title||'تنبيه')+'</b><div class="fs-11 c-text-3">'+esc(opsAlertTime(a.at))+'</div></span></div>';}).join('')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
+  showM('<div class="shtitle">التنبيهات الجديدة</div>'+_opsAlerts.map(function(a){return '<div class="ops-row" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="flex-1"><b class="fs-13">'+esc(a.title||'تنبيه')+'</b><div class="fs-11 c-text-3">'+esc(opsAlertTime(a.at))+'</div></span></div>';}).join('')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button><button class="fok" onclick="opsAlertSeenAll(this)">تم الاطلاع على الكل</button></div>');
+}
+async function opsAlertSeenAll(btn){
+  if(btn)btn.disabled=true;var L=_opsAlerts.slice(),bad=0,d={seen:true,seenAt:new Date().toISOString(),seenBy:'المدير'};
+  for(var i=0;i<L.length;i+=10)await Promise.all(L.slice(i,i+10).map(function(a){return fbUp('opsAlerts',a.id,d).catch(function(){bad++;});}));
+  closeM();if(bad)alert('لم يُحفظ الاطلاع على '+bad+' تنبيه. يرجى المحاولة مرة أخرى.');opsAlertsRefresh();
 }
 // ══ جرس المهام الفائتة للمدير ══
 // يحسب مهام اليوم اللي فاتت لكل الفروع ويعرض عددها في أعلى الصفحة الرئيسية، ويتحدّث كل 10 دقائق
 var _opsBellT=null;
+// مهام اليوم للجرس: أول مرة كاملة، وبعدها المهام اللي خلصت من آخر مرة بس (بهامش نص ساعة لو ساعة الجوال مختلفة)
+var _opsDay=null;
+async function opsDayRuns(date){
+  var t0=Date.now(),u=_auth.uid,D=_opsDay&&_opsDay.date===date&&_opsDay.uid===u?_opsDay:null;
+  var L=D?await opsQuery('opsRuns',[['doneAt','GREATER_THAN',new Date(D.at-30*60000).toISOString()]]):await opsQuery('opsRuns',[['date','EQUAL',date]]);
+  if(!D)D={date:date,uid:u,runs:{}};
+  L.forEach(function(r){if(r.date===date)D.runs[r.id]=r;});D.at=t0;_opsDay=D;
+  return D.runs;
+}
 async function opsBellRefresh(){
   clearTimeout(_opsBellT);
   var el=document.getElementById('ops-bell');if(!el||curRole!=='super')return;
+  if(document.hidden){_opsBellT=setTimeout(opsBellRefresh,10*60*1000);return;} // الصفحة مو مفتوحة قدامه
   opsAlertsRefresh();
   try{
-    var now=opsNow();
+    var now=opsNow();await ntReady();
     await opsLoadDefs(false);
-    var runs=await opsQuery('opsRuns',[['date','EQUAL',now.date]]);
-    var items=opsItemsFor(now.date,opsAllBranches(),opsIndex(runs),now);
+    var items=opsItemsFor(now.date,opsAllBranches(),await opsDayRuns(now.date),now);
     var n=items.filter(function(x){return x.status==='missed';}).length;
-    el.textContent='🔔 '+n+' مهمة فاتت';
-    el.style.display=n?'inline-block':'none';
+    el.innerHTML='🔔 '+n+'<span class="ob-t"> مهمة فائتة</span>';el.setAttribute('aria-label',n+' مهمة فائتة');
+    var own=ntOps();el.style.display=n&&!own?'inline-block':'none'; // عنده مدير تشغيل: تبقى له في بطاقة «مهام الفروع اليوم» بدون تنبيه
     var tc=document.getElementById('ops-today-card');
     if(tc){
       var t={done:0,missed:0,open:0,next:0};items.forEach(function(x){t[x.status]++;});
@@ -922,15 +988,16 @@ async function opsBellRefresh(){
       tc.innerHTML='<div class="tc-top"><div class="tc-ring"><svg width="86" height="86" viewBox="0 0 86 86"><circle class="trk" cx="43" cy="43" r="36" fill="none" stroke-width="9"/>'+
         '<circle class="val" cx="43" cy="43" r="36" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'" data-off="'+(C*(1-pct/100)).toFixed(1)+'"/></svg><b><span data-count="'+pct+'">0</span>%</b></div>'+
         '<div class="tc-head"><div class="tc-title">'+(window.rsIcon?rsIcon('ops_tasks',19):'')+'مهام الفروع اليوم</div>'+
-        '<div class="tc-desc">'+(tot?('خلص '+t.done+' من '+tot+' مهمة في كل الفروع'+(t.missed?'، و'+t.missed+' فاتت وتحتاج متابعة':'')):'ما فيه مهام مجدولة اليوم. أضف جدولة من «الجدولة».')+'</div>'+
+        '<div class="tc-desc">'+(tot?('اكتمل '+t.done+' من '+tot+' مهمة في كل الفروع'+(t.missed?'، و'+t.missed+' فائتة وتحتاج متابعة':'')):'لا توجد مهام مجدولة اليوم. الإضافة من «الجدولة».')+'</div>'+
         '<span class="tc-go">التفاصيل'+(window.rsIcon?rsIcon('chev',14):' ←')+'</span></div></div>'+
-        (tot?'<div class="tc-g">'+[['done','خلصت'],['missed','فاتت'],['open','متاحة الحين'],['next','جاية']].map(function(k){
+        (tot?'<div class="tc-g">'+[['done','اكتملت'],['missed','فائتة'],['open','متاحة حالياً'],['next','قادمة']].map(function(k){
           return '<div class="tc-s'+(k[0]==='missed'&&t.missed?' bad':'')+'"><div class="tc-n" data-count="'+t[k[0]]+'">0</div><div class="tc-l">'+k[1]+'</div></div>';}).join('')+'</div>':'');
       tc.style.display='block';
       opsAnimateCard(tc);
       var at=document.getElementById('ops-attn');
       if(at){
         var miss=items.filter(function(x){return x.status==='missed';}).slice(0,4);
+        if(own)miss=[];
         at.innerHTML=miss.length?'<div class="attn-h">'+(window.rsIcon?rsIcon('bell',16):'')+'يحتاج انتباهك</div>'+miss.map(function(x){
           return '<div class="attn-i" onclick="opsBellOpen()"><span class="t">'+x.s.start+'</span><span class="n">'+x.s.listName+'<small>'+x.b.name+'</small></span>'+opsChip('missed')+'</div>';}).join(''):'';
         at.style.display=miss.length?'block':'none';

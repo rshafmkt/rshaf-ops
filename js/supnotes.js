@@ -77,8 +77,8 @@ function renderSupVisitNotes(){
     {value:ded?'−'+(ded*_avDed())+' ريال':'0',label:'خصم من البونص'+(ded?' ('+ded+' ملاحظة)':''),tone:ded?'bad':'ok'}]);
   var pend=_avList.reduce(function(a,v){return a+(v.supId===curUser.id?_avPending(v):0);},0);
   var rep=list.reduce(function(a,v){return a+_avPoints(v).filter(function(f){return _avRepOf(v,f)>1&&(!f.fx||f.fx.status!=='done');}).length;},0);
-  if(pend)h+=UI.note('عندك '+pend+(pend>2&&pend<11?' نقاط':' نقطة')+' تنتظر ردك: «تمت المعالجة» أو «لم تتم». بدون رد خلال '+AV_TASK_AFTER_DAYS+' أيام تصير مهمة بخصم '+AV_TASK_DEDUCT+' نقاط.','bad','alert');
-  if(rep)h+=UI.note(rep===1?'ملاحظة تكررت في زيارة ثانية لنفس الفرع':rep+(rep<11?' ملاحظات تكررت':' ملاحظة تكررت')+' في أكثر من زيارة لنفس الفرع','warn','refresh');
+  if(pend)h+=UI.note('لديك '+pend+(pend>2&&pend<11?' نقاط':' نقطة')+' بانتظار ردك: «تمت المعالجة» أو «لم تتم». بدون رد خلال '+AV_TASK_AFTER_DAYS+' أيام تتحول إلى مهمة بخصم '+AV_TASK_DEDUCT+' نقاط.','bad','alert');
+  if(rep)h+=UI.note(rep===1?'ملاحظة تكررت في زيارة أخرى للفرع نفسه':rep+(rep<11?' ملاحظات تكررت':' ملاحظة تكررت')+' في أكثر من زيارة لنفس الفرع','warn','refresh');
   if(pend||rep)h+='<div class="mb-10"></div>';
   h+=list.length?list.map(function(v,i){return _avCard(v,true,i);}).join(''):UI.empty('visit_notes','لا توجد زيارات على فروعك هذا الشهر');
   body.innerHTML=h;
@@ -89,7 +89,7 @@ function openAdminVisitForm(){
   _avPhotos=[];window._avPhotos=_avPhotos;window._avCheck=false;
   var brs=_bonusBranchList();
   var h='<div class="shtitle">زيارة جديدة — ملاحظات المشرف</div>'+
-    '<label class="flbl">الفرع *</label><select class="finp" id="av-br" onchange="_avMarkPrev()"><option value="">— اختر —</option>'+
+    '<label class="flbl">الفرع *</label><select class="finp" id="av-br" onchange="_avMarkPrev()"><option value="">— اختيار —</option>'+
     brs.map(function(x,i){return '<option value="'+i+'">'+esc(x.branch.name)+' — '+esc(x.emp.name)+'</option>';}).join('')+'</select>'+
     '<div class="fgrid"><div><label class="flbl">التاريخ</label><input class="finp" id="av-date" type="date" value="'+bizDate()+'"/></div>'+
     '<div><label class="flbl">وقت الزيارة</label><input class="finp" id="av-time" type="time" value="'+attRiyadhHM(attNowIso())+'" oninput="_avShiftLbl()"/></div></div>'+
@@ -97,7 +97,7 @@ function openAdminVisitForm(){
     UI.btn({id:'av-ck-btn',label:AV_CK_ADD,icon:'list',variant:'soft',block:true,onclick:'_avToggleChecklist()'})+
     '<div id="av-ck" hidden></div>'+
     _reqPhotoInput('_avPhotos','av-thumbs',AV_MAX_PHOTOS)+
-    '<label class="flbl">ملاحظات المشرف</label><textarea class="finp" id="av-note" rows="3" placeholder="كل سطر نقطة لحالها. مثال:&#10;تنظيف الزجاج&#10;إضاءة المدخل ما تشتغل"></textarea><div class="ui-hint mb-10">كل سطر يطلع نقطة لحاله عند المشرف</div>'+
+    '<label class="flbl">ملاحظات المشرف</label><textarea class="finp" id="av-note" rows="3" placeholder="كل سطر نقطة مستقلة. مثال:&#10;تنظيف الزجاج&#10;إضاءة المدخل لا تعمل"></textarea><div class="ui-hint mb-10">يظهر كل سطر كنقطة مستقلة عند المشرف</div>'+
     '<label class="ui-check ui-bad"><span>تطبيق الخصم على المشرف (−'+_avDed()+' ريال من البونص)</span><input type="checkbox" id="av-deduct"/></label>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveAdminVisit()">حفظ الزيارة</button></div>';
   showM(h);
@@ -130,7 +130,7 @@ function _avScore(){
 }
 async function saveAdminVisit(){
   var bi=document.getElementById('av-br').value;
-  if(bi===''){alert('اختر الفرع');return;}
+  if(bi===''){alert('يرجى اختيار الفرع');return;}
   var x=(window._avBranches||[])[parseInt(bi)];if(!x)return;
   var date=document.getElementById('av-date').value||bizDate();
   var vtime=(document.getElementById('av-time')||{}).value||'';
@@ -140,7 +140,7 @@ async function saveAdminVisit(){
   if(window._avCheck){
     (window._avItems||[]).forEach(function(it,i){var s=document.querySelector('input[name=avi_'+i+']:checked');if(s){checklist.push({cat:it.cat,item:it.item,ok:s.value==='1'});total++;if(s.value==='1')score++;}});
   }
-  if(!checklist.length&&!_avPhotos.length&&!note){alert('أضف تشيك ليست أو صور أو ملاحظات (واحد منها على الأقل)');return;}
+  if(!checklist.length&&!_avPhotos.length&&!note){alert('يلزم إضافة تشيك ليست أو صور أو ملاحظات (واحد منها على الأقل)');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الحفظ...';
   try{
     var v={date:date,time:vtime,shift:_avShiftOf(vtime),branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
