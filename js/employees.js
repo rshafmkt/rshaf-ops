@@ -115,7 +115,7 @@ async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=em
 // ── ADD/EDIT EMP ──
 function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+acTile(m.id)+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
 function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">فعّل أقساماً لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
-function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=selM[id]?false:/^x_/.test(id)&&acMode(id)==='two'?'ro':true;if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);rlFormHint();}
+function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=selM[id]?false:/^x_/.test(id)?'ro':true;if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);rlFormHint();}
 function empForm(e){
   var pts=e?e.points||{}:{};
   var h='<div class="shtitle">'+(e?'تعديل '+e.name:'إضافة مستخدم')+'</div>';
@@ -181,7 +181,7 @@ async function saveEmp(){
   var data={name:name,role:role,phone:phone,healthEduExpiry:hedu,healthCertExpiry:hcert,pin:'',modules:mods,
     points:Object.assign({},prev.points||{},pts), // لا تُحذف نقاط «نقاط الأقسام» (الجودة والنماذج)
     supType:ut?ut.kind:supType(prev),userType:ut?ut.id:(prev.userType||supType(prev)),bonusSet:true};
-  var vm=mods.filter(function(m){return selM[m]==='ro'&&acMode(m)==='two';});if(vm.length||prev.viewMods||mods.some(function(m){return /^x_/.test(m);}))data.viewMods=vm;
+  var vm=mods.filter(function(m){return selM[m]==='ro'&&/^(two|r)$/.test(acMode(m));});if(vm.length||prev.viewMods||mods.some(function(m){return /^x_/.test(m);}))data.viewMods=vm;
   var rlEl=document.getElementById('m-rl');if(rlEl){data.roleId=rlEl.value||'';if(data.roleId)data.modSet=true;}
   var dhEl=document.getElementById('m-depthead');if(dhEl)data.deptHead=!!dhEl.checked;
   var mgEl=document.getElementById('m-mgr');if(mgEl)data.managerId=mgEl.value||'';

@@ -19,7 +19,8 @@ var AC_ACT={complaints:['cmForm','cmSave','cmSet','cmResolveForm'],circulars:['c
   purchasing_mgr:['purQuoteForm','purRecvForm','purSet','suplForm'],housing:['_housingBtn','saveHousingEval'],warehouse:['openWarehouseEval','saveWarehouseEval'],income:['incDecide','incApproveMatched'],daily:['openNewSupReportMod','saveSupReport'],
   visits:['adjVisit','saveSupVisitCounts','delSupVisit','openExemptRequestFn','handleBranchClick'],emp_rating:['_openEvalSub','saveEvalForm'],branch_rate:['_branchEvalBtn','saveBranchEvalForm'],lab:['openLabEval','_openEvalSub','saveLabEval'],
   branch_ops:['bxFaultToReq','bxFaultClose','bxWasteReg','bxWasteReject','bxSweetsSt'],tasks:['supConfirmTask','tfSet','tfProofForm','tfReasonForm','tfApprove'],employees:['supEditSub'],att_all:['sdForm']};
-function acMode(m){return AC_ONE[m]||(RL_VIEW?'two':'e');}
+// two = درجتين، r = قسم أساسي قبل نشر القواعد: اطلاع بس، والمحتوى يكتبه المدير العام
+function acMode(m){return AC_ONE[m]||(RL_VIEW?'two':/^x_/.test(m)?'r':'e');}
 function acRo(m){return curRole==='supervisor'&&!!curUser&&(curUser.viewMods||[]).indexOf(m)>=0;}
 // الأقسام اللي تطلع لمشرف الفروع والجودة من نوعه، بدون ما يختارها أحد. توقف أول ما ينربط بدور (modSet)
 function acFix(e){if(!e||e.modSet)return [];var t=supType(e);return t==='admin'?[]:t==='quality'?['emp_rating','branch_rate','visits','monthly_review']:['visits','daily','tasks','monthly_review','sales_target','equipment'].concat(e.bonusSet?[]:['bonus']);}
@@ -93,7 +94,7 @@ function _rlPerson(e){
 }
 function rlLevels(){
   return _utModsPick().map(function(m){var k=acMode(m.id),v=RL.m[m.id]||'',o=[['','ما يشوفه']];
-    if(k==='two')o.push(['ro','اطلاع فقط'],['rw','اطلاع وتعديل']);else o.push(['rw',k==='v'?'اطلاع فقط':'اطلاع وتعديل']);
+    if(k==='two')o.push(['ro','اطلاع فقط'],['rw','اطلاع وتعديل']);else if(k==='r')o.push(['ro','اطلاع فقط']);else o.push(['rw',k==='v'?'اطلاع فقط':'اطلاع وتعديل']);
     return '<div class="d-flex ai-center gap-8 bdt-1-solid-border p-6-0"><label class="flex-1 minw-0 fs-13'+(v?' fw-700':'')+'" for="rl-l-'+UI.attr(m.id)+'">'+esc(m.n)+'</label><select class="m-0 finp" style="width:148px;flex:none;padding-block:7px" id="rl-l-'+UI.attr(m.id)+'" data-m="'+UI.attr(m.id)+'" onchange="rlTick(this)">'+o.map(function(x){return '<option value="'+x[0]+'"'+(v===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}).join('');
 }
 function rlTick(s){var m=s.getAttribute('data-m');if(s.value)RL.m[m]=s.value;else delete RL.m[m];rlSum();}
