@@ -610,6 +610,30 @@ service cloud.firestore {
       allow delete: if tmHead() && resource.data.role == 'supervisor' && tmLogin(resource.data.empId);
     }
 
+    // ══ نقاط زيارات المدير (js/avpoints.js) ══
+    // المشرف يكتب رده على نقطة وحدة في كل مرة، في زيارات فروعه هو بس، وما يغيّر أي شي ثاني في الزيارة.
+    // النقطة اللي ما تعالجت: يفتح مهمة على نفسه هو بس، بنفس الخصم والمدة، ومربوطة بالزيارة. ما يقدر يعلّمها «انفتحت» بدون المهمة.
+    match /adminVisits/{docId} {
+      function avMine() { return isFieldSup() && keepMine('supId'); }
+      function avK() { return request.resource.data.fixKey; }
+      function avF() { return request.resource.data.fixes[avK()]; }
+      function avT() { return request.resource.data.tasked.values().removeAll(resource.data.get('tasked', {}).values())[0]; }
+      function avTD() { return request.resource.data.tasked.diff(resource.data.get('tasked', {})); }
+      allow update: if avMine() && onlyKeys(['fixes', 'fixKey', 'fixUpdatedAt']) && avK() is string && avK().matches('[ni][0-9]{1,3}')
+        && request.resource.data.fixes.diff(resource.data.get('fixes', {})).affectedKeys().hasOnly([avK()])
+        && avF().keys().hasOnly(['status', 'note', 'at', 'by']) && avF().status in ['done', 'not_done'] && avF().note is string && avF().note.size() > 0 && avF().note.size() <= 500;
+      allow update: if avMine() && onlyKeys(['tasked']) && avTD().addedKeys().size() == 1 && avTD().affectedKeys().size() == 1
+        && getAfter(/databases/$(database)/documents/tasks/$(avT())).data.avVisitId == docId
+        && avTD().addedKeys() == [getAfter(/databases/$(database)/documents/tasks/$(avT())).data.avKey].toSet();
+    }
+    match /tasks/{docId} {
+      function avN() { return request.resource.data; }
+      allow create: if isFieldSup() && docId.matches('avtask_.*') && avN().keys().hasOnly(['empId', 'title', 'description', 'deadlineDays', 'importance', 'status', 'createdAt', 'date', 'createdBy', 'avVisitId', 'avKey', 'branchName'])
+        && avN().empId == myEmp() && avN().importance == 5 && avN().deadlineDays == 1 && avN().status == 'pending' && avN().createdBy == 'system' && dateOk(avN().date) && isToday(avN().date)
+        && docId == 'avtask_' + avN().avVisitId + '_' + avN().avKey && get(/databases/$(database)/documents/adminVisits/$(avN().avVisitId)).data.supId == myEmp()
+        && getAfter(/databases/$(database)/documents/adminVisits/$(avN().avVisitId)).data.tasked[avN().avKey] == docId;
+    }
+
     // ══ كل موظف يغيّر كلمة سره بنفسه (js/passcode.js _pcSwap): المشرف وحساب القسم وموظف الفرع والمحاسب، وما تشمل حسابات الشفتات ══
     // عملية وحدة: صلاحية الحساب الجديد نفس صلاحيته حرف بحرف، والقديمة تنحذف معها، والبطاقة تأشر على الجديد.
     // يعني ما أحد يزيد لنفسه صلاحية، ولا يصير له حسابين، ولا يربط جوال ثاني بدون مديره.

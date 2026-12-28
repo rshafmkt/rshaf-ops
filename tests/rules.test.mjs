@@ -1234,6 +1234,23 @@ await t('وثائق: رقم إقامة ما ينقبل', setDoc(D(sup, 'staffDoc
 await t('وثائق: خانة زيادة ما تنقبل', setDoc(D(sup, 'staffDocs/S4'), sd('S4', 'admin', { file: 'x' })), false);
 await t('وثائق: الموارد البشرية ما تحذف', deleteDoc(D(sdh, 'staffDocs/S2')), false);
 await t('وثائق: المدير العام يحذف', deleteDoc(D(sup, 'staffDocs/S2')), true);
+// ── نقاط زيارات المدير: رد المشرف ومهمة الخصم ──
+await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
+  await setDoc(doc(d, 'adminVisits/V1'), { supId: 'A', note: 'x\ny', deduct: false, fixes: { n1: { status: 'done', note: 'z', at: 't', by: 'a' } } }); await setDoc(doc(d, 'adminVisits/V2'), { supId: 'B', note: 'x' }); });
+const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10), fx = (st = 'done', n = 'تم') => ({ status: st, note: n, at: 't', by: 'a' });
+await t('زيارة: المشرف يرد على نقطة', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx('not_done'), fixKey: 'n0', fixUpdatedAt: 't' }), true);
+await t('زيارة: مشرف ثاني ما يرد', updateDoc(D(b, 'adminVisits/V1'), { 'fixes.n0': fx(), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: ما يغيّر نقطتين سوا', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx(), 'fixes.n1': fx('not_done'), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: ما يشيل الخصم معها', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx(), fixKey: 'n0', fixUpdatedAt: 't', deduct: true }), false);
+await t('زيارة: ما يغيّر الملاحظة', updateDoc(D(a, 'adminVisits/V1'), { note: '' }), false);
+await t('زيارة: بدون ملاحظة يرفض', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx('done', ''), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: حالة غريبة ترفض', updateDoc(D(a, 'adminVisits/V1'), { 'fixes.n0': fx('x'), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+await t('زيارة: موظف الفرع ما يرد', updateDoc(D(db('U_stB'), 'adminVisits/V2'), { 'fixes.n0': fx(), fixKey: 'n0', fixUpdatedAt: 't' }), false);
+const avt = (d, o = {}, id, noTk) => { const x = { empId: 'A', title: 't', description: 'd', deadlineDays: 1, importance: 5, status: 'pending', createdAt: 'x', date: today, createdBy: 'system', avVisitId: 'V1', avKey: 'n0', branchName: 'b', ...o }, i = id || 'avtask_' + x.avVisitId + '_' + x.avKey, w = writeBatch(d); w.set(D(d, 'tasks/' + i), x); if (!noTk) w.update(D(d, 'adminVisits/' + x.avVisitId), { ['tasked.' + x.avKey]: i }); return w.commit(); };
+for (const [n, o, id, no] of [['خصم أقل', { importance: 1 }], ['مدة أطول', { deadlineDays: 9 }], ['على غيره', { empId: 'B' }], ['زيارة غيره', { avVisitId: 'V2' }], ['منتهية جاهزة', { status: 'done' }], ['رقم ثاني', {}, 'avtask_zz'], ['بدون ربط الزيارة', {}, null, 1]]) await t('مهمة زيارة: ' + n + ' ترفض', avt(a, o, id, no), false);
+await t('مهمة زيارة: ما تنعلّم بدون مهمة', updateDoc(D(a, 'adminVisits/V1'), { 'tasked.n0': 'avtask_V1_n0' }), false);
+await t('مهمة زيارة: مشرف ثاني ما يفتحها', avt(b), false); await t('مهمة زيارة: المشرف يفتحها على نفسه', avt(a), true); await t('مهمة زيارة: الثانية لنفس الزيارة', avt(a, { avKey: 'n1' }), true);
+await t('مهمة زيارة: ما يشيل علامتها', updateDoc(D(a, 'adminVisits/V1'), { tasked: {} }), false);
 // ── كل موظف يغيّر كلمة سره بنفسه (pcSwap) ──
 const nowS = () => Math.floor(Date.now() / 1000), ctx = (u, ago = 10) => env.authenticatedContext(u, { auth_time: nowS() - ago }).firestore();
 const seedSelf = () => env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v);
