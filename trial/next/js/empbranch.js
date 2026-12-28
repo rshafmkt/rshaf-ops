@@ -21,11 +21,11 @@ function bzLine(s){
 }
 function bzBanner(list,act){
   var n=(list||[]).filter(bzMiss).length;if(!n)return '';
-  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+n+' '+(n===1?'موظف ناقصه':'موظفين ناقصهم')+' الفرع أو الشفت'+(act?'. اضغط وتطلع لك أسماؤهم':'. اضغط «تعديل» عند كل واحد وعبّوه')+'</div>';
+  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+(n===1?'موظف واحد ناقصه':n===2?'موظفين ناقصهم':n<11?n+' موظفين ناقصهم':n+' موظف ناقصهم')+' الفرع أو الشفت'+(act?'. اضغط وتطلع لك أسماؤهم':'. اضغط «تعديل» عند كل واحد وعبّوه')+'</div>';
 }
 // ── الخانات (إضافة، تعديل، نقل) ──
 function bzBranches(cur){
-  var own=curRole==='supervisor'&&curUser&&supType(curUser)!=='admin'?(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch;}).map(function(b){return {id:b.branchId||b.name,name:b.name};}):[];
+  var own=curRole==='supervisor'&&curUser&&supType(curUser)!=='admin'&&!(OM_MOVE&&_isOpsMgr(curUser))?(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch;}).map(function(b){return {id:b.branchId||b.name,name:b.name};}):[];
   var l=own.length?own:opsAllBranches();
   if(cur&&cur.name&&cur.bid!==BZ_DRV&&!l.some(function(b){return b.id===cur.bid||b.name===cur.name;}))l=[{id:cur.bid,name:cur.name}].concat(l);
   return l.concat({id:BZ_DRV,name:'السائقين (بدون شفت)'});
@@ -61,8 +61,9 @@ function bzAtt(s,v){
   var a=s&&s.att;if(!v||!a||!a.enabled||!v.bid||v.bid===BZ_DRV||a.branchId===v.bid)return null;
   return Object.assign({},a,{branchId:v.bid,branchName:v.name});
 }
-async function bzAttRole(att){
-  if(att&&att.uid)try{await fbUp('roles',att.uid,{branchId:att.branchId,branchName:att.branchName});}catch(e){console.warn('eb role',e);alert('انحفظ الفرع، بس مكان الحضور ما انتقل. عدّلوه من «الحضور والإجازات» ثم «الموظفين».');}
+// more: مشرفه الجديد لو انتقل، في نفس الكتابة
+async function bzAttRole(att,more){
+  if(att&&att.uid)try{await fbUp('roles',att.uid,Object.assign({branchId:att.branchId,branchName:att.branchName},more||{}));}catch(e){console.warn('eb role',e);alert('انحفظ الفرع، بس مكان الحضور ما انتقل. عدّلوه من «الحضور والإجازات» ثم «الموظفين».');}
 }
 // ── التقرير الشهري ──
 function bzSegs(s,ms,me){
@@ -106,7 +107,7 @@ function bzReportHtml(list,m){
 function bzPrint(m){
   if(!/^\d{4}-\d{2}$/.test(m||'')){alert('اختاروا الشهر');return;}
   var w=window.open('','_blank');if(!w){alert('المتصفح منع فتح الصفحة. اسمحوا بالنوافذ المنبثقة وحاولوا مرة ثانية.');return;}
-  w.document.write(bzReportHtml(subs,m));w.document.close();closeM();
+  w.document.write(bzReportHtml(subs.concat(_subsOut),m));w.document.close();closeM();
 }
 // ── Excel ──
 function bzRows(list){
