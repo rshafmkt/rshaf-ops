@@ -34,7 +34,7 @@ function _setSubsHtml(){
   h+='<div class="d-flex gap-6 mb-8">';
   h+='<select class="m-0 flex-1 finp" aria-label="المشرف" onchange="window._setSubFilter=this.value;renderSettings();"><option value="">كل المشرفين</option>'+
     orgSups(f).map(function(e){return '<option value="'+e.id+'"'+(f===e.id?' selected':'')+'>'+e.name+'</option>';}).join('')+
-    '<option value="__none"'+(f==='__none'?' selected':'')+'>غير معيّن</option><option value="__leave"'+(f==='__leave'?' selected':'')+'>في إجازة</option><option value="__miss"'+(f==='__miss'?' selected':'')+'>ناقص الفرع أو الشفت</option></select>';
+    '<option value="__none"'+(f==='__none'?' selected':'')+'>غير معيّن</option><option value="__leave"'+(f==='__leave'?' selected':'')+'>في إجازة</option><option value="__miss"'+(f==='__miss'?' selected':'')+'>الفرع أو الشفت مطلوب</option></select>';
   h+='<select class="m-0 flex-1 finp" aria-label="الفرع" onchange="window._setSubBr=this.value;renderSettings();"><option value="">كل الفروع</option>'+bl.map(function(b){return '<option value="'+esc(b.id)+'"'+(fb===b.id?' selected':'')+'>'+esc(b.id===BZ_DRV?'السائقين':b.name)+'</option>';}).join('')+'</select></div>';
   h+='<div class="mb-12">';
   h+='<input class="m-0 finp" placeholder="🔍 بحث بالاسم" value="'+esc(q)+'" onchange="window._setSubSearch=this.value;renderSettings();"/></div>';
@@ -164,7 +164,7 @@ function openPermMatrix(el){
     h+='</tr>';
   });
   h+='</table>';
-  h+='<div class="fs-10 c-text-3 mt-8 lh-1_6">• إيقاف صلاحية عن الأساسي يُخرج الفرع من ذلك البند في تقييمه الشهري.<br>• مدير التشغيل: زيارات فقط بدون تقييمات.<br>• عمود الباهت غير فعّال حتى تعيّن مدير تشغيل أو تفعّل مدير الجودة للفرع.</div>';
+  h+='<div class="fs-10 c-text-3 mt-8 lh-1_6">• إيقاف صلاحية عن الأساسي يُخرج الفرع من ذلك البند في تقييمه الشهري.<br>• مدير التشغيل: زيارات فقط بدون تقييمات.<br>• عمود الباهت غير فعّال حتى تعيين مدير تشغيل أو تفعيل مدير الجودة للفرع.</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="savePermMatrix()">حفظ</button></div>';
   showM(h);
 }
@@ -286,7 +286,7 @@ async function saveFormDef(){
     var items=(el.querySelector('.fe-items').value||'').split('\n').map(function(x){return x.trim();}).filter(Boolean);
     if(items.length)secs.push({sec:(el.querySelector('.fe-title').value||'').trim(),items:items});
   });
-  if(!secs.length){alert('أضف بنداً واحداً على الأقل');return;}
+  if(!secs.length){alert('يلزم إضافة بند واحد على الأقل');return;}
   var data={name:name,icon:(document.getElementById('fe-icon').value||'📝').trim(),sections:secs};
   var per=document.getElementById('fe-per');if(per)data.perMonth=Math.max(1,parseInt(per.value)||1);
   if(!builtin){
@@ -430,7 +430,7 @@ function renderQEmpPage(body){
   var n=new Date(),ev=evalQualityEmp(curUser,n.getFullYear(),n.getMonth());
   var list=qualitySubs(),per=Math.max(1,parseInt(formDef('q_emp_eval').perMonth)||1),mk=bizDate().slice(0,7);
   var h='<div class="bg-brand-tint r-12 p-12 mb-12 fs-13 fw-700 c-brand">'+ic('search')+'تقييمات الجودة هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
-  if(!list.length)return body.innerHTML=h+'<div class="empty-st">لا يوجد موظفون — فعّل مدير الجودة على الفروع من الإعدادات</div>';
+  if(!list.length)return body.innerHTML=h+'<div class="empty-st">لا يوجد موظفون — يلزم تفعيل مدير الجودة على الفروع من الإعدادات</div>';
   var bySup={};list.forEach(function(s){(bySup[s.supervisorId]=bySup[s.supervisorId]||[]).push(s);});
   Object.keys(bySup).forEach(function(sid){
     h+='<div class="sechd">موظفو '+_empName(sid)+'</div>';
@@ -451,7 +451,7 @@ function renderQBranchPage(body){
   var per=Math.max(1,parseInt(formDef('q_branch_eval').perMonth)||1);
   var h='<div class="bg-brand-tint r-12 p-12 mb-12 fs-13 fw-700 c-brand">'+ic('search')+'تقييمات الفروع هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
   var brs=qualityBranches('branch_eval');
-  if(!brs.length)return body.innerHTML=h+'<div class="empty-st">لا توجد فروع — فعّل مدير الجودة على الفروع من الإعدادات</div>';
+  if(!brs.length)return body.innerHTML=h+'<div class="empty-st">لا توجد فروع — يلزم تفعيل مدير الجودة على الفروع من الإعدادات</div>';
   brs.forEach(function(b){
     var done=(window._branchEvals||[]).filter(function(e){return e.supervisorId===curUser.id&&e.formType==='quality_branch'&&_evalMatchesBranch(e,Object.assign({},b,{_idx:-1}))&&(e.date||'').indexOf(mk)===0;}).length;
     var ok=done>=per;
