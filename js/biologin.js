@@ -81,7 +81,7 @@ async function blEnroll(){
     }else{if(p.uid!==uid){_bl.pend=null;throw _blErr(L('اضغط «تفعيل» من جديد','Press “Turn on” again'));}sec=await _blAsk(p.id,p.salt);}
     if(_auth.uid!==uid)return; // خرج من الحساب وقت البصمة
     await _blSeal(await _blAes(sec),p.id,p.salt);_bl.pend=null;
-    blUI();closeM();opsCelebrate(L('الدخول بالبصمة','Phone sign-in'));
+    blUI();closeM();opsCelebrate(L('طريقة الدخول','Phone sign-in'));
   }catch(e){m.textContent=e&&e.bl?e.message:L('ما تفعّلت. جرّب مرة ثانية.','Could not turn it on. Try again.');}
   finally{_bl.busy=false;if(document.getElementById('bl-go'))document.getElementById('bl-go').disabled=false;}
 }
