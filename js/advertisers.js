@@ -92,9 +92,9 @@ function advCard(p,i,k){
 }
 // ══ نصوص الرسايل: الأساسي هنا، والفريق يعدّله لكل براند من «نصوص الرسايل» ══
 var ADV_TXT={
-  accept:'مرحباً {الاسم}، تم اعتماد طلبك في حملة {البراند}. عند الوصول إلى {الفرع} يرجى فتح الرابط والضغط على «وصلت» لإظهار كود الرصيد:\n{الرابط}',
-  code:'مرحباً {الاسم}، تم استلام كود رصيد {البراند} وبانتظار الفيديو قبل {المهلة}. يرجى نشره ووضع رابطه هنا:\n{الرابط}',
-  late:'مرحباً {الاسم}، تم استلام كود رصيد {البراند} وانتهت المهلة دون وصول الفيديو. نأمل إرسال الرابط هنا أو التواصل معنا.'
+  accept:'هلا {الاسم}، اعتمدنا طلبك في حملة {البراند}. لما توصل {الفرع} افتح الرابط واضغط «وصلت» عشان يطلع لك كود الرصيد:\n{الرابط}',
+  code:'هلا {الاسم}، استلمت كود رصيد {البراند} وننتظر الفيديو قبل {المهلة}. نزّله والصق رابطه هنا:\n{الرابط}',
+  late:'هلا {الاسم}، استلمت كود رصيد {البراند} وانتهت المهلة وما وصلنا الفيديو. نرجو ترسل لنا رابطه هنا أو تتواصل معنا.'
 };
 var ADV_TXT_L=[['accept','بعد الاعتماد'],['code','استلم الكود، بانتظار الفيديو'],['late','فاتت المهلة'],['refuse','النص الظاهر للمستبعد في صفحة التسجيل']];
 // رابط كل حملة: رقمها يفتحها، واسمها بعده للقراءة بس. فلو تعدّل الاسم الرابط القديم يبقى يفتح
@@ -129,7 +129,7 @@ function advCamps(d,sel){
     var i=d.camps.indexOf(c),n=d.people.filter(function(p){return p.camp===c.id;}).length;
     return '<div><p><b>'+esc(c.name)+'</b> '+UI.chip(ADV_CAMP[c.state][0],ADV_CAMP[c.state][1])+'<small>'+(c.last?(c.state==='ended'?'كان آخر يوم ':'آخر يوم ')+advDay(c.last):'بدون آخر يوم')+' · سجلوا '+n+'</small></p>'+
       UI.row(UI.btn({label:'نسخ الرابط',icon:'link',small:true,variant:'soft',onclick:'advCopy('+i+')'})+UI.btn({label:'تعديل الاسم',icon:'edit',small:true,variant:'soft',onclick:'advCampEdit('+i+')'}))+'</div>';
-  }).join('')+(on.length>1&&!sel?UI.note('يوجد '+(on.length===2?'حملتين':on.length+' حملات')+' نشطة. لكل حملة رابطها، لأن الرابط القديم بدون اسم يفتح «'+esc(on[0].name)+'».','warn','info'):'')+'</div>';
+  }).join('')+(on.length>1&&!sel?UI.note('توجد '+(on.length===2?'حملتان نشطتان':on.length+' حملات نشطة')+'. لكل حملة رابطها، لأن الرابط القديم بدون اسم يفتح «'+esc(on[0].name)+'».','warn','info'):'')+'</div>';
 }
 function advDay(s){return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(s+'T00:00:00Z'));}
 async function advCopy(i){
