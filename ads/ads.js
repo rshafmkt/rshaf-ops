@@ -114,7 +114,7 @@
     cur = null;
     var phone = field('رقم الجوال', { type: 'tel', dir: 'ltr', autocomplete: 'tel' }), handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false });
     // الفرع هنا يطلع مع السكربت الجديد بس (info.move)
-    var branch = info.move && info.branches.length ? branchPick('نفس فرعي السابق') : null;
+    var branch = info.move && info.branches.length ? branchPick('بدون تغيير') : null;
     show(0, [back(first), H('ادخل على طلبك'), P('اكتب نفس الرقم واليوزر اللي سجلت فيهم معنا، في هذه الحملة أو حملة قبلها.'), phone.l, handle.l,
       branch ? el('label', {}, ['الفرع اللي بتزوره', el('small', { textContent: 'لو تبي فرع غير فرعك السابق اختره، والفريق يعتمده' }), branch]) : '',
       button('دخول', 'جاري الدخول...', async function () {
@@ -194,7 +194,7 @@
     var ask = [], pick = info.move && !v.want ? branchPick() : null;
     if (v.want) ask = [el('h2', { textContent: 'طلبك تغيّر الفرع' }), P('وصل الفريق طلبك تزور ' + v.want + '، وننتظر موافقتهم. لين يوافقون فرعك ' + v.branch + '.'),
       button('خلّني على ' + v.branch, 'جاري الحفظ...', async function () { await move(v, v.branch); }, true)];
-    else if (pick) ask = [el('h2', { textContent: 'بتزور فرع ثاني؟' }), P((v.refused ? 'الفريق ما وافق على تغيير فرعك إلى ' + v.refused + '. ' : '') + 'اختره وأرسل طلبك، ولما يوافق الفريق يتغيّر فرعك هنا. لك كود واحد في الحملة.'), el('label', {}, ['الفرع الثاني', pick]),
+    else if (pick) ask = [el('h2', { textContent: 'بتزور فرع ثاني؟' }), P((v.refused ? 'الفريق ما وافق على تغيير فرعك إلى ' + v.refused + '. لو تبي فرع غيره، ' : '') + 'اختره وأرسل طلبك، ولما يوافق الفريق يتغيّر فرعك هنا. لك كود واحد في الحملة.'), el('label', {}, ['الفرع الثاني', pick]),
       button('أرسل الطلب للفريق', 'جاري الإرسال...', async function () { if (!pick.value) throw new Error('اختر الفرع'); if (pick.value === v.branch) throw new Error('هذا فرعك الحالي. اختر فرع غيره.'); await move(v, pick.value); }, true)];
     else ask = [el('h2', { textContent: 'بتزور فرع ثاني؟' }), P('الفرع ما يتغيّر من هنا بعد الاعتماد. كلّم فريق ' + B.name + ' قبل ما تروح، ويغيّرونه لك.')];
     show(1, [H('وصلت ' + v.branch + '؟'), P('بعد ما نتأكد من وصولك يطلع لك كود الرصيد على طول.'),

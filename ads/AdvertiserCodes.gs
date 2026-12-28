@@ -125,7 +125,7 @@ function dist_(a, b, c, d) {
   return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h)));
 }
 function hit_(key, max, hours) {
-  if (hours) key += '_' + Math.floor(Date.now() / (hours * 36e5)); // نافذة ثابتة، فالمحاولة بعد الحد ما تمدد القفل
+  key += '_' + Math.floor(Date.now() / ((hours || 1) * 36e5)); // نافذة ثابتة، فالمحاولة بعد الحد ما تمدد القفل
   var c = CacheService.getScriptCache(), n = Number(c.get(key) || 0) + 1; c.put(key, String(n), (hours || 1) * 3600);
   if (n > max) throw new Error('محاولات كثيرة. حاول بعد ' + (hours ? 'كم ساعة' : 'ساعة') + ' أو كلّم فريق ' + brand_().ar + '.');
 }
@@ -162,13 +162,14 @@ function tried_(rows) {
   rows.forEach(function (b) { put_('banned', b._row, { 'محاولات': (Number(b['محاولات']) || 0) + 1, 'آخر محاولة': now_() }); });
 }
 // التبويبات الشغالة من قبل ناقصتها العناوين الجديدة في الآخر. لو الفريق كاتب شي مكانها نوقف وما نكتب فوقه
-function head_(tab) {
-  var sh = sheet_(tab), want = TABS[tab][1];
+function head_(tab, last) {
+  var sh = sheet_(tab), want = TABS[tab][1].slice(0, last ? TABS[tab][1].indexOf(last) + 1 : undefined), n = sh.getLastRow() - 1;
   if (sh.getMaxColumns() < want.length) sh.insertColumnsAfter(sh.getMaxColumns(), want.length - sh.getMaxColumns());
   var now = sh.getRange(1, 1, 1, want.length).getValues()[0];
   want.forEach(function (h, i) {
     var v = cell_(now[i]); if (v === h || (v && h.indexOf('ملغي') === 0)) return; // الملغي في شيت رشف باقي بعنوانه القديم
     if (v) throw new Error('عناوين تبويب «' + TABS[tab][0] + '» متغيّرة: مكان «' + h + '» مكتوب «' + v + '»');
+    if (n > 0 && sh.getRange(2, i + 1, n, 1).getValues().some(function (x) { return cell_(x[0]); })) throw new Error('تبويب «' + TABS[tab][0] + '» فيه كلام في عمود بدون عنوان، مكان «' + h + '»');
     sh.getRange(1, i + 1).setNumberFormat('@').setValue(h);
   });
 }
@@ -206,7 +207,7 @@ function mine_(token) {
 // عمود «طلب تغيير الفرع»: «القديم ← الجديد | الوقت» طلب ينتظر الفريق، و«اختاره: الجديد | الوقت» غيّره وطلبه أصلاً بانتظار، و«مرفوض: الفرع | الوقت» ما وافق عليه الفريق
 // الفرع المعتمد ما يتغيّر إلا لما يوافق الفريق، فالموقع والكود يبقون عليه. ولو الفريق غيّر الفرع بيده في الشيت الطلب القديم يسقط
 function asked_(p) {
-  var m = (p['طلب تغيير الفرع'] || '').match(/^(?:(مرفوض|اختاره): )?(?:(.+) ← )?(.+) \| (\d{4}-\d\d-\d\d \d\d:\d\d(?::\d\d)?)$/);
+  var m = (p['طلب تغيير الفرع'] || '').match(/^(?:(مرفوض|اختاره): )?(?:(.*?) ?← )?(.+) \| (\d{4}-\d\d-\d\d \d\d:\d\d(?::\d\d)?)$/);
   return m ? { no: m[1] === 'مرفوض', self: m[1] === 'اختاره', from: m[2] || '', to: m[3], at: m[4] } : null;
 }
 function waiting_(p) {
@@ -322,11 +323,11 @@ function move_(d) {
     var p = mine_(d.token).p, step = view_(p).step, a = asked_(p), was = p['طلب تغيير الفرع'];
     if (p['الكود'] && step !== 'blocked') throw new Error('كودك طلع لك من فرع ' + p['الفرع'] + '، ولك كود واحد في الحملة، فالفرع ما يتغيّر بعده.');
     if (step !== 'pending' && step !== 'arrive') throw new Error('ما نقدر نغيّر فرعك الحين. كلّم فريق ' + brand_().ar + '.');
-    if (!branches_().some(function (b) { return b['الفرع'] === to; })) throw new Error('اختر الفرع');
-    if (to === p['الفرع']) { // تراجع عن طلبه
+    if (to && to === p['الفرع']) { // تراجع عن طلبه
       if (waiting_(p)) { put_('people', p._row, { 'طلب تغيير الفرع': '' }); SpreadsheetApp.flush(); campTab_(campOf_(p)); }
       return own_(mine_(d.token).p);
     }
+    if (!branches_().some(function (b) { return b['الفرع'] === to; })) throw new Error('اختر الفرع');
     if (a && a.no && a.to === to) throw new Error('الفريق ما وافق على تغيير فرعك إلى ' + to + '. اختر فرع ثاني أو كلّم فريق ' + brand_().ar + '.');
     // نفس الطلب لين يرد الفريق: يتغيّر فرعه ووقته ما يتغيّر، فما يوصل الفريق تنبيه ثاني
     var open = a && !a.no && (step === 'pending' ? a.self : !!waiting_(p));
@@ -386,7 +387,7 @@ function claim_(d) {
     if (!code) throw new Error('الأكواد خلصت الحين. كلّم فريق ' + brand_().ar + '.');
     var t = now_();
     put_('codes', code._row, { 'الحالة': ST.USED, 'الجوال': q['الجوال'], 'رقم الحملة': again.c['رقم الحملة'], 'وقت الصرف': t });
-    var set = { 'وقت الوصول': t, 'المسافة بالمتر': away, 'فحص الصورة': check, 'الكود': code['الكود'], 'مهلة الفيديو': now_(hours_(again.c)), 'ملاحظات': flag };
+    var set = { 'وقت الوصول': t, 'المسافة بالمتر': away, 'فحص الصورة': check, 'الكود': code['الكود'], 'مهلة الفيديو': now_(hours_(again.c)), 'ملاحظات': flag = [q['ملاحظات'], flag].filter(String).join(' · ') };
     if (asked_(q)) set['طلب تغيير الفرع'] = ''; // استلم كوده، فطلب الفرع ما عاد له داعي
     put_('people', q._row, set);
     Object.keys(set).forEach(function (k) { q[k] = String(set[k]); });
@@ -505,11 +506,10 @@ function news_(p, all, banned, on) {
   var step = view_(p, banned).step, w = waiting_(p), a = asked_(p), kind = '';
   if (step !== 'pending' && step !== 'arrive') return null;
   if (w) kind = 'move';
-  else if (step === 'pending') kind = all.some(function (x) { return x['الجوال'] === p['الجوال'] && x['اليوزر'] === p['اليوزر'] && x['رقم الحملة'] !== p['رقم الحملة']; }) ? 'again' : a && a.self && a.to === p['الفرع'] ? 'self' : '';
+  else if (step === 'pending') kind = all.some(function (x) { return x['الجوال'] === p['الجوال'] && x['اليوزر'] === p['اليوزر'] && x['رقم الحملة'] !== p['رقم الحملة'] && x._row < p._row; }) ? 'again' : a && a.self && a.to === p['الفرع'] ? 'self' : '';
   if (!kind) return null;
   var at = w ? w.at : p['وقت التسجيل'], shown = kind === 'self' ? a.at : at;
-  var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, (p['المفتاح'] || 'row' + p._row) + '|' + at).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 16);
-  return { id: hash, kind: kind, camp: p['رقم الحملة'], name: p['الاسم'], from: w ? p['الفرع'] : '', branch: w ? w.to : p['الفرع'], at: (shown.match(/^\d{4}-\d\d-\d\d \d\d:\d\d/) || [''])[0] };
+  return { id: hash_((p['المفتاح'] || 'row' + p._row) + '|' + at), kind: kind, camp: p['رقم الحملة'], name: p['الاسم'], from: w ? p['الفرع'] : '', branch: w ? w.to : p['الفرع'], at: (shown.match(/^\d{4}-\d\d-\d\d \d\d:\d\d/) || [''])[0] };
 }
 // للجرس في نظام التشغيل: خفيف، بدون جوالات
 function teamAlerts_(d) {
@@ -519,10 +519,14 @@ function teamAlerts_(d) {
 }
 function person_(p, banned) {
   var w = waiting_(p), step = view_(p, banned).step, ask = w && (step === 'pending' || step === 'arrive');
-  return { move: ask ? { to: w.to, at: w.at } : null, camp: p['رقم الحملة'], phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
+  var o = { move: ask ? { to: w.to, at: w.at } : null, camp: p['رقم الحملة'], phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
     distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], views: p['المشاهدات'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: [ask ? 'طلب تغيير الفرع من «' + p['الفرع'] + '» إلى «' + w.to + '»' : '', p['ملاحظات']].filter(String).join(' · '), told: p['آخر تبليغ'],
     ban: banRows_(p['الجوال'], p['اليوزر'], banned).map(function (b) { return b['السبب']; }).join(' · ') };
+  // بصمة اللي شافه الموظف: لو تغيّر شي منها بعد ما انفتحت القائمة، قراره ينرفض ويحدّثها
+  o.rev = hash_([o.camp, o.phone, o.step, o.name, o.handle, o.branch, o.video, ask ? w.to : ''].join('|'));
+  return o;
 }
+function hash_(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 16); }
 function teamPerson_(d) {
   var id = d.camp ? String(d.camp) : needCampaign_()['رقم الحملة'], p = rows_('people').filter(function (x) { return x['رقم الحملة'] === id && x['الجوال'] === String(d.phone); })[0];
   if (!p) throw new Error('المعلن غير موجود في هذه الحملة');
@@ -534,9 +538,10 @@ function teamSet_(d) {
   return locked_(function () {
     var p = teamPerson_(d), step = view_(p).step, set;
     var w = step === 'pending' || step === 'arrive' ? waiting_(p) : null;
-    // الموظف يوافق على اللي شافه: لو تغيّر الفرع بعد ما انفتحت القائمة نوقف. والموافقة على فرع لها أمر لحالها، فالشاشة القديمة ما تعتمد شي ما طلع لها
-    if (d.seen && String(d.seen) !== p['الفرع']) throw new Error(STALE);
-    if ((d.what === 'move_ok' || d.what === 'move_no') && (!w || w.to !== String(d.to))) throw new Error(STALE);
+    // الموظف يقرر على اللي شافه. والموافقة على فرع لها أمر لحالها، فالشاشة القديمة ما تعتمد طلب ما طلع لها
+    if (d.rev !== undefined && d.rev !== person_(p).rev) throw new Error(STALE);
+    if ((d.what === 'move_ok' || d.what === 'move_no') && (!w || !d.rev)) throw new Error(STALE);
+    if (d.what === 'branch' && w && !d.rev && String(d.branch) !== w.to) throw new Error(STALE);
     if (d.what === 'move_ok') {
       if (!branches_().some(function (b) { return b['الفرع'] === w.to; })) throw new Error('الفرع المطلوب لم يعد مشاركاً في الحملة');
       set = { 'الفرع': w.to, 'طلب تغيير الفرع': '' };
@@ -571,7 +576,7 @@ function teamBulk_(d) {
     var people = rows_('people'), banned = rows_('banned'), camps = {};
     var out = list.map(function (k) {
       var id = String(k && k.camp), phone = String(k && k.phone), p = people.filter(function (x) { return x['رقم الحملة'] === id && x['الجوال'] === phone; })[0];
-      if (!p || view_(p, banned).step !== 'pending' || (k.seen && String(k.seen) !== p['الفرع'])) return { camp: id, phone: phone, ok: false };
+      if (!p || view_(p, banned).step !== 'pending' || (k.rev !== undefined && k.rev !== person_(p, banned).rev)) return { camp: id, phone: phone, ok: false };
       put_('people', p._row, { 'الاعتماد': ST.OK }); p['الاعتماد'] = ST.OK; camps[id] = p;
       return { camp: id, phone: phone, ok: true, person: person_(p, banned) };
     });
@@ -622,7 +627,7 @@ function afterBan_(res) {
 function teamTold_(d) {
   team_(d);
   return locked_(function () {
-    head_('people');
+    head_('people', 'آخر تبليغ');
     var p = teamPerson_(d), v = view_(p).step + ' ' + now_();
     put_('people', p._row, { 'آخر تبليغ': v });
     return v;
