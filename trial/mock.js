@@ -6,18 +6,20 @@ var SIM=/[?&]sim=1/.test(location.search),KEYS='rs_trial_db',BASE='projects/demo
 var ruh=function(k){return new Date(Date.now()+3*36e5+(k||0)*864e5).toISOString().slice(0,10);};
 var PH='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function seed(){var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:''};return {
-  _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','55555':'u_br'},
+  _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br'},
   roles:[{id:'u_s1',role:'staff',subId:'s1',name:'هند (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'08:00',end:'16:00'},
     {id:'u_s2',role:'staff',subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',start:'16:00',end:'01:00'},
-    {id:'u_e1',role:'supervisor',empId:'e1',inc:''},{id:'u_acc',role:'accountant',name:'محاسب (تجربة)'},{id:'u_br',role:'branch',branchId:'b1',branchName:'فرع التجربة',shiftId:'am',shiftName:'الصباحي',shiftNameEn:'Morning'}],
+    {id:'u_e1',role:'supervisor',empId:'e1',inc:''},{id:'u_acc',role:'accountant',name:'محاسب (تجربة)'},{id:'u_gm',role:'super'},{id:'u_br',role:'branch',branchId:'b1',branchName:'فرع التجربة',shiftId:'am',shiftName:'الصباحي',shiftNameEn:'Morning'}],
   employees:[{id:'e1',name:'نورة (تجربة)',role:'مشرفة',supType:'branch',userType:'branch',managerId:'',authUid:'u_e1',modules:['attendance'],branches:[B],createdAt:'2026-11-20T06:00:00Z'}],
   subEmployees:[{id:'s1',name:'هند (تجربة)',role:'كاشير',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'08:00',end:'16:00',off:[],uid:'u_s1'}},
     {id:'s2',name:'سالم (تجربة)',role:'باريستا',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'16:00',end:'01:00',off:[],uid:'u_s2'}}],
   empProfiles:[{id:'s1',subId:'s1',reopen:false,vals:{}},{id:'s2',subId:'s2',reopen:false,vals:{}},{id:'emp_e1',subId:'emp_e1',reopen:false,vals:{}}],
-  attGeo:[{id:'_cfg',radius:150,grace:10}],attDevices:[],
+  companyDocs:[{id:'d1',brandId:'rshaf',name:'وثيقة تجربة 1',number:'',expiry:ruh(20),link:'',note:''},{id:'d2',brandId:'rshaf',name:'وثيقة تجربة 2',number:'',expiry:ruh(-2),link:'',note:''},{id:'d3',brandId:'rshaf',name:'وثيقة تجربة 3',number:'',expiry:ruh(200),link:'',note:''}],
+  staffDocs:[{id:'s1',who:'s1',name:'هند (تجربة)',iqama:ruh(5),contract:ruh(300)},{id:'s2',who:'s2',name:'سالم (تجربة)',iqama:'na',contract:ruh(25)}],
+  attGeo:[{id:'_cfg',radius:150,grace:30}],attDevices:[],
   attLogs:[{id:'s2_'+ruh(-1),subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',date:ruh(-1),start:'16:00',end:'01:00',in:{at:ruh(-1)+'T13:04:00.000Z',hm:'16:04',dist:12,acc:9,bio:true,lateMin:0,photoId:'old1'}}],
   attPhotos:[{id:'old1',subId:'s2',date:ruh(-1),kind:'in',data:PH,at:ruh(-1)+'T13:04:00.000Z'}]};}
-var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||DB._day!==ruh()){DB=seed();DB._day=ruh();}
+var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._day!==ruh()){DB=seed();DB._day=ruh();}
 var save=function(){try{localStorage.setItem(KEYS,JSON.stringify(DB));}catch(e){}};save();
 window.trLog=[];
 var enc=function(v){return v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:v.__ts?{timestampValue:v.__ts}:{mapValue:{fields:encF(v)}};};
@@ -34,7 +36,7 @@ var put=function(c,id,x,mask){var f=find(c,id);if(!f){f={id:id};(DB[c]=DB[c]||[]
   Object.keys(x).forEach(function(k){f[k]=x[k];});trLog.push('w '+c+'/'+id+' '+Object.keys(x).join(','));save();return f;};
 // أهم حدود القواعد الحقيقية: الدخول بصلاحية، وصور الحضور مقفلة، وكل موظف في سجلاته
 var who=function(o){var h=(o.headers||{}).Authorization||'',u=/^Bearer T:(.+)$/.exec(h);return u?find('roles',u[1]):null;};
-var may=function(r,c,id,w){if(c==='roles'&&!w)return true;if(!r)return false;if(c==='attPhotos')return !w;if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
+var may=function(r,c,id,w){if(c==='roles'&&!w)return true;if(!r)return false;if(c==='attPhotos')return !w;if(c==='staffDocs'||c==='companyDocs')return r.role==='super';if(w&&r.role==='staff')return c==='attDevices'?id===r.id:c==='attLogs'?id.indexOf(r.subId+'_')===0:c==='attLeaves';return true;};
 var tok=function(u){return {T:'T:'+u,R:'R:'+u};};
 window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||'GET').toUpperCase(),b=null;try{b=JSON.parse(o.body);}catch(e){}
   if(/signInWithPassword/.test(u)){var pw=String(b.password).replace('rshaf-pin-',''),id0=DB._pw[pw];if(!id0)return ER('INVALID_LOGIN_CREDENTIALS');return R({idToken:tok(id0).T,refreshToken:tok(id0).R,expiresIn:'3600',localId:id0});}
@@ -42,14 +44,14 @@ window.fetch=async function(u,o){o=o||{};u=String(u&&u.url||u);var m=(o.method||
   if(u.indexOf(HOST)!==0)return R({},404);
   var me=who(o),no=function(){return ER('Missing or insufficient permissions.',403);};
   var p=decodeURIComponent(u.slice((HOST+BASE).length).split('?')[0]);
-  if(/:runQuery$/.test(p)){if(!me)return no();var q=b.structuredQuery,c=q.from[0].collectionId;var L=(DB[c]||[]).filter(function(x){return test(x,q.where);});
+  if(/:runQuery$/.test(p)){if(!me)return no();var q=b.structuredQuery,c=q.from[0].collectionId;if(!may(me,c,'',false))return no();var L=(DB[c]||[]).filter(function(x){return test(x,q.where);});
     [].concat(q.orderBy||[]).reverse().forEach(function(s){var k=s.field.fieldPath,d=s.direction==='DESCENDING'?-1:1;L=L.slice().sort(function(a,z){return (raw(get(a,k))>raw(get(z,k))?1:-1)*d;});});if(q.limit)L=L.slice(0,q.limit);trLog.push('q '+c);return R(L.map(function(x){return {document:doc(c,x)};}));}
   if(/:batchGet$/.test(p)){if(!me)return no();return R(b.documents.map(function(x){var s=x.slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/'),f=find(c,id);return f?{found:doc(c,f)}:{missing:x};}));}
   if(/:commit$/.test(p)){var now=new Date().toISOString(),bad=b.writes.some(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop();return !may(me,s.join('/'),id,true);});if(bad)return no();
     b.writes.forEach(function(w){var s=(w.delete||w.update.name).slice(BASE.length+1).split('/'),id=s.pop(),c=s.join('/');if(w.delete){DB[c]=(DB[c]||[]).filter(function(y){return y.id!==id;});save();return;}
       var x=dec({mapValue:{fields:w.update.fields||{}}});(w.updateTransforms||[]).forEach(function(t){x[t.fieldPath]={__ts:now};});put(c,id,x,!!w.updateMask);});return R({writeResults:b.writes.map(function(){return {updateTime:now};}),commitTime:now});}
   var s=p.replace(/^\//,'').split('/');
-  if(s.length%2){var c1=s.join('/');if(m==='POST'){var id1=(/documentId=([^&]+)/.exec(u)||[])[1];id1=id1?decodeURIComponent(id1):'n'+Date.now()+(++n);if(!may(me,c1,id1,true))return no();return R(doc(c1,put(c1,id1,dec({mapValue:{fields:b.fields}}))));}if(!me)return no();return R({documents:(DB[c1]||[]).map(function(x){return doc(c1,x);})});}
+  if(s.length%2){var c1=s.join('/');if(m==='POST'){var id1=(/documentId=([^&]+)/.exec(u)||[])[1];id1=id1?decodeURIComponent(id1):'n'+Date.now()+(++n);if(!may(me,c1,id1,true))return no();return R(doc(c1,put(c1,id1,dec({mapValue:{fields:b.fields}}))));}if(!may(me,c1,'',false))return no();return R({documents:(DB[c1]||[]).map(function(x){return doc(c1,x);})});}
   var id=s.pop(),c2=s.join('/');
   if(!may(me,c2,id,m!=='GET'))return no();
   if(m==='PATCH')return R(doc(c2,put(c2,id,dec({mapValue:{fields:b.fields}}),true)));
