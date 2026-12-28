@@ -61,7 +61,7 @@ function tkEditForm(id){
 }
 async function tkEditSave(id){
   var t=_tfFind(id),g=function(i){return document.getElementById(i).value.trim();},n=parseInt(g('tk-n')),k=parseInt(g('tk-i')||'0');if(!t||!tkCan(t,'e')||TK.busy)return;
-  if(!g('tk-t')){alert('العنوان مطلوب');return;}if(!(n>=1&&n<=90)||!(k>=0&&k<=100)){alert('المدة من 1 إلى 90 يوم، والخصم من 0 إلى 100');return;}
+  if(!g('tk-t')){alert('العنوان مطلوب');return;}if(!(n>=1&&n<=90)||!(k>=0&&k<=100)){alert('المدة من 1 إلى 90 يوماً، والخصم من 0 إلى 100');return;}
   var up={title:g('tk-t'),description:g('tk-d'),deadlineDays:n,importance:k},ch=[up.title!==t.title?'العنوان':'',up.description!==(t.description||'')?'التفاصيل':'',n!==+t.deadlineDays?'المدة '+(+t.deadlineDays||0)+' ← '+n:'',k!==(+t.importance||0)?'الخصم '+(+t.importance||0)+' ← '+k:''].filter(Boolean);
   if(!ch.length){closeM();return;}up.updatedAt=new Date().toISOString();up.log=_tkLog(t,'تعديل: '+ch.join('، '));await _tkGo(function(){return _tkWrite(id,up,t);});
 }
@@ -96,8 +96,10 @@ function tkBack(id){
   showM('<div class="shtitle">استرجاع المهمة</div><div class="fs-13 mb-8">المسؤول السابق عن المهمة لم يعد نشطاً. يرجى اختيار بديل.</div><select class="finp" id="tk-e" aria-label="البديل"><option value="">يرجى اختيار الاسم</option>'+tkPeopleOpts('')+'</select><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="var v=document.getElementById(\'tk-e\').value;if(v)tkBackGo(this.getAttribute(\'data-id\'),v);else alert(\'يرجى اختيار البديل\')">استرجاع</button></div>');
 }
 async function tkBackGo(id,to){
-  var t=_tkGone.find(function(x){return x.id===id;});if(!t||curRole!=='super'||TK.busy)return;var up={del:null,status:t.del.st,updatedAt:new Date().toISOString()};if(to)up.empId=to;
-  up.log=tfLogAdd(t,t.del.st,'أُعيدت من المحذوف'+(to?' إلى '+tkName(to):''));await _tkGo(async function(){await _tkWrite(id,up,t);_tkGone=_tkGone.filter(function(x){return x.id!==id;});_tasks.push(t);});
+  var t=_tkGone.find(function(x){return x.id===id;});if(!t||curRole!=='super'||TK.busy)return;var up={del:null,status:t.del.st,updatedAt:new Date().toISOString()},days=0;if(to)up.empId=to;
+  // كانت في وقتها لما انحذفت، وفات موعدها وهي محذوفة: يرجع لها الوقت اللي كان باقي (يوم على الأقل)، وما تنحسب متأخرة
+  var D=_taskDue(t),had=D.due-Date.parse(t.del.at);if(had>0&&D.left<0&&['pending','in_progress','on_hold','returned'].indexOf(t.del.st)>=0){days=Math.ceil((Date.now()+Math.max(had,864e5)-D.created)/864e5-.01);up.deadlineDays=days;}
+  up.log=tfLogAdd(t,t.del.st,'أُعيدت من المحذوف'+(to?' إلى '+tkName(to):'')+(days?'، ومُدد موعدها':''));await _tkGo(async function(){await _tkWrite(id,up,t);_tkGone=_tkGone.filter(function(x){return x.id!==id;});_tasks.push(t);});
 }
 async function tkPurge(id){
   var t=_tkGone.find(function(x){return x.id===id;});if(!t||curRole!=='super'||TK.busy||!confirm('حذف «'+(t.title||'')+'» نهائياً؟ لا يمكن استرجاعها بعد ذلك.'))return;

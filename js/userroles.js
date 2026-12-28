@@ -99,7 +99,7 @@ function rlHtml(){
     '<div class="fs-12 c-text-2 lh-1_7 mb-6">لكل قسم 8 صلاحيات، كل واحدة مستقلة. يأخذ الموظف دوراً أو أكثر وتُجمع صلاحياتها، ويسري أي تعديل على الدور على جميع المرتبطين به.</div>'+
     L.map(function(r){var p=rlPeople(r.id),x=p.filter(function(e){return rlCmp(rlHisMap(e),acOf(e)).any;}).length;
       return '<div class="org-row" role="button" tabindex="0" data-role="'+UI.attr(r.id)+'" onclick="rlEdit(this.getAttribute(\'data-role\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(r.name)+'</b><div class="fs-12 c-text-2">'+
-        esc([(r.mods||[]).length?(r.mods.length>10?r.mods.length+' قسم':r.mods.length>2?r.mods.length+' أقسام':r.mods.length===2?'قسمين':'قسم واحد'):'بدون صلاحيات بعد',p.length?p.map(function(e){return e.name;}).join('، '):'لا يوجد أحد بعد'].join(' · '))+(x?' · <span class="c-warn">'+x+' مختلف عن أدواره</span>':'')+'</div></div>'+UI.icon('edit',16)+'</div>';}).join('')+
+        esc([(r.mods||[]).length?(r.mods.length>10?r.mods.length+' قسم':r.mods.length>2?r.mods.length+' أقسام':r.mods.length===2?'قسمان':'قسم واحد'):'بدون صلاحيات بعد',p.length?p.map(function(e){return e.name;}).join('، '):'لا يوجد أحد بعد'].join(' · '))+(x?' · <span class="c-warn">'+x+' مختلف عن أدواره</span>':'')+'</div></div>'+UI.icon('edit',16)+'</div>';}).join('')+
     (L.length&&no?'<div class="fs-12 c-text-2 mt-8">'+no+' بدون دور، وصلاحياتهم كما هي من بطاقاتهم.</div>':'')+
     (rd.length?'<div class="fs-12 c-text-2 mt-10 mb-6">أسماء جاهزة لتحديد صلاحياتها:</div><div class="d-flex wrap-wrap gap-6">'+rd.map(function(n){return '<button type="button" class="fs-12 bg-surface-2 bd-none p-8-12 r-8 cur-pointer" data-n="'+UI.attr(n)+'" onclick="rlEdit(\'\',this.getAttribute(\'data-n\'))">+ '+esc(n)+'</button>';}).join('')+'</div>':'')+
     gone.map(function(r){return '<div class="inc-gone"><span>'+esc(r.name)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:"rlRestore('"+UI.attr(r.id)+"')"})+'</div>';}).join('')+'</div>';
@@ -117,7 +117,7 @@ function rlDraw(){
     '<label class="flbl" for="rl-n">اسم الدور</label><input class="finp" id="rl-n" maxlength="40" value="'+UI.attr(RL.n)+'" oninput="RL.n=this.value" placeholder="مثال: محاسب"/>'+
     '<div class="flbl">الصلاحيات حسب القسم</div><div id="rl-m" class="mb-8">'+rlTable()+'</div>'+
     '<div class="mb-10">'+UI.btn({label:'إضافة قسم للجدول',icon:'plus',variant:'soft',small:true,onclick:'secNew(true)'})+'</div>'+
-    '<div class="ui-hint mb-10">الصلاحية التي لا تظهر في قسم لا تنطبق عليه. تظهر الطلبات والتقويم والحضور للجميع، وتظهر لمدير القسم مهام فريقه تلقائياً من «الهيكلة».</div>'+
+    '<div class="ui-hint mb-10">الصلاحية التي لا تظهر في قسم لا تنطبق عليه. زيارات الفروع والتقارير اليومية والتقييمات والسكن والمستودع تعمل لمشرفي الفروع والجودة فقط، وتبقى فارغة لموظفي الأقسام الإدارية. تظهر الطلبات والتقويم والحضور للجميع، وتظهر لمدير القسم مهام فريقه تلقائياً من «الهيكلة».</div>'+
     (has.length?'<label class="flbl" for="rl-c">أو نسخ صلاحيات موظف</label><select class="finp" id="rl-c" onchange="rlCopy(this)"><option value="">يرجى اختيار الاسم</option>'+has.map(function(e){return '<option value="'+UI.attr(e.id)+'">'+esc(e.name)+'</option>';}).join('')+'</select>':'')+
     '<div class="flbl">المرتبطون بهذا الدور</div><div id="rl-e">'+E.map(_rlPerson).join('')+'</div>'+
     '<div id="rl-s" class="mt-10" aria-live="polite"></div>'+
