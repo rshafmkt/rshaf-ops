@@ -16,7 +16,8 @@ window.ADS_DEMO = (function () {
     if (action === 'edit' && s.step !== 'pending') throw new Error('طلبك انراجع خلاص، فما يتغيّر من هنا. كلّم الفريق.');
     if (action === 'edit') { s = Object.assign({}, s, { name: d.name || s.name, branch: d.branch || s.branch, handle: d.handle ? d.handle.replace(/^@/, '').toLowerCase() : s.handle }); return s; }
     if (action === 'move') {
-      if (s.code) throw new Error('كودك طلع لك من ' + s.branch + '، ولكل معلن كود واحد، فالفرع ما يتغيّر في هذه الحملة.');
+      if (d.branch && d.branch === s.refused) throw new Error('الفريق ما وافق على تغيير فرعك إلى ' + d.branch + '. اختر فرع ثاني أو كلّم الفريق.');
+      if (s.code) throw new Error('كودك طلع لك من ' + s.branch + '، ولك كود واحد في الحملة، فالفرع ما يتغيّر بعده.');
       s = Object.assign({}, s, s.step === 'pending' ? { branch: d.branch } : { want: d.branch === s.branch ? '' : d.branch, refused: '' }); return s;
     }
     if (action === 'move_ok') s = Object.assign({}, s, { branch: s.want, want: '' });

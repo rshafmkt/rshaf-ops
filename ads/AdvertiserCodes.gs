@@ -125,6 +125,7 @@ function dist_(a, b, c, d) {
   return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h)));
 }
 function hit_(key, max, hours) {
+  if (hours) key += '_' + Math.floor(Date.now() / (hours * 36e5)); // نافذة ثابتة، فالمحاولة بعد الحد ما تمدد القفل
   var c = CacheService.getScriptCache(), n = Number(c.get(key) || 0) + 1; c.put(key, String(n), (hours || 1) * 3600);
   if (n > max) throw new Error('محاولات كثيرة. حاول بعد ' + (hours ? 'كم ساعة' : 'ساعة') + ' أو كلّم فريق ' + brand_().ar + '.');
 }
@@ -202,16 +203,17 @@ function mine_(token) {
   if (!c || !(running_(c) || view_(p).step === 'code')) throw new Error('LOGIN');
   return { c: c, p: p };
 }
-// عمود «طلب تغيير الفرع»: «الفرع | الوقت» طلب ينتظر الفريق، و«اختاره: …» غيّره وطلبه أصلاً بانتظار، و«مرفوض: …» ما وافق عليه الفريق
-// الفرع المعتمد ما يتغيّر إلا لما يوافق الفريق، فالموقع والكود يبقون عليه
+// عمود «طلب تغيير الفرع»: «القديم ← الجديد | الوقت» طلب ينتظر الفريق، و«اختاره: الجديد | الوقت» غيّره وطلبه أصلاً بانتظار، و«مرفوض: الفرع | الوقت» ما وافق عليه الفريق
+// الفرع المعتمد ما يتغيّر إلا لما يوافق الفريق، فالموقع والكود يبقون عليه. ولو الفريق غيّر الفرع بيده في الشيت الطلب القديم يسقط
 function asked_(p) {
-  var m = (p['طلب تغيير الفرع'] || '').match(/^(?:(مرفوض|اختاره): )?(.+) \| (\d{4}-\d\d-\d\d \d\d:\d\d)$/);
-  return m ? { no: m[1] === 'مرفوض', self: m[1] === 'اختاره', to: m[2], at: m[3] } : null;
+  var m = (p['طلب تغيير الفرع'] || '').match(/^(?:(مرفوض|اختاره): )?(?:(.+) ← )?(.+) \| (\d{4}-\d\d-\d\d \d\d:\d\d(?::\d\d)?)$/);
+  return m ? { no: m[1] === 'مرفوض', self: m[1] === 'اختاره', from: m[2] || '', to: m[3], at: m[4] } : null;
 }
 function waiting_(p) {
   var a = asked_(p);
-  return a && !a.no && !a.self && a.to !== p['الفرع'] && !p['الكود'] && (p['الاعتماد'] === ST.OK || p['الاعتماد'] === ST.WAIT) ? a : null;
+  return a && !a.no && !a.self && a.from === p['الفرع'] && a.to !== p['الفرع'] && !p['الكود'] && (p['الاعتماد'] === ST.OK || p['الاعتماد'] === ST.WAIT) ? a : null;
 }
+function stamp_() { return now_() + ':' + ('0' + new Date().getSeconds()).slice(-2); }
 function campOf_(p) { return rows_('camp').filter(function (c) { return c['رقم الحملة'] === p['رقم الحملة']; })[0]; }
 function view_(p, banned) {
   var step = 'pending', video = p['اعتماد الفيديو'], ban;
@@ -304,7 +306,8 @@ function edit_(d) {
     var ban = banRows_(set['الجوال'] || '', set['اليوزر'] || '');
     if (ban.length) { tried_(ban); throw new Error(text_('refuse')); }
     if (rows_('people').some(function (x) { return x._row !== p._row && x['رقم الحملة'] === p['رقم الحملة'] && ((set['الجوال'] && x['الجوال'] === set['الجوال']) || (set['اليوزر'] && x['اليوزر'] === set['اليوزر'])); })) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
-    var self = asked_(p); if (set['الفرع'] && self && self.self) set['طلب تغيير الفرع'] = 'اختاره: ' + set['الفرع'] + ' | ' + self.at;
+    var self = asked_(p);
+    if (set['الفرع'] && set['الفرع'] !== p['الفرع']) { try { head_('people'); set['طلب تغيير الفرع'] = 'اختاره: ' + set['الفرع'] + ' | ' + (self && self.self ? self.at : stamp_()); } catch (e) {} } // التعديل أهم من التنبيه
     put_('people', p._row, set);
     SpreadsheetApp.flush(); campTab_(campOf_(p));
     return own_(mine_(d.token).p);
@@ -317,7 +320,7 @@ function move_(d) {
   hit_('move_' + t, 10);
   return locked_(function () {
     var p = mine_(d.token).p, step = view_(p).step, a = asked_(p), was = p['طلب تغيير الفرع'];
-    if (p['الكود'] && step !== 'blocked') throw new Error('كودك طلع لك من فرع ' + p['الفرع'] + '، ولكل معلن كود واحد، فالفرع ما يتغيّر في هذه الحملة.');
+    if (p['الكود'] && step !== 'blocked') throw new Error('كودك طلع لك من فرع ' + p['الفرع'] + '، ولك كود واحد في الحملة، فالفرع ما يتغيّر بعده.');
     if (step !== 'pending' && step !== 'arrive') throw new Error('ما نقدر نغيّر فرعك الحين. كلّم فريق ' + brand_().ar + '.');
     if (!branches_().some(function (b) { return b['الفرع'] === to; })) throw new Error('اختر الفرع');
     if (to === p['الفرع']) { // تراجع عن طلبه
@@ -328,8 +331,8 @@ function move_(d) {
     // نفس الطلب لين يرد الفريق: يتغيّر فرعه ووقته ما يتغيّر، فما يوصل الفريق تنبيه ثاني
     var open = a && !a.no && (step === 'pending' ? a.self : !!waiting_(p));
     if (!open) hit_('ask_' + t, 3, 6);
-    head_('people');
-    var set = { 'طلب تغيير الفرع': (step === 'pending' ? 'اختاره: ' : '') + to + ' | ' + (open ? a.at : now_()) };
+    try { head_('people'); } catch (e) { console.error('move_', e); throw new Error('ما نقدر نستلم طلبك الحين. كلّم فريق ' + brand_().ar + '.'); }
+    var set = { 'طلب تغيير الفرع': (step === 'pending' ? 'اختاره: ' : p['الفرع'] + ' ← ') + to + ' | ' + (open ? a.at : stamp_()) };
     if (step === 'pending') set['الفرع'] = to;
     if (set['طلب تغيير الفرع'] !== was) { put_('people', p._row, set); SpreadsheetApp.flush(); campTab_(campOf_(p)); }
     return own_(mine_(d.token).p);
@@ -384,7 +387,7 @@ function claim_(d) {
     var t = now_();
     put_('codes', code._row, { 'الحالة': ST.USED, 'الجوال': q['الجوال'], 'رقم الحملة': again.c['رقم الحملة'], 'وقت الصرف': t });
     var set = { 'وقت الوصول': t, 'المسافة بالمتر': away, 'فحص الصورة': check, 'الكود': code['الكود'], 'مهلة الفيديو': now_(hours_(again.c)), 'ملاحظات': flag };
-    if (q['طلب تغيير الفرع']) set['طلب تغيير الفرع'] = ''; // استلم كوده، فطلب الفرع ما عاد له داعي
+    if (asked_(q)) set['طلب تغيير الفرع'] = ''; // استلم كوده، فطلب الفرع ما عاد له داعي
     put_('people', q._row, set);
     Object.keys(set).forEach(function (k) { q[k] = String(set[k]); });
     campTab_(again.c);
@@ -466,14 +469,14 @@ function videoLink_(url) {
 function team_(d) {
   var t = String(d.idToken || ''), uid = '';
   try { uid = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(t.split('.')[1])).getDataAsString()).user_id; } catch (e) {}
-  if (!/^[\w-]{10,128}$/.test(uid || '')) throw new Error('سجّل دخول من جديد');
+  if (!/^[\w-]{10,128}$/.test(uid || '')) throw new Error('يرجى تسجيل الدخول من جديد');
   var role = opsDoc_('roles/' + uid, t), ok = role.role === 'super';
   if (role.role === 'supervisor' && /^[\w-]+$/.test(role.empId || '')) ok = (opsDoc_('employees/' + role.empId, t).modules || []).indexOf('advertisers') >= 0;
-  if (!ok) throw new Error('ما عندك صلاحية على هذا القسم');
+  if (!ok) throw new Error('لا توجد صلاحية على هذا القسم');
 }
 function opsDoc_(path, t) {
   var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + ADS.OPS + '/databases/(default)/documents/' + path, { headers: { Authorization: 'Bearer ' + t }, muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Error('سجّل دخول من جديد');
+  if (r.getResponseCode() !== 200) throw new Error('يرجى تسجيل الدخول من جديد');
   var f = JSON.parse(r.getContentText()).fields || {}, o = {};
   Object.keys(f).forEach(function (k) { o[k] = f[k].arrayValue ? (f[k].arrayValue.values || []).map(function (v) { return v.stringValue; }) : f[k].stringValue; });
   return o;
@@ -482,7 +485,7 @@ function opsDoc_(path, t) {
 function teamList_(d) {
   team_(d);
   var c = campaign_(), today = now_().slice(0, 10), banned = rows_('banned'), all = rows_('people'), full = history_(all), past = {};
-  var camps = campsOut_();
+  var camps = campsOut_(), on = onCamps_();
   camps.forEach(function (x) { past[x.id] = history_(all.filter(function (p) { return p['رقم الحملة'] !== x.id; })); });
   return { open: !!c, current: c ? c['رقم الحملة'] : '', name: c ? campName_(c) : '', camps: camps, banned: bannedOut_(banned), texts: { accept: text_('accept'), code: text_('code'), late: text_('late'), refuse: text_('refuse') }, free: rows_('codes').filter(function (x) { return free_(x, today); }).length,
     branches: branches_().map(function (b) { return b['الفرع']; }),
@@ -490,48 +493,56 @@ function teamList_(d) {
       var o = person_(p, banned), old = past[p['رقم الحملة']][p['الجوال']];
       o.past = old ? { codes: old.codes, videos: old.videos, missed: old.missed } : null;
       o.level = level_(full[p['الجوال']]);
-      var n = news_(p, all, banned); o.alert = n ? n.id : '';
+      var n = news_(p, all, banned, on); o.alert = n ? n.id : '';
       return o;
     }) };
 }
-// مسجل من قبل وينتظر الفريق: طلب تغيير فرع، أو تسجيل جديد من معلن حملة سابقة. الرقم id ثابت للطلب الواحد فيتنبّه الفريق مرة، وما فيه جوال ولا مفتاح
-function news_(p, all, banned) {
-  var c = campOf_(p), step = view_(p, banned).step, w = waiting_(p), a = asked_(p), kind = '';
-  if (!c || !running_(c) || (step !== 'pending' && step !== 'arrive')) return null;
-  if (w) kind = 'branch';
-  else if (step === 'pending') kind = a && a.self && a.to === p['الفرع'] ? 'branch' : all.some(function (x) { return x['الجوال'] === p['الجوال'] && x['رقم الحملة'] !== p['رقم الحملة']; }) ? 'again' : '';
+function onCamps_() { var o = {}; rows_('camp').forEach(function (c) { if (running_(c)) o[c['رقم الحملة']] = 1; }); return o; }
+// مسجل من قبل وينتظر الفريق: move معتمد يطلب فرع ثاني، وself غيّر فرعه وهو بانتظار، وagain معلن حملة سابقة (نفس الجوال واليوزر) سجّل من جديد
+// الرقم id ثابت للطلب الواحد فيتنبّه الفريق مرة، وما فيه جوال ولا مفتاح
+function news_(p, all, banned, on) {
+  if (!on[p['رقم الحملة']]) return null;
+  var step = view_(p, banned).step, w = waiting_(p), a = asked_(p), kind = '';
+  if (step !== 'pending' && step !== 'arrive') return null;
+  if (w) kind = 'move';
+  else if (step === 'pending') kind = all.some(function (x) { return x['الجوال'] === p['الجوال'] && x['اليوزر'] === p['اليوزر'] && x['رقم الحملة'] !== p['رقم الحملة']; }) ? 'again' : a && a.self && a.to === p['الفرع'] ? 'self' : '';
   if (!kind) return null;
-  var at = kind === 'branch' ? a.at : p['وقت التسجيل'];
-  var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, p['المفتاح'] + '|' + at).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 16);
-  return { id: hash, kind: kind, camp: p['رقم الحملة'], name: p['الاسم'], from: w ? p['الفرع'] : '', branch: w ? w.to : p['الفرع'], at: at };
+  var at = w ? w.at : p['وقت التسجيل'], shown = kind === 'self' ? a.at : at;
+  var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, (p['المفتاح'] || 'row' + p._row) + '|' + at).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 16);
+  return { id: hash, kind: kind, camp: p['رقم الحملة'], name: p['الاسم'], from: w ? p['الفرع'] : '', branch: w ? w.to : p['الفرع'], at: (shown.match(/^\d{4}-\d\d-\d\d \d\d:\d\d/) || [''])[0] };
 }
 // للجرس في نظام التشغيل: خفيف، بدون جوالات
 function teamAlerts_(d) {
   team_(d);
-  var today = now_().slice(0, 10), all = rows_('people'), banned = rows_('banned');
-  return { open: !!campaign_(), free: rows_('codes').filter(function (x) { return free_(x, today); }).length, news: all.map(function (p) { return news_(p, all, banned); }).filter(Boolean) };
+  var today = now_().slice(0, 10), all = rows_('people'), banned = rows_('banned'), on = onCamps_();
+  return { open: Object.keys(on).length > 0, free: rows_('codes').filter(function (x) { return free_(x, today); }).length, news: all.map(function (p) { return news_(p, all, banned, on); }).filter(Boolean) };
 }
 function person_(p, banned) {
-  // طلب تغيير الفرع يطلع للفريق مع اللي ينتظرون الاعتماد، واعتماده يغيّر الفرع بس
   var w = waiting_(p), step = view_(p, banned).step, ask = w && (step === 'pending' || step === 'arrive');
-  return { move: ask ? { from: p['الفرع'], to: w.to, at: w.at, approved: step === 'arrive' } : null, camp: p['رقم الحملة'], phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: ask ? 'pending' : step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
-    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], views: p['المشاهدات'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: [ask ? 'طلب تغيير الفرع من «' + p['الفرع'] + '» إلى «' + w.to + '». الاعتماد يغيّر الفرع، والرفض يبقيه كما هو.' : '', p['ملاحظات']].filter(String).join(' · '), told: p['آخر تبليغ'],
+  return { move: ask ? { to: w.to, at: w.at } : null, camp: p['رقم الحملة'], phone: p['الجوال'], handle: p['اليوزر'], name: p['الاسم'], branch: p['الفرع'], license: p['رخصة موثوق'], step: step, registered: p['وقت التسجيل'], arrived: p['وقت الوصول'],
+    distance: p['المسافة بالمتر'], check: p['فحص الصورة'], photo: !!p['صورة الوصول'], coded: !!p['الكود'], deadline: p['مهلة الفيديو'], video: p['رابط الفيديو'], videoCheck: p['فحص الفيديو'], views: p['المشاهدات'], skip: p['تجاوز فحص الصورة'] === 'نعم', notes: [ask ? 'طلب تغيير الفرع من «' + p['الفرع'] + '» إلى «' + w.to + '»' : '', p['ملاحظات']].filter(String).join(' · '), told: p['آخر تبليغ'],
     ban: banRows_(p['الجوال'], p['اليوزر'], banned).map(function (b) { return b['السبب']; }).join(' · ') };
 }
 function teamPerson_(d) {
   var id = d.camp ? String(d.camp) : needCampaign_()['رقم الحملة'], p = rows_('people').filter(function (x) { return x['رقم الحملة'] === id && x['الجوال'] === String(d.phone); })[0];
-  if (!p) throw new Error('المعلن مو موجود في هذه الحملة');
+  if (!p) throw new Error('المعلن غير موجود في هذه الحملة');
   return p;
 }
+var STALE = 'تغيّرت الحالة، يرجى تحديث القائمة';
 function teamSet_(d) {
   team_(d);
   return locked_(function () {
     var p = teamPerson_(d), step = view_(p).step, set;
     var w = step === 'pending' || step === 'arrive' ? waiting_(p) : null;
-    // الموظف يوافق على اللي شافه: لو المعلن بدّل الفرع بعد ما انفتحت القائمة نوقف
-    if (d.to && (d.what === 'accept' || d.what === 'reject') && (!w || w.to !== String(d.to))) throw new Error('الحالة تغيّرت، حدّث القائمة');
-    if (d.what === 'accept' && w) set = moveOk_(p, w);
-    else if (d.what === 'reject' && w) set = { 'طلب تغيير الفرع': 'مرفوض: ' + w.to + ' | ' + now_() };
+    // الموظف يوافق على اللي شافه: لو تغيّر الفرع بعد ما انفتحت القائمة نوقف. والموافقة على فرع لها أمر لحالها، فالشاشة القديمة ما تعتمد شي ما طلع لها
+    if (d.seen && String(d.seen) !== p['الفرع']) throw new Error(STALE);
+    if ((d.what === 'move_ok' || d.what === 'move_no') && (!w || w.to !== String(d.to))) throw new Error(STALE);
+    if (d.what === 'move_ok') {
+      if (!branches_().some(function (b) { return b['الفرع'] === w.to; })) throw new Error('الفرع المطلوب لم يعد مشاركاً في الحملة');
+      set = { 'الفرع': w.to, 'طلب تغيير الفرع': '' };
+      if (p['آخر تبليغ']) set['آخر تبليغ'] = ''; // عشان توصله رسالة بالفرع الجديد
+    }
+    else if (d.what === 'move_no') set = { 'طلب تغيير الفرع': 'مرفوض: ' + w.to + ' | ' + stamp_() };
     else if (d.what === 'accept' && (step === 'pending' || step === 'rejected')) set = { 'الاعتماد': ST.OK };
     else if (d.what === 'reject' && step === 'pending') set = { 'الاعتماد': ST.NO };
     else if (d.what === 'video_ok' && step === 'review') set = { 'اعتماد الفيديو': ST.OK };
@@ -540,22 +551,16 @@ function teamSet_(d) {
     // قبل ما ياخذ الكود بس. ونمسح آخر تبليغ عشان توصله رسالة بالفرع الجديد
     else if (d.what === 'branch' && (step === 'pending' || step === 'arrive')) {
       set = { 'الفرع': String(d.branch || '') };
-      if (!branches_().some(function (b) { return b['الفرع'] === set['الفرع']; })) throw new Error('اختر الفرع');
+      if (!branches_().some(function (b) { return b['الفرع'] === set['الفرع']; })) throw new Error('يرجى اختيار الفرع');
       if (p['آخر تبليغ']) set['آخر تبليغ'] = '';
-      if (p['طلب تغيير الفرع']) set['طلب تغيير الفرع'] = '';
+      if (asked_(p)) set['طلب تغيير الفرع'] = '';
     }
-    else throw new Error('الحالة تغيّرت، حدّث القائمة');
+    else throw new Error(STALE);
     put_('people', p._row, set);
     Object.keys(set).forEach(function (k) { p[k] = set[k]; });
     campTab_(campOf_(p));
     return person_(p);
   });
-}
-function moveOk_(p, w) {
-  if (!branches_().some(function (b) { return b['الفرع'] === w.to; })) throw new Error('الفرع المطلوب لم يعد مشاركاً في الحملة');
-  var set = { 'الاعتماد': ST.OK, 'الفرع': w.to, 'طلب تغيير الفرع': '' };
-  if (p['آخر تبليغ']) set['آخر تبليغ'] = ''; // عشان توصله رسالة بالفرع الجديد
-  return set;
 }
 // اعتماد كذا معلن مرة وحدة. اللي حالته تغيّرت يرجع ok:false وما يوقف الباقي
 function teamBulk_(d) {
@@ -566,10 +571,8 @@ function teamBulk_(d) {
     var people = rows_('people'), banned = rows_('banned'), camps = {};
     var out = list.map(function (k) {
       var id = String(k && k.camp), phone = String(k && k.phone), p = people.filter(function (x) { return x['رقم الحملة'] === id && x['الجوال'] === phone; })[0];
-      var step = p && view_(p, banned).step, w = p && waiting_(p), set = { 'الاعتماد': ST.OK };
-      if (!p || !(step === 'pending' || (w && step === 'arrive')) || (k.to && (!w || w.to !== String(k.to)))) return { camp: id, phone: phone, ok: false };
-      if (w) { try { set = moveOk_(p, w); } catch (e) { return { camp: id, phone: phone, ok: false }; } }
-      put_('people', p._row, set); Object.keys(set).forEach(function (x) { p[x] = set[x]; }); camps[id] = p;
+      if (!p || view_(p, banned).step !== 'pending' || (k.seen && String(k.seen) !== p['الفرع'])) return { camp: id, phone: phone, ok: false };
+      put_('people', p._row, { 'الاعتماد': ST.OK }); p['الاعتماد'] = ST.OK; camps[id] = p;
       return { camp: id, phone: phone, ok: true, person: person_(p, banned) };
     });
     SpreadsheetApp.flush();
@@ -604,7 +607,7 @@ function teamUnban_(d) {
   return locked_(function () {
     head_('banned');
     var hit = banRows_(phone_(d.phone), handle_(d.handle));
-    if (!hit.length) throw new Error('ما لقيناه في المستبعدين، حدّث القائمة');
+    if (!hit.length) throw new Error('غير موجود في قائمة المستبعدين، يرجى تحديث القائمة');
     hit.forEach(function (b) { put_('banned', b._row, { 'انفك': now_() }); });
     return afterBan_({ freed: hit.length });
   });
@@ -629,11 +632,11 @@ function teamTold_(d) {
 function teamCamp_(d) {
   team_(d);
   var name = safe_(d.name).slice(0, 60);
-  if (name.length < 2) throw new Error('اكتب اسم الحملة');
+  if (name.length < 2) throw new Error('يرجى كتابة اسم الحملة');
   return locked_(function () {
     var all = rows_('camp'), c = all.filter(function (x) { return x['رقم الحملة'] && x['رقم الحملة'] === String(d.camp); })[0];
-    if (!c) throw new Error('ما لقينا الحملة، حدّث القائمة');
-    if (all.some(function (x) { return x._row !== c._row && x['رقم الحملة'] && campName_(x) === name; })) throw new Error('فيه حملة ثانية بنفس الاسم. ميّز بينهم عشان ما تختلط.');
+    if (!c) throw new Error('الحملة غير موجودة، يرجى تحديث القائمة');
+    if (all.some(function (x) { return x._row !== c._row && x['رقم الحملة'] && campName_(x) === name; })) throw new Error('توجد حملة أخرى بنفس الاسم. يرجى اختيار اسم مختلف.');
     put_('camp', c._row, { 'الاسم': name }); c['الاسم'] = name;
     SpreadsheetApp.flush(); campTab_(c);
     return campsOut_();
@@ -644,15 +647,15 @@ function teamText_(d) {
   team_(d);
   var k = String(d.key), v = String(d.text || '').trim();
   if (['accept', 'code', 'late', 'refuse'].indexOf(k) < 0) throw new Error('طلب غير معروف');
-  if (v.length > 700) throw new Error('النص طويل، اختصره');
-  if (v && (k === 'accept' || k === 'code') && v.indexOf('{الرابط}') < 0) throw new Error('خلّ {الرابط} في النص، عشان المعلن يفتح صفحته');
+  if (v.length > 700) throw new Error('النص طويل، يرجى اختصاره');
+  if (v && (k === 'accept' || k === 'code') && v.indexOf('{الرابط}') < 0) throw new Error('يجب أن يحتوي النص على {الرابط} ليتمكن المعلن من فتح صفحته');
   PropertiesService.getScriptProperties().setProperty('TXT_' + k, v);
   return text_(k);
 }
 function teamPhoto_(d) {
   team_(d);
   var id = teamPerson_(d)['صورة الوصول'];
-  if (!id) throw new Error('ما فيه صورة محفوظة');
+  if (!id) throw new Error('لا توجد صورة محفوظة');
   return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes());
 }
 

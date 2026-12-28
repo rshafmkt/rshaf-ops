@@ -123,6 +123,7 @@
         if (r.known) r = await api('register', { again: true, phone: me.phone, handle: me.handle, branch: to });
         typed = {}; token = r.token; store(token);
         if (!to || to === r.view.branch || /^(rejected|blocked)$/.test(r.view.step)) { render(r.view); return; }
+        if (info.camp && r.view.camp !== info.camp && /^(code|late|review)$/.test(r.view.step)) { var here = info.name; render(r.view); app.querySelector('h1').after(note('باقي عليك فيديو «' + r.view.campName + '». خلّصه، وبعدها سجّل في «' + here + '».')); return; }
         await move(r.view, to);
       }),
       info.open ? button('تسجيل جديد', 'تسجيل جديد', async function () { registerForm(); }, true) : '']);
@@ -136,7 +137,9 @@
   }
   // يختار فرع ثاني: قبل الاعتماد يتغيّر على طلبه، وبعده ينتظر موافقة الفريق
   async function move(v, to) {
-    try { v = await api('move', { branch: to }); render(v); } catch (e) {
+    var at = cur;
+    try { v = await api('move', { branch: to }); if (cur !== at) return; render(v); } catch (e) {
+      if (cur !== at) return; // طلع له الكود أو انتقل وهو ينتظر، فما نرجّعه لشاشة قديمة
       if (e.message === 'LOGIN') throw e;
       render(v); app.querySelector('h1').after(el('p', { className: 'err', role: 'alert' }, [icon('alert', 20), el('span', { textContent: e.message })])); return;
     }
