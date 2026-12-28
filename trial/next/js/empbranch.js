@@ -17,11 +17,11 @@ function bzTxt(b){return b.bid===BZ_DRV?'سائق':[b.name||'بدون فرع',BZ
 function bzLine(s){
   if(!s||s.isLabEmp)return '';var m=bzMiss(s),b=bzOf(s);if(m)return '<div class="fs-11 fw-700 c-bad mt-2">'+ic('alert')+'ناقص: '+m+'</div>';
   var a=s.att||{},x=b.bid!==BZ_DRV&&a.enabled&&a.branchId&&b.bid&&a.branchId!==b.bid;
-  return '<div class="fs-11 c-text-2 mt-2">'+esc(bzTxt(b))+'</div>'+(x?'<div class="fs-11 c-warn mt-2">'+ic('alert')+'مكان حضوره لسه «'+esc(a.branchName||'')+'»</div>':'');
+  return '<div class="fs-11 c-text-2 mt-2">'+esc(bzTxt(b))+'</div>'+(x?'<div class="fs-11 c-warn mt-2">'+ic('alert')+'مكان الحضور لا يزال «'+esc(a.branchName||'')+'»</div>':'');
 }
 function bzBanner(list,act){
   var n=(list||[]).filter(bzMiss).length;if(!n)return '';
-  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+(n===1?'موظف واحد ناقصه':n===2?'موظفين ناقصهم':n<11?n+' موظفين ناقصهم':n+' موظف ناقصهم')+' الفرع أو الشفت'+(act?'. اضغط وتطلع لك أسماؤهم':'. اضغط «تعديل» عند كل واحد وعبّوه')+'</div>';
+  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+(n===1?'موظف واحد ينقصه':n===2?'موظفين ينقصهم':n<11?n+' موظفين ينقصهم':n+' موظف ينقصهم')+' الفرع أو الشفت'+(act?'. لعرض الأسماء':'. يمكن الإكمال من «تعديل» عند كل موظف')+'</div>';
 }
 // ── الخانات (إضافة، تعديل، نقل) ──
 function bzBranches(cur){
@@ -32,15 +32,15 @@ function bzBranches(cur){
 }
 function bzFields(s){
   if(s&&s.isLabEmp)return '';var c=bzOf(s),l=window._bzBr=bzBranches(c);
-  return '<div class="fgrid"><div><label class="flbl" for="bz-br">الفرع</label><select class="finp" id="bz-br" onchange="bzDrv()"><option value="">اختر</option>'+l.map(function(b,i){return '<option value="'+i+'"'+(c.name&&(b.id===c.bid||b.name===c.name)?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select></div>'+
-    '<div><label class="flbl" for="bz-sh">الشفت</label><select class="finp" id="bz-sh"'+(c.bid===BZ_DRV?' disabled':'')+'><option value="">اختر</option>'+Object.keys(BZ_SH).map(function(k){return '<option value="'+k+'"'+(c.sh===k?' selected':'')+'>'+BZ_SH[k]+'</option>';}).join('')+'</select></div></div>';
+  return '<div class="fgrid"><div><label class="flbl" for="bz-br">الفرع</label><select class="finp" id="bz-br" onchange="bzDrv()"><option value="">اختيار</option>'+l.map(function(b,i){return '<option value="'+i+'"'+(c.name&&(b.id===c.bid||b.name===c.name)?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select></div>'+
+    '<div><label class="flbl" for="bz-sh">الشفت</label><select class="finp" id="bz-sh"'+(c.bid===BZ_DRV?' disabled':'')+'><option value="">اختيار</option>'+Object.keys(BZ_SH).map(function(k){return '<option value="'+k+'"'+(c.sh===k?' selected':'')+'>'+BZ_SH[k]+'</option>';}).join('')+'</select></div></div>';
 }
 function bzDrv(){var b=(window._bzBr||[])[document.getElementById('bz-br').value],h=document.getElementById('bz-sh');h.disabled=!!b&&b.id===BZ_DRV;if(h.disabled)h.value='';}
 // {v:{bid,name,sh}} أو {err}. need: النقل ما يمشي بدونها، والإضافة والتعديل يمشون والناقص يطلع بالأحمر
 function bzRead(need){
   var e=document.getElementById('bz-br');if(!e)return {v:null};
   var b=(window._bzBr||[])[e.value],drv=!!b&&b.id===BZ_DRV,v={bid:b?b.id:'',name:drv?'السائقين':b?b.name:'',sh:drv?'':document.getElementById('bz-sh').value};
-  if(need&&(!v.name||(!drv&&!v.sh)))return {err:'اختاروا الفرع والشفت'};
+  if(need&&(!v.name||(!drv&&!v.sh)))return {err:'يرجى اختيار الفرع والشفت'};
   return {v:v};
 }
 // يضيف الفرع والشفت للبيانات اللي بتنحفظ، والسجل لو تغيّروا. أول تغيير يحفظ الوضع اللي قبله
@@ -63,7 +63,7 @@ function bzAtt(s,v){
 }
 // more: مشرفه الجديد لو انتقل، في نفس الكتابة
 async function bzAttRole(att,more){
-  if(att&&att.uid)try{await fbUp('roles',att.uid,Object.assign({branchId:att.branchId,branchName:att.branchName},more||{}));}catch(e){console.warn('eb role',e);alert('انحفظ الفرع، بس مكان الحضور ما انتقل. عدّلوه من «الحضور والإجازات» ثم «الموظفين».');}
+  if(att&&att.uid)try{await fbUp('roles',att.uid,Object.assign({branchId:att.branchId,branchName:att.branchName},more||{}));}catch(e){console.warn('eb role',e);alert('تم حفظ الفرع، ولم ينتقل مكان الحضور. يمكن تعديله من «الحضور والإجازات» ثم «الموظفين».');}
 }
 // ── التقرير الشهري ──
 function bzSegs(s,ms,me){
@@ -85,7 +85,7 @@ function bzMonth(list,m){
   return {ms:ms,me:me,br:br,moves:moves,miss:miss,lab:lab,names:Object.keys(br).sort(function(a,b){return (br[a].drv?1:0)-(br[b].drv?1:0)||a.localeCompare(b,'ar');})};
 }
 function bzReport(){
-  showM('<div class="shtitle">تقرير الفروع والشفتات</div><div class="fs-12 c-text-2 mb-10">مين اشتغل في كل فرع وشفت، ومين انتقل خلال الشهر.</div><label class="flbl" for="bz-m">الشهر</label><input class="finp" id="bz-m" type="month" value="'+bizDate().slice(0,7)+'"/>'+
+  showM('<div class="shtitle">تقرير الفروع والشفتات</div><div class="fs-12 c-text-2 mb-10">الموظفون في كل فرع وشفت، والمنتقلون خلال الشهر.</div><label class="flbl" for="bz-m">الشهر</label><input class="finp" id="bz-m" type="month" value="'+bizDate().slice(0,7)+'"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" onclick="bzPrint(document.getElementById(\'bz-m\').value)">عرض التقرير</button></div>');
 }
 function bzReportHtml(list,m){
@@ -97,16 +97,16 @@ function bzReportHtml(list,m){
   var sec=function(t,a,f){return a.length?'<h2>'+t+' ('+a.length+')</h2><table><tbody>'+a.map(f).join('')+'</tbody></table>':'';};
   return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير الفروع والشفتات '+m+'</title><style>'+
     'body{font-family:Tahoma,Arial,sans-serif;padding:22px;font-size:12px;color:#1C1C1E;line-height:1.7}h1{font-size:19px;color:#003a70;margin:0}h2{font-size:14px;color:#003a70;margin:20px 0 6px}.sub{color:#636366;margin-bottom:14px}table{width:100%;border-collapse:collapse}th{background:#003a70;color:#fff;padding:7px;text-align:right}td{border:1px solid #D9D5CC;padding:7px;vertical-align:top}.b{font-weight:700}.n{text-align:center;font-weight:700}.p{color:#92600A;font-size:11px}.x{color:#B42318;font-size:11px}.e{color:#8E8E93}button{margin-top:18px;padding:12px 22px;background:#003a70;color:#fff;border:0;border-radius:9px;font-size:14px}tr{break-inside:avoid}@media print{button{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-    '</style></head><body><h1>تقرير الفروع والشفتات</h1><div class="sub">شهر '+m+' · '+Object.keys(ids).length+' موظف في '+r.names.filter(function(k){return !r.br[k].drv;}).length+' فرع · انطبع '+bizDate()+'</div>'+
-    '<table><thead><tr><th>الفرع</th><th>صباحي</th><th>مسائي</th><th>العدد</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">ما فيه موظفين لهم فرع هذا الشهر</td></tr>')+'</tbody></table>'+
-    sec('انتقلوا خلال الشهر',r.moves,function(o){return '<tr><td class="b">'+esc(o.s.name)+'</td><td>'+o.g.map(function(g){return dd(g.from)+' إلى '+dd(g.to)+': '+esc(bzTxt({bid:g.bid,name:g.b,sh:g.sh}));}).join('<br>')+'</td></tr>';})+
-    sec('ناقص بياناتهم',r.miss,function(s){return '<tr><td class="b">'+esc(s.name)+'</td><td>'+esc(bzMiss(s)||'ما كان له فرع هذا الشهر')+'</td><td>'+esc(s.supervisorId?_empName(s.supervisorId):'بدون مشرف')+'</td></tr>';})+
+    '</style></head><body><h1>تقرير الفروع والشفتات</h1><div class="sub">شهر '+m+' · '+Object.keys(ids).length+' موظف في '+r.names.filter(function(k){return !r.br[k].drv;}).length+' فرع · تمت الطباعة '+bizDate()+'</div>'+
+    '<table><thead><tr><th>الفرع</th><th>صباحي</th><th>مسائي</th><th>العدد</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">لا يوجد موظفون مرتبطون بفرع هذا الشهر</td></tr>')+'</tbody></table>'+
+    sec('المنتقلون خلال الشهر',r.moves,function(o){return '<tr><td class="b">'+esc(o.s.name)+'</td><td>'+o.g.map(function(g){return dd(g.from)+' إلى '+dd(g.to)+': '+esc(bzTxt({bid:g.bid,name:g.b,sh:g.sh}));}).join('<br>')+'</td></tr>';})+
+    sec('بيانات ناقصة',r.miss,function(s){return '<tr><td class="b">'+esc(s.name)+'</td><td>'+esc(bzMiss(s)||'بدون فرع هذا الشهر')+'</td><td>'+esc(s.supervisorId?_empName(s.supervisorId):'بدون مشرف')+'</td></tr>';})+
     sec('المعمل',r.lab,function(s){return '<tr><td class="b">'+esc(s.name)+'</td></tr>';})+
     '<button onclick="window.print()">طباعة أو حفظ PDF</button></body></html>';
 }
 function bzPrint(m){
-  if(!/^\d{4}-\d{2}$/.test(m||'')){alert('اختاروا الشهر');return;}
-  var w=window.open('','_blank');if(!w){alert('المتصفح منع فتح الصفحة. اسمحوا بالنوافذ المنبثقة وحاولوا مرة ثانية.');return;}
+  if(!/^\d{4}-\d{2}$/.test(m||'')){alert('يرجى اختيار الشهر');return;}
+  var w=window.open('','_blank');if(!w){alert('منع المتصفح فتح الصفحة. يرجى السماح بالنوافذ المنبثقة والمحاولة مرة أخرى.');return;}
   w.document.write(bzReportHtml(subs.concat(_subsOut),m));w.document.close();closeM();
 }
 // ── Excel ──
@@ -117,7 +117,7 @@ function bzRows(list){
     var b=bzOf(s),d=b.bid===BZ_DRV;return [s.isLabEmp?'المعمل':b.name||'ناقص',s.isLabEmp||d?'':BZ_SH[b.sh]||'ناقص',s.name||'',s.role||'',s.supervisorId?_empName(s.supervisorId):'',String(s.phone||''),s.healthCertExpiry||'',s.healthEduExpiry||'',isOnLeave(s)?'إجازة':'']; }));
 }
 function bzXls(){
-  if(typeof XLSX==='undefined'){alert('مكتبة Excel ما حمّلت. تأكد من النت وحدّث الصفحة.');return;}
+  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. يرجى التحقق من الإنترنت وتحديث الصفحة.');return;}
   var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(bzRows(subs));ws['!cols']=[22,10,24,18,22,14,20,18,10].map(function(n){return {wch:n};});ws['!views']=[{RTL:true}];wb.Workbook={Views:[{RTL:true}]};
   XLSX.utils.book_append_sheet(wb,ws,'الموظفين');XLSX.writeFile(wb,'الموظفين_بالفروع_'+bizDate()+'.xlsx');
 }

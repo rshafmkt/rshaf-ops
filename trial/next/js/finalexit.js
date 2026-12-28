@@ -18,25 +18,25 @@ function fxForm(){
   var gm=curRole==='super';if(!gm&&!_isOpsMgr(curUser))return;
   var wait={};_lvReqs.forEach(function(r){if(fxIs(r)&&r.status==='pending')wait[r.subId]=1;});
   var G={};subs.filter(function(s){return !s.isLabEmp&&!s.finalExitDate&&!wait[s.id];}).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');}).forEach(function(s){var k=s.supervisorId?_empName(s.supervisorId):'بدون مشرف';(G[k]=G[k]||[]).push(s);});
-  showM('<div class="shtitle">خروج نهائي</div><div class="ui-hint mb-10">من هذا اليوم يختفي من القوايم والتقييمات، وتتقفل كلمة سره. سجلاته السابقة تبقى'+(gm?'':'، والمدير العام يعتمد الطلب أول')+'.</div>'+
-    '<label class="flbl" for="fx-s">الموظف</label><select class="finp" id="fx-s"><option value="">اختاروا الموظف</option>'+Object.keys(G).map(function(g){return '<optgroup label="'+UI.attr(g)+'">'+G[g].map(function(s){return '<option value="'+UI.attr(s.id)+'">'+esc(s.name)+'</option>';}).join('')+'</optgroup>';}).join('')+'</select>'+
-    '<label class="flbl" for="fx-d">أول يوم ما يداوم فيه</label><input class="finp" id="fx-d" type="date" value="'+bizDate()+'"/>'+
+  showM('<div class="shtitle">خروج نهائي</div><div class="ui-hint mb-10">من هذا اليوم يختفي من القوائم والتقييمات، وتُوقف كلمة سره. تبقى سجلاته السابقة'+(gm?'':'، ويعتمد المدير العام الطلب أولاً')+'.</div>'+
+    '<label class="flbl" for="fx-s">الموظف</label><select class="finp" id="fx-s"><option value="">يرجى اختيار الموظف</option>'+Object.keys(G).map(function(g){return '<optgroup label="'+UI.attr(g)+'">'+G[g].map(function(s){return '<option value="'+UI.attr(s.id)+'">'+esc(s.name)+'</option>';}).join('')+'</optgroup>';}).join('')+'</select>'+
+    '<label class="flbl" for="fx-d">أول يوم بدون دوام</label><input class="finp" id="fx-d" type="date" value="'+bizDate()+'"/>'+
     '<label class="flbl" for="fx-n">ملاحظة (اختياري)</label><input class="finp" id="fx-n" maxlength="200"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="fxSend()">'+(gm?'تسجيل الخروج':'إرسال للاعتماد')+'</button></div>');
 }
 async function fxSend(){
   if(FX.busy)return;var gm=curRole==='super',id=document.getElementById('fx-s').value,d=document.getElementById('fx-d').value,n=document.getElementById('fx-n').value.trim(),s=subs.find(function(x){return x.id===id;});
-  if(!s){alert('اختاروا الموظف');return;}
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){alert('حددوا التاريخ');return;}
+  if(!s){alert('يرجى اختيار الموظف');return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){alert('التاريخ مطلوب');return;}
   if(!confirm((gm?'تسجيل':'طلب')+' خروج نهائي لـ '+s.name+' من '+d+'؟'))return;
   FX.busy=true;document.getElementById('fok').disabled=true;var now=new Date().toISOString();
   var r={type:'final_exit',subId:id,subName:s.name||'',supId:s.supervisorId||'',supName:s.supervisorId?_empName(s.supervisorId):'',start:d,end:d,note:n,status:'pending',requestedBy:gm?'admin':curUser.id,requestedByName:gm?'الإدارة':curUser.name,createdAt:now};
   try{
     if(gm){await fxSet(s,d,n);r.status='approved';r.decidedAt=now;}
     await fbAdd('leaveRequests',r);closeM();
-    alert(gm?'انحفظ الخروج النهائي لـ '+s.name:'انرسل الطلب للمدير العام');
+    alert(gm?'تم حفظ الخروج النهائي لـ '+s.name:'أُرسل الطلب إلى المدير العام');
     if(gm)await initLeavesAdmin();else renderLvOps();
-  }catch(e){alert('ما انحفظ: '+(e&&e.message||'حاولوا مرة ثانية'));var b=document.getElementById('fok');if(b)b.disabled=false;}
+  }catch(e){alert('لم يُحفظ: '+(e&&e.message||'يرجى المحاولة مرة أخرى'));var b=document.getElementById('fok');if(b)b.disabled=false;}
   finally{FX.busy=false;}
 }
 async function fxSet(s,d,n){
@@ -54,29 +54,29 @@ async function fxSweep(){
   for(var i=0;i<L.length;i++)try{await fxLock(L[i]);}catch(e){console.warn('exit lock',e);}
 }
 async function fxApprove(r){
-  var s=subs.find(function(x){return x.id===r.subId;});if(!s){alert('الموظف مو موجود في القايمة');return;}
-  if(FX.busy||!confirm('اعتماد الخروج النهائي لـ '+r.subName+' من '+r.start+'؟ من هذا اليوم يختفي من القوايم وتتقفل كلمة سره.'))return;FX.busy=true;
+  var s=subs.find(function(x){return x.id===r.subId;});if(!s){alert('الموظف غير موجود في القائمة');return;}
+  if(FX.busy||!confirm('اعتماد الخروج النهائي لـ '+r.subName+' من '+r.start+'؟ من هذا اليوم يختفي من القوائم وتُوقف كلمة سره.'))return;FX.busy=true;
   try{await fxSet(s,r.start,r.note);var up={status:'approved',decidedAt:new Date().toISOString()};await fbUp('leaveRequests',r.id,up);Object.assign(r,up);}
-  catch(e){alert('ما كمل الاعتماد: '+(e&&e.message||'')+'. اضغطوا «اعتماد» مرة ثانية.');return;}
+  catch(e){alert('لم يكتمل الاعتماد: '+(e&&e.message||'')+'. يرجى الضغط على «اعتماد» مرة أخرى.');return;}
   finally{FX.busy=false;}
   _lvAdminBadge(true);renderLeavesAdmin();
 }
 function fxList(gm){
   var L=(subs||[]).concat(_subsOut).filter(function(s){return s.finalExitDate;}).sort(function(a,b){return a.finalExitDate<b.finalExitDate?1:-1;});
-  if(!L.length)return UI.empty('employees','ما فيه أحد له خروج نهائي');
+  if(!L.length)return UI.empty('employees','لا توجد حالات خروج نهائي');
   return L.map(function(s,i){var g=bzGone(s);
-    return UI.card(UI.head(esc(s.name),(g?'خرج ':'يخرج ')+esc(s.finalExitDate)+(s.supervisorId?' · المشرف: '+esc(_empName(s.supervisorId)):''),UI.chip(g?'خرج':'جاي',g?'neutral':'warn'))+(s.finalExitNote?UI.note(esc(s.finalExitNote),'neutral','message'):'')+
+    return UI.card(UI.head(esc(s.name),(g?'خرج ':'يخرج ')+esc(s.finalExitDate)+(s.supervisorId?' · المشرف: '+esc(_empName(s.supervisorId)):''),UI.chip(g?'خرج':'قادم',g?'neutral':'warn'))+(s.finalExitNote?UI.note(esc(s.finalExitNote),'neutral','message'):'')+
       (gm?UI.row(UI.btn({label:'إلغاء الخروج',icon:'refresh',variant:'ghost',small:true,onclick:"fxUndo('"+UI.attr(s.id)+"')"})):''),{i:i});}).join('');
 }
 async function fxUndo(id){
   var s=fxFind(id);if(!s||curRole!=='super'||FX.busy)return;var lk=bzGone(s)&&(s.att||{}).enabled;
   if(!confirm('إلغاء الخروج النهائي لـ '+s.name+' ورجوعه للقوايم؟'))return;FX.busy=true;
-  try{var up={finalExitDate:'',finalExitAt:'',finalExitNote:''};await fbUp('subEmployees',id,up);Object.assign(s,up);}catch(e){alert('ما انحفظ: '+(e&&e.message||''));return;}finally{FX.busy=false;}
-  fxResplit();renderLeavesAdmin();if(lk&&!(s.att||{}).uid)alert('رجع '+s.name+'. اكتبوا له كلمة سر جديدة من «بيانات الموظفين»، لأن القديمة تقفلت.');
+  try{var up={finalExitDate:'',finalExitAt:'',finalExitNote:''};await fbUp('subEmployees',id,up);Object.assign(s,up);}catch(e){alert('لم يُحفظ: '+(e&&e.message||''));return;}finally{FX.busy=false;}
+  fxResplit();renderLeavesAdmin();if(lk&&!(s.att||{}).uid)alert('رجع '+s.name+'. يلزم إدخال كلمة سر جديدة له من «بيانات الموظفين»، لتوقف القديمة.');
 }
 
 // ── «كل الموظفين»: مدير التشغيل يشوف موظفين كل الفروع، ويطبع، وينقل ──
-function omTabs(all){return UI.tabs([['','موظفيني'],['1','كل الموظفين']],all?'1':'','omTab');}
+function omTabs(all){return UI.tabs([['','موظفو القسم'],['1','كل الموظفين']],all?'1':'','omTab');}
 function omTab(v){window._omAll=v==='1';renderSupEmployees(document.getElementById('sup-mod-body'));}
 function omCanMove(){return OM_MOVE&&!!curUser&&_isOpsMgr(curUser)&&!acRo('employees');}
 function omSet(k,v){FX[k]=v;omAll(document.getElementById('sup-mod-body'));}
@@ -93,9 +93,9 @@ function omAll(body){
   var sel=function(k,lbl,first,o){return '<select class="m-0 flex-1 finp" aria-label="'+lbl+'" onchange="omSet(\''+k+'\',this.value)"><option value="">'+first+'</option>'+o.map(function(x){return '<option value="'+UI.attr(x[0])+'"'+(FX[k]===x[0]?' selected':'')+'>'+esc(x[1])+'</option>';}).join('')+'</select>';};
   body.innerHTML=omTabs(true)+bzTools()+bzBanner(all,"omSet('b','__miss')")+
     '<div class="d-flex gap-6 mb-8">'+sel('f','المشرف','كل المشرفين',(emps||[]).filter(function(e){return all.some(function(s){return s.supervisorId===e.id;});}).map(function(e){return [e.id,e.name];}))+
-    sel('b','الفرع','كل الفروع',Object.keys(B).sort(function(a,b){return B[a].localeCompare(B[b],'ar');}).map(function(k){return [k,B[k]];}).concat([['__miss','ناقص الفرع أو الشفت']]))+'</div>'+
+    sel('b','الفرع','كل الفروع',Object.keys(B).sort(function(a,b){return B[a].localeCompare(B[b],'ar');}).map(function(k){return [k,B[k]];}).concat([['__miss','الفرع أو الشفت مطلوب']]))+'</div>'+
     '<input class="finp" aria-label="بحث بالاسم" placeholder="بحث بالاسم" value="'+UI.attr(FX.q)+'" onchange="omSet(\'q\',this.value)"/><div class="fs-11 c-text-3 mb-8">'+L.length+' من '+all.length+' موظف</div>'+
-    (L.length?L.map(function(s){return '<div class="card"'+(bzMiss(s)?' style="'+RED_BOX+'"':'')+'><div class="crow"><div class="fs-18 av a1">'+ic('user',0,1)+'</div><div class="ci"><div class="cn">'+esc(s.name)+(isOnLeave(s)?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'</div><div class="cs">'+esc(s.role||'موظف فرع')+' · المشرف: '+esc(s.supervisorId?_empName(s.supervisorId):'ما تحدد')+'</div>'+bzLine(s)+fxTag(s)+'</div>'+
-      (omCanMove()?'<div class="sbbtns"><button class="c-brand bg-brand-soft sbbtn" data-id="'+UI.attr(s.id)+'" onclick="omMove(this.getAttribute(\'data-id\'))">نقل</button></div>':'')+'</div></div>';}).join(''):UI.empty('employees','ما فيه موظفين بهذا الاختيار'));
+    (L.length?L.map(function(s){return '<div class="card"'+(bzMiss(s)?' style="'+RED_BOX+'"':'')+'><div class="crow"><div class="fs-18 av a1">'+ic('user',0,1)+'</div><div class="ci"><div class="cn">'+esc(s.name)+(isOnLeave(s)?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'</div><div class="cs">'+esc(s.role||'موظف فرع')+' · المشرف: '+esc(s.supervisorId?_empName(s.supervisorId):'غير محدد')+'</div>'+bzLine(s)+fxTag(s)+'</div>'+
+      (omCanMove()?'<div class="sbbtns"><button class="c-brand bg-brand-soft sbbtn" data-id="'+UI.attr(s.id)+'" onclick="omMove(this.getAttribute(\'data-id\'))">نقل</button></div>':'')+'</div></div>';}).join(''):UI.empty('employees','لا يوجد موظفون بهذا الاختيار'));
 }
 function omMove(id){var s=subs.find(function(x){return x.id===id;});if(s&&omCanMove())moveSub(id,esc(s.name));}

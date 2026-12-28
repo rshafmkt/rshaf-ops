@@ -21,7 +21,7 @@ function tmCanCode(e){var ok=tmMods().map(function(m){return m.id;});return (e.m
 
 // المسمى: كتابة حرة مع اقتراحات من «المسميات الوظيفية»
 function tmTitleField(id,cur){
-  return '<input class="finp" id="'+id+'" list="'+id+'-l" maxlength="60" value="'+UI.attr(cur||'')+'" placeholder="اكتب المسمى أو اختر من القائمة" autocomplete="off"/><datalist id="'+id+'-l">'+
+  return '<input class="finp" id="'+id+'" list="'+id+'-l" maxlength="60" value="'+UI.attr(cur||'')+'" placeholder="كتابة المسمى أو اختياره من القائمة" autocomplete="off"/><datalist id="'+id+'-l">'+
     listItems('jobTitles').map(function(x){return '<option value="'+UI.attr(x.name)+'"></option>';}).join('')+'</datalist>';
 }
 
@@ -38,10 +38,10 @@ function tmForm(e){
     '<label class="flbl" for="tm-r">المسمى الوظيفي</label>'+tmTitleField('tm-r',e?e.role:'')+
     '<div class="flbl">الصلاحيات</div>'+
     (can.length?'<div class="ut-mods mb-11">'+can.map(function(m){return '<label class="ut-m"><input type="checkbox" class="tm-m" value="'+m.id+'"'+(have.indexOf(m.id)!==-1?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>':'')+
-    '<div class="ui-hint mb-11">'+(can.length?'تعطيه من الأقسام اللي عندك بس. ':'ما عندك أقسام تعطيها. ')+'الطلبات والتقويم تطلع للكل. غير كذا من المدير العام.'+
-      (locked.length?' وعنده من المدير العام: '+esc(locked.map(function(m){return m.n;}).join('، '))+'.':'')+'</div>'+
-    (e?(tmCanCode(e)?UI.row(UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('emp_"+e.id+"')"})):'<div class="ui-hint">كلمة السر يغيّرها المدير العام، لأن عنده أقسام مو عندك.</div>'):
-      pcField('tm-pin',{label:'كلمة السر'})+'<div class="ui-hint">بعد «إضافة» تطلع لك رسالة جاهزة ترسلها له. أول ما يدخل يكمّل بياناته بنفسه.</div>')+
+    '<div class="ui-hint mb-11">'+(can.length?'يمكن منح الأقسام المتاحة لك فقط. ':'لا توجد أقسام متاحة لمنحها. ')+'تظهر الطلبات والتقويم للجميع. ما عداها من المدير العام.'+
+      (locked.length?' ممنوح من المدير العام: '+esc(locked.map(function(m){return m.n;}).join('، '))+'.':'')+'</div>'+
+    (e?(tmCanCode(e)?UI.row(UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('emp_"+e.id+"')"})):'<div class="ui-hint">يغيّر المدير العام كلمة السر، لأن لديه أقساماً خارج صلاحيتك.</div>'):
+      pcField('tm-pin',{label:'كلمة السر'})+'<div class="ui-hint">بعد «إضافة» تظهر رسالة جاهزة للإرسال. ويكمل المستخدم بياناته عند أول دخول.</div>')+
     '<div id="tm-err" class="fs-12 c-bad mt-8" role="alert"></div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="tmSave()">'+(e?'حفظ':'إضافة')+'</button></div>');
 }
@@ -49,13 +49,13 @@ function _tmErr(t){var b=document.getElementById('tm-err');if(b)b.textContent=t;
 
 async function tmSave(){
   var e=_tm.edit,name=document.getElementById('tm-n').value.trim(),role=document.getElementById('tm-r').value.trim();
-  if(!name)return _tmErr('اكتب الاسم');
-  if(!role)return _tmErr('اكتب المسمى الوظيفي');
+  if(!name)return _tmErr('الاسم مطلوب');
+  if(!role)return _tmErr('المسمى الوظيفي مطلوب');
   var shown=tmMods().map(function(m){return m.id;});
   var mods=[].map.call(document.querySelectorAll('.tm-m:checked'),function(c){return c.value;})
     .concat(((e&&e.modules)||[]).filter(function(m){return shown.indexOf(m)===-1;}));
   var pc=e?null:pcRead('tm-pin');
-  if(pc&&!pc.pin)return _tmErr('اكتب كلمة السر');
+  if(pc&&!pc.pin)return _tmErr('كلمة السر مطلوبة');
   if(pc&&pc.err)return _tmErr(pc.err);
   document.getElementById('fok').disabled=true;
   var now=new Date().toISOString(),id='',uid='';
@@ -67,25 +67,25 @@ async function tmSave(){
     id=r.name.split('/').pop();
     window._pcWho=name;await pcLinkEmp({id:id,modules:mods},uid);
   }catch(err){
-    if(id){closeM();alert('انضاف «'+name+'» بس كلمة السر ما اكتملت. اضغط «كلمة السر» تحت اسمه واكتبها.');tmRefresh();return;}
-    return _tmErr(err&&err.pc?err.message:'ما انحفظ: '+(err&&err.message||''));
+    if(id){closeM();alert('تمت إضافة «'+name+'» ولم تكتمل كلمة السر. يمكن إكمالها من «كلمة السر» تحت الاسم.');tmRefresh();return;}
+    return _tmErr(err&&err.pc?err.message:'لم يُحفظ: '+(err&&err.message||''));
   }finally{window._pcWho='';}
   tmDone(name,pc.pin);tmRefresh();
 }
 // كلمة السر تطلع مرة وحدة، مع رسالة جاهزة لصاحبها. change: عنده حساب من قبل وتغيّرت
 function tmDone(name,pin,change){
-  _tm.msg='السلام عليكم '+name+' 👋\n'+(change?'كلمة سرك في نظام رشف تغيّرت:\n':'هذا حسابك في نظام رشف:\n')+TM_URL+'\nكلمة السر: '+pin+'\nخاصة فيك، لا تعطيها أحد.\n\n'+
-    (change?'القديمة توقفت. ولو كنت تدخل ببصمة الجوال، ادخل بالجديدة مرة وفعّلها من جديد.':
-      'افتح الرابط من جوالك وادخل بكلمة السر، ثم اضغط «أكمل بياناتك» وعبّها كاملة. تنحفظ مرة وحدة، فراجعها قبل الحفظ.\nوبعدها سجّل حضورك وانصرافك كل يوم من «حضوري».\nلا ترسل رقم هويتك في الواتساب.');
+  _tm.msg='السلام عليكم '+name+' 👋\n'+(change?'كلمة سرك في نظام رشف تغيّرت:\n':'هذا حسابك في نظام رشف:\n')+TM_URL+'\nكلمة السر: '+pin+'\nكلمة السر شخصية، ويُمنع مشاركتها.\n\n'+
+    (change?'توقفت الكلمة القديمة. وللدخول بالبصمة يلزم الدخول بالكلمة الجديدة مرة ثم إعادة التفعيل.':
+      'الدخول من الرابط على الجوال بكلمة السر، ثم تعبئة «إكمال البيانات» كاملة. تُحفظ مرة واحدة، ويلزم مراجعتها قبل الحفظ.\nثم تسجيل الحضور والانصراف يومياً من «حضوري».\nيُمنع إرسال رقم الهوية عبر الواتساب.');
   showM('<div class="shtitle">'+(change?'تغيّرت كلمة سر ':'كلمة سر ')+esc(name)+'</div>'+
     '<div class="ff-monospace ls-3 fs-26 fw-800 ta-center dir-ltr mb-8">'+pin+'</div>'+
-    UI.note('ما تطلع مرة ثانية. أرسلها لصاحبها في الخاص بس.','warn')+
+    UI.note('لا تظهر مرة أخرى. تُرسل لصاحبها على الخاص فقط.','warn')+
     '<div class="card fs-13 lh-1_7 mt-8" style="white-space:pre-wrap">'+esc(_tm.msg)+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="_tm.msg=\'\';closeM()">تم</button><button class="fok" id="tm-cp" onclick="tmCopy()">نسخ الرسالة</button></div>');
 }
 async function tmCopy(){
   var b=document.getElementById('tm-cp');
-  try{await navigator.clipboard.writeText(_tm.msg);b.textContent='انتسخت';}catch(e){b.textContent='انسخها من فوق';}
+  try{await navigator.clipboard.writeText(_tm.msg);b.textContent='تم النسخ';}catch(e){b.textContent='نسخ من الأعلى';}
 }
 function tmRefresh(){
   if(curRole!=='super')opsQuery('employees',[['userType','EQUAL',userTypeOf(curUser).id]]).then(function(l){if(l.length)emps=l;}).catch(function(){});
@@ -101,7 +101,7 @@ async function pfMineAlert(){
   old=document.getElementById('pf-mine');if(old)old.remove();
   if(!need||!curUser||curUser.id!==who)return;
   var el=document.createElement('div');el.id='pf-mine';el.className='cal-alert';el.setAttribute('role','button');el.tabIndex=0;el.onclick=pfMineOpen;
-  el.innerHTML='<b>'+(window.rsIcon?rsIcon('emp_data',18):'')+'أكمل بياناتك</b><div>الاسم والجنسية والهوية والإقامة والجوال، مرة وحدة بس.</div>';
+  el.innerHTML='<b>'+(window.rsIcon?rsIcon('emp_data',18):'')+'إكمال البيانات</b><div>الاسم والجنسية والهوية والإقامة والجوال، مرة واحدة فقط.</div>';
   host.parentNode.insertBefore(el,host);
 }
 async function pfMineOpen(){
