@@ -1003,16 +1003,6 @@ await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S = (p
   await S('employees/oHR', { name: 'hr', supType: 'admin', userType: 'ohr', modules: ['att_all'] }); await S('roles/O_HR', { role: 'supervisor', empId: 'oHR' });
   await S('attLeaves/L_oHR', { subId: 'emp_oHR', status: 'hr', from: '2027-01-10', to: '2027-01-11' }); });
 const ohr = db('O_HR');
-// ── إجازة أخذها موظف، يضيفها مديره (laOk) ──
-{ const LA = (by, nm, sid, x = {}) => ({ subId: sid, name: 'n', supervisorId: '', branchName: '', type: 'annual', from: '2026-12-01', to: '2026-12-03', days: 3, note: '', status: 'pending', at: 'x', addBy: by, addByName: nm, ...x });
-  const add = (w, d) => addDoc(collection(w, 'attLeaves'), d), Z = { supervisorId: 'oBS' };
-  await t('إضافة إجازة: مدير القسم لموظفه', add(oh, LA('oH', 'h', 'emp_oHD')), true); await t('إضافة إجازة: ولمشرف تحته', add(oh, LA('oH', 'h', 'emp_oHS')), true); await t('إضافة إجازة: واللي تحت المشرف', add(oh, LA('oH', 'h', 'emp_oHE')), true);
-  await t('إضافة إجازة: المشرف لموظفه', add(ohs, LA('oHS', 'hs', 'emp_oHE')), true); await t('إضافة إجازة: مشرف الفرع لموظف فرعه', add(obs, LA('oBS', 'bs', 'oBZ', Z)), true); await t('إضافة إجازة: ومدير قسمه', add(obh, LA('oBH', 'bh', 'oBZ', Z)), true);
-  await t('إضافة إجازة: المدير العام معتمدة', add(sup, LA('admin', 'المدير العام', 'emp_oHD', { status: 'approved' })), true);
-  for (const [n, w, d] of [['لنفسه', oh, LA('oH', 'h', 'emp_oH')], ['لمدير قسم ثاني', oh, LA('oH', 'h', 'emp_oH2')], ['لموظف قسم ثاني', oh, LA('oH', 'h', 'emp_oHX')], ['لواحد تحت المدير العام', oh, LA('oH', 'h', 'emp_oHG')], ['موظف عادي لزميله', ohd, LA('oHD', 'hd', 'emp_oHE')], ['لنفسه باسم مديره', ohd, LA('oH', 'h', 'emp_oHD')], ['لنفسه وعليها إضافة', ohd, LA('oHD', 'hd', 'emp_oHD')],
-    ['مدير قسم ثاني لموظف فرع', oh, LA('oH', 'h', 'oBZ', Z)], ['بمشرف غلط', obs, LA('oBS', 'bs', 'oBZ')], ['لموظف مو موجود', oh, LA('oH', 'h', 'zz')], ['معتمدة جاهزة', oh, LA('oH', 'h', 'emp_oHD', { status: 'approved' })], ['عند الموارد البشرية على طول', oh, LA('oH', 'h', 'emp_oHD', { status: 'hr' })], ['باسم غيره', oh, LA('oH2', 'h', 'emp_oHD')], ['باسم مزوّر', oh, LA('oH', 'المدير العام', 'emp_oHD')],
-    ['النهاية قبل البداية', oh, LA('oH', 'h', 'emp_oHD', { to: '2026-11-30' })], ['تاريخ مو صحيح', oh, LA('oH', 'h', 'emp_oHD', { from: '1' })], ['أيام سالبة', oh, LA('oH', 'h', 'emp_oHD', { days: -3 })], ['خانة زيادة', oh, LA('oH', 'h', 'emp_oHD', { decidedBy: 'h' })], ['ملاحظة طويلة', oh, LA('oH', 'h', 'emp_oHD', { note: 'x'.repeat(301) })]]) await t('إضافة إجازة ممنوعة: ' + n, add(w, d), false);
-  await t('إضافة إجازة: الموظف يطلب لنفسه زي أول', add(ohd, { subId: 'emp_oHD', name: 'hd', type: 'annual', from: '2027-05-01', to: '2027-05-02', days: 2, note: '', status: 'pending', at: 'x' }), true); }
 await t('إجازة (الأصل): مدير القسم ما يوافق', updateDoc(D(oh, 'attLeaves/L_oHD'), OKL), false);
 await t('إجازة (الأصل): ولا موافقة أولى', updateDoc(D(oh, 'attLeaves/L_oHD'), HB), false);
 await t('إجازة (الأصل): ولا الموارد البشرية', updateDoc(D(ohr, 'attLeaves/L_oHD'), OKL), false);

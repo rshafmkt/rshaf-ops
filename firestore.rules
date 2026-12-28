@@ -224,7 +224,7 @@ service cloud.firestore {
     match /subEmployees/{docId} { allow get: if isEmp() && docId == mySub(); }
     match /attLeaves/{docId} {
       allow read: if canAtt() && resource.data.subId == attSelf();
-      allow create: if canAtt() && request.resource.data.subId == attSelf() && request.resource.data.status == 'pending' && !('addBy' in request.resource.data);
+      allow create: if canAtt() && request.resource.data.subId == attSelf() && request.resource.data.status == 'pending';
     }
 
     match /imports/{docId} {
@@ -738,20 +738,6 @@ service cloud.firestore {
         : (request.resource.data.status == 'rejected' && onlyKeys(['status', 'decidedBy', 'decidedAt']))) && lvHr() && orgWho(resource.data.subId);
       allow update: if onlyKeys(['status', 'decidedBy', 'decidedAt']) && resource.data.status == 'hr' && request.resource.data.status in ['approved', 'rejected']
         && attHrW() && resource.data.subId != 'emp_' + myEmp() && lvHr();
-    }
-    // إجازة أخذها موظف، يضيفها مديره (laForm في js/leavebal.js): تنكتب كطلب ينتظر، باسم الموظف واسم اللي أضافها، ومسار اعتمادها نفس مسار طلبه.
-    // للي تحته بس، وما يضيف لنفسه، ولا يكتبها معتمدة. الرصيد ما ينقص لين تنعتمد.
-    function laDay(d) { return d is string && d.matches('20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]'); }
-    function laOk(r) { return r.keys().hasOnly(['subId', 'name', 'supervisorId', 'branchName', 'type', 'from', 'to', 'days', 'note', 'status', 'at', 'addBy', 'addByName'])
-      && r.status == 'pending' && r.addBy == myEmp() && r.addByName == myCard().get('name', '')
-      && laDay(r.from) && laDay(r.to) && r.from <= r.to && r.days is int && r.days >= 1 && r.days <= 180
-      && r.type is string && r.type.size() <= 40 && r.name is string && r.name.size() <= 80 && r.branchName is string && r.branchName.size() <= 80
-      && r.note is string && r.note.size() <= 300 && r.at is string && r.at.size() <= 40; }
-    match /attLeaves/{docId} {
-      allow create: if isSupervisor() && request.resource.data.subId is string && laOk(request.resource.data)
-        && (request.resource.data.subId.matches('emp_.*') ? request.resource.data.supervisorId == '' && orgWho(request.resource.data.subId)
-          : request.resource.data.supervisorId == subDoc(request.resource.data.subId).get('supervisorId', '')
-            && (request.resource.data.supervisorId == myEmp() || orgSub(request.resource.data.subId)));
     }
     match /attDevices/{uid} {
       allow delete: if isSupervisor() && exists(/databases/$(database)/documents/roles/$(uid))
