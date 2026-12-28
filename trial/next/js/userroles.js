@@ -61,7 +61,7 @@ function rlOut(o){var k=Object.keys(o);return {mods:k,view:k.filter(function(m){
 function rlHtml(){
   var L=rlAll(),gone=rlRaw().filter(function(r){return r&&r.deleted;}),no=(emps||[]).filter(function(e){return !e.deleted&&!rlGet(e.roleId);}).length,used={};L.forEach(function(r){used[r.name]=1;});
   var rd=RL_READY.filter(function(n){return !used[n];});
-  return '<div class="card p-12 mb-12"><div class="d-flex jc-space-between ai-center gap-8 mb-6"><b class="fs-14">الأدوار والصلاحيات ('+L.length+')</b>'+UI.btn({label:'إضافة دور',icon:'plus',small:true,onclick:"rlEdit('')"})+'</div>'+UI.btn({label:'إضافة قسم أساسي',icon:'plus',variant:'soft',small:true,onclick:'secNew()'})+
+  return '<div class="card p-12 mb-12"><div class="d-flex jc-space-between ai-center gap-8 mb-6"><b class="fs-14">الأدوار والصلاحيات ('+L.length+')</b>'+UI.btn({label:'إضافة دور',icon:'plus',small:true,onclick:"rlEdit('')"})+'</div>'+'<div class="mb-8">'+UI.btn({label:'إضافة قسم أساسي',icon:'plus',variant:'soft',small:true,onclick:'secNew()'})+'</div>'+
     '<div class="fs-12 c-text-2 lh-1_7 mb-6">اكتبوا صلاحيات الدور مرة وحدة واربطوا الموظفين فيه. لو طلع واحد وجا غيره، تربطون الجديد بنفس الدور.</div>'+
     L.map(function(r){var p=rlPeople(r.id),x=p.filter(function(e){return rlCmp(rlMap(r),acOf(e)).any;}).length;
       return '<div class="org-row" role="button" tabindex="0" data-role="'+UI.attr(r.id)+'" onclick="rlEdit(this.getAttribute(\'data-role\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(r.name)+'</b><div class="fs-12 c-text-2">'+
@@ -94,7 +94,7 @@ function _rlPerson(e){
 function rlLevels(){
   return _utModsPick().map(function(m){var k=acMode(m.id),v=RL.m[m.id]||'',o=[['','ما يشوفه']];
     if(k==='two')o.push(['ro','اطلاع فقط'],['rw','اطلاع وتعديل']);else o.push(['rw',k==='v'?'اطلاع فقط':'اطلاع وتعديل']);
-    return '<div class="d-flex ai-center gap-8 bdt-1-solid-border p-6-0"><label class="flex-1 minw-0 fs-13'+(v?' fw-700':'')+'" for="rl-l-'+UI.attr(m.id)+'">'+esc(m.n)+'</label><select class="m-0 finp" style="width:auto;flex:none;padding-block:7px" id="rl-l-'+UI.attr(m.id)+'" data-m="'+UI.attr(m.id)+'" onchange="rlTick(this)">'+o.map(function(x){return '<option value="'+x[0]+'"'+(v===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}).join('');
+    return '<div class="d-flex ai-center gap-8 bdt-1-solid-border p-6-0"><label class="flex-1 minw-0 fs-13'+(v?' fw-700':'')+'" for="rl-l-'+UI.attr(m.id)+'">'+esc(m.n)+'</label><select class="m-0 finp" style="width:148px;flex:none;padding-block:7px" id="rl-l-'+UI.attr(m.id)+'" data-m="'+UI.attr(m.id)+'" onchange="rlTick(this)">'+o.map(function(x){return '<option value="'+x[0]+'"'+(v===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}).join('');
 }
 function rlTick(s){var m=s.getAttribute('data-m');if(s.value)RL.m[m]=s.value;else delete RL.m[m];rlSum();}
 function rlLink(c){var e=c.getAttribute('data-e');if(c.checked)RL.on[e]=true;else delete RL.on[e];rlSum();}
