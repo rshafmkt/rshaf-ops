@@ -55,3 +55,9 @@ node tests/faults.test.mjs
 ```
 node tests/org.test.mjs
 ```
+
+## اختبار الحضور بدون صورة
+
+```
+node tests/att.test.mjs
+```
