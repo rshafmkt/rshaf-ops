@@ -80,3 +80,9 @@ node tests/passcode.test.mjs
 ```
 node tests/avpoints.test.mjs
 ```
+
+## اختبار الهيكلة وتعديل الأيقونات
+
+```
+node tests/struct.test.mjs
+```
