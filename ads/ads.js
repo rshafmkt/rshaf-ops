@@ -45,7 +45,9 @@
       b.disabled = true; b.textContent = busy;
       try { await fn(); } catch (e) {
         if (e.message === 'LOGIN') { token = ''; store(''); loginForm(); return; }
-        if (b.isConnected) b.after(el('p', { className: 'err', role: 'alert' }, [icon('alert', 20), el('span', { textContent: e.message })]));
+        // لو الصفحة انرسمت من جديد وهو ينتظر، الرسالة تطلع عند الزر الجديد بدل ما تضيع
+        var at = b.isConnected ? b : [].filter.call(app.querySelectorAll('button'), function (x) { return x.textContent === text; })[0] || app.lastElementChild;
+        if (at) at.after(el('p', { className: 'err', role: 'alert' }, [icon('alert', 20), el('span', { textContent: e.message })]));
       }
       b.disabled = false; b.textContent = text;
     };
