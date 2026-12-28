@@ -82,7 +82,7 @@ function attCanLeave(x){
   var s=attFind(x.subId),st=x.status;if(st!=='pending'&&st!=='hr')return '';
   if(curRole==='super')return 'final';if(!s||attIsSelf(s))return '';
   if(_att.lvMode!=='hr')return st==='pending'&&!s.emp&&s.supervisorId===curUser.id?'final':'';
-  if(st==='hr')return attAll()?'final':'';
+  if(st==='hr')return attAll()&&!acRo('att_all')?'final':'';
   return (s.emp?orgUnder(s.emp):orgUnderSub(s))?'head':'';
 }
 function attLvAt(x){return x.status==='hr'?'وافق المدير، والقرار النهائي عند الموارد البشرية':_att.lvMode==='hr'?'عند المدير المباشر، وبعده الموارد البشرية':String(x.subId).indexOf('emp_')===0?'القرار عند المدير العام':'القرار عند مشرفه أو المدير العام';}
@@ -205,7 +205,7 @@ function attRenderStaff(){
   if(!list.length)h+='<div class="empty-st">ما فيه موظفين</div>';
   list.forEach(function(s){var a=s.att||{},on=attOn(s);
     h+='<div class="mb-8 card rs-in list-row"><span class="list-ico" style="'+(on?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+(on?(s.emp&&!a.branchName?'بدون مكان دوام':esc(a.branchName||''))+' · '+(s.emp&&!a.start?'بدون وقت دوام':'<span class="dir-ltr">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>')+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
-      (attIsSelf(s)?'<span class="fs-11 c-text-3">يضبطه المدير العام</span>':'<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" class="p-8-13 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">ضبط</button>')+'</div>';
+      (attIsSelf(s)?'<span class="fs-11 c-text-3">يضبطه المدير العام</span>':acRo('att_all')&&!attDirect(s)?'':'<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" class="p-8-13 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">ضبط</button>')+'</div>';
   });
   el.innerHTML=h;
 }
