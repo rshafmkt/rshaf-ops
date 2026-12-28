@@ -4,7 +4,7 @@
 //   الجزء {grp}_p{i} = {partOf:grp, i, data, at, …} ، ينكتب قبل الأساسي، فلو انقطع الرفع ما يطلع ملف ناقص.
 // الحد 3 ميجا للملف عشان ما تمتلي المساحة المجانية (1 جيجا لكل النظام). الأكبر على درايف.
 var RS_FILE_MAX=3*1024*1024, RS_FILE_TXT='3 ميجا', _FILE_PART=900000;
-function fileTooBig(f){if(f.size<=RS_FILE_MAX)return false;alert('«'+f.name+'» أكبر من '+RS_FILE_TXT+'. ارفعه على درايف وحط رابطه.');return true;}
+function fileTooBig(f){if(f.size<=RS_FILE_MAX)return false;alert('«'+f.name+'» أكبر من '+RS_FILE_TXT+'. يمكن رفعه على درايف ووضع رابطه.');return true;}
 // partMeta: الحقول اللي تطلبها قواعد الأمان في كل مستند (by، taskId). id: رقم ثابت للمستند (اختياري). يرجّع {id, parts, grp}
 async function fileAdd(col,meta,data,partMeta,id){
   var doc=Object.assign({},meta,{data:data}),n=0,grp='';
@@ -24,7 +24,7 @@ async function fileData(col,d){
   if(!d.parts)return d.data||'';
   var ids=[];for(var i=0;i<d.parts;i++)ids.push(d.grp+'_p'+i);
   var ps=await Promise.all(ids.map(function(x){return attDoc(col,x);}));
-  if(ps.some(function(p){return !p||!p.data;}))throw new Error('جزء من الملف ناقص');
+  if(ps.some(function(p){return !p||!p.data;}))throw new Error('الملف غير مكتمل');
   return ps.map(function(p){return p.data;}).join('');
 }
 async function fileDelParts(col,d){for(var i=0;i<((d&&d.parts)||0);i++)await fbDel(col,d.grp+'_p'+i);}

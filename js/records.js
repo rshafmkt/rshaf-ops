@@ -194,7 +194,7 @@ async function runMonthlyArchive(month,year,logEl){
         {name:'التقارير اليومية',fn:rptDaily},
         {name:'ملخص الزيارات الأسبوعية',fn:rptVisits},
         {name:'سكن العاملين',fn:rptHousing},
-        {name:'ملخص الواتس ومشاكل الموظفين',fn:rptWAIssues},
+        {name:'ملخص الواتساب ومشاكل الموظفين',fn:rptWAIssues},
         {name:'ملخص البونص',fn:rptBonus},
       ];
 
@@ -297,13 +297,13 @@ function initPDFRecordsAdmin(){
     '<div class="bg-surface r-13 bd-1-solid-border p-14">'+
     '<div class="fs-13 fw-700 mb-10">'+ic('list')+'سجل العمليات</div>'+
     '<div id="arc-log" class="bg-surface r-9 p-12 fs-11 minh-120 maxh-350 ofy-auto lh-2 ff-monospace">'+
-    '<div class="c-text-3">اضغط "إغلاق الشهر" لبدء رفع التقارير...</div>'+
+    '<div class="c-text-3">زر "إغلاق الشهر" لبدء رفع التقارير...</div>'+
     '</div>'+
     '<div class="mt-12 bg-ok-soft r-9 p-10 fs-11 c-ok">'+
     '📁 <strong>مسار الملفات:</strong> رشف ← السنة ← الشهر ← اسم المشرف ← التقارير'+
     '</div></div>'+
     '<div class="bg-surface r-13 bd-1-solid-border p-14 mt-14"><div class="fs-13 fw-700 mb-6">'+ic('lock')+'قفل الشهور</div>'+
-    '<div class="fs-11 c-text-3 mb-10">الشهر المقفول ما يقدر المشرفين يضيفوا أو يعدّلوا أو يحذفوا فيه زيارات أو تقارير يومية أو تقييمات. المدير العام بس يعدّل أو يفتح الشهر.</div>'+
+    '<div class="fs-11 c-text-3 mb-10">في الشهر المقفل لا يمكن للمشرفين إضافة الزيارات والتقارير اليومية والتقييمات أو تعديلها أو حذفها. التعديل وفتح الشهر للمدير العام فقط.</div>'+
     '<div id="ml-body"><div class="load-st">جاري التحميل...</div></div></div>';
   mlRender();
 }
@@ -314,16 +314,16 @@ function mlIsLocked(date){return !!date&&(window._rsLocks||[]).indexOf(String(da
 async function mlRender(){
   var el=document.getElementById('ml-body');if(!el)return;
   var list=(await mlLoad()).slice().sort().reverse(),prev=calShift(opsNow().date.slice(0,7),-1);
-  var h='<div class="d-flex gap-8 mb-10"><input type="month" class="finp flex-1" id="ml-ym" value="'+prev+'" style="margin:0"/>'+UI.btn({label:'اقفل',icon:'lock',onclick:"mlSet(document.getElementById('ml-ym').value,true)"})+'</div>';
-  h+=list.length?list.map(function(ym){return '<div class="d-flex jc-between ai-center p-8 bdb-1-solid-border"><b class="fs-13">'+esc(ym)+'</b>'+UI.btn({label:'افتح الشهر',variant:'soft',onclick:"mlSet('"+ym+"',false)"})+'</div>';}).join('')
-    :'<div class="fs-12 c-text-3">ما فيه شهور مقفولة</div>';
+  var h='<div class="d-flex gap-8 mb-10"><input type="month" class="finp flex-1" id="ml-ym" value="'+prev+'" style="margin:0"/>'+UI.btn({label:'إقفال',icon:'lock',onclick:"mlSet(document.getElementById('ml-ym').value,true)"})+'</div>';
+  h+=list.length?list.map(function(ym){return '<div class="d-flex jc-between ai-center p-8 bdb-1-solid-border"><b class="fs-13">'+esc(ym)+'</b>'+UI.btn({label:'فتح الشهر',variant:'soft',onclick:"mlSet('"+ym+"',false)"})+'</div>';}).join('')
+    :'<div class="fs-12 c-text-3">لا توجد أشهر مقفلة</div>';
   el.innerHTML=h;
 }
 async function mlSet(ym,lock){
-  if(!/^\d{4}-\d{2}$/.test(ym||'')){alert('اختر الشهر');return;}
-  if(!lock&&!confirm('فتح شهر '+ym+'؟ المشرفين يقدروا يعدّلوا فيه تاني لين تقفله.'))return;
+  if(!/^\d{4}-\d{2}$/.test(ym||'')){alert('يرجى اختيار الشهر');return;}
+  if(!lock&&!confirm('فتح شهر '+ym+'؟ يمكن للمشرفين التعديل فيه حتى إقفاله مجدداً.'))return;
   var list=(await mlLoad()).filter(function(x){return x!==ym;});if(lock)list.push(ym);
-  try{await fbUp('appConfig','monthLocks',{months:list.sort(),updatedAt:new Date().toISOString()});window._rsLocks=list;fbToast(lock?'اتقفل شهر '+ym:'اتفتح شهر '+ym);mlRender();}
+  try{await fbUp('appConfig','monthLocks',{months:list.sort(),updatedAt:new Date().toISOString()});window._rsLocks=list;fbToast(lock?'تم إقفال شهر '+ym:'تم فتح شهر '+ym);mlRender();}
   catch(e){alert('تعذّر: '+(e.message||''));}
 }
 
@@ -337,6 +337,6 @@ async function startArchive(){
   var ok=await runMonthlyArchive(month,year,log);
   if(btn){btn.disabled=false;btn.textContent='🚀 إغلاق الشهر ورفع التقارير';}
   var ym=year+'-'+String(month).padStart(2,'0');
-  if(ok&&!mlIsLocked(ym)&&confirm('خلص الأرشيف. تقفل شهر '+ym+' عشان ما ينعدّل بعد الإغلاق؟'))await mlSet(ym,true);
+  if(ok&&!mlIsLocked(ym)&&confirm('اكتمل الأرشيف. إقفال شهر '+ym+' لمنع التعديل بعد الإغلاق؟'))await mlSet(ym,true);
 }
 

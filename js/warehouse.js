@@ -28,7 +28,7 @@ function renderWarehouseAdminPage(body){
   h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المستودع</div>';
   h+='<label class="c-brand flbl">المشرف المسؤول</label>';
   h+='<div class="d-flex gap-8 mb-10">'+
-    '<select class="mb-0 flex-1 finp" id="wh-sup-sel"><option value="">— اختر —</option>'+supOpts+'</select>'+
+    '<select class="mb-0 flex-1 finp" id="wh-sup-sel"><option value="">— اختيار —</option>'+supOpts+'</select>'+
     '<button onclick="saveWarehouseSup()" class="p-8-14 bg-navy c-fff bd-none r-8 fs-12 fw-600 cur-pointer">حفظ</button>'+
     '</div>';
   h+='<label class="c-brand flbl">عدد التقييمات المطلوبة شهرياً</label>';
@@ -70,7 +70,7 @@ function adjWarehouseSetting(delta){
 
 async function saveWarehouseSup(){
   var sel=document.getElementById('wh-sup-sel');
-  if(!sel||!sel.value){alert('اختر مشرفاً');return;}
+  if(!sel||!sel.value){alert('يرجى اختيار مشرف');return;}
   if(!window._warehouseSettings)window._warehouseSettings={evalCount:1};
   window._warehouseSettings.supId=sel.value;
   await saveWarehouseSettingsToDb();

@@ -41,7 +41,7 @@ function _avShiftTxt(v){
 }
 function _avShiftLbl(){
   var el=document.getElementById('av-shift-lbl'),sh=_avShiftOf((document.getElementById('av-time')||{}).value);if(!el)return;
-  el.textContent=sh==='morning'?'زيارة صباحية (من 2 بالليل لين 2 الظهر)':sh==='evening'?'زيارة مسائية (من 2 الظهر لين 2 بالليل)':'';
+  el.textContent=sh==='morning'?'زيارة صباحية (من 2 ليلاً إلى 2 ظهراً)':sh==='evening'?'زيارة مسائية (من 2 ظهراً إلى 2 ليلاً)':'';
 }
 // ── عرض النقاط داخل بطاقة الزيارة ──
 function _avPointsHtml(v,ro){
@@ -55,8 +55,8 @@ function _avPointsHtml(v,ro){
     h+='<div class="av-pt'+(rep>1?' av-rep':'')+'"><div class="d-flex gap-7 ai-flex-start"><span class="flex-1 fs-13 fw-600 lh-1_7">'+esc(f.item)+'</span>'+(rep>1?UI.chip('تكررت، المرة '+_avOrd(rep),'bad'):'')+'</div>';
     if(st)h+='<div class="fs-12 mt-4 lh-1_7"><b class="'+(st==='done'?'c-ok':'c-warn')+'">'+(st==='done'?'تمت المعالجة':'لم تتم المعالجة')+'</b>'+(f.fx.at?' <span class="c-text-3">'+esc(_tfTime(f.fx.at))+'</span>':'')+
       (f.fx.note?'<div class="c-text-2">'+esc(f.fx.note)+'</div>':'')+'</div>';
-    else if(live&&!ro)h+='<div class="fs-12 c-bad mt-4">المشرف ما رد للحين</div>';
-    if((v.tasked||{})[f.k])h+='<div class="mt-4">'+UI.chip('صارت مهمة: مدتها يوم، وخصمها '+AV_TASK_DEDUCT+' نقاط','warn')+'</div>';
+    else if(live&&!ro)h+='<div class="fs-12 c-bad mt-4">لم يرد المشرف بعد</div>';
+    if((v.tasked||{})[f.k])h+='<div class="mt-4">'+UI.chip('تحولت إلى مهمة: مدتها يوم، وخصمها '+AV_TASK_DEDUCT+' نقاط','warn')+'</div>';
     if(ro&&live)h+=UI.row(UI.btn({label:'تمت المعالجة',variant:st==='done'?'ok':'soft',small:true,grow:true,onclick:"_avFixOpen('"+v.id+"','"+f.k+"','done')"})+
       UI.btn({label:'لم تتم',variant:st==='not_done'?'danger':'danger-soft',small:true,grow:true,onclick:"_avFixOpen('"+v.id+"','"+f.k+"','not_done')"}));
     h+='</div>';
@@ -70,8 +70,8 @@ function _avFixOpen(id,k,status){
   var f=_avPoints(v).find(function(x){return x.k===k;});if(!f)return;
   _avFix={id:id,k:k,status:status};
   showM('<div class="shtitle">'+(status==='done'?'تمت المعالجة':'لم تتم المعالجة')+'</div>'+UI.note(esc(f.item),'neutral','message')+
-    (status==='not_done'&&!(v.tasked||{})[k]?UI.note('النقطة بتصير مهمة عليك: مدتها يوم، وخصمها '+AV_TASK_DEDUCT+' نقاط إذا ما تنفذت.','warn','alert'):'')+
-    '<label class="flbl mt-10">ملاحظتك <span class="c-bad">*</span></label><textarea class="finp" id="av-fx-note" rows="3" maxlength="500" placeholder="'+(status==='done'?'وش سويتوا؟':'ليش ما تمت؟ ومتى تتوقعونها؟')+'">'+esc(f.fx&&f.fx.status===status?f.fx.note||'':'')+'</textarea>'+
+    (status==='not_done'&&!(v.tasked||{})[k]?UI.note('تتحول النقطة إلى مهمة عليك: مدتها يوم، وخصمها '+AV_TASK_DEDUCT+' نقاط عند عدم التنفيذ.','warn','alert'):'')+
+    '<label class="flbl mt-10">ملاحظتك <span class="c-bad">*</span></label><textarea class="finp" id="av-fx-note" rows="3" maxlength="500" placeholder="'+(status==='done'?'الإجراء المتخذ':'سبب عدم الإتمام والموعد المتوقع')+'">'+esc(f.fx&&f.fx.status===status?f.fx.note||'':'')+'</textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="_avFixSave()">حفظ</button></div>');
 }
 // تعديل حقل واحد داخل الزيارة، عشان رد ثاني في نفس الوقت ما ينمسح
@@ -80,7 +80,7 @@ function _avCommit(writes){return _fbFetch(FB+':commit?key='+KEY,{method:'POST',
 async function _avFixSave(){
   var a=_avFix;if(!a)return;var v=_avList.find(function(x){return x.id===a.id;});if(!v)return;
   var note=(document.getElementById('av-fx-note').value||'').trim().slice(0,500);
-  if(!note){alert('اكتب ملاحظة');return;}
+  if(!note){alert('الملاحظة مطلوبة');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الحفظ...';
   var now=new Date().toISOString(),one={};one[a.k]={status:a.status,note:note,at:now,by:_tfMeName()};
   try{await _avCommit([_avWrite(v.id,{fixes:one,fixKey:a.k,fixUpdatedAt:now},['fixes.'+a.k,'fixKey','fixUpdatedAt'])]);}
@@ -98,12 +98,12 @@ function _avNeedsTask(v,f){
   return !isNaN(c)&&Date.now()-c>=AV_TASK_AFTER_DAYS*864e5?'late':'';
 }
 async function _avMakeTask(v,f,why){
-  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'المشرف كتب إنها لم تتم':'ما انكتب عليها رد من '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
+  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'المشرف كتب إنها لم تتم':'لم يُكتب عليها رد من '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
   var t={empId:v.supId,title:'معالجة ملاحظة زيارة: '+(v.branchName||''),description:f.item+'\n'+reason+'. الزيارة '+(v.date||''),deadlineDays:AV_TASK_DAYS,importance:AV_TASK_DEDUCT,
     status:'pending',createdAt:srvIso(),date:bizDate(),createdBy:'system',avVisitId:v.id,avKey:f.k,branchName:v.branchName||''};
   var log=auEntry('tasks',id,'create',null,t);
   log.label=_auCut((v.supName||'')+' · '+(v.branchName||''),150);
-  log.ch=[{f:'خصم '+AV_TASK_DEDUCT+' نقاط',b:'',a:_auCut('إذا ما تنفذت خلال يوم. '+reason+': '+f.item,300)}];
+  log.ch=[{f:'خصم '+AV_TASK_DEDUCT+' نقاط',b:'',a:_auCut('عند عدم التنفيذ خلال يوم. '+reason+': '+f.item,300)}];
   var w=[{update:{name:_auRoot()+'/tasks/'+id,fields:toF(t)},currentDocument:{exists:false}},_avWrite(v.id,{tasked:tk},['tasked.'+f.k]),
     {update:{name:_auRoot()+'/auditLog/'+_auId(),fields:toF(log)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}];
   try{await _avCommit(w);}catch(e){if(!(e&&(e.status===400||e.status===409)))throw e;return false;} // موجودة من جهاز ثاني
@@ -135,7 +135,7 @@ async function _avTaskDone(t){
 function _avLastVisit(bid){return _avList.filter(function(o){return o.branchId===bid;}).sort(function(a,b){return _avStamp(a)<_avStamp(b)?1:-1;})[0]||null;}
 function _avFxTxt(v,f){
   var st=f.fx&&f.fx.status;
-  return st?(st==='done'?'المشرف كتب: تمت':'المشرف كتب: لم تتم')+(f.fx.note?'. '+esc(f.fx.note):''):_avLive(v)?'المشرف ما رد':'';
+  return st?(st==='done'?'المشرف كتب: تمت':'المشرف كتب: لم تتم')+(f.fx.note?'. '+esc(f.fx.note):''):_avLive(v)?'لم يرد المشرف':'';
 }
 function _avMarkPrev(){
   var sel=document.getElementById('av-br'),pv=document.getElementById('av-prev');if(!sel||!pv)return;
@@ -147,8 +147,8 @@ function _avMarkPrev(){
     row.querySelector('small').innerHTML=f?'ملاحظة الزيارة السابقة'+(_avRepOf(last,f)>1?' (تكررت '+_avRepOf(last,f)+' مرات)':'')+(_avFxTxt(last,f)?' · '+_avFxTxt(last,f):''):'';
   });
   if(!last){pv.innerHTML='';return;}
-  if(!P.length){pv.innerHTML=UI.note('آخر زيارة لهالفرع ('+esc(last.date||'')+') بدون ملاحظات','ok','check')+'<div class="mb-10"></div>';return;}
-  pv.innerHTML='<div class="ui-group av-last"><b>ملاحظات آخر زيارة ('+esc(last.date||'')+')، ركّزوا عليها</b>'+P.map(function(f){
+  if(!P.length){pv.innerHTML=UI.note('آخر زيارة لهذا الفرع ('+esc(last.date||'')+') بدون ملاحظات','ok','check')+'<div class="mb-10"></div>';return;}
+  pv.innerHTML='<div class="ui-group av-last"><b>ملاحظات آخر زيارة ('+esc(last.date||'')+')، يرجى التركيز عليها</b>'+P.map(function(f){
     var r=_avRepOf(last,f),t=_avFxTxt(last,f);
     return '<div class="av-pt"><span class="fs-13 fw-700 c-bad">'+esc(f.item)+'</span> '+(r>1?UI.chip('تكررت '+r+' مرات','bad'):'')+(t?'<div class="fs-12 c-text-2 mt-4">'+t+'</div>':'')+'</div>';}).join('')+'</div>';
 }

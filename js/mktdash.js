@@ -23,7 +23,7 @@ async function mkInit(body){
     MK.at=Date.now();
     MK.idx=await attDoc('mktDaily','_index');
     var L=(MK.idx&&MK.idx.dates)||[];
-    if(!L.length){body.innerHTML=UI.empty('chart','ما وصل أي تقرير للحين');return;}
+    if(!L.length){body.innerHTML=UI.empty('chart','لم يصل أي تقرير بعد');return;}
     if(L.indexOf(MK.date)<0)MK.date=L[0];
     await mkLoad();
   }catch(e){_mkErr(e);}
@@ -50,7 +50,7 @@ function _mkLate(){
   if(MK.date!==L[0]||MK.date>=day(1))return '';
   return MK.date===day(2)&&new Date(n).getUTCHours()<MK_DUE?'soon':'late';
 }
-function _mkErr(e){MK.body.innerHTML=UI.empty('alert',e&&e.status===403?'ما عندك صلاحية على تحليل التسويق':'تعذّر التحميل')+UI.btn({label:'حاول مرة ثانية',variant:'soft',block:true,onclick:'mkInit(MK.body)'});}
+function _mkErr(e){MK.body.innerHTML=UI.empty('alert',e&&e.status===403?'لا توجد صلاحية على تحليل التسويق':'تعذّر التحميل')+UI.btn({label:'إعادة المحاولة',variant:'soft',block:true,onclick:'mkInit(MK.body)'});}
 // data نص JSON: لازم ينقرا خام، لأن parseDoc يبدّل " و \ بحماية XSS فينكسر الـ JSON. الحماية نفسها (_safeStr) تنطبق على كل نص بعد القراءة.
 function _mkParse(raw){if(!raw)return null;try{return JSON.parse(raw,function(k,v){return _safeStr(v);});}catch(e){return null;}}
 async function _mkDoc(col,id){
@@ -75,13 +75,13 @@ function mkNeg(v){MK.neg=v==='neg';mkRender();}
 function _mkSec(k,from){return ((from||MK.d||{}).sec||[]).filter(function(s){return s.k===k;});}
 
 function mkRender(){
-  var d=MK.d;if(!d){MK.body.innerHTML=UI.empty('alert','تقرير هذا اليوم ما انقرا');return;}
+  var d=MK.d;if(!d){MK.body.innerHTML=UI.empty('alert','تعذّرت قراءة تقرير هذا اليوم');return;}
   var L=MK.idx.dates,i=L.indexOf(MK.date);MK.late=_mkLate();
   var h='<div class="mk"><div class="mk-day">'+UI.btn({variant:'ghost',icon:'chev',onclick:'mkDay(-1)',title:'اليوم السابق',disabled:i>=L.length-1}).replace('ui-btn ','ui-btn ui-flip ')+
     '<div><b>'+mkDate(MK.date)+'</b><small>'+(MK.updated?'وصل التقرير '+esc(MK.updated.slice(11,16)||MK.updated):'')+'</small></div>'+
     UI.btn({variant:'ghost',icon:'chev',onclick:'mkDay(1)',title:'اليوم التالي',disabled:i<=0})+'</div>';
-  if(MK.late==='soon')h+=UI.note('تقرير أمس يوصل كل يوم حوالي 9 الصبح، والصفحة تتحدّث لحالها.','info','clock');
-  if(MK.late==='late')h+=UI.note('آخر تقرير وصل ليوم '+mkDate(MK.date)+'. تقرير أمس ما وصل للحين.','warn','clock');
+  if(MK.late==='soon')h+=UI.note('يصل تقرير اليوم السابق يومياً نحو الساعة 9 صباحاً، وتتحدّث الصفحة تلقائياً.','info','clock');
+  if(MK.late==='late')h+=UI.note('آخر تقرير وصل ليوم '+mkDate(MK.date)+'. لم يصل تقرير أمس بعد.','warn','clock');
   var tabs=[['sum','الملخص'],['camp','الحملات'],['inf','المؤثرين'],['maps','قوقل ماب']];
   if(MK.s)tabs.push(['sales','المبيعات']);
   h+=UI.tabs(tabs,MK.tab,'mkTab');
@@ -100,8 +100,8 @@ function _mkSum(){
   var k=MK.d.kpi||{},use=_mkStatOf('codes','الاستخدام'),ret=_mkStatOf('codes','العائد'),h='';
   h+='<div class="mk-kpis">'+
     _mkKpi('صرف الإعلانات',k.spend&&k.spend.v,'ر.س',k.spend&&k.spend.note,'camp')+
-    _mkKpi('استخدام أكواد المؤثرين',use&&use[1],'','من أول الشهر','inf')+
-    _mkKpi('عائد المؤثرين',ret&&ret[1],'','من أول الشهر','inf')+
+    _mkKpi('استخدام أكواد المؤثرين',use&&use[1],'','من بداية الشهر','inf')+
+    _mkKpi('عائد المؤثرين',ret&&ret[1],'','من بداية الشهر','inf')+
     _mkKpi('تقييم قوقل ماب',k.reviews&&k.reviews.avg,'نجمة',k.reviews&&_mkHas(k.reviews.n)?k.reviews.n+' تقييم':'','maps')+'</div>';
   var b=k.budget;
   if(b&&_mkHas(b.spent)&&_mkHas(b.total)){
@@ -133,17 +133,17 @@ function _mkSecs(ks,from,none){
   var h=ks.map(function(k){return _mkSec(k,from).map(function(s){return _mkSecHtml(s);}).join('');}).join('');
   return h||UI.empty('chart',none);
 }
-function _mkCamp(){return _mkSecs(['ads','camp','budget'],null,'تقرير هذا اليوم ما فيه أرقام حملات');}
-function _mkInf(){return _mkSecs(['codes'],null,'تقرير هذا اليوم ما فيه أرقام مؤثرين');}
-function _mkSales(){return (MK.s.top||[]).map(function(t){return UI.note(mkCell(t),'info','info');}).join('')+_mkSecs(['sales','branches'],MK.s,'تقرير هذا اليوم ما فيه مبيعات')+_mkRecs(MK.s.recs,'توصيات الفروع');}
+function _mkCamp(){return _mkSecs(['ads','camp','budget'],null,'لا توجد أرقام حملات في تقرير هذا اليوم');}
+function _mkInf(){return _mkSecs(['codes'],null,'لا توجد أرقام مؤثرين في تقرير هذا اليوم');}
+function _mkSales(){return (MK.s.top||[]).map(function(t){return UI.note(mkCell(t),'info','info');}).join('')+_mkSecs(['sales','branches'],MK.s,'لا توجد مبيعات في تقرير هذا اليوم')+_mkRecs(MK.s.recs,'توصيات الفروع');}
 function _mkMaps(){
   var L=MK.d.reviews,h=_mkSec('reviews').map(function(s){return _mkStats(s.stats);}).join('');
   if(!L)return (h||'')+UI.empty('star','تعليقات هذا اليوم غير متوفرة من الشيت');
-  if(!L.length)return h+UI.empty('star','ما وصل تعليقات في هذا اليوم');
+  if(!L.length)return h+UI.empty('star','لم تصل تعليقات في هذا اليوم');
   var neg=L.filter(function(r){return r.stars<=3;});
   h+='<h3 class="mk-h">تعليقات اليوم</h3>'+UI.tabs([['all','الكل '+L.length],['neg','السلبية '+neg.length]],MK.neg?'neg':'all','mkNeg');
   var show=MK.neg?neg:L;
-  if(!show.length)return h+UI.empty('check','ما فيه تعليقات سلبية');
+  if(!show.length)return h+UI.empty('check','لا توجد تعليقات سلبية');
   return h+show.map(function(r,i){
     var bad=r.stars<=3;
     return UI.card('<div class="mk-rv"><div class="mk-rv-h"><b>'+esc(r.branch)+'</b><span class="mk-st'+(bad?' bad':'')+'" role="img" aria-label="'+r.stars+' من 5 نجوم">'+'★'.repeat(r.stars)+'<i>'+'★'.repeat(5-r.stars)+'</i></span></div>'+

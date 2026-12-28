@@ -26,12 +26,12 @@ var IB_SRC={
       var add=function(k,at,title,tone,home,text){out.push({k:'tt:'+t.id+':'+k,at:at||t.updatedAt||t.createdAt||'',title:title,text:text||t.title||'',tone:tone,home:home,open:open});};
       if(mine&&t.status!=='done'){
         if(ttIsLate(t))add('late:'+t.due,_ibIso(due),'مهمة متأخرة عليك','bad','late');
-        else if(ttIsSoon(t))add('soon:'+t.due,_ibIso(due-TT_SOON),'باقي أقل من 24 ساعة على التسليم','warn','wait');
-        if(t.status==='new')add('new:'+(l.at||''),l.at||t.createdAt,'انسندت لك مهمة جديدة','info',ttIsLate(t)||ttIsSoon(t)?'':'wait');
-        if(t.status==='fix')add('fix:'+(l.at||''),l.at,'رجعت لك مهمة للتعديل','warn',ttIsLate(t)||ttIsSoon(t)?'':'wait');
+        else if(ttIsSoon(t))add('soon:'+t.due,_ibIso(due-TT_SOON),'متبقٍ أقل من 24 ساعة على التسليم','warn','wait');
+        if(t.status==='new')add('new:'+(l.at||''),l.at||t.createdAt,'أُسندت لك مهمة جديدة','info',ttIsLate(t)||ttIsSoon(t)?'':'wait');
+        if(t.status==='fix')add('fix:'+(l.at||''),l.at,'أُعيدت إليك مهمة للتعديل','warn',ttIsLate(t)||ttIsSoon(t)?'':'wait');
       }
-      if(mine&&t.status==='done'&&l.by!==me&&(t.doneAt||'')>since)add('done:'+t.doneAt,t.doneAt,'انعتمدت مهمتك','ok');
-      if(t.status==='review'&&gm&&_ttCanReview(t))add('rv:'+(t.submittedAt||''),t.submittedAt,'مهمة تنتظر اعتمادك','warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
+      if(mine&&t.status==='done'&&l.by!==me&&(t.doneAt||'')>since)add('done:'+t.doneAt,t.doneAt,'تم اعتماد مهمتك','ok');
+      if(t.status==='review'&&gm&&_ttCanReview(t))add('rv:'+(t.submittedAt||''),t.submittedAt,'مهمة بانتظار اعتمادك','warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
       if(_ttIsMgr()&&gm&&!mine&&t.status!=='review'&&ttIsLate(t))add('tlate:'+t.due,_ibIso(due),'مهمة متأخرة على الفريق','bad','late',(t.title||'')+' · '+(t.assigneeName||''));
     });
     return out;
@@ -48,7 +48,7 @@ var IB_SRC={
       docs=_fbCacheDocs('requests')||docs;
       nw.forEach(function(r){[docs,_reqList].forEach(function(arr){var x=arr.find(function(y){return y.id===r.id;});if(x)Object.assign(x,r);else arr.push(r);});});
     }
-    var out=[],since=_ibSince(),W={pending:'طلب ينتظر موافقتك',in_progress:'طلب ينتظر تنفيذك',done:'طلب ينتظر تأكيدك للإغلاق',needs_info:'طلب يحتاج توضيح منك'};
+    var out=[],since=_ibSince(),W={pending:'طلب بانتظار موافقتك',in_progress:'طلب بانتظار تنفيذك',done:'طلب بانتظار تأكيد الإغلاق',needs_info:'طلب يحتاج توضيح منك'};
     _reqList.forEach(function(r){
       var logs=(r.log||[]).filter(function(x){return !/💬/.test(x.act||'');}),l=_ibLast(logs),od=_reqOverdue(r),nm='#'+(r.no||'')+' '+(r.title||''),open=function(){ibOpenRef('requests',r.id);};
       if(_reqNeedsMe(r,me)&&W[r.status])out.push({k:'rq:'+r.id+':'+r.status+':'+(r.step||0)+(od?':late':''),at:l.at||r.createdAt||'',title:W[r.status]+(od?' (متأخر)':''),text:nm+(r.branchName?' · '+r.branchName:''),tone:od?'bad':'warn',home:od?'late':'wait',open:open});
@@ -67,13 +67,13 @@ var IB_SRC={
       if(t.empId===me&&t.status!=='pending_approval'){
         var late=_taskOverdue(t),due=_taskDue(t).due;
         if(late)out.push({k:'tk:'+t.id+':late',at:_ibIso(due),title:'مهمة متأخرة عليك',text:t.title||'',tone:'bad',home:cor?'':'late',open:open});
-        else if(t.status==='returned')out.push({k:'tk:'+t.id+':ret:'+(l.at||''),at:l.at||'',title:'رجعت لك مهمة للتعديل',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
-        else if(due-Date.now()<864e5)out.push({k:'tk:'+t.id+':soon',at:_ibIso(due-864e5),title:'باقي أقل من 24 ساعة على المهمة',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
+        else if(t.status==='returned')out.push({k:'tk:'+t.id+':ret:'+(l.at||''),at:l.at||'',title:'أُعيدت إليك مهمة للتعديل',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
+        else if(due-Date.now()<864e5)out.push({k:'tk:'+t.id+':soon',at:_ibIso(due-864e5),title:'متبقٍ أقل من 24 ساعة على المهمة',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
         else if(t.status==='pending')out.push({k:'tk:'+t.id+':new',at:t.createdAt||'',title:'مهمة جديدة',text:t.title||'',tone:'info',open:open});
       }
       // المدير العام ينتظره اللي مراجعه «الإدارة»، والمراجع أو بديله ينتظره اللي له
       if(t.status==='pending_approval'&&(curRole==='super'?(t.reviewerId||'admin')==='admin':_tfMyReview(t)))
-        out.push({k:'tk:'+t.id+':rv:'+(t.submittedAt||l.at||''),at:t.submittedAt||l.at||'',title:'مهمة تنتظر اعتمادك',text:(t.title||'')+(_tfWho(t.empId)?' · '+_tfWho(t.empId):''),tone:'warn',home:cor&&curRole!=='super'?'':'wait',open:open});
+        out.push({k:'tk:'+t.id+':rv:'+(t.submittedAt||l.at||''),at:t.submittedAt||l.at||'',title:'مهمة بانتظار اعتمادك',text:(t.title||'')+(_tfWho(t.empId)?' · '+_tfWho(t.empId):''),tone:'warn',home:cor&&curRole!=='super'?'':'wait',open:open});
     });
     return out;
   },
@@ -93,7 +93,7 @@ var IB_SRC={
   cal:async function(){
     var r=await calReminders(),t=opsNow().date;
     return r.fresh.map(function(e){return {k:'cal:'+e.id+':'+e.at,at:e.at,title:'جديد في التقويم',text:e.title||'',tone:'info',open:calOpenAny};})
-      .concat(r.coming.filter(function(e){return e.type==='event';}).map(function(e){return {k:'cald:'+e.date+':'+e.title,at:_ibIso(Date.parse(e.date+'T00:00:00+03:00')-2*864e5),title:e.date===t?'اليوم في التقويم':e.date===opsAddDays(t,1)?'بكرة في التقويم':'بعد يومين في التقويم',text:e.title||'',tone:'info',open:calOpenAny};}));
+      .concat(r.coming.filter(function(e){return e.type==='event';}).map(function(e){return {k:'cald:'+e.date+':'+e.title,at:_ibIso(Date.parse(e.date+'T00:00:00+03:00')-2*864e5),title:e.date===t?'اليوم في التقويم':e.date===opsAddDays(t,1)?'غداً في التقويم':'بعد يومين في التقويم',text:e.title||'',tone:'info',open:calOpenAny};}));
   },
   // حركات الفروع: الأعطال والإكسبير والتالف (لمشرف الفرع والمدير العام)
   brx:async function(me){
@@ -103,7 +103,7 @@ var IB_SRC={
     var q=await Promise.all([opsQuery('faultReports',[['status','EQUAL','new']]),opsQuery('waste',[['status','EQUAL','pending']])]),out=[];
     var open=function(tab,x){return function(){BX.tab=tab;if(x.date&&x.date<(BX.from||opsAddDays(opsNow().date,-6)))BX.from=x.date;if(curRole==='super')modClick('branch_ops','بلاغات الفروع','');else supModById('branch_ops');};};
     q[0].filter(mine).forEach(function(x){out.push({k:'flt:'+x.id,at:x.at||'',title:'بلاغ عطل جديد',text:(x.title||'')+' · '+(x.branchName||''),tone:'bad',home:'wait',open:open('fault',x)});});
-    q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'إكسبير أو تالف ينتظر التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
+    q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'إكسبير أو تالف بانتظار التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
     return out;
   },
   // طلبات إجازة من الجوال: موظفين الفرع لمشرفهم، وموظفين القسم لمديرهم، والكل للمدير العام
@@ -121,14 +121,14 @@ var IB_SRC={
       if(hr&&attAll())L=L.concat((await q([['status','EQUAL','hr']])).filter(function(x){return x.subId!=='emp_'+me;}));
       if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
     }
-    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:x.addByName?'إجازة أضافها '+x.addByName+' تنتظر ردك':'طلب إجازة ينتظر ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+    return L.map(function(x){return {k:'lv:'+x.id,at:x.at||'',title:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },
   // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
   inc:async function(){
     if(!_ibHas('income'))return [];
     var L=(await opsQuery('incomeShifts',[['date','GREATER_THAN_OR_EQUAL',opsAddDays(opsNow().date,-1)]])).filter(function(x){return x.status==='new'||x.status==='read';});if(!L.length)return [];
     var mx=L.reduce(function(a,x){return (x.at||'')>a?x.at:a;},'');
-    return [{k:'inc:'+mx,at:mx,title:'إقفالات دخل تنتظر المراجعة',text:L.length+' إقفال من أمس واليوم',tone:'info',home:'',open:function(){if(curRole==='super')modClick('income','الدخل اليومي','');else supModById('income');}}];
+    return [{k:'inc:'+mx,at:mx,title:'إقفالات دخل بانتظار المراجعة',text:L.length+' إقفال من أمس واليوم',tone:'info',home:'',open:function(){if(curRole==='super')modClick('income','الدخل اليومي','');else supModById('income');}}];
   },
   // انتهاء وثائق الشركة والإقامات والعقود (js/licenses.js)
   doc:function(){return docAlerts();},
@@ -136,7 +136,7 @@ var IB_SRC={
   pur:async function(){
     var pm=curRole!=='super'&&_ibHas('purchasing_mgr');if(curRole!=='super'&&!pm)return [];
     return (await opsQuery('purchaseRequests',pm?[['status','EQUAL','new']]:[['status','IN',['new','quoted']]])).map(function(p){
-      return {k:'pur:'+p.id+':'+p.status,at:p.updatedAt||p.createdAt||'',title:p.status==='quoted'?'طلب شراء وصلت عروضه وينتظر اعتمادك':'طلب شراء جديد',text:(p.byName||'')+' · '+(p.items||[]).map(function(i){return i.name;}).join('، ').slice(0,70),tone:'warn',home:'wait',open:function(){if(pm)supModById('purchasing');else modClick('purchasing','المشتريات','');}};});
+      return {k:'pur:'+p.id+':'+p.status,at:p.updatedAt||p.createdAt||'',title:p.status==='quoted'?'طلب شراء وصلت عروضه وبانتظار اعتمادك':'طلب شراء جديد',text:(p.byName||'')+' · '+(p.items||[]).map(function(i){return i.name;}).join('، ').slice(0,70),tone:'warn',home:'wait',open:function(){if(pm)supModById('purchasing');else modClick('purchasing','المشتريات','');}};});
   },
   // أكواد معلنين تيك توك: من شيت كل براند، مرة كل 6 ساعات
   adv:async function(){
@@ -147,7 +147,7 @@ var IB_SRC={
       if(!m||Date.now()-m.t>6*36e5){try{
         var r=await (await fetch(ADS_BRANDS[k].api,{method:'POST',body:JSON.stringify({action:'team_list',idToken:await _authToken()})})).json();
         if(r.ok)m=mem[k]={t:Date.now(),free:r.data.free,open:!!r.data.open};}catch(e){}}
-      if(m&&m.open&&m.free<10)out.push({k:'adv:'+k+':'+m.free,at:_ibIso(m.t),title:'أكواد معلنين '+ADS_BRANDS[k].name+' قربت تخلص',text:'باقي '+m.free+' كود متاح',tone:'bad',
+      if(m&&m.open&&m.free<10)out.push({k:'adv:'+k+':'+m.free,at:_ibIso(m.t),title:'أكواد معلنين '+ADS_BRANDS[k].name+' على وشك الانتهاء',text:'باقي '+m.free+' كود متاح',tone:'bad',
         open:(function(b){return function(){ADV.b=b;if(curRole==='super')modClick('advertisers','معلنين تيك توك','');else supModById('advertisers');};})(k)});
     }
     try{localStorage.setItem('rs_adv_free',JSON.stringify(mem));}catch(e){}
@@ -210,7 +210,7 @@ function ibListPaint(){
   // اللي ينتظرك أول (المتأخر قبل)، وبعده الباقي حسب القسم
   var row=function(i){return _ibRow(i,ibUnread(i));},late=L.filter(function(i){return i.home==='late';}),mine=late.concat(L.filter(function(i){return i.home==='wait';})),rest=L.filter(function(i){return !i.home;}).slice(0,80);
   var sec=function(t,a){return a.length?'<div class="sechd ib-sh">'+t+' <span>'+a.length+'</span></div>'+a.map(row).join(''):'';};
-  document.getElementById('ib-list').innerHTML=L.length?sec('ينتظر إجراءك',mine)+NT_SEC.map(function(s){return sec(s[1],rest.filter(function(i){return i.sec===s[0];}));}).join(''):UI.empty('bell','ما فيه تنبيهات');
+  document.getElementById('ib-list').innerHTML=L.length?sec('ينتظر إجراءك',mine)+NT_SEC.map(function(s){return sec(s[1],rest.filter(function(i){return i.sec===s[0];}));}).join(''):UI.empty('bell','لا توجد تنبيهات');
   document.getElementById('ib-allr').innerHTML=n?UI.btn({label:'تحديد الكل كمقروء',icon:'check',variant:'soft',small:true,onclick:'ibAllRead(this)'}):'';
 }
 function _ibMark(i){if(i&&!i.nf&&ibUnread(i)){_ib.seen.keys.push(i.k);_ibSaveSeen();}}
@@ -230,16 +230,16 @@ function ibHomeCard(){
   if(!el){el=document.createElement('section');el.id='ib-home';host.parentNode.insertBefore(el,host);}
   var sec=function(t,a,cls){if(!a.length)return '';return '<div class="ib-sec '+cls+'">'+t+' <b>'+a.length+'</b></div>'+a.slice(0,3).map(function(i){return _ibRow(i,false);}).join('');};
   var more=Math.max(0,late.length-3)+Math.max(0,wait.length-3);
-  el.innerHTML=sec('متأخر',late,'c-bad')+sec('ينتظرك',wait,'c-warn')+(more?'<button type="button" class="ib-more" onclick="ibShowHome()">عرض الباقي ('+more+')</button>':'');
+  el.innerHTML=sec('متأخر',late,'c-bad')+sec('بانتظارك',wait,'c-warn')+(more?'<button type="button" class="ib-more" onclick="ibShowHome()">عرض الباقي ('+more+')</button>':'');
 }
 function ibShowHome(){
   var L=ibItems().filter(function(i){return i.home;}),f=function(h){return L.filter(function(i){return i.home===h;}).map(function(i){return _ibRow(i,false);}).join('');};
-  showM('<div class="shtitle">المتأخر واللي ينتظرك</div>'+(f('late')?'<div class="sechd">متأخر</div>'+f('late'):'')+(f('wait')?'<div class="sechd">ينتظرك</div>'+f('wait'):'')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
+  showM('<div class="shtitle">المتأخر وما ينتظر إجراءك</div>'+(f('late')?'<div class="sechd">متأخر</div>'+f('late'):'')+(f('wait')?'<div class="sechd">بانتظارك</div>'+f('wait'):'')+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
 }
 
 // ── فتح طلب أو مهمة أو شكوى من تنبيه أو رسالة ──
 async function ibOpenRef(col,id){
-  var no=function(){alert('ما لقيناه، أو ما عندك صلاحية عليه');};
+  var no=function(){alert('غير موجود، أو لا توجد صلاحية عليه');};
   try{
     if(col==='requests'){if(!_reqList.some(function(r){return r.id===id;})||!_reqCfg)await _reqLoad(true);var r=_reqList.find(function(x){return x.id===id;});return r&&_reqVisible(r)?openRequest(id):no();}
     if(col==='teamTasks'){if(!_ibHas('team_tasks'))return no();if(!_tt.list.some(function(t){return t.id===id;}))await _ttLoad();if(!_tt.list.some(function(t){return t.id===id;}))return no();ttOpenPage();return ttOpen(id);}

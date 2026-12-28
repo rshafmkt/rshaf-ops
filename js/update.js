@@ -12,7 +12,7 @@ async function updCheck(force){
 function updBar(){
   if(document.getElementById('upd-bar'))return;
   var b=document.createElement('div');b.id='upd-bar';b.className='upd-bar';b.setAttribute('role','status');
-  b.innerHTML='<span class="flex-1">'+L('فيه تحديث جديد','A new version is ready')+'</span><button type="button" onclick="updGo()">'+L('تحديث','Update')+'</button>';document.body.appendChild(b);
+  b.innerHTML='<span class="flex-1">'+L('يتوفر تحديث جديد','A new version is ready')+'</span><button type="button" onclick="updGo()">'+L('تحديث','Update')+'</button>';document.body.appendChild(b);
 }
 // نموذج مفتوح، أو خانة ظاهرة فيها كلام ما انحفظ
 function updDirty(){
@@ -21,7 +21,7 @@ function updDirty(){
 }
 async function updGo(){
   var b=document.querySelector('#upd-bar button');if(!b||b.disabled)return;
-  if(updDirty()&&!confirm(L('فيه شي مكتوب وما انحفظ، ويروح مع التحديث. نحدّث الحين؟','Something you wrote is not saved and will be lost. Update now?')))return;
+  if(updDirty()&&!confirm(L('توجد بيانات غير محفوظة ستُفقد مع التحديث. تأكيد التحديث؟','Something you wrote is not saved and will be lost. Update now?')))return;
   b.disabled=true;b.textContent=L('لحظة...','One moment...');
   for(var i=0;i<60&&UPD.busy;i++)await new Promise(function(r){setTimeout(r,500);});
   if(UPD.busy){b.disabled=false;b.textContent=L('تحديث','Update');return;}

@@ -157,7 +157,7 @@ function exportEvalSummaryPDF(){
     +'</body></html>';
 
   var w=window.open('','_blank');
-  if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();
   setTimeout(function(){w.print();},500);
 }
@@ -202,7 +202,7 @@ function adminTransferSub(){
 async function saveTransferSub(){
   var subId=(document.getElementById('tr-sub')||{value:''}).value;
   var supId=(document.getElementById('tr-sup')||{value:''}).value;
-  if(!subId||!supId){alert('اختر الموظف والمشرف');return;}
+  if(!subId||!supId){alert('يرجى اختيار الموظف والمشرف');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   await fbUp('subEmployees',subId,{supervisorId:supId});
   var sub=subs.find(function(s){return s.id===subId;});if(sub)sub.supervisorId=supId;
@@ -390,7 +390,7 @@ function exportBranchSummaryPDF(){
     '<div class="footer">نظام رشف · '+new Date().toLocaleDateString('ar-SA')+'</div>'+
     '</body></html>';
   var w=window.open('','_blank');
-  if(!w){alert('فعّل النوافذ المنبثقة');return;}
+  if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();
   setTimeout(function(){w.print();},500);
 }
@@ -452,7 +452,7 @@ function adminTransferBranch(){
 async function saveTransferBranch(){
   var val=(document.getElementById('tb-branch')||{value:''}).value;
   var newSupId=(document.getElementById('tb-sup')||{value:''}).value;
-  if(!val||!newSupId){alert('اختر الفرع والمشرف');return;}
+  if(!val||!newSupId){alert('يرجى اختيار الفرع والمشرف');return;}
   var parts=val.split('|');
   var bid=parts[0], oldEmpId=parts[1];
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}

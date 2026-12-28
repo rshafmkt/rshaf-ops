@@ -42,14 +42,14 @@ const msg = { type: 'dm', members: ['A', 'B'], lastBy: 'A', lastByName: 'سار�
 assert.equal(one('chats', msg, 'A'), 'A,B|رسالة جديدة من سارة'); assert(!JSON.stringify(J(ctx.pushPlan_('chats', msg, 'A', now))).includes('سر"'));
 assert.equal(plan('chats', msg, 'B').length, 0); assert.equal(plan('chats', { ...msg, lastAt: old }, 'A').length, 0);
 const tt = (st, act, o = {}) => ({ title: 'ت', status: st, dept: 'mkt', assigneeId: 'F', log: [{ by: 'super', at, act }], ...o });
-assert.equal(one('teamTasks', tt('new', 'create'), 'admin'), 'F|انسندت لك مهمة جديدة'); assert.equal(one('teamTasks', tt('fix', 'fix'), 'admin'), 'F|رجعت لك مهمة للتعديل');
-assert.equal(one('teamTasks', tt('review', 'submit', { log: [{ by: 'F', at, act: 'submit' }] }), 'F'), 'headoradmin:mkt:F|مهمة تنتظر اعتمادك'); assert.equal(plan('teamTasks', tt('new', 'create'), 'F').length, 0);
+assert.equal(one('teamTasks', tt('new', 'create'), 'admin'), 'F|أُسندت لك مهمة جديدة'); assert.equal(one('teamTasks', tt('fix', 'fix'), 'admin'), 'F|أُعيدت إليك مهمة للتعديل');
+assert.equal(one('teamTasks', tt('review', 'submit', { log: [{ by: 'F', at, act: 'submit' }] }), 'F'), 'headoradmin:mkt:F|مهمة بانتظار اعتمادك'); assert.equal(plan('teamTasks', tt('new', 'create'), 'F').length, 0);
 const rq = (st, o = {}) => ({ no: 1, title: 'ط', status: st, requesterId: 'H', chain: [{ who: 'S' }], step: 0, executor: { who: 'dept:mkt' }, log: [{ by: 'admin', at, act: 'x' }], ...o });
-assert.deepEqual(plan('requests', rq('in_progress'), 'admin'), [['dept:mkt', 'طلب ينتظر تنفيذك'], ['H', 'طلبك انتقل للتنفيذ']]);
-assert.deepEqual(plan('requests', rq('rejected'), 'admin'), [['H', 'طلبك انرفض']]); assert.deepEqual(plan('requests', rq('done', { confirmBy: 'S' }), 'admin'), [['S', 'طلب ينتظر تأكيدك للإغلاق'], ['H', 'طلبك تنفّذ']]);
+assert.deepEqual(plan('requests', rq('in_progress'), 'admin'), [['dept:mkt', 'طلب بانتظار تنفيذك'], ['H', 'طلبك انتقل للتنفيذ']]);
+assert.deepEqual(plan('requests', rq('rejected'), 'admin'), [['H', 'تم رفض طلبك']]); assert.deepEqual(plan('requests', rq('done', { confirmBy: 'S' }), 'admin'), [['S', 'طلب بانتظار تأكيد الإغلاق'], ['H', 'تم تنفيذ طلبك']]);
 assert.deepEqual(plan('requests', rq('pending', { cmtUnread: ['H'], log: [{ by: 'admin', at, act: '💬 تعليق' }] }), 'admin'), [['H', 'تعليق جديد على طلب']]);
-assert.equal(one('complaints', { status: 'new', urg: 'urgent', assigneeId: 'S', log: [{ by: 'H', at }] }, 'H'), 'S|شكوى عاجلة مسندة لك'); assert.equal(one('complaints', { status: 'resolved', byId: 'H', log: [{ by: 'S', at }] }, 'S'), 'H|انحلّت الشكوى');
-assert.equal(one('tasks', { status: 'pending', empId: 'S', createdBy: 'admin', createdAt: at, title: 'م' }, 'admin'), 'S|مهمة جديدة'); assert.equal(one('tasks', { status: 'pending_approval', empId: 'S', log: [{ by: 'S', at, st: 'pending_approval' }] }, 'S'), 'admin|مهمة تنتظر اعتمادك');
+assert.equal(one('complaints', { status: 'new', urg: 'urgent', assigneeId: 'S', log: [{ by: 'H', at }] }, 'H'), 'S|شكوى عاجلة مسندة لك'); assert.equal(one('complaints', { status: 'resolved', byId: 'H', log: [{ by: 'S', at }] }, 'S'), 'H|تم حل الشكوى');
+assert.equal(one('tasks', { status: 'pending', empId: 'S', createdBy: 'admin', createdAt: at, title: 'م' }, 'admin'), 'S|مهمة جديدة'); assert.equal(one('tasks', { status: 'pending_approval', empId: 'S', log: [{ by: 'S', at, st: 'pending_approval' }] }, 'S'), 'admin|مهمة بانتظار اعتمادك');
 // تنبيه المهام الفايتة: السجل اليومي صغير، والصيغة القديمة تتحوّل وما تنعاد تنبيهاتها
 { const ids = Array.from({ length: 400 }, (_, i) => 'sched' + i + '_br_1730000000000_2026-12-23'), day = 'opsAlerted_2026-12-23', out = []; let miss = ids.slice(0, 390);
   props.set('WA_BRIDGE_KEY', 'k'); props.set(day, JSON.stringify(ids.slice(0, 380))); props.set('opsAlerted_2026-12-22', '[]');
@@ -64,6 +64,6 @@ assert.equal(one('tasks', { status: 'pending', empId: 'S', createdBy: 'admin', c
   const get = () => ctx.doGet({ parameter: { action: 'pushurl' } }); ctx.console = { warn() {} };
   assert.equal(get(), '{"ok":false}'); assert(!props.has('PUSH_URL')); assert.throws(() => ctx.setupPush(), /pushurl/);
   u = 'https://script.google.com/macros/s/abc/exec'; assert.equal(get(), '{"ok":true}'); assert.equal(props.get('PUSH_URL'), u);
-  ctx.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getContentText: () => 'x' }) }; assert.throws(() => ctx.setupPush(), /ما يرد/);
+  ctx.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getContentText: () => 'x' }) }; assert.throws(() => ctx.setupPush(), /رابط الـ Web app لا يستجيب \(/);
   assert(/unauthorized/.test(ctx.doGet({ parameter: { action: 'pending' } }))); }
 console.log('الإشعارات: كل الاختبارات ناجحة');

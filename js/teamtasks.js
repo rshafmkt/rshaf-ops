@@ -12,7 +12,7 @@ var TT_ST={
   'fix':   ['تحتاج تعديل','bad'],
   'done':  ['مكتملة','ok']
 };
-var TT_ACT={create:'أضاف المهمة',start:'بدأ التنفيذ',submit:'أرسلها للمراجعة',fix:'رجّعها للتعديل',approve:'اعتمدها وقفلها',note:'أضاف ملاحظة',edit:'عدّل المهمة',reopen:'فتحها من جديد'};
+var TT_ACT={create:'أضاف المهمة',start:'بدأ التنفيذ',submit:'إرسال للمراجعة',fix:'إعادتها للتعديل',approve:'اعتماد وإغلاق',note:'أضاف ملاحظة',edit:'تعديل المهمة',reopen:'إعادة فتحها'};
 var TT_SOON=24*36e5;
 if(window.RS_ICONS&&!RS_ICONS.team_tasks)RS_ICONS.team_tasks=RS_ICONS.list;
 var _tt={list:[],el:null,view:'open',brand:'',who:'',ym:'',newFiles:[]};
@@ -104,7 +104,7 @@ function ttRender(){
     {value:base.filter(function(t){return t.status==='doing'||t.status==='fix';}).length,label:'قيد التنفيذ',tone:'warn'},
     {value:base.filter(function(t){return t.status==='review';}).length,label:'للمراجعة',tone:'brand'},
     {value:open.filter(ttIsLate).length,label:'متأخرة',tone:'bad'},
-    {value:base.filter(function(t){return t.status==='done'&&_ttYm(t.doneAt)===_ttRiyadhYm();}).length,label:'مكتملة هالشهر',tone:'ok'}
+    {value:base.filter(function(t){return t.status==='done'&&_ttYm(t.doneAt)===_ttRiyadhYm();}).length,label:'مكتملة هذا الشهر',tone:'ok'}
   ]);
   // الفلاتر
   var people=_ttPeople(all.map(function(t){return t.assigneeId;}));
@@ -120,7 +120,7 @@ function ttRender(){
     var aa=(a.assigneeId===me&&!a.seen)?0:1,bb=(b.assigneeId===me&&!b.seen)?0:1;if(aa!==bb)return aa-bb;
     return (a.due||'9').localeCompare(b.due||'9');
   });
-  h+=rows.length?rows.map(_ttCardHtml).join(''):UI.empty('tasks',_tt.view==='open'?'ما فيه مهام مفتوحة':'ما فيه مهام هنا');
+  h+=rows.length?rows.map(_ttCardHtml).join(''):UI.empty('tasks',_tt.view==='open'?'لا توجد مهام مفتوحة':'لا توجد مهام هنا');
   el.innerHTML=h;
 }
 function _ttCardHtml(t,i){
@@ -140,7 +140,7 @@ function _ttSummaryHtml(base){
   var doneLate=done.filter(function(t){var d=_ttDueMs(t);return !isNaN(d)&&Date.parse(t.doneAt)>d;});
   var lateNow=base.filter(ttIsLate);
   var h=UI.monthNav(CAL_MONTHS[m-1]+' '+y,'ttMonth');
-  h+=UI.stats([{value:created.length,label:'انضافت',tone:'brand'},{value:done.length,label:'اكتملت',tone:'ok'},{value:doneLate.length,label:'اكتملت متأخرة',tone:'warn'},{value:lateNow.length,label:'متأخرة الآن',tone:'bad'}]);
+  h+=UI.stats([{value:created.length,label:'تمت إضافة',tone:'brand'},{value:done.length,label:'اكتملت',tone:'ok'},{value:doneLate.length,label:'اكتملت متأخرة',tone:'warn'},{value:lateNow.length,label:'متأخرة الآن',tone:'bad'}]);
   var by={};
   base.forEach(function(t){var k=t.assigneeId||'-';by[k]=by[k]||{name:t.assigneeName||'-',asg:0,done:0,late:0,open:0};
     if(_ttYm(t.createdAt)===ym)by[k].asg++;
@@ -148,12 +148,12 @@ function _ttSummaryHtml(base){
     if(t.status!=='done')by[k].open++;
     if(ttIsLate(t))by[k].late++;});
   var ks=Object.keys(by);
-  if(!ks.length)return h+UI.empty('chart','ما فيه مهام');
-  h+='<div class="sechd">حسب الموظف</div><div class="tt-tbl"><div class="tt-tr tt-th"><span>الموظف</span><span>انسند هالشهر</span><span>اكتمل</span><span>مفتوحة</span><span>متأخرة</span></div>'+
+  if(!ks.length)return h+UI.empty('chart','لا توجد مهام');
+  h+='<div class="sechd">حسب الموظف</div><div class="tt-tbl"><div class="tt-tr tt-th"><span>الموظف</span><span>مسندة هذا الشهر</span><span>اكتمل</span><span>مفتوحة</span><span>متأخرة</span></div>'+
     ks.map(function(k){var r=by[k];return '<div class="tt-tr"><span>'+esc(r.name)+'</span><span>'+r.asg+'</span><span>'+r.done+'</span><span>'+r.open+'</span><span class="'+(r.late?'c-bad fw-700':'')+'">'+r.late+'</span></div>';}).join('')+'</div>';
   var bb={};base.forEach(function(t){if(_ttYm(t.createdAt)!==ym&&!(t.status==='done'&&_ttYm(t.doneAt)===ym))return;var k=t.brand||'';bb[k]=bb[k]||{asg:0,done:0};if(_ttYm(t.createdAt)===ym)bb[k].asg++;if(t.status==='done'&&_ttYm(t.doneAt)===ym)bb[k].done++;});
   var bk=Object.keys(bb);
-  if(bk.length)h+='<div class="sechd">حسب البراند</div><div class="tt-tbl"><div class="tt-tr tt-th tt-3"><span>البراند</span><span>انضافت</span><span>اكتملت</span></div>'+
+  if(bk.length)h+='<div class="sechd">حسب البراند</div><div class="tt-tbl"><div class="tt-tr tt-th tt-3"><span>البراند</span><span>تمت إضافة</span><span>اكتملت</span></div>'+
     bk.map(function(k){return '<div class="tt-tr tt-3"><span>'+_ttBrandChip(k)+'</span><span>'+bb[k].asg+'</span><span>'+bb[k].done+'</span></div>';}).join('')+'</div>';
   return h;
 }
@@ -163,14 +163,14 @@ function ttEdit(id){
   if(!_ttIsMgr())return;
   var t=_tt.list.find(function(x){return x.id===id;})||{title:'',brand:'',assigneeId:'',due:'',details:'',links:[]};
   var people=_ttPeople([t.assigneeId]);
-  if(!people.length){if(curRole==='super'){if(confirm('ما فيه مدير قسم محدد لسه، فالقائمة فاضية. تفتح «الهيكلة» الحين وتحدد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('ما فيه أحد تحتك في «الهيكلة» لسه. اطلب من المدير العام يربط موظفينك فيك.');return;}
+  if(!people.length){if(curRole==='super'){if(confirm('لا يوجد مدير قسم محدد، والقائمة فارغة. فتح «الهيكلة» لتحديد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('لا يوجد موظفون تابعون لك في «الهيكلة». يربطهم المدير العام.');return;}
   _tt.newFiles=[];
   var due=t.due||opsAddDays(opsNow().date,2)+'T17:00';
   showM('<div class="shtitle">'+(id?'تعديل المهمة':'مهمة جديدة')+'</div>'+
     '<label class="flbl">العنوان</label><input class="finp" id="tt-t" maxlength="140" value="'+UI.attr(t.title)+'" placeholder="مثال: تصميم بوست عرض الجمعة"/>'+
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">البراند</label><select class="finp" id="tt-b">'+
       listItemsFor('brands',function(x){return x.id===t.brand;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(t.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>'+
-    '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(id?'':'<option value="">— اختر —</option>')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+orgHeadHint()+
+    '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(id?'':'<option value="">— اختيار —</option>')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+orgHeadHint()+
     '<label class="flbl">موعد التسليم</label><input type="datetime-local" class="finp" id="tt-d" value="'+UI.attr(due)+'"/>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
@@ -184,13 +184,13 @@ function _ttLog(act,note){return {at:new Date().toISOString(),by:_ttMe(),byName:
 async function ttSave(id){
   var g=function(x){return document.getElementById(x).value;};
   var title=g('tt-t').trim(),aid=g('tt-a'),due=g('tt-d');
-  if(!title){alert('اكتب عنوان المهمة');return;}
-  if(!due){alert('حدّد موعد التسليم');return;}
-  if(due.slice(0,16)!==((_tt.list.find(function(x){return x.id===id;})||{}).due||'')&&due.slice(0,10)<opsNow().date){alert('موعد التسليم فات. اختاروا اليوم أو بعده');return;}
-  var a=orgCard(aid);if(!a){alert(curRole==='super'?'اختر مدير القسم':'اختر المسؤول');return;}
+  if(!title){alert('عنوان المهمة مطلوب');return;}
+  if(!due){alert('موعد التسليم مطلوب');return;}
+  if(due.slice(0,16)!==((_tt.list.find(function(x){return x.id===id;})||{}).due||'')&&due.slice(0,10)<opsNow().date){alert('انتهى موعد التسليم. يرجى اختيار اليوم أو تاريخ لاحق');return;}
+  var a=orgCard(aid);if(!a){alert(curRole==='super'?'يرجى اختيار مدير القسم':'يرجى اختيار المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});
-  if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها لغيرك يكون من الإدارة، عشان ما أحد يعتمد شغله بنفسه.');return;}
+  if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها من الإدارة فقط، حتى لا يعتمد أحد عمله بنفسه.');return;}
   var data={title:title,brand:g('tt-b'),assigneeId:aid,assigneeName:a.name,dept:curRole==='super'?userTypeOf(a).id:_ttMyDept(),due:due.slice(0,16),details:g('tt-x').trim(),links:_ttLinks(g('tt-l')),updatedAt:new Date().toISOString()};
   try{
     if(old){
@@ -204,16 +204,16 @@ async function ttSave(id){
     }
     await _ttSaveFiles(id,'brief');
     fbInvalidate('teamTasks');closeM();await ttInit(_tt.el);
-  }catch(e){btn.disabled=false;alert('ما انحفظت — '+(e.message||''));}
+  }catch(e){btn.disabled=false;alert('لم تُحفظ — '+(e.message||''));}
 }
 async function ttDelete(id){
   if(!confirm('حذف المهمة نهائياً؟'))return;
-  try{await fbDel('teamTasks',id);fbInvalidate('teamTasks');closeM();await ttInit(_tt.el);}catch(e){alert('ما انحذفت — '+(e.message||''));}
+  try{await fbDel('teamTasks',id);fbInvalidate('teamTasks');closeM();await ttInit(_tt.el);}catch(e){alert('لم تُحذف — '+(e.message||''));}
 }
 
 // ── المرفقات: ملفات (js/files.js) أو روابط درايف ──
 function _ttFilePickHtml(){
-  return '<label class="flbl">صور أو ملفات (اختياري، لين 3، كل ملف لين '+RS_FILE_TXT+'. الأكبر ارفعه على درايف وحط رابطه)</label>'+
+  return '<label class="flbl">صور أو ملفات (اختياري، حتى 3، كل ملف حتى '+RS_FILE_TXT+'. الأكبر يُرفع على درايف ويوضع رابطه)</label>'+
     '<div id="tt-files" class="d-flex wrap-wrap gap-8 mb-8"></div>'+
     '<label class="ui-btn ui-btn-soft ui-sm mb-11">'+UI.icon('paperclip',15)+'<span>إضافة صورة أو ملف</span><input type="file" multiple style="display:none;" onchange="ttPickFiles(this)"/></label>';
 }
@@ -268,10 +268,10 @@ async function ttOpen(id){
   // الإجراءات
   var act='';
   var idA=' data-id="'+UI.attr(id)+'"';
-  if(mine&&t.status==='new')act+='<button class="fcancel"'+idA+' onclick="ttStart(this.getAttribute(\'data-id\'))">ابدأ التنفيذ</button>';
+  if(mine&&t.status==='new')act+='<button class="fcancel"'+idA+' onclick="ttStart(this.getAttribute(\'data-id\'))">بدء التنفيذ</button>';
   if(mine&&['new','doing','fix'].indexOf(t.status)!==-1)act+='<button class="fok"'+idA+' onclick="ttSubmitForm(this.getAttribute(\'data-id\'))">إرفاق العمل وإرساله للمراجعة</button>';
   if(_ttCanReview(t)&&t.status==='review')act+='<button class="fcancel c-bad"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'fix\')">إرجاع للتعديل</button><button class="fok"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'done\')">اعتماد وإغلاق</button>';
-  if(_ttCanReview(t)&&t.status==='done')act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'reopen\')">فتحها من جديد</button>';
+  if(_ttCanReview(t)&&t.status==='done')act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'reopen\')">إعادة فتحها</button>';
   if(_ttCanEdit(t))act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'note\')">ملاحظة</button><button class="fcancel"'+idA+' onclick="ttEdit(this.getAttribute(\'data-id\'))">تعديل</button>';
   h+=(_ttCanReview(t)&&(t.status==='review'||t.status==='done')||_ttCanEdit(t)?'<label class="flbl mt-10">ملاحظتك (مطلوبة عند الإرجاع للتعديل)</label><textarea class="finp" id="tt-rn" rows="2"></textarea>':'');
   h+='<div class="fbrow wrap-wrap">'+act+'<button class="fcancel" onclick="closeM()">إغلاق</button></div>';
@@ -285,7 +285,7 @@ async function _ttPatch(id,data,act,note){
   Object.assign(t,data);
 }
 async function ttStart(id){
-  try{await _ttPatch(id,{status:'doing'},'start');closeM();ttRender();ttHomeAlert();}catch(e){alert('ما انحفظت — '+(e.message||''));}
+  try{await _ttPatch(id,{status:'doing'},'start');closeM();ttRender();ttHomeAlert();}catch(e){alert('لم تُحفظ — '+(e.message||''));}
 }
 // المسؤول يرفق شغله ويرسله
 function ttSubmitForm(id){
@@ -298,20 +298,20 @@ function ttSubmitForm(id){
 }
 async function ttSubmit(id){
   var links=_ttLinks(document.getElementById('tt-wl').value),note=document.getElementById('tt-wn').value.trim();
-  if(!links.length&&!_tt.newFiles.length){alert('أرفق الشغل: رابط أو ملف');return;}
+  if(!links.length&&!_tt.newFiles.length){alert('يلزم إرفاق العمل: رابط أو ملف');return;}
   var b=document.getElementById('tt-ws');b.disabled=true;
   try{
     await _ttSaveFiles(id,'work');
     await _ttPatch(id,{status:'review',workLinks:links,submittedAt:new Date().toISOString(),submittedBy:_ttMe()},'submit',note);
     closeM();ttRender();ttHomeAlert();
-  }catch(e){b.disabled=false;alert('ما انرسلت — '+(e.message||''));}
+  }catch(e){b.disabled=false;alert('لم تُرسل — '+(e.message||''));}
 }
 // المراجع: اعتماد، إرجاع للتعديل، ملاحظة، أو فتح من جديد
 async function ttReview(id,kind){
   var n=document.getElementById('tt-rn'),note=n?n.value.trim():'';
-  if((kind==='fix'||kind==='note')&&!note){alert('اكتب الملاحظة');if(n)n.focus();return;}
+  if((kind==='fix'||kind==='note')&&!note){alert('الملاحظة مطلوبة');if(n)n.focus();return;}
   var data=kind==='done'?{status:'done',doneAt:new Date().toISOString()}:kind==='fix'?{status:'fix',seen:false}:kind==='reopen'?{status:'fix',doneAt:'',seen:false}:{};
-  try{await _ttPatch(id,data,kind==='done'?'approve':kind,note);closeM();ttRender();ttHomeAlert();}catch(e){alert('ما انحفظت — '+(e.message||''));}
+  try{await _ttPatch(id,data,kind==='done'?'approve':kind,note);closeM();ttRender();ttHomeAlert();}catch(e){alert('لم تُحفظ — '+(e.message||''));}
 }
 
 // ══ التنبيهات ══ المتأخر واللي ينتظرك وبطاقة الرئيسية والجرس كلها في js/inbox.js
