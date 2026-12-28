@@ -729,15 +729,15 @@ service cloud.firestore {
     function tmLow(a) { return 'acts' in myCard() ? a.difference(myCard().acts.toSet()).hasOnly(tmO())
       : !a.hasAny(['tasks:R', 'tasks:c', 'tasks:e', 'tasks:m', 'tasks:a', 'tasks:d', 'tasks:x', 'employees:R', 'employees:m', 'employees:x']); }
     // tmOld: أقسام في بطاقة بدون acts = القسم كامل، فلازم المدير نفسه عنده القسم كامل
-    function tmAll(m, k, l) { return !(k in m) || myCard().acts.hasAll(l); }
-    function tmOld(m) { return !('acts' in myCard()) || (tmAll(m, 'complaints', ['complaints:R', 'complaints:c', 'complaints:e']) && tmAll(m, 'equipment', ['equipment:R', 'equipment:c', 'equipment:e', 'equipment:m'])
-      && tmAll(m, 'team_tasks', ['team_tasks:R', 'team_tasks:c', 'team_tasks:e', 'team_tasks:a', 'team_tasks:d']) && tmAll(m, 'branch_ops', ['branch_ops:R', 'branch_ops:e', 'branch_ops:a']) && tmAll(m, 'employees', ['employees:e'])
-      && tmAll(m, 'visits', ['visits:c', 'visits:e', 'visits:d']) && tmAll(m, 'daily', ['daily:c', 'daily:e']) && tmAll(m, 'emp_rating', ['emp_rating:c']) && tmAll(m, 'branch_rate', ['branch_rate:c', 'branch_rate:d'])
-      && tmAll(m, 'lab', ['lab:c']) && tmAll(m, 'warehouse', ['warehouse:c']) && tmAll(m, 'housing', ['housing:c']) && tmAll(m, 'push_try', ['push_try:e'])); }
+    function tmAll(a, m, k, l) { return !(k in m) || a.hasAll(l); }
+    function tmOld(m) { let a = myCard().get('acts', null); return a == null || (tmAll(a, m, 'complaints', ['complaints:R', 'complaints:c', 'complaints:e']) && tmAll(a, m, 'equipment', ['equipment:R', 'equipment:c', 'equipment:e', 'equipment:m'])
+      && tmAll(a, m, 'team_tasks', ['team_tasks:R', 'team_tasks:c', 'team_tasks:e', 'team_tasks:a', 'team_tasks:d']) && tmAll(a, m, 'branch_ops', ['branch_ops:R', 'branch_ops:e', 'branch_ops:a']) && tmAll(a, m, 'employees', ['employees:e'])
+      && tmAll(a, m, 'visits', ['visits:c', 'visits:e', 'visits:d']) && tmAll(a, m, 'daily', ['daily:c', 'daily:e']) && tmAll(a, m, 'emp_rating', ['emp_rating:c']) && tmAll(a, m, 'branch_rate', ['branch_rate:c', 'branch_rate:d'])
+      && tmAll(a, m, 'lab', ['lab:c']) && tmAll(a, m, 'warehouse', ['warehouse:c']) && tmAll(a, m, 'housing', ['housing:c']) && tmAll(a, m, 'push_try', ['push_try:e'])); }
     // اللي يشوفه صاحب البطاقة القديمة، حتى «اطلاع فقط»: لازم المدير يقرا نفس القسم كامل. وقسم مضاف (x_): قراءة وتعديل
     function tmJ(l, a) { return l is list && l.size() > 0 ? (l.join(':' + a + ' ') + ':' + a).split(' ').toSet() : [].toSet(); }
-    function tmSee(n, o, v) { return !('acts' in myCard()) || (tmJ(n, 'R').difference(tmJ(o, 'R')).difference(myCard().acts.toSet()).hasOnly(['tasks:R', 'employees:R', 'visits:R', 'daily:R', 'emp_rating:R', 'branch_rate:R', 'lab:R', 'warehouse:R', 'housing:R', 'push_try:R'])
-      && tmJ(n, 'e').difference(tmJ(o, 'e')).difference(tmJ(v, 'e')).difference(myCard().acts.toSet()).hasOnly(['complaints:e', 'equipment:e', 'team_tasks:e', 'branch_ops:e', 'employees:e', 'visits:e', 'daily:e', 'tasks:e', 'emp_rating:e', 'branch_rate:e', 'lab:e', 'warehouse:e', 'housing:e', 'push_try:e'])); }
+    function tmSee(n, o, v) { let a = myCard().get('acts', null); return a == null || (tmJ(n, 'R').difference(tmJ(o, 'R')).difference(a.toSet()).hasOnly(['tasks:R', 'employees:R', 'visits:R', 'daily:R', 'emp_rating:R', 'branch_rate:R', 'lab:R', 'warehouse:R', 'housing:R', 'push_try:R'])
+      && tmJ(n, 'e').difference(tmJ(o, 'e')).difference(tmJ(v, 'e')).difference(a.toSet()).hasOnly(['complaints:e', 'equipment:e', 'team_tasks:e', 'branch_ops:e', 'employees:e', 'visits:e', 'daily:e', 'tasks:e', 'emp_rating:e', 'branch_rate:e', 'lab:e', 'warehouse:e', 'housing:e', 'push_try:e'])); }
     // صلاحيات البطاقة كلها
     function tmPow(c) { return 'acts' in c ? tmLow(c.acts.toSet()) : tmOld(c.get('modules', []).toSet().difference(c.get('viewMods', []).toSet())) && tmSee(c.get('modules', []), [], c.get('viewMods', [])); }
     function tmText(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 80 && d.role is string && d.role.size() <= 60 && d.modules is list; }
