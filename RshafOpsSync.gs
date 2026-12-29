@@ -161,7 +161,7 @@ function backupOps() {
     var H = OPS.BACKUP_HIST[col], since = H && last ? Utilities.formatDate(new Date(Date.parse(last + 'T00:00:00Z') - H[1] * 864e5), 'UTC', 'yyyy-MM-dd') : '';
     var docs; try { docs = since ? queryAfter_(token, col, H[0], since) : listCollection_(token, col); } catch (e) { bad.push(col); if (H) badH = true; counts.push(col + ': ' + e.message); return; }
     // أرصدة الإجازات يكتبها دخول المدير العام: لو قديمة ينبّهنا
-    if (col === 'lvBak') { var p0 = docs.filter(function (d) { return d.id === 'p0'; })[0], lvAt = p0 && p0.fields.at ? p0.fields.at.stringValue : ''; if (!lvAt || Date.parse(today) - Date.parse(lvAt) > 7 * 864e5) bad.push('أرصدة الإجازات غير محدّثة (آخر نسخة ' + (lvAt || 'لا يوجد') + ')، وتتحدّث عند دخول المدير العام إلى النظام'); }
+    if (col === 'lvBak') { var p0 = docs.filter(function (d) { return d.id === 'p0'; })[0], lvAt = p0 && p0.fields.at ? p0.fields.at.stringValue : ''; if (!lvAt || Date.parse(today) - Date.parse(lvAt) > 7 * 864e5) bad.push('أرصدة الإجازات غير محدّثة (آخر نسخة ' + (lvAt || 'لا يوجد') + ')، وتتحدّث عند دخول الرئيس التنفيذي إلى النظام'); }
     counts.push(col + ': ' + docs.length + (since ? ' (بعد ' + since + ')' : ''));
     if (H) meta[col] = { field: H[0], since: since };
     (H ? hist : blobs).push(Utilities.newBlob(JSON.stringify(docs.map(backupClean_)), 'application/json', col + '.json'));
@@ -831,7 +831,7 @@ function escalateOverdue() {
   var lists = getDoc_(token, 'appLists', 'main') || {};
   var graceMs = amtNow_(lists, 'escGraceH', 24) * 36e5;
   var emps = plainDocs_(listCollection_(token, 'employees'));
-  var nameOf = function (id) { if (id === 'admin') return 'المدير العام'; var e = emps.filter(function (x) { return x.id === id; })[0]; return e ? e.name : ''; };
+  var nameOf = function (id) { if (id === 'admin') return 'الرئيس التنفيذي'; var e = emps.filter(function (x) { return x.id === id; })[0]; return e ? e.name : ''; };
   var delegs = []; try { delegs = plainDocs_(listCollection_(token, 'delegations')); } catch (e) {}
   oncePerDay_('PREV_DAY', 7, function () { made += preventiveTasks_(token, lists); }, 'الصيانة الوقائية');
   var esc = function (col, id, to, title, text) {
@@ -861,7 +861,7 @@ function escalateOverdue() {
     var c = Date.parse(r.createdAt || ''); if (isNaN(c)) return;
     if (now - (c + (sla[r.priority] || 168) * 36e5) < graceMs) return;
     var who = r.status === 'pending' ? ((r.chain || [])[r.step || 0] || {}).who : r.status === 'in_progress' ? (r.executor || {}).who : r.requesterId;
-    if (!who || who === 'admin') return;   // عند المدير العام نفسه: ما فيه أعلى منه
+    if (!who || who === 'admin') return;   // عند الرئيس التنفيذي نفسه: ما فيه أعلى منه
     var to = who.indexOf('dept:') === 0 ? deptHeadOf_(emps, who.slice(5)) : managerOf_(emps, who);
     esc('requests', r.id, to, '⏰ طلب متأخر #' + (r.no || '') + ': ' + (r.title || ''),
       'عند: ' + (who.indexOf('dept:') === 0 ? 'قسم ' + who.slice(5) : nameOf(who)) + (r.branchName ? ' — ' + r.branchName : ''));
@@ -1258,7 +1258,7 @@ function pushPlan_(col, d, me, now) {
   }
   var L = d.log || [], l = L[L.length - 1] || { at: d.createdAt, by: d.createdBy, act: 'create' };
   if (norm(l.by) !== me || !(now - Date.parse(l.at || '') < PUSH.FRESH_MS)) return [];
-  var orAdmin = function (who) { return who && who !== 'admin' && who.indexOf(':') < 0 ? 'oradmin:' + who : who; }; // قراره مطلوب: لو دخوله موقوف يوصل المدير العام
+  var orAdmin = function (who) { return who && who !== 'admin' && who.indexOf(':') < 0 ? 'oradmin:' + who : who; }; // قراره مطلوب: لو دخوله موقوف يوصل الرئيس التنفيذي
   var out = [], add = function (to, title, text) { if (to && (!Array.isArray(to) || to.length)) out.push({ to: [].concat(to), stamp: l.at, title: title, text: cut(text) }); };
   if (col === 'teamTasks') {
     if (d.status === 'review' && l.act === 'submit') add((/^(super|admin)$/.test(d.createdBy || '') ? ['admin'] : []).concat('headoradmin:' + (d.dept || '') + ':' + (d.assigneeId || '')), 'مهمة بانتظار اعتمادك', d.title + ' · ' + (d.assigneeName || ''));
@@ -1291,7 +1291,7 @@ function pushPeople_(token, to) {
   to.forEach(function (x) {
     x = String(x || ''); if (!x) return;
     if (x === 'super') x = 'admin';
-    if (x.indexOf('headoradmin:') === 0) { // مدير القسم غير المسؤول نفسه، ولو ما فيه: المدير العام
+    if (x.indexOf('headoradmin:') === 0) { // مدير القسم غير المسؤول نفسه، ولو ما فيه: الرئيس التنفيذي
       var a = x.split(':'), hs = all().filter(function (e) { return e.deptHead === true && live_(e) && e.id !== a[2] && (e.userType || e.supType) === a[1]; });
       if (hs.length) hs.forEach(function (e) { ids[e.id] = 1; }); else ids.admin = 1;
     } else if (x.indexOf('oradmin:') === 0) { var o = x.slice(8); ids[live_(all().filter(function (e) { return e.id === o; })[0]) ? o : 'admin'] = 1; }

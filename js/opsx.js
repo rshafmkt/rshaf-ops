@@ -46,7 +46,7 @@ async function dgSave(){
   var to=document.getElementById('dg-to').value,s=document.getElementById('dg-s').value,e=document.getElementById('dg-e').value;
   if(!to||!s||!e){alert('البديل والفترة مطلوبان');return;}if(e<s){alert('نهاية الفترة قبل بدايتها');return;}
   var p=(emps||[]).find(function(x){return x.id===to;}),me=_dgMe();
-  var d={fromId:me,fromName:curRole==='super'?'المدير العام':curUser.name,toId:to,toName:p?p.name:'',startDate:s,endDate:e,
+  var d={fromId:me,fromName:curRole==='super'?'الرئيس التنفيذي':curUser.name,toId:to,toName:p?p.name:'',startDate:s,endDate:e,
     startMs:_dgDayMs(s),endMs:_dgDayMs(e,true),note:(document.getElementById('dg-n').value||'').trim(),by:me,at:new Date().toISOString()};
   document.getElementById('dg-ok').disabled=true;
   try{await fbUp('delegations',me,d);if(_dgHead())await fbUp('delegations',_dgHead().replace(':','_'),Object.assign({},d,{fromId:_dgHead()}));DG.mine=d;closeM();fbToast('تم حفظ التفويض');ebRender();}
@@ -127,7 +127,7 @@ function _cmTags(c){return (c.urg&&c.urg!=='normal'&&CM_URG[c.urg]?UI.chip(CM_UR
 function cmFlt(k,v){CM[k]=v;cmRender();}
 function cmIsMgr(){return curRole==='super'||(!!curUser&&(curUser.modules||[]).indexOf('complaints')>=0);}
 function cmMe(){return _dgMe();}
-function cmMeName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
+function cmMeName(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 async function cmInit(body){
   CM.body=body||document.getElementById('cm-body');if(!CM.month)CM.month=(typeof bizDate==='function'?bizDate():new Date().toISOString()).slice(0,7);
   CM.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
@@ -187,7 +187,7 @@ function cmForm(id){
   // القيمة القديمة المحذوفة من القائمة تبقى مختارة
   var keep=function(items,key,v){return v&&!items.some(function(x){return x.id===v;})?items.concat([{id:v,name:listName(key,v)}]):items;};
   var brs=_reqAllBranches(),ppl=_cmAssignees();
-  if(!brs.length||!ppl.length){alert('لم تصل قائمة الفروع والمشرفين إلى هذا الحساب. يلزم دخول المدير العام إلى النظام مرة، ثم تسجيل الدخول من جديد.');return;}
+  if(!brs.length||!ppl.length){alert('لم تصل قائمة الفروع والمشرفين إلى هذا الحساب. يلزم دخول الرئيس التنفيذي إلى النظام مرة، ثم تسجيل الدخول من جديد.');return;}
   showM('<div class="shtitle">'+(id?'تعديل شكوى':'تسجيل شكوى')+'</div><div class="ui-hint">بدون جوال العميل أو اسمه الكامل.</div>'+
     '<label class="flbl">البراند *</label><select class="finp" id="cm-br">'+opt(keep(_cmBrands(),'brands',c.brand),c.brand,'— اختيار البراند —')+'</select>'+
     '<label class="flbl">نوع الشكوى *</label><select class="finp" id="cm-t">'+opt(keep(listItems('complaintTypes'),'complaintTypes',c.type),c.type,'— اختيار النوع —')+'</select>'+
