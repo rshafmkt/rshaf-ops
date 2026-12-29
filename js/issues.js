@@ -191,8 +191,8 @@ function evalIssuesRating(emp,year,month){
 var _salesTargets=[];
 var _salesActual=[];
 
-async function loadSalesData(){
-  var res=await Promise.all([fbGet('salesTargets'),fbGet('salesActual')]);
+async function loadSalesData(fresh){
+  var res=await Promise.all([fbGet('salesTargets',fresh?{fresh:true}:null),fbGet('salesActual',fresh?{fresh:true}:null)]);
   _salesTargets=res[0]||[];
   _salesActual=res[1]||[];
 }
