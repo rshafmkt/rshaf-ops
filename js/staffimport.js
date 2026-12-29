@@ -221,6 +221,12 @@ function siProfile(id,p,o,raw){
   if(!u.vals&&!u.lv)return null;
   return raw?{col:'empProfiles',id:id,data:u,raw:raw}:{col:'empProfiles',id:id,add:u};
 }
+// بطاقته انحذفت أو انسجل خروجه والحفظ شغّال: ما ينكتب عليها شي، وصفه يرجع للمراجعة، والباقي ينحفظ بضغطة ثانية
+function siLost(p,c){
+  SI.cards=SI.cards.filter(function(x){return x!==c&&x.pid!==c.pid;});SI.gone=(SI.gone||[]).concat(xsKey(c.name),xsKey(p.name));
+  p.card=null;p.like=p.like.filter(function(x){return x.pid!==c.pid;});if(p.pick===c.pid)p.pick='';p.ok=false;
+  throw _xsErr('الموظف «'+c.name+'» '+(c.o.deleted?'حُذف من النظام':'سُجّل خروجه النهائي')+' أثناء الحفظ، ولم يُحفظ له شيء. يُحفظ باقي القائمة بالضغط على «حفظ» مرة أخرى');
+}
 // البطاقة وسجلها المحمي ينكتبان سوا أو ما ينكتب شي، وبشرط إن ما غيّرهما أحد بعد ما قريناهما.
 // سبقنا جهاز ثاني أو الموظف نفسه: نقرا من جديد ونكمّل الناقص بس. يرجّع true لو انكتب شي
 async function siWrite(p){
@@ -234,7 +240,8 @@ async function siWrite(p){
       var d=siNew(p);W.push({col:'subEmployees',id:id,add:d});W.push(siProfile(id,p,{iq:p.iq,lv:siLv(p,SI.asOf)},rp));
     }else{
       var rc=await attRaw(c.col,c.id);if(!rc)throw _xsErr('بطاقة «'+c.name+'» لم تعد موجودة في النظام');
-      c.o=_fbDoc(rc);SI.docs[c.pid]=rp?_fbDoc(rp):{};
+      c.o=_fbDoc(rc);if(c.o.deleted||bzGone(c.o,bizDate()))siLost(p,c);
+      SI.docs[c.pid]=rp?_fbDoc(rp):{};
       var o=siFill(p,c);if(!o.any)return false;
       if(o.lvs.length){var u=siLeaves([],o.lvs);u.leaves=fbKeep(rc,'leaves',u.leaves);if(c.o.leaveEnd&&c.o.leaveEnd>=opsNow().date){delete u.leaveStart;delete u.leaveEnd;}W.push({col:c.col,id:c.id,data:u,raw:rc});}
       W.push(siProfile(c.pid,p,o,rp));
