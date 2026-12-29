@@ -2,7 +2,7 @@
 // البرنامج المثبّت على الجوال يرجع لنفس الصفحة القديمة لما ينفتح، فما يشوف النسخة الجديدة لين ينعاد فتحه.
 // كل ما رجعت الصفحة قدام المستخدم نقارن نسختها (RS_VER) بالنسخة المنشورة (رقم CACHE في sw.js). لو المنشورة أحدث: شريط فيه زر واحد.
 // ما يعيد تحميل الصفحة لحاله أبداً. ولو فيه حفظ شغّال ينتظره، ولو فيه نموذج مفتوح أو شي مكتوب ما انحفظ يسأل أول.
-var RS_VER=93; // نفس الرقم في sw.js، والاختبار tests/update.test.mjs يتأكد
+var RS_VER=94; // نفس الرقم في sw.js، والاختبار tests/update.test.mjs يتأكد
 var UPD={at:0,live:0,busy:0};
 function updParse(t){var m=/rshaf-shell-v(\d+)/.exec(t||'');return m?+m[1]:0;}
 async function updCheck(force){
@@ -29,8 +29,14 @@ async function updGo(){
   updReload();
 }
 function updReload(){location.reload();}
+// حفظ انرفض والجهاز على نسخة قديمة: نقول السبب، ويطلع شريط التحديث
+async function updOld(e){
+  if(!e||e.status!==403)return;
+  try{await Promise.race([updCheck(true),new Promise(function(r){setTimeout(r,3000);})]);}catch(x){}
+  if(UPD.live>RS_VER)e.message=L('لم يُحفظ، لأن نسخة النظام في هذا الجهاز قديمة. يلزم الضغط على «تحديث» ثم المحاولة مرة أخرى','Not saved: this device has an old version. Press Update, then try again');
+}
 // الحفظ الشغّال الحين (كل كتابة تمر من _fbFetch)
-(function(){var f=_fbFetch;_fbFetch=async function(u,o){var w=o&&o.method&&o.method!=='GET'&&!/:(runQuery|batchGet)/.test(u);if(!w)return f(u,o);UPD.busy++;try{return await f(u,o);}finally{UPD.busy--;}};})();
+(function(){var f=_fbFetch;_fbFetch=async function(u,o){var w=o&&o.method&&o.method!=='GET'&&!/:(runQuery|batchGet)/.test(u);if(!w)return f(u,o);UPD.busy++;try{return await f(u,o);}catch(e){await updOld(e);throw e;}finally{UPD.busy--;}};})();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)updCheck();});
 window.addEventListener('pageshow',function(){updCheck();});window.addEventListener('focus',function(){updCheck();});
 setTimeout(updCheck,4000);setInterval(function(){if(!document.hidden)updCheck();},30*60000);

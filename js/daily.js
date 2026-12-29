@@ -392,8 +392,8 @@ async function saveSubFromSup(id){
 function initSupReview(body){
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   Promise.all([
-    fbGet('visits2'),fbGet('labSettings'),fbGet('warehouseEvals'),
-    fbGet('warehouseSettings'),fbGet('employees'),fbGet('empEvals'),
+    fbGet('visits2'),fbGet('labSettings'),whLoad('warehouseEvals'),
+    whLoad('warehouseSettings'),fbGet('employees'),fbGet('empEvals'),
     fbGet('branchEvals'),fbGet('housingEvals'),fbGet('dailyReports'),
     fbGet('waRecords'),fbGet('empIssues'),tkFetch()
   ]).then(function(res){
