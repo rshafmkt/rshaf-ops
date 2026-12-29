@@ -1377,7 +1377,7 @@ await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p
   await S('sections/x_tr', { items: [], updatedAt: 't', updatedBy: 'admin' }); await S('sections/x_no', { items: [], updatedAt: 't', updatedBy: 'admin' }); });
 for (const [k, ok] of [['V', false], ['W', true]]) { const d = db('U_l' + k), me = 'L' + k, n = (ok ? 'تعديل: ' : 'اطلاع: ما يكتب ') , U = (p, x) => updateDoc(D(d, p + k), x), N = (c, x) => addDoc(collection(d, c), x);
   await t(n + 'الزيارات', N('visits2', { empId: me, date: '2026-12-14' }), ok); await t(n + 'حذف زيارة', deleteDoc(D(d, 'visits2/LZ' + k)), ok); await t(n + 'التقرير اليومي', N('dailyReports', { empId: me, date: '2026-12-14' }), ok);
-  await t(n + 'تقييم الموظفين', N('empEvals', { supervisorId: me }), ok); await t(n + 'تقييم الفروع', N('branchEvals', { supervisorId: me }), ok); await t(n + 'السكن', N('housingEvals', { supervisorId: me }), ok); await t(n + 'المستودع', N('warehouseEvals', { supervisorId: me }), ok);
+  await t(n + 'تقييم الموظفين', N('empEvals', { supervisorId: me }), ok); await t(n + 'تقييم الفروع', N('branchEvals', { supervisorId: me }), ok); await t(n + 'السكن', N('housingEvals', { supervisorId: me }), ok); await t(n + 'المستودع', N('warehouseEvals', { supervisorId: me }), false);
   await t(n + 'المهام', U('tasks/LT', { status: 'in_progress' }), ok); await t(n + 'موظفينه', U('subEmployees/LS', { name: 'q' }), ok); await t(n + 'التعاميم', N('circulars', { publishedBy: me }), ok); await t(n + 'حذف تعميم', deleteDoc(D(d, 'circulars/LC' + k)), ok);
   await t(n + 'المعدات', U('equipment/LE', { name: 'y' }), ok); await t(n + 'الشكاوى', N('complaints', { byId: me, status: 'new', log: [], assigneeId: '', desc: 'x' }), ok); await t(n + 'الموردين', N('suppliers', { name: 'm' }), ok); await t(n + 'الدخل', U('incomeShifts/LI', { status: 'read' }), ok);
   await t(n + 'دوام الكل', updateDoc(D(d, 'subEmployees/S2'), { att: { enabled: true, branchId: 'b' } }), ok); await t(n + 'وثائق الموظفين', setDoc(D(d, 'staffDocs/S9'), sd('S9', me)), ok);
@@ -1425,6 +1425,7 @@ await t('قراءة الكل: مدير التشغيل يقرا موظف غيره
   // مهمته هو: ما يعدّلها ولا يحذفها ولا يعتمدها، حتى لو له كل الصلاحيات. واللي أنشأها ما يعتمدها
   await S8('PALL', 'branch', ['tasks'], al.map(l => 'tasks:' + l)); const A8 = db('U_PALL'); await env.withSecurityRulesDisabled(async c => { const d = c.firestore(); await setDoc(doc(d, 'tasks/T8m'), { ...T0, empId: 'PALL', createdBy: 'admin', status: 'pending_approval', log: [L('admin')] }); await setDoc(doc(d, 'tasks/T8k'), { ...T0, empId: 'Z1', createdBy: 'PALL', status: 'pending_approval', log: [L('admin')] }); });
   const l2 = [L('admin'), L('PALL')]; await t('مهمته: ما يعتمدها', updateDoc(D(A8, 'tasks/T8m'), { status: 'done', approvedBy: 'PALL', log: l2 }), false); await t('مهمته: ما يعدّل خصمها', updateDoc(D(A8, 'tasks/T8m'), { importance: 0, log: l2 }), false); await t('مهمته: ما ينقلها', updateDoc(D(A8, 'tasks/T8m'), { empId: 'Z1', log: l2 }), false); await t('مهمته: ما يحذفها', updateDoc(D(A8, 'tasks/T8m'), { del: { at: 'x', by: 'PALL', byName: '', st: 'pending_approval' }, status: 'cancelled', log: l2 }), false); await t('أنشأها: ما يعتمدها', updateDoc(D(A8, 'tasks/T8k'), { status: 'done', approvedBy: 'PALL', log: l2 }), false);
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'appLists/main'), { accDept: 'q8' }, { merge: true })); // المستودع يحتاج قسم الحسابات مع الصلاحية
   await t('البطاقة القديمة تقرا المهام زي اليوم', getDocs(collection(db('U_ZOLD'), 'tasks')), true); await t('البطاقة القديمة ما تنشئ', setDoc(D(db('U_ZOLD'), 'tasks/' + id20('old')), { ...T0, empId: 'Z1', createdBy: 'ZOLD' }), false);
   // باقي الأقسام: الحرف اللي ناقص يوقف كتابته بس
   const day = '2026-12-14', W = { visits: ['c', (d, me) => addDoc(collection(d, 'visits2'), { empId: me, date: day })], daily: ['c', (d, me) => addDoc(collection(d, 'dailyReports'), { empId: me, date: day })], emp_rating: ['c', (d, me) => addDoc(collection(d, 'empEvals'), { supervisorId: me, month: '2026-12' })], housing: ['c', (d, me) => addDoc(collection(d, 'housingEvals'), { supervisorId: me })], warehouse: ['c', (d, me) => addDoc(collection(d, 'warehouseEvals'), { supervisorId: me })],
@@ -1627,15 +1628,23 @@ await t('قراءة الكل: مدير التشغيل يقرا موظف غيره
 }
 // ── تقرير المستودع عند قسم الحسابات: صاحب الأيقونة يقرا ويضيف باسمه، وغيره لا ──
 { const W = { UW1: ['EW1', ['warehouse'], 'admin', 'acc'], UW2: ['EW2', ['income'], 'admin', 'acc'], UW3: ['EW3', ['warehouse'], 'admin', 'mkt'], UW4: ['EW4', ['warehouse'], 'admin', 'acc', true] };
-  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S3 = (x, v) => _setDoc(doc(f, x), v); await S3('warehouseEvals/WE', { supervisorId: 'EW9', date: '2026-12-01', pct: 90 }); await S3('warehouseSettings/WS', { evalCount: 2 });
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S3 = (x, v) => _setDoc(doc(f, x), v); await S3('warehouseEvals/WE', { supervisorId: 'EW9', date: '2026-12-01', pct: 90 }); await S3('warehouseSettings/WS', { evalCount: 2 }); await setDoc(doc(f, 'appLists/main'), { accDept: 'acc' }, { merge: true });
     for (const u in W) { await S3('roles/' + u, { role: 'supervisor', empId: W[u][0], inc: '' }); await S3('employees/' + W[u][0], { name: u, modules: W[u][1], supType: W[u][2], userType: W[u][3], ...(W[u][4] ? { deleted: true } : {}) }); } });
-  for (const [u, ok, n] of [['UW1', true, 'محاسب معه الأيقونة'], ['UW2', false, 'محاسب بدونها'], ['UW3', true, 'قسم ثاني معه الأيقونة'], [null, false, 'بدون دخول']]) {
+  for (const [u, ok, n] of [['UW1', true, 'محاسب معه الأيقونة'], ['UW2', false, 'محاسب بدونها'], ['UW3', false, 'قسم ثاني معه الأيقونة'], [null, false, 'بدون دخول']]) {
     const d = u ? env.authenticatedContext(u).firestore() : env.unauthenticatedContext().firestore(), me = u ? W[u][0] : 'EW1', d9 = { supervisorId: me, date: '2026-12-29', pct: 80 };
     await t('المستودع: ' + n + ' يقرا التقييمات', getDocs(collection(d, 'warehouseEvals')), ok); await t('المستودع: ' + n + ' يقرا الإعداد', getDocs(collection(d, 'warehouseSettings')), ok);
     await t('المستودع: ' + n + ' يضيف باسمه', addDoc(collection(d, 'warehouseEvals'), d9), ok); await t('المستودع: ' + n + ' يضيف باسم غيره', addDoc(collection(d, 'warehouseEvals'), { ...d9, supervisorId: 'EW9' }), false);
     await t('المستودع: ' + n + ' يعدّل تقييم', updateDoc(doc(d, 'warehouseEvals/WE'), { pct: 100 }), false); await t('المستودع: ' + n + ' يمسح تقييم', deleteDoc(doc(d, 'warehouseEvals/WE')), false);
     await t('المستودع: ' + n + ' يغيّر الإعداد', updateDoc(doc(d, 'warehouseSettings/WS'), { evalCount: 1 }), false); await t('المستودع: ' + n + ' يقرا إعداد المعمل', getDoc(doc(d, 'labSettings/X')), false);
+    await t('المستودع: ' + n + ' نسخة PDF', addDoc(collection(d, 'warehouseEvalPDFs'), { type: 'warehouse_eval' }), ok);
   }
+  // رقم القسم: يتغيّر أو يختفي = يقفل، وما يكتبه إلا الرئيس التنفيذي
+  const w1 = env.authenticatedContext('UW1').firestore(), w3 = env.authenticatedContext('UW3').firestore(), acc = v => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'appLists/main'), { accDept: v }, { merge: true })), see = d => getDocs(collection(d, 'warehouseEvals'));
+  await t('المستودع: قسم ثاني يكتب رقمه قسم الحسابات', setDoc(doc(w3, 'appLists/main'), { accDept: 'mkt' }, { merge: true }), false); await t('المستودع: وينقل نفسه للحسابات', updateDoc(doc(w3, 'employees/EW3'), { userType: 'acc' }), false);
+  await acc('mkt'); await t('المستودع: تغيّر الرقم، القديم يقفل', see(w1), false); await t('المستودع: والجديد يفتح', see(w3), true);
+  await acc(''); await t('المستودع: بدون رقم يقفل', see(w1), false); await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'employees/EW1'), { userType: '' })); await t('المستودع: بدون رقم ولا قسم يقفل', see(w1), false);
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'employees/EW1'), { userType: 'acc', viewMods: ['warehouse'] })); await acc('acc'); await t('المستودع: اطلاع فقط يقرا', see(w1), true); await t('المستودع: اطلاع فقط ما يرفع', addDoc(collection(w1, 'warehouseEvals'), { supervisorId: 'EW1', date: '2026-12-29', pct: 1 }), false);
+  await env.withSecurityRulesDisabled(c => deleteDoc(doc(c.firestore(), 'appLists/main'))); await t('المستودع: بدون قائمة أقسام يقفل', see(w1), false); await t('المستودع: الرئيس التنفيذي يقرا', see(sup), true);
 }
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

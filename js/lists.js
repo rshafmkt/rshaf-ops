@@ -234,7 +234,7 @@ async function saveUserTypes(){
     _lists=(await attDoc('appLists','main'))||{};var had={},ids={},now=_listAll('userTypes');now.forEach(function(x){had[x.id]=x;});
     out=out.map(function(x){var o=Object.assign({},had[x.id]||{},x);delete o.deleted;return o;}).concat(_ut.gone.map(function(x){return Object.assign({},had[x.id]||{},x,{deleted:true});}));
     out.forEach(function(x){ids[x.id]=1;});now.forEach(function(x){if(!ids[x.id])out.push(x);});
-    await fbUp('appLists','main',{userTypes:out});_lists.userTypes=out;closeM();if(window.renderSettings)renderSettings();}
+    var acc=orgAccId(out);await fbUp('appLists','main',{userTypes:out,accDept:acc});_lists.userTypes=out;_lists.accDept=acc;closeM();if(window.renderSettings)renderSettings();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
 }
 
