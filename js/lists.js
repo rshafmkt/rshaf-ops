@@ -228,11 +228,13 @@ async function saveUserTypes(){
   document.querySelectorAll('#ut-rows .ut-row').forEach(function(r){var x=_utRead(r);if(!x.name)bad='كل نوع يحتاج اسم';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
   if(!bad&&!out.length)bad='يلزم نوع واحد على الأقل';
   if(bad){alert(bad);return;}
-  // الحقول اللي ما تظهر في هذه الشاشة (tpl و parent من «الهيكلة») تبقى
-  var had={};_listAll('userTypes').forEach(function(x){had[x.id]=x;});out=out.map(function(x){var o=Object.assign({},had[x.id]||{},x);delete o.deleted;return o;});
-  out=out.concat(_ut.gone.map(function(x){return Object.assign({},x,{deleted:true});}));
   var b=document.getElementById('ut-save');b.disabled=true;
-  try{await fbUp('appLists','main',{userTypes:out});_lists.userTypes=out;closeM();if(window.renderSettings)renderSettings();}
+  try{
+    // نقرا القائمة من جديد ونوقف لو ما انقرت: الحقول اللي ما تظهر هنا (tpl و parent من «الهيكلة») تبقى، والقسم اللي انضاف من جهاز ثاني ما ينمسح
+    _lists=(await attDoc('appLists','main'))||{};var had={},ids={},now=_listAll('userTypes');now.forEach(function(x){had[x.id]=x;});
+    out=out.map(function(x){var o=Object.assign({},had[x.id]||{},x);delete o.deleted;return o;}).concat(_ut.gone.map(function(x){return Object.assign({},had[x.id]||{},x,{deleted:true});}));
+    out.forEach(function(x){ids[x.id]=1;});now.forEach(function(x){if(!ids[x.id])out.push(x);});
+    await fbUp('appLists','main',{userTypes:out});_lists.userTypes=out;closeM();if(window.renderSettings)renderSettings();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
 }
 

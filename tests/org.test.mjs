@@ -47,4 +47,15 @@ console.log('org OK');
   assert.deepEqual([...P.rest].map(x => x.id), ['hr']); assert.equal(c.orgTplPlan(P.out).todo, 0, 'المرة الثانية ما فيها شي');
   assert.deepEqual([...c.orgDeptTree(P.out.filter(x => !x.deleted))].map(o => o.l), [0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0]);
   const t = c.orgDeptTree([{ id: 'a', parent: 'b' }, { id: 'b', parent: 'a' }]); assert.equal(t.length, 2, 'تبعية دائرية ما تخفي قسم');
+  // المطابقة بالاسم: الاسم نفسه أول، والكلمة لو قسم واحد بس وبدون كلمة قسم ثاني
+  const A = (...n) => n.map((x, i) => ({ id: 'x' + i, name: x, kind: 'admin', mods: [] })), at = (L, k) => { const x = c.orgTplPlan(L).out.find(y => y.tpl === k); return L.some(l => l.id === x.id) ? x.id : 'new'; };
+  for (const [L, k, want] of [[A('تسويق المطعم'), 'rest', 'new'], [A('تسويق المطعم'), 'mkt', 'new'], [A('المحاسبة', 'الحسابات'), 'acc', 'x1'], [A('الحسابات', 'المحاسبة'), 'acc', 'x0'], [A('المحاسبة'), 'acc', 'x0'],
+    [A('التسويق والمبيعات'), 'mkt', 'new'], [A('التسويق والمبيعات'), 'sales', 'new'], [A('حسابات الفروع', 'حسابات المعمل'), 'acc', 'new'], [A('مسؤول المعمل'), 'lab', 'x0'], [A('مشتريات المستودع'), 'pur', 'new'], [A(' المبيعات '), 'sales', 'x0']])
+    assert.equal(at(L, k), want, k + ' ← ' + L.map(x => x.name).join('، '));
+  const T = c.orgTplPlan(A('التسويق والمبيعات')); assert(T.out.some(x => x.id === 'x0' && x.name === 'التسويق والمبيعات') && T.rest.length === 1, 'القسم المشترك يبقى كما هو');
+  // بعد المطابقة: اختيار الرئيس التنفيذي يبقى (اسم، مكان، إخفاء)، والزر ما يرجع
+  const Q = JSON.parse(J(P.out)), q = k => Q.find(x => x.tpl === k); q('mkt').name = 'التسويق والإعلام'; q('store').deleted = true; delete q('pur').parent;
+  const R = c.orgTplPlan(Q); assert.equal(R.todo, 0); assert.equal(J(R.out.slice().sort((a, b) => a.id < b.id ? -1 : 1)), J(Q.slice().sort((a, b) => a.id < b.id ? -1 : 1)));
+  const H = c.orgTplPlan([{ id: 'branch', name: 'مشرف فروع', kind: 'branch', deleted: true }]); assert.equal(H.rows.find(r => r.t.k === 'branches').act, 'back', 'المخفي قبل المطابقة يظهر إنه يعود');
+  const Z = c.orgTplPlan([{ id: 'w', name: 'التسويق', kind: 'quality' }]); assert.deepEqual([...Z.ren], ['التسويق']); assert.equal(Z.out.find(x => x.id === 'w').name, 'التسويق (سابق)');
 }

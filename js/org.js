@@ -160,42 +160,47 @@ async function orgSave(){
 // tpl = علامة القسم المعتمد، parent = القسم اللي يتبعه في العرض. m = كيف نعرف القسم الموجود من اسمه.
 var ORG_TPL=[
   {k:'ops',n:'التشغيل والفروع والمعمل',id:'branch_oversight',kind:'branch_oversight'},
-  {k:'branches',n:'الفروع',p:'ops',id:'branch',kind:'branch'},
+  {k:'branches',n:'الفروع',p:'ops',id:'branch',kind:'branch',m:/فروع|فرع/},
   {k:'lab',n:'المعمل',p:'ops',kind:'admin',m:/معمل/},
-  {k:'drinks',n:'جودة المشروبات',id:'quality',kind:'quality'},
+  {k:'drinks',n:'جودة المشروبات',id:'quality',kind:'quality',m:/جودة/},
   {k:'rest',n:'مطعم آرميما',kind:'admin',m:/مطعم/},
   {k:'mkt',n:'التسويق',kind:'admin',m:/تسويق/},
   {k:'sales',n:'المبيعات',kind:'admin',m:/مبيعات/},
   {k:'acc',n:'الحسابات',kind:'admin',m:/حسابات|محاسب/},
   {k:'pur',n:'المشتريات',p:'acc',kind:'admin',m:/مشتريات/},
   {k:'store',n:'المستودع',p:'acc',kind:'admin',m:/مستودع/}];
-// القسم المعتمد من القائمة: بعلامته، وإلا برقمه الأصلي، وإلا من اسمه (بشرط ما يكون لقسم معتمد ثاني)
+// القسم المعتمد من القائمة: بعلامته، وإلا برقمه الأصلي، وإلا باسمه نفسه، وإلا بكلمة من اسمه لو قسم واحد بس يطابقها.
+// اسم فيه كلمتين من الهيكل («تسويق المطعم») أو قسمين لنفس الكلمة: ما نخمّن، يبقى القسم كما هو وينضاف المعتمد
 function orgTplFind(L,t){
-  var live=function(x){return !x.deleted;},free=function(x){return !x.tpl&&(x.kind||'admin')===t.kind;};
+  var nm=function(x){return (x.name||'').trim();},free=L.filter(function(x){return !x.deleted&&!x.tpl&&(x.kind||'admin')===t.kind;}),
+    other=function(x){return ORG_TPL.some(function(o){return o!==t&&(nm(x)===o.n||(o.m&&o.m.test(nm(x))));});},
+    C=t.m?free.filter(function(x){return t.m.test(nm(x));}):[];
   return L.find(function(x){return x.tpl===t.k;})||(t.id?L.find(function(x){return x.id===t.id&&!x.tpl;}):null)||
-    (t.m?L.find(function(x){return live(x)&&free(x)&&t.m.test(x.name||'');}):null)||null;
+    free.find(function(x){return nm(x)===t.n;})||(C.length===1&&!other(C[0])?C[0]:null);
 }
-// الفرق بين الموجود والمعتمد، والقائمة بعد التطبيق. ما ينحذف أي قسم: اللي مو في الهيكل يبقى آخر القائمة
+// الفرق بين الموجود والمعتمد، والقائمة بعد التطبيق. ما ينحذف أي قسم: اللي مو في الهيكل يبقى آخر القائمة.
+// القسم اللي سبق وتطابق (له tpl) ما نلمسه: لو تغيّر اسمه أو مكانه أو انخفى باليد بعدها يبقى زي ما اختاره الرئيس التنفيذي
 function orgTplPlan(L0){
-  var L=JSON.parse(JSON.stringify(L0||[])),rows=[],ids={},out=[],n=0;
+  var L=JSON.parse(JSON.stringify(L0||[])),rows=[],ids={},out=[],ren=[],n=0;
   ORG_TPL.forEach(function(t){
     var x=orgTplFind(L,t),o=x?JSON.parse(JSON.stringify(x)):null;
     if(!x){x={id:_leNewId()+(n++),kind:t.kind,mods:[]};L.push(x);}
-    x.tpl=t.k;x.name=t.n;ids[t.k]=x.id;if(t.p)x.parent=ids[t.p];else delete x.parent;delete x.deleted;out.push(x);
-    rows.push({t:t,id:x.id,old:o,act:!o||o.deleted?'new':o.name!==t.n?'name':(o.parent||'')!==(x.parent||'')?'move':o.tpl?'same':'mark'});
+    if(!x.tpl){x.tpl=t.k;x.name=t.n;if(t.p)x.parent=ids[t.p];else delete x.parent;delete x.deleted;}
+    ids[t.k]=x.id;out.push(x);
+    rows.push({t:t,id:x.id,name:x.name,old:o,act:!o?'new':o.tpl?(o.deleted?'hid':'same'):o.deleted?'back':o.name!==t.n?'name':'mark'});
   });
   var rest=L.filter(function(x){return out.indexOf(x)<0;});
-  rest.forEach(function(x){var c=out.find(function(y){return y.name===x.name;});if(c&&!x.deleted)x.name=x.name+' (سابق)';});
-  return {rows:rows,rest:rest.filter(function(x){return !x.deleted;}),out:out.concat(rest),todo:rows.filter(function(r){return r.act!=='same';}).length};
+  rest.forEach(function(x){if(!x.deleted&&out.some(function(y){return !y.deleted&&y.name===x.name;})){ren.push(x.name);x.name=x.name+' (سابق)';}});
+  return {rows:rows,ren:ren,rest:rest.filter(function(x){return !x.deleted;}),out:out.concat(rest),todo:rows.filter(function(r){return r.act!=='same'&&r.act!=='hid';}).length};
 }
 function orgTplOpen(){
   if(curRole!=='super')return;
-  var P=orgTplPlan(_listAll('userTypes')),nm=function(id){var x=P.out.find(function(y){return y.id===id;});return x?x.name:'';},
-    ch={new:['جديد','ok'],name:['تغيير اسم','warn'],move:['تغيير مكان','warn'],mark:['موجود','neutral'],same:['موجود','neutral']};
+  var P=orgTplPlan(_listAll('userTypes')),ch={new:['جديد','ok'],back:['يعود من المخفي','warn'],name:['تغيير اسم','warn'],mark:['موجود','neutral'],same:['موجود','neutral'],hid:['مخفي','neutral']};
   showM('<div class="shtitle">مطابقة الأقسام مع الهيكل الإداري</div><div class="ui-hint mb-10">تُضاف الأقسام الناقصة وتُعدّل الأسماء فقط. لا ينتقل أي موظف، ولا تتغيّر أي صلاحية.</div>'+
-    P.rows.map(function(r){return '<div class="org-row" style="--l:'+(r.t.p?1:0)+'"><div class="flex-1 minw-0"><b class="fs-14">'+esc(r.t.n)+'</b>'+
-      (r.old&&r.old.name!==r.t.n?'<div class="fs-12 c-text-2">الاسم الحالي: '+esc(r.old.name)+'</div>':'')+'</div>'+UI.chip(ch[r.act][0],ch[r.act][1])+'</div>';}).join('')+
-    (P.rest.length?'<div class="fs-12 c-text-2 lh-1_7 mt-10">غير مذكورة في الهيكل، وتبقى كما هي: '+esc(P.rest.map(function(x){return x.name;}).join('، '))+'.</div>':'')+
+    P.rows.map(function(r){return '<div class="org-row" style="--l:'+(r.t.p?1:0)+'"><div class="flex-1 minw-0"><b class="fs-14">'+esc(r.name)+'</b>'+
+      (r.old&&r.old.name!==r.name?'<div class="fs-12 c-text-2">الاسم الحالي: '+esc(r.old.name)+'</div>':'')+'</div>'+UI.chip(ch[r.act][0],ch[r.act][1])+'</div>';}).join('')+
+    (P.rest.length?'<div class="fs-12 c-text-2 lh-1_7 mt-10">غير مذكورة في الهيكل، وتبقى كما هي بموظفيها: '+esc(P.rest.map(function(x){return x.name;}).join('، '))+'.</div>':'')+
+    (P.ren.length?'<div class="fs-12 c-text-2 lh-1_7">يُضاف «(سابق)» إلى الاسم المكرر: '+esc(P.ren.join('، '))+'.</div>':'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="orgTplApply()">تطبيق</button></div>');
 }
 async function orgTplApply(){
@@ -211,9 +216,6 @@ function orgDeptTree(L){
   L.forEach(function(d){if(!out.some(function(o){return o.d===d;}))out.push({d:d,l:1});});
   return out;
 }
-// قسم الحسابات: المسؤول الثابت عن تقرير المستودع (js/warehouse.js)
-function orgAccDept(){var t=ORG_TPL.find(function(x){return x.k==='acc';});return orgTplFind(userTypes(),t);}
-
 function orgDeptPeople(id){return (emps||[]).filter(function(e){return !e.deleted&&userTypeOf(e).id===id;});}
 function orgDeptsHtml(){
   var L=userTypes(),gone=_listAll('userTypes').filter(function(x){return x.deleted;});
@@ -243,7 +245,8 @@ function _orgParentSel(d,id){
     return '<option value="'+UI.attr(x.id)+'"'+(d.parent===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select><div class="ui-hint">للترتيب فقط. المدير المباشر يُحدد من بطاقة كل شخص.</div>';
 }
 async function _orgDeptWrite(fn){
-  await loadLists();var L=JSON.parse(JSON.stringify(_listAll('userTypes')));if(fn(L)===false)return false;
+  _lists=(await attDoc('appLists','main'))||{}; // لو ما انقرت القائمة نوقف هنا، عشان ما نكتب نسخة قديمة فوق تعديل جهاز ثاني
+  var L=JSON.parse(JSON.stringify(_listAll('userTypes')));if(fn(L)===false)return false;
   await fbUp('appLists','main',{userTypes:L});_lists.userTypes=L;return true;
 }
 async function orgDeptSave(){
