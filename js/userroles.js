@@ -117,7 +117,7 @@ function rlDraw(){
     '<label class="flbl" for="rl-n">اسم الدور</label><input class="finp" id="rl-n" maxlength="40" value="'+UI.attr(RL.n)+'" oninput="RL.n=this.value" placeholder="مثال: محاسب"/>'+
     '<div class="flbl">الصلاحيات حسب القسم</div><div id="rl-m" class="mb-8">'+rlTable()+'</div>'+
     '<div class="mb-10">'+UI.btn({label:'إضافة قسم للجدول',icon:'plus',variant:'soft',small:true,onclick:'secNew(true)'})+'</div>'+
-    '<div class="ui-hint mb-10">الصلاحية التي لا تظهر في قسم لا تنطبق عليه. زيارات الفروع والتقارير اليومية والتقييمات والسكن والمستودع تعمل لمشرفي الفروع والجودة فقط، وتبقى فارغة لموظفي الأقسام الإدارية. تظهر الطلبات والتقويم والحضور للجميع، وتظهر لمدير القسم مهام فريقه تلقائياً من «الهيكلة».</div>'+
+    '<div class="ui-hint mb-10">الصلاحية التي لا تظهر في قسم لا تنطبق عليه. '+fieldModsHint()+' تظهر الطلبات والتقويم والحضور للجميع، وتظهر لمدير القسم مهام فريقه تلقائياً من «الهيكلة».</div>'+
     (has.length?'<label class="flbl" for="rl-c">أو نسخ صلاحيات موظف</label><select class="finp" id="rl-c" onchange="rlCopy(this)"><option value="">يرجى اختيار الاسم</option>'+has.map(function(e){return '<option value="'+UI.attr(e.id)+'">'+esc(e.name)+'</option>';}).join('')+'</select>':'')+
     '<div class="flbl">المرتبطون بهذا الدور</div><div id="rl-e">'+E.map(_rlPerson).join('')+'</div>'+
     '<div id="rl-s" class="mt-10" aria-live="polite"></div>'+

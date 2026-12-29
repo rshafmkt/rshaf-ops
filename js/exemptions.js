@@ -16,7 +16,7 @@ async function loadExemptions(){
       var days=(d.daysStr||'').split(',').filter(function(x){return /^\d{4}-\d{2}-\d{2}$/.test(x.trim());}).map(function(x){return x.trim();});
       if(d.empId&&d.weekKey)_exemptions[d.empId+'|'+d.weekKey]={docId:d.id,days:days};
     });
-  }catch(e){console.error('loadExemptions:',e);if(e&&e.fb)fbToast('⚠️ تعذّر تحميل الإعفاءات: '+e.message,'err');}
+  }catch(e){console.error('loadExemptions:',e);if(e&&e.fb&&!(e.status===403&&e.rd))fbToast('⚠️ تعذّر تحميل الإعفاءات: '+e.message,'err');}
 }
 
 // حفظ إعفاء
