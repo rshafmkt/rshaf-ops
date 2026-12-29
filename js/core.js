@@ -306,7 +306,7 @@ function _fbTouchDated(col,date){
 // fbGet(col) — يعيد نسخة من القائمة (الكائنات نفسها مشتركة مع الكاش). {fresh:true} لتجاوز الكاش.
 async function fbGet(col,opt){
   var c=_fbCache[col];
-  var out=function(d){return col==='subEmployees'&&window.fxSplit?fxSplit(d):d.slice();}; // اللي خرجوا نهائي يتفصلون (js/finalexit.js)
+  var out=function(d){return col==='subEmployees'&&window.fxSplit?fxSplit(d):col==='tasks'&&window.tkSplit?tkSplit(d):d.slice();}; // اللي خرجوا نهائي يتفصلون (js/finalexit.js)
   if(c&&c.docs&&!(opt&&opt.fresh)&&Date.now()-c.t<FB_TTL)return out(c.docs);
   if(c&&c.p)return out(await c.p);
   var p=(col==='requests'&&_reqScoped()?_reqListScoped():window.ltHas&&ltHas(col)?ltGet(col).then(function(L){return L.map(_fbDoc);}):FB_DATED[col]?_fbQueryDated(col):_fbList(col)).then(function(docs){
@@ -540,7 +540,7 @@ async function loadAll(){
     fbGet('warehouseEvals'),
     fbGet('warehouseSettings'),
     fbGet('housingEvals'),
-    fbGet('tasks'),
+    tkFetch(),
     fbGet('waRecords'),
     fbGet('empIssues'),
     fbGet('branchTransferLog'),
