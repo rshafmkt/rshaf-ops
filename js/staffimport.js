@@ -113,18 +113,19 @@ function siFill(p,c){
   if(skip)o.note.push('إجازات لم تُنقل لأن رصيده مسجّل من قبل: '+skip);
   o.any=!!(o.lv||o.iq||o.lvs.length);return o;
 }
-// حالة الصف: bad ناقص، ask تعارض، need ينتظر الفرع، new جديد، fill موجود ويكتمل، same موجود
+// حالة الصف: del بطاقته نفسها محذوفة أو خرج نهائي (ما ينحفظ، والباقي ينحفظ)، bad ناقص، ask تعارض، need ينتظر الفرع، new جديد، fill موجود ويكتمل، same موجود
 function siSt(p){
   if(p.done)return 'done';if(p.bad.length)return 'bad';if(p.clash||p.twin)return 'ask';
   var c=siCard(p);if(!c&&p.like.length&&p.pick!=='new')return 'ask';
   if(c)return siFill(p,c).any?'fill':'same';
+  if((SI.del||{})[siId(p)])return 'del';
   var b=SI.brs[p.bi];return b&&(b.nosh||p.shv)?'new':'need';
 }
 // تنبيهات الصف ومعها الرصيد السالب، ويتغير مع تاريخ «محسوبة حتى»
 function siBal(p){if(p.bad.length)return null;var c=siCard(p);if(c&&!siFill(p,c).lv)return null;return lbCalc(siLv(p,SI.asOf),p.lv,[],opsNow().date);}
 function siWarn(p){var b=siBal(p);return b&&b.left<0?p.warn.concat('الرصيد سالب'):p.warn;}
 function siOk(p){var s=siSt(p);return (s==='new'||s==='fill')&&(!siWarn(p).length||p.ok===true);}
-var SI_T={bad:['ناقص','bad'],ask:['تعارض','warn'],need:['جديد، يلزم الفرع والشفت','warn'],'new':['جديد','ok'],fill:['موجود، يُستكمل','info'],same:['موجود ومكتمل','neutral'],done:['تم الحفظ','ok']};
+var SI_T={del:['محذوف سابقاً','bad'],bad:['ناقص','bad'],ask:['تعارض','warn'],need:['جديد، يلزم الفرع والشفت','warn'],'new':['جديد','ok'],fill:['موجود، يُستكمل','info'],same:['موجود ومكتمل','neutral'],done:['تم الحفظ','ok']};
 function siBranches(){
   var L=_reqAllBranches().filter(function(b){return b&&b.name;}).map(function(b){return {id:b.id,name:b.name,sup:b.owner||''};}).sort(function(a,b){return a.name.localeCompare(b.name,'ar');}),lab=null;
   supEmps().forEach(function(e){(e.branches||[]).forEach(function(b){if(b&&b.isLabBranch&&!lab)lab={id:'',name:'المعمل',sup:e.id,lab:true,nosh:true};});});
@@ -137,7 +138,7 @@ async function siLoad(){
   emps=r[0];subs=r[1];SI.docs={};r[2].forEach(function(d){SI.docs[d.id]=d;});
   SI.cards=r[0].filter(function(e){return !e.deleted;}).map(function(e){return {pid:'emp_'+e.id,id:e.id,col:'employees',name:e.name||'',o:e};})
     .concat(r[1].filter(function(s){return !s.deleted;}).map(function(s){return {pid:s.id,id:s.id,col:'subEmployees',name:s.name||'',o:s};}));
-  SI.gone=r[0].concat(r[1]).filter(function(s){return s.deleted;}).concat(typeof _subsOut!=='undefined'?_subsOut:[]).map(function(s){return xsKey(s.name);});SI.out=typeof _subsOut!=='undefined'?_subsOut.map(function(s){return s.id;}):[];SI.brs=siBranches();
+  SI.gone=r[0].concat(r[1]).filter(function(s){return s.deleted;}).concat(typeof _subsOut!=='undefined'?_subsOut:[]).map(function(s){return xsKey(s.name);});SI.del={};r[1].forEach(function(s){if(s.deleted)SI.del[s.id]='del';});(typeof _subsOut!=='undefined'?_subsOut:[]).forEach(function(s){SI.del[s.id]='out';});SI.brs=siBranches();
 }
 // ── الشاشة ──
 function siOpen(){
@@ -158,7 +159,7 @@ function siRender(){
 function siAs(v){if(/^\d{4}-\d\d-\d\d$/.test(v)&&v<=opsNow().date)SI.asOf=v;siPaint();}
 function siPaint(){
   var n={},ready=0;SI.rows.forEach(function(p){var s=siSt(p);n[s]=(n[s]||0)+1;if(siOk(p))ready++;});
-  document.getElementById('si-sum').innerHTML=UI.stats([{value:(n['new']||0)+(n.need||0),label:'جديد',tone:'info'},{value:(n.fill||0)+(n.same||0)+(n.done||0),label:'موجود',tone:'ok'},{value:n.bad||0,label:'ناقص',tone:n.bad?'bad':'ok'},{value:n.ask||0,label:'تعارض',tone:n.ask?'warn':'ok'}]);
+  document.getElementById('si-sum').innerHTML=UI.stats([{value:(n['new']||0)+(n.need||0),label:'جديد',tone:'info'},{value:(n.fill||0)+(n.same||0)+(n.done||0),label:'موجود',tone:'ok'},{value:n.bad||0,label:'ناقص',tone:n.bad?'bad':'ok'},{value:(n.ask||0)+(n.del||0),label:'تعارض',tone:n.ask||n.del?'warn':'ok'}]);
   document.getElementById('si-rows').innerHTML=SI.rows.map(siRowHtml).join('');
   document.getElementById('si-go').innerHTML=ready?UI.btn({label:'حفظ '+ready+' من '+SI.rows.length,icon:'check',block:true,onclick:'siSave()'}):UI.note('لا توجد صفوف جاهزة للحفظ. يلزم اختيار الفرع والشفت للموظفين الجدد، وتأكيد الصفوف التي تحتاج مراجعة.','info');
 }
@@ -168,7 +169,8 @@ function siRowHtml(p,i){
   if(p.bad.length)h+='<div class="fs-12 c-bad lh-1_7 mt-4">'+p.bad.map(esc).join('<br>')+'. يلزم تصحيح الملف ورفعه مرة أخرى.</div>';
   if(p.clash)h+='<div class="fs-12 c-bad lh-1_7 mt-4">بطاقة واحدة في النظام تطابق أكثر من صف في الملف.</div>';
   if(p.twin)h+='<div class="fs-12 c-bad lh-1_7 mt-4">يوجد موظف بالاسم نفسه وتاريخ المباشرة نفسه ورقم إقامة مختلف. يلزم تمييز الاسم في الملف.</div>';
-  if(s==='done')return h+'</div>';
+  if(s==='del')h+='<div class="fs-12 c-bad lh-1_7 mt-4">'+siDelT(p)+'. لا يُحفظ هذا الصف، ويُحفظ باقي القائمة.</div>';
+  if(s==='done'||(s==='del'&&!p.like.length))return h+'</div>';
   if(!p.bad.length&&!p.clash&&!p.twin){
     if(p.like.length)h+='<label class="flbl mt-6" for="si-k'+i+'">يوجد اسم مشابه في النظام</label><select class="finp" id="si-k'+i+'" onchange="siSet('+i+',\'pick\',this.value)"><option value="">اختيار</option>'+p.like.map(function(x){return '<option value="'+UI.attr(x.pid)+'"'+(p.pick===x.pid?' selected':'')+'>الموظف نفسه: '+esc(x.name)+(x.o.role?' ('+esc(x.o.role)+')':'')+'</option>';}).join('')+'<option value="new"'+(p.pick==='new'?' selected':'')+'>موظف آخر جديد</option></select>';
     if(s==='need'||s==='new')h+='<div class="fgrid mt-6"><div><label class="flbl" for="si-b'+i+'">الفرع</label><select class="finp" id="si-b'+i+'" onchange="siSet('+i+',\'bi\',this.value)"><option value="">اختيار</option>'+SI.brs.map(function(b,j){return '<option value="'+j+'"'+(String(p.bi)===String(j)?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select></div>'+
@@ -176,8 +178,8 @@ function siRowHtml(p,i){
       '<div class="fs-12 c-text-2">'+(SI.brs[p.bi]?'المشرف: '+esc(siSupName(SI.brs[p.bi].sup)||'غير محدد')+(p.role?' · المسمى: '+esc(p.role):''):'موظفو الأقسام الإدارية يُضافون من «إضافة موظف» أولاً، ثم يُرفع الملف لاستكمال بياناتهم.')+'</div>';
     if(f){var w=[f.lv?'تاريخ المباشرة والرصيد':'',f.lvs.length?'إجازات سابقة ('+f.lvs.length+')':'',f.iq?'رقم الإقامة':''].filter(Boolean);
       h+='<div class="fs-12 c-text-2 lh-1_7 mt-4">'+(w.length?'يُضاف إلى بطاقته: '+w.join('، ')+'.':'لا يوجد جديد لإضافته.')+f.note.map(function(x){return '<br>'+esc(x)+'.';}).join('')+'</div>';}
-    var b=siBal(p),wr=siWarn(p);if(b)h+='<div class="fs-12 mt-4 '+(b.left<0?'c-bad':'c-text-2')+'">الرصيد في النظام بعد الحفظ: '+lbN(b.left)+' يوم'+(b.left<0?' (سالب)':'')+'</div>';
-    if(wr.length&&s!=='same')h+='<div class="fs-12 c-warn lh-1_7 mt-4">'+wr.map(esc).join('<br>')+'</div><label class="fs-13 d-flex ai-center gap-6 mt-6"><input type="checkbox" id="si-o'+i+'"'+(p.ok?' checked':'')+' onchange="siSet('+i+',\'ok\',this.checked)"/> تمت المراجعة، ويُحفظ كما في الملف</label>';
+    var b=siBal(p),wr=siWarn(p);if(b&&s!=='del')h+='<div class="fs-12 mt-4 '+(b.left<0?'c-bad':'c-text-2')+'">الرصيد في النظام بعد الحفظ: '+lbN(b.left)+' يوم'+(b.left<0?' (سالب)':'')+'</div>';
+    if(wr.length&&s!=='same'&&s!=='del')h+='<div class="fs-12 c-warn lh-1_7 mt-4">'+wr.map(esc).join('<br>')+'</div><label class="fs-13 d-flex ai-center gap-6 mt-6"><input type="checkbox" id="si-o'+i+'"'+(p.ok?' checked':'')+' onchange="siSet('+i+',\'ok\',this.checked)"/> تمت المراجعة، ويُحفظ كما في الملف</label>';
   }
   return h+'</div>';
 }
@@ -200,6 +202,7 @@ async function siPick(inp){
 }
 // رقم ثابت من الاسم وتاريخ المباشرة (بدون رقم الإقامة): جهازان في نفس اللحظة أو إعادة بعد انقطاع يكتبون نفس البطاقة
 function siId(p){var a=5381,b=52711,t=xsKey(p.name)+'|'+p.start;for(var i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0;}return 'xl'+a.toString(36)+b.toString(36);}
+function siDelT(p){return (SI.del||{})[siId(p)]==='out'?'مسجّل خروجه النهائي في النظام بالاسم وتاريخ المباشرة نفسيهما':'محذوف من النظام بالاسم وتاريخ المباشرة نفسيهما';}
 function siNew(p){
   var b=SI.brs[p.bi],now=new Date().toISOString(),d={name:p.name,role:p.role||'',phone:'',healthEduExpiry:'',healthCertExpiry:'',supervisorId:b.sup||'',supervisorName:siSupName(b.sup),createdAt:now,via:'excel'};
   if(b.lab)d.isLabEmp=true;else bzApply(null,d,{bid:b.id,name:b.drv?'السائقين':b.name,sh:b.nosh?'':p.shv});
@@ -224,8 +227,9 @@ async function siWrite(p){
   for(var t=0;;t++){
     var c=siCard(p),nw=!c,id=c?c.pid:siId(p),W=[],rp=await attRaw('empProfiles',id);
     if(nw){
-      if((SI.out||[]).indexOf(id)>=0)throw _xsErr('الموظف «'+p.name+'» مسجّل خروجه النهائي في النظام بالبيانات نفسها');
+      if((SI.del||{})[id])throw _xsErr('الموظف «'+p.name+'» '+siDelT(p));
       var rc0=await attRaw('subEmployees',id);
+      if(rc0&&_fbDoc(rc0).deleted){(SI.del=SI.del||{})[id]='del';throw _xsErr('الموظف «'+p.name+'» '+siDelT(p)+'. يُحفظ باقي القائمة بالضغط على «حفظ» مرة أخرى');}
       if(rc0){SI.docs[id]=rp?_fbDoc(rp):{};p.card={pid:id,id:id,col:'subEmployees',name:p.name,o:_fbDoc(rc0)};continue;}
       var d=siNew(p);W.push({col:'subEmployees',id:id,add:d});W.push(siProfile(id,p,{iq:p.iq,lv:siLv(p,SI.asOf)},rp));
     }else{
