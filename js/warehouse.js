@@ -1,4 +1,4 @@
-// ── صفحة المستودع عند صالح ──
+// ── صفحة المستودع عند الإدارة ──
 async function initWarehousePage(){
   var body=document.getElementById('warehouse-body');
   if(!body)return;
@@ -23,14 +23,12 @@ function renderWarehouseAdminPage(body){
   var h='';
 
   // Settings card
-  var supOpts=orgSups(sup&&sup.id).map(function(e){return '<option value="'+e.id+'"'+(sup&&e.id===sup.id?' selected':'')+'>'+e.name+'</option>';}).join('');
   h+='<div class="bg-brand-soft r-12 p-13 mb-14">';
   h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المستودع</div>';
   h+='<label class="c-brand flbl">المشرف المسؤول</label>';
-  h+='<div class="d-flex gap-8 mb-10">'+
-    '<select class="mb-0 flex-1 finp" id="wh-sup-sel"><option value="">— اختيار —</option>'+supOpts+'</select>'+
-    '<button onclick="saveWarehouseSup()" class="p-8-14 bg-navy c-fff bd-none r-8 fs-12 fw-600 cur-pointer">حفظ</button>'+
-    '</div>';
+  h+='<div class="fs-14 fw-700 mb-10">الحسابات'+(sup?' · '+esc(sup.name):'')+'</div>'+
+    (sup&&(sup.modules||[]).indexOf('warehouse')<0?'<div class="ui-hint mb-10">لا يفتح التقرير لديه حتى تُفعّل أيقونة «تقرير المستودع» في بطاقته من «بيانات الموظفين».</div>':'')+
+    (sup?'':'<div class="ui-hint mb-10">'+(orgAccDept()?'لا يوجد أحد في قسم الحسابات بعد. يُضاف من «بيانات الموظفين».':'قسم الحسابات غير مضاف بعد. يُضاف من «الهيكلة».')+'</div>');
   h+='<label class="c-brand flbl">عدد التقييمات المطلوبة شهرياً</label>';
   h+='<div class="d-flex ai-center jc-center gap-12 p-8">'+
     '<button onclick="adjWarehouseSetting(-1)" class="w-32 h-32 bg-navy c-fff bd-none r-50p fs-18 cur-pointer">−</button>'+
@@ -45,7 +43,7 @@ function renderWarehouseAdminPage(body){
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=req?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
   h+='<div class="d-flex ai-center jc-space-between mb-8">'+
     '<div><div class="fs-14 fw-700">'+ic('warehouse')+'المستودع</div>'+
-    '<div class="fs-11 c-text-3">مشرف: '+(sup?sup.name:'لم يُحدد')+'</div></div>'+
+    '<div class="fs-11 c-text-3">المسؤول: الحسابات'+(sup?' · '+esc(sup.name):'')+'</div></div>'+
     '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div>'+
     '<div style="font-size:10px;color:'+lc+';">'+(done>=req?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div></div>';
   if(evals.length){
@@ -68,16 +66,6 @@ function adjWarehouseSetting(delta){
   if(el)el.textContent=window._warehouseSettings.evalCount;
 }
 
-async function saveWarehouseSup(){
-  var sel=document.getElementById('wh-sup-sel');
-  if(!sel||!sel.value){alert('يرجى اختيار مشرف');return;}
-  if(!window._warehouseSettings)window._warehouseSettings={evalCount:1};
-  window._warehouseSettings.supId=sel.value;
-  await saveWarehouseSettingsToDb();
-  var body=document.getElementById('warehouse-body');
-  if(body)renderWarehouseAdminPage(body);
-}
-
 async function saveWarehouseSettings(){
   await saveWarehouseSettingsToDb();
   var body=document.getElementById('warehouse-body');
@@ -97,15 +85,15 @@ async function saveWarehouseSettingsToDb(){
 // ── صفحة المستودع للمشرف ──
 async function initSupWarehousePage(body){
   if(!window._warehouseSettings)await loadWarehouseSettings();
-  var wSup=getWarehouseSup();
-  if(!wSup||!curUser||wSup.id!==curUser.id){
+  // أي شخص في قسم الحسابات معه الأيقونة يفتحه، مو المدير وحده
+  if(!warehouseMine()){
     body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('warehouse',0,1)+'</div>'+
-      '<div class="fs-13 mt-10">لستَ المشرف المسؤول عن المستودع</div></div>';
+      '<div class="fs-13 mt-10">تقرير المستودع لدى قسم الحسابات</div></div>';
     return;
   }
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
-  var res=await fbGet('warehouseEvals');
-  window._warehouseEvals=res;
+  try{window._warehouseEvals=await fbGet('warehouseEvals');}
+  catch(e){body.innerHTML=UI.empty('alert',e&&e.status===403?'لا توجد صلاحية على تقرير المستودع':'تعذّر التحميل');return;}
   renderSupWarehousePage(body);
 }
 

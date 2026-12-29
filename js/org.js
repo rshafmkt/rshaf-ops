@@ -216,6 +216,8 @@ function orgDeptTree(L){
   L.forEach(function(d){if(!out.some(function(o){return o.d===d;}))out.push({d:d,l:1});});
   return out;
 }
+// قسم الحسابات: المسؤول الثابت عن تقرير المستودع (js/warehouse.js)
+function orgAccDept(){return orgTplFind(userTypes(),ORG_TPL.find(function(x){return x.k==='acc';}));}
 function orgDeptPeople(id){return (emps||[]).filter(function(e){return !e.deleted&&userTypeOf(e).id===id;});}
 function orgDeptsHtml(){
   var L=userTypes(),gone=_listAll('userTypes').filter(function(x){return x.deleted;});

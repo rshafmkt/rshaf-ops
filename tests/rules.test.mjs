@@ -1402,10 +1402,10 @@ await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(),
 for (const [n, x] of [['مشرف مو موجود', { supervisorId: 'ZZ' }], ['قسم إداري', { supervisorId: 'M' }], ['بدون مشرف', { supervisorId: '' }], ['وقت الدوام', { 'att.start': '10:00' }], ['حساب الدخول', { 'att.uid': 'z' }], ['الجوال', { phone: '1' }], ['خروج نهائي', { finalExitDate: '2026-12-01' }]]) await t('نقل مدير التشغيل: ما يغيّر ' + n, omU(o, x), false);
 await t('نقل: اللي خرج ما ينتقل', updateDoc(D(o, 'subEmployees/M2'), { supervisorId: 'B' }), false); await t('نقل: مشرف عادي ما ينقل', omU(b), false); await t('نقل: حساب الدخول ما يسبق البطاقة', updateDoc(D(o, 'roles/U_m1'), { supervisorId: 'B' }), false);
 await t('نقل: مدير التشغيل ينقل', omU(o), true); await t('نقل: حساب الدخول يتبعه', updateDoc(D(o, 'roles/U_m1'), { supervisorId: 'B', branchId: 'b2', branchName: 'y' }), true); await t('نقل: ما يغيّر نوع الحساب', updateDoc(D(o, 'roles/U_m1'), { role: 'super' }), false);
-await t('نقل: السجل', addDoc(collection(o, 'subTransferLog'), { subId: 'M1', subName: 'm', fromSupId: 'A', toSupId: 'B', date: '2026-12-28', ts: 1 }), true); await t('نقل: سجل ما صار', addDoc(collection(o, 'subTransferLog'), { subId: 'M1', subName: 'm', fromSupId: 'A', toSupId: 'Q', date: '2026-12-28', ts: 1 }), false);
+await t('نقل: السجل', addDoc(collection(o, 'subTransferLog'), { subId: 'M1', subName: 'm', fromSupId: 'A', toSupId: 'B', date: TD, ts: 1 }), true); await t('نقل: سجل ما صار', addDoc(collection(o, 'subTransferLog'), { subId: 'M1', subName: 'm', fromSupId: 'A', toSupId: 'Q', date: '2026-12-28', ts: 1 }), false);
 await t('قراءة الكل: مدير التشغيل يقرا موظف غيره', getDoc(D(o, 'subEmployees/M2')), true);
 { const S8 = (id, sup, mods, acts, view = []) => env.withSecurityRulesDisabled(async c => { const d = c.firestore(); await setDoc(doc(d, 'employees/' + id), { name: id, supType: sup, userType: 'q8', modules: mods, viewMods: view, modSet: true, ...(acts ? { acts } : {}), authUid: 'U_' + id }); await setDoc(doc(d, 'roles/U_' + id), { role: 'supervisor', empId: id, inc: mods.includes('income') ? 'yes' : '' }); });
-  const T0 = { title: 't', description: '', links: [], deadlineDays: 7, importance: 5, status: 'pending', createdAt: '2026-12-28T09:00:00.000Z', date: '2026-12-28' }, L = l => ({ st: 'pending', at: 'x', by: l, byName: '', note: '' });
+  const T0 = { title: 't', description: '', links: [], deadlineDays: 7, importance: 5, status: 'pending', createdAt: new Date().toISOString(), date: TD }, L = l => ({ st: 'pending', at: 'x', by: l, byName: '', note: '' });
   const seedT = () => env.withSecurityRulesDisabled(async c => { const d = c.firestore(); for (const [k, x] of [['T8a', { empId: 'Z1', createdBy: 'admin' }], ['T8b', { empId: 'Z1', createdBy: 'admin', status: 'pending_approval' }], ['T8c', { empId: 'Z2', createdBy: 'admin', del: { at: 'x', by: 'admin', byName: '', st: 'pending' }, status: 'cancelled' }]]) await setDoc(doc(d, 'tasks/' + k), { ...T0, ...x, log: [L('admin')] }); });
   await S8('Z1', 'admin', ['tasks'], ['tasks:o']); await S8('Z2', 'branch', ['tasks'], ['tasks:o']); await S8('ZOLD', 'branch', ['tasks'], null); await seedT();
   const id20 = n => ('t8' + n + 'x'.repeat(20)).slice(0, 20), al = 'oRcemad'.split('');
@@ -1624,6 +1624,18 @@ await t('قراءة الكل: مدير التشغيل يقرا موظف غيره
   // 88-7 مشرف مرتبط بدور ما فيه شاشة الفرع
   const br = async (o, p, v) => { await emp('R9S', { supType: 'branch', branches: [{ branchId: 'BR1' }], ...o }); await put('faultReports/R9F', { branchId: 'BR1', status: 'new' }); await put('waste/R9F', { branchId: 'BR1', status: 'pending' }); await put('sweetsOrders/R9F', { branchId: 'BR1', status: 'submitted' }); await _updateDoc(D(X('R9S'), p), v); };
   for (const [p, v] of [['faultReports/R9F', { status: 'closed' }], ['waste/R9F', { status: 'registered' }], ['sweetsOrders/R9F', { status: 'sent' }]]) { await t('88-7: دور بدون شاشة الفرع ' + p, br({ modSet: true, modules: ['tasks'], acts: ['tasks:o'] }, p, v), false); await t('88-7: بدون دور زي ما كان ' + p, br({}, p, v), true); await t('88-7: دور فيه الشاشة ' + p, br({ modSet: true, modules: ['branch_ops'], acts: A({ branch_ops: 'Rea' }) }, p, v), true); }
+}
+// ── تقرير المستودع عند قسم الحسابات: صاحب الأيقونة يقرا ويضيف باسمه، وغيره لا ──
+{ const W = { UW1: ['EW1', ['warehouse'], 'admin', 'acc'], UW2: ['EW2', ['income'], 'admin', 'acc'], UW3: ['EW3', ['warehouse'], 'admin', 'mkt'], UW4: ['EW4', ['warehouse'], 'admin', 'acc', true] };
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S3 = (x, v) => _setDoc(doc(f, x), v); await S3('warehouseEvals/WE', { supervisorId: 'EW9', date: '2026-12-01', pct: 90 }); await S3('warehouseSettings/WS', { evalCount: 2 });
+    for (const u in W) { await S3('roles/' + u, { role: 'supervisor', empId: W[u][0], inc: '' }); await S3('employees/' + W[u][0], { name: u, modules: W[u][1], supType: W[u][2], userType: W[u][3], ...(W[u][4] ? { deleted: true } : {}) }); } });
+  for (const [u, ok, n] of [['UW1', true, 'محاسب معه الأيقونة'], ['UW2', false, 'محاسب بدونها'], ['UW3', true, 'قسم ثاني معه الأيقونة'], [null, false, 'بدون دخول']]) {
+    const d = u ? env.authenticatedContext(u).firestore() : env.unauthenticatedContext().firestore(), me = u ? W[u][0] : 'EW1', d9 = { supervisorId: me, date: '2026-12-29', pct: 80 };
+    await t('المستودع: ' + n + ' يقرا التقييمات', getDocs(collection(d, 'warehouseEvals')), ok); await t('المستودع: ' + n + ' يقرا الإعداد', getDocs(collection(d, 'warehouseSettings')), ok);
+    await t('المستودع: ' + n + ' يضيف باسمه', addDoc(collection(d, 'warehouseEvals'), d9), ok); await t('المستودع: ' + n + ' يضيف باسم غيره', addDoc(collection(d, 'warehouseEvals'), { ...d9, supervisorId: 'EW9' }), false);
+    await t('المستودع: ' + n + ' يعدّل تقييم', updateDoc(doc(d, 'warehouseEvals/WE'), { pct: 100 }), false); await t('المستودع: ' + n + ' يمسح تقييم', deleteDoc(doc(d, 'warehouseEvals/WE')), false);
+    await t('المستودع: ' + n + ' يغيّر الإعداد', updateDoc(doc(d, 'warehouseSettings/WS'), { evalCount: 1 }), false); await t('المستودع: ' + n + ' يقرا إعداد المعمل', getDoc(doc(d, 'labSettings/X')), false);
+  }
 }
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
