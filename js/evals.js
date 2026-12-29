@@ -809,6 +809,7 @@ function getWarehouseSup(){
   var P=(emps||[]).filter(function(e){return !e.deleted&&userTypeOf(e).id===d.id;});
   return P.find(function(e){return e.deptHead===true;})||P[0]||null;
 }
+function warehouseMine(){var d=orgAccDept();return !!(d&&curUser&&userTypeOf(curUser).id===d.id);}
 
 
 // ── تقييم الفروع (إنجاز التقييم = الإجراء) ──

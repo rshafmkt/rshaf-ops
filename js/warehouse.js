@@ -85,8 +85,8 @@ async function saveWarehouseSettingsToDb(){
 // ── صفحة المستودع للمشرف ──
 async function initSupWarehousePage(body){
   if(!window._warehouseSettings)await loadWarehouseSettings();
-  var wSup=getWarehouseSup();
-  if(!wSup||!curUser||wSup.id!==curUser.id){
+  // أي شخص في قسم الحسابات معه الأيقونة يفتحه، مو المدير وحده
+  if(!warehouseMine()){
     body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('warehouse',0,1)+'</div>'+
       '<div class="fs-13 mt-10">تقرير المستودع لدى قسم الحسابات</div></div>';
     return;
