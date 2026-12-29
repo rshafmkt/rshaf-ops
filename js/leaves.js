@@ -107,7 +107,7 @@ function _lvCheck(){
 async function saveLvReq(){
   var sid=document.getElementById('lv-sub').value,s=document.getElementById('lv-s').value,e=document.getElementById('lv-e').value;
   var note=(document.getElementById('lv-note').value||'').trim();
-  if(!sid){alert('يرجى اختيار الموظف');return;}
+  if(!sid){alert('الرجاء اختيار الموظف');return;}
   if(!s||!e){alert('التاريخان مطلوبان');return;}
   if(!_lvCheck())return;
   var sub=subs.find(function(x){return x.id===sid;})||{};

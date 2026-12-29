@@ -84,7 +84,7 @@ function renderSupVisitNotes(){
   body.innerHTML=h;
 }
 // ── نموذج الزيارة ──
-var AV_CK_ADD='إضافة تشيك ليست تقييم الفرع',AV_CK_REMOVE='إزالة التشيك ليست';
+var AV_CK_ADD='إضافة قائمة تقييم الفرع',AV_CK_REMOVE='إزالة قائمة التقييم';
 function openAdminVisitForm(){
   _avPhotos=[];window._avPhotos=_avPhotos;window._avCheck=false;
   var brs=_bonusBranchList();
@@ -130,7 +130,7 @@ function _avScore(){
 }
 async function saveAdminVisit(){
   var bi=document.getElementById('av-br').value;
-  if(bi===''){alert('يرجى اختيار الفرع');return;}
+  if(bi===''){alert('الرجاء اختيار الفرع');return;}
   var x=(window._avBranches||[])[parseInt(bi)];if(!x)return;
   var date=document.getElementById('av-date').value||bizDate();
   var vtime=(document.getElementById('av-time')||{}).value||'';
@@ -140,7 +140,7 @@ async function saveAdminVisit(){
   if(window._avCheck){
     (window._avItems||[]).forEach(function(it,i){var s=document.querySelector('input[name=avi_'+i+']:checked');if(s){checklist.push({cat:it.cat,item:it.item,ok:s.value==='1'});total++;if(s.value==='1')score++;}});
   }
-  if(!checklist.length&&!_avPhotos.length&&!note){alert('يلزم إضافة تشيك ليست أو صور أو ملاحظات (واحد منها على الأقل)');return;}
+  if(!checklist.length&&!_avPhotos.length&&!note){alert('يجب إضافة قائمة تقييم أو صور أو ملاحظات (واحد منها على الأقل)');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الحفظ...';
   try{
     var v={date:date,time:vtime,shift:_avShiftOf(vtime),branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,

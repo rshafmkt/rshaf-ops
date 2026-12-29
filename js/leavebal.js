@@ -62,7 +62,7 @@ async function lbMine(s,reqs){
 function lbMineHtml(s){
   if(!LB_ON)return '';var t='<div class="sechd">'+L('رصيد إجازاتي','My leave balance')+'</div><div class="card mb-8">';
   if(s._lb)return t+lbHtml(s._lb)+'</div>';
-  if(s._lbErr)return t+'<div class="fs-13 c-text-2">'+L('تعذّر تحميل الرصيد. يرجى تحديث الصفحة والمحاولة مرة أخرى.','Could not load your balance. Refresh and try again.')+'</div></div>';
+  if(s._lbErr)return t+'<div class="fs-13 c-text-2">'+L('تعذّر تحميل الرصيد. الرجاء تحديث الصفحة والمحاولة مرة أخرى.','Could not load your balance. Refresh and try again.')+'</div></div>';
   var w='<span class="c-text-3">'+L('يُحسب بعد التاريخ','After the date is set')+'</span>';
   return t+lbRow(L('تاريخ المباشرة','Start date'),'<span class="c-warn">'+L('غير مسجل بعد','Not written yet')+'</span>',true).replace('bdt-1-solid-border ','')+lbRow(L('المستحق حتى اليوم','Earned so far'),w)+lbRow(L('المستخدم هذه السنة (المسجّل في النظام)','Used this year (recorded here)'),lbN(s._lbNo||0)+L(' يوم',' days'))+lbRow(L('المتبقي','Remaining'),w)+lbRow(L('المتاح لك حالياً','You can use now'),w)+
     '<div class="fs-12 c-text-2 lh-1_7 mt-6">'+L('يسجل مديرك أو الرئيس التنفيذي تاريخ المباشرة، ويظهر الرصيد هنا تلقائياً بعد تسجيله.','Your manager writes your start date. Your balance shows here as soon as it is written.')+'</div></div>';
@@ -141,7 +141,7 @@ function lbEdit(){
     '<label class="flbl" for="lb-y">الرصيد السنوي (يوم)</label><input class="finp" type="number" id="lb-y" min="0" max="90" step="0.5" inputmode="decimal" value="'+UI.attr(lv.annual!=null?lv.annual:lbCfg().annual)+'"/>'+
     '<label class="flbl" for="lb-u">أيام استخدمها من قبل (اختياري)</label><input class="finp" type="number" id="lb-u" min="0" max="900" step="0.5" inputmode="decimal" value="'+UI.attr(lv.used0||'')+'"/>'+
     '<label class="flbl" for="lb-as">محسوبة حتى يوم</label><input class="finp" type="date" id="lb-as" value="'+UI.attr(lv.asOf||opsNow().date)+'"/>'+
-    '<div class="ui-hint mb-11">تُخصم الإجازات المسجّلة في النظام بعد هذا اليوم تلقائياً. وعند عدم تسجيل أيام سابقة، يُحسب كل المسجّل من المباشرة.</div>'+
+    '<div class="ui-hint mb-11">إجازات النظام بعد هذا اليوم تنخصم تلقائياً. وبدون تسجيل أيام سابقة، ينحسب كل المسجّل من المباشرة.</div>'+
     '<div id="lb-err" class="fs-13 c-bad mb-8" role="alert"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="lbEditSave()">حفظ</button></div>');
 }
 // يتأكد من القيم. يرجّع {v} أو {err}
@@ -151,7 +151,7 @@ function lbParse(st,y,u,as){
   if(st>t)return {err:'تاريخ المباشرة بعد اليوم'};
   if(!(y>=0&&y<=90))return {err:'الرصيد السنوي من 0 إلى 90 يوماً'};
   if(!(u>=0&&u<=900))return {err:'أيام الاستخدام غير صحيحة'};
-  if(u&&(!/^\d{4}-\d\d-\d\d$/.test(as)||as<st||as>t))return {err:'يلزم أن يكون «محسوبة حتى يوم» بين المباشرة واليوم'};
+  if(u&&(!/^\d{4}-\d\d-\d\d$/.test(as)||as<st||as>t))return {err:'يجب أن يكون «محسوبة حتى يوم» بين المباشرة واليوم'};
   return {v:{start:st,annual:y,used0:u,asOf:u?as:''}};
 }
 // يقرا آخر نسخة من الخادم أول، عشان ما يضيع تعديل سواه جهاز ثاني
@@ -178,7 +178,7 @@ function lbAdj(){
   var s=_lbS(LB.id),c=s&&lbOf(s);if(!c||!lbCan(s))return;
   showM('<div class="shtitle">تعديل رصيد '+esc(s.name)+'</div><div class="fs-13 c-text-2 mb-11">المتبقي حالياً '+lbN(c.left)+' يوم</div>'+
     '<label class="flbl" for="lb-k">التعديل المطلوب</label><select class="finp" id="lb-k"><option value="1">زيادة أيام</option><option value="-1">خصم أيام</option><option value="0">تعديل المتبقي إلى</option></select>'+
-    '<label class="flbl" for="lb-d">كم يوم</label><input class="finp" type="number" id="lb-d" min="0" max="365" step="0.5" inputmode="decimal"/>'+
+    '<label class="flbl" for="lb-d">عدد الأيام</label><input class="finp" type="number" id="lb-d" min="0" max="365" step="0.5" inputmode="decimal"/>'+
     '<label class="flbl" for="lb-w">السبب</label><input class="finp" id="lb-w" maxlength="120" placeholder="مثال: رصيد متبقٍ من النظام السابق"/>'+
     '<div id="lb-err" class="fs-13 c-bad mb-8" role="alert"></div><div class="fbrow"><button class="fcancel" onclick="lbShow(LB.id)">رجوع</button><button class="fok" id="fok" onclick="lbAdjSave()">حفظ</button></div>');
 }
@@ -194,7 +194,7 @@ async function lbAdjSave(){
 function lbQuick(){
   LB.qk=LB.list.filter(function(s){return !lbOf(s)&&lbCan(s);});
   if(!LB.qk.length){alert('كل الموظفين لهم تاريخ مباشرة');return;}
-  showM('<div class="shtitle">تعبئة سريعة</div><div class="fs-12 c-text-2 lh-1_7 mb-10">تُكتب البيانات المتوفرة فقط، ويبقى الباقي كما هو. «المستخدم»: الأيام المأخوذة حتى اليوم.</div>'+
+  showM('<div class="shtitle">تعبئة سريعة</div><div class="fs-12 c-text-2 lh-1_7 mb-10">المطلوب البيانات المتوفرة فقط، والباقي يبقى كما هو. «المستخدم»: الأيام المأخوذة حتى اليوم.</div>'+
     LB.qk.map(function(s,i){return '<div class="p-9-0 bdt-1-solid-border"><b class="fs-13">'+esc(s.name)+'</b><div class="d-grid gap-6 mt-4" style="grid-template-columns:1.6fr 1fr 1fr">'+
       '<label class="fs-11 c-text-2">المباشرة<input class="finp" type="date" id="lq-s'+i+'" max="'+opsNow().date+'"/></label><label class="fs-11 c-text-2">السنوي<input class="finp" type="number" id="lq-y'+i+'" min="0" max="90" step="0.5" value="'+UI.attr(lbCfg().annual)+'"/></label><label class="fs-11 c-text-2">المستخدم<input class="finp" type="number" id="lq-u'+i+'" min="0" step="0.5"/></label></div><div class="fs-12 c-bad" id="lq-e'+i+'" role="alert"></div></div>';}).join('')+
     '<div id="lb-err" class="fs-13 c-bad mb-8" role="alert"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button><button class="fok" id="fok" onclick="lbQuickSave()">حفظ</button></div>');
@@ -204,7 +204,7 @@ async function lbQuickSave(){
   LB.qk.forEach(function(s,i){var g=function(k){return document.getElementById('lq-'+k+i).value.trim();},e=document.getElementById('lq-e'+i);e.textContent='';
     if(!g('s')){if(g('u')){bad++;e.textContent='تاريخ المباشرة مطلوب';}return;}
     var r=lbParse(g('s'),g('y'),g('u'),t);if(r.err){bad++;e.textContent=r.err;}else W.push([s,r.v]);});
-  if(bad)return _lbErr('يرجى تصحيح الحقول المحددة بالأحمر أولاً');if(!W.length)return _lbErr('لا توجد بيانات مدخلة');
+  if(bad)return _lbErr('الرجاء تصحيح الحقول المحددة بالأحمر أولاً');if(!W.length)return _lbErr('لا توجد بيانات مدخلة');
   document.getElementById('fok').disabled=true;var n=0;
   try{for(var i=0;i<W.length;i++){await (function(w){return lbSave(w[0],'المباشرة '+w[1].start+'، السنوي '+lbN(w[1].annual)+(w[1].used0?'، مستخدم من قبل '+lbN(w[1].used0):''),function(lv){return Object.assign(lv,w[1]);});})(W[i]);n++;}closeM();lbRender();}
   catch(e){_lbErr('تم الحفظ '+n+' من '+W.length+'، ووقف: '+(e&&e.message||''));}
@@ -213,7 +213,7 @@ function lbCfgForm(){
   if(curRole!=='super')return;
   var c=lbCfg();
   showM('<div class="shtitle">إعدادات الرصيد</div><label class="flbl" for="lc-y">الرصيد السنوي للموظف الجديد (يوم)</label><input class="finp" type="number" id="lc-y" min="0" max="90" step="0.5" value="'+UI.attr(c.annual)+'"/>'+
-    '<div class="ui-hint mb-11">يُعبأ تلقائياً للموظف الجديد، ويمكن تغييره لكل موظف. القيم المسجلة سابقاً لا تتغيّر. وبعد إكمال خمس سنوات من المباشرة يُحسب 30 يوماً في السنة.</div>'+
+    '<div class="ui-hint mb-11">يتعبأ تلقائياً للموظف الجديد، وممكن تغييره لكل موظف. القيم السابقة لا تتغيّر. وبعد خمس سنوات من المباشرة ينحسب 30 يوماً في السنة.</div>'+
     '<label class="flbl" for="lc-t">نوع الإجازة المخصومة من الرصيد</label><select class="finp" id="lc-t">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(x.id===c.type?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<div class="ui-hint mb-11">الأنواع الأخرى لا تُخصم من الرصيد. تُحسب الأيام من أول يوم إلى آخر يوم، وتشمل الجمعة.</div>'+
     '<div id="lb-err" class="fs-13 c-bad mb-8" role="alert"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="lbCfgSave()">حفظ</button></div>');
@@ -244,7 +244,7 @@ function laBtn(){return laOn()&&laPeople().length?'<div class="mb-10">'+UI.btn({
 function laForm(id){
   if(!laOn())return;var P=laPeople(),t=opsNow().date;LA={busy:false,n:0};
   showM('<div class="shtitle">إضافة إجازة أخذها موظف</div>'+
-    '<label class="flbl" for="la-s">الموظف</label><select class="finp" id="la-s" onchange="laCheck()"><option value="">يرجى اختيار الاسم</option>'+P.map(function(s){return '<option value="'+UI.attr(s.id)+'"'+(s.id===id?' selected':'')+'>'+esc(s.name)+(s.att&&s.att.branchName?' · '+esc(s.att.branchName):'')+'</option>';}).join('')+'</select>'+
+    '<label class="flbl" for="la-s">الموظف</label><select class="finp" id="la-s" onchange="laCheck()"><option value="">الرجاء اختيار الاسم</option>'+P.map(function(s){return '<option value="'+UI.attr(s.id)+'"'+(s.id===id?' selected':'')+'>'+esc(s.name)+(s.att&&s.att.branchName?' · '+esc(s.att.branchName):'')+'</option>';}).join('')+'</select>'+
     '<label class="flbl" for="la-k">نوع الإجازة</label><select class="finp" id="la-k" onchange="laCheck()">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(x.id===lbCfg().type?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl" for="la-f">من</label><input type="date" class="finp" id="la-f" value="'+t+'" onchange="laCheck()"/></div><div><label class="flbl" for="la-t">إلى</label><input type="date" class="finp" id="la-t" value="'+t+'" onchange="laCheck()"/></div></div>'+
     '<label class="flbl" for="la-w">ملاحظة (اختياري)</label><input class="finp" id="la-w" maxlength="300"/>'+
@@ -260,10 +260,10 @@ function laClash(s,f,t){
 // {s, f, t, d, k, bad, info}
 function laRead(){
   var g=function(i){return document.getElementById(i).value.trim();},s=attFind(g('la-s')),f=g('la-f'),t=g('la-t'),o={s:s,f:f,t:t,k:g('la-k'),w:g('la-w'),d:0,bad:'',info:[]},R=/^20\d\d-\d\d-\d\d$/;
-  if(!s||!laMine(s)){o.bad='يرجى اختيار الموظف';o.none=true;return o;}
+  if(!s||!laMine(s)){o.bad='الرجاء اختيار الموظف';o.none=true;return o;}
   if(!R.test(f)||!R.test(t)){o.bad='التاريخان مطلوبان';return o;}
   if(t<f){o.bad='نهاية الإجازة قبل بدايتها';return o;}
-  o.d=attDays(f,t);if(o.d>180){o.bad='أقصى مدة 180 يوم في المرة';return o;}
+  o.d=attDays(f,t);if(o.d>180){o.bad='أقصى مدة 180 يوماً في المرة';return o;}
   var c=laClash(s,f,t);if(c){o.bad=(c.wait?'لديه طلب بانتظار الرد':'له إجازة مسجّلة')+' في نفس الأيام: من '+c.from+' إلى '+c.to+'. لا تُضاف مرتين.';return o;}
   var td=opsNow().date;if(t>td&&!s.emp&&typeof _lvConflicts==='function'){var cf=_lvConflicts(s.id,f,t);if(cf.length){o.bad='الفترة القادمة محجوزة بإجازة معتمدة لـ '+cf.map(function(x){return x.name;}).join('، ');return o;}}
   var lv=(LB.docs[s.id]||{}).lv,b=lbOf(s),n=o.d;

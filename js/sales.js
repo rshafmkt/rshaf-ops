@@ -226,7 +226,7 @@ async function saveTargets(){
   var branches=window._tqBranches||[];
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
 
-  try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، يرجى المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ الأهداف';}return;}
+  try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، الرجاء المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ الأهداف';}return;}
   for(var bi=0;bi<branches.length;bi++){
     var item=branches[bi];
     var b=item.branch, bid=item.branchId;
@@ -315,7 +315,7 @@ function _uaMissLines(pre){
   var m=window._parsedMiss||{miss:[],none:[]},o=[];
   if(m.miss.length)o.push((pre?'لن يُحفظ من الملف: ':'لم يُحفظ من الملف: ')+m.miss.map(function(x){return x.name+' ('+x.why+')';}).join('، '));
   if(m.none.length)o.push('فروع بدون نتيجة: '+m.none.join('، '));
-  if((m.near||[]).length)o.push('اسم مختلف في الملف، يرجى التأكد: '+m.near.map(function(x){return x.rec.branchName+' من صف «'+x.file+'»';}).join('، '));
+  if((m.near||[]).length)o.push('اسم مختلف في الملف، الرجاء التأكد: '+m.near.map(function(x){return x.rec.branchName+' من صف «'+x.file+'»';}).join('، '));
   return o;
 }
 function _allSiteBranches(){
@@ -354,7 +354,7 @@ async function importSalesFromSystem(){
   var map=_branchMap();
   window._impSales={rows:imp.rows,names:names,month:month,year:year,updatedAt:imp.updatedAt||''};
   var h='<div class="fs-11 c-text-2 mb-6">المصدر: '+(imp.source||'نظام التقارير')+(imp.updatedAt?' · آخر تحديث '+String(imp.updatedAt).slice(0,16).replace('T',' '):'')+'</div>';
-  h+='<div class="fs-11 c-text-2 mb-8">يرجى التأكد من ربط كل فرع باسمه الصحيح، ثم الضغط على «اعتماد».</div>';
+  h+='<div class="fs-11 c-text-2 mb-8">الرجاء التأكد من ربط كل فرع باسمه الصحيح، ثم الضغط على «اعتماد».</div>';
   _allSiteBranches().forEach(function(item,idx){
     var saved=(map[item.bid||item.branch.name]||{}).sales;
     var pick=saved&&names.indexOf(saved)>-1?saved:_matchExt(item.branch.name,names);
@@ -579,7 +579,7 @@ async function saveActualData(){
   if(!data||!data.length){alert('لا توجد بيانات');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
 
-  try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، يرجى المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ النتائج';}return;} // جهاز ثانٍ قد يكون حفظ الشهر نفسه قبل قليل
+  try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، الرجاء المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ النتائج';}return;} // جهاز ثانٍ قد يكون حفظ الشهر نفسه قبل قليل
   var saved=0, bad=[];
   for(var i=0;i<data.length;i++){
     var row=data[i];
@@ -601,7 +601,7 @@ async function saveActualData(){
   }
   closeM();
   renderSalesResults();
-  alert([(saved?'✓ ':'')+'تم حفظ '+saved+' فرع'].concat(bad.length?['تعذّر حفظ: '+bad.join('، ')+'. يرجى رفع الملف مرة أخرى']:[],_uaMissLines()).join('\n'));
+  alert([(saved?'✓ ':'')+'تم حفظ '+saved+' فرع'].concat(bad.length?['تعذّر حفظ: '+bad.join('، ')+'. الرجاء رفع الملف مرة أخرى']:[],_uaMissLines()).join('\n'));
 }
 
 // ══ صفحة المبيعات عند المشرف ══

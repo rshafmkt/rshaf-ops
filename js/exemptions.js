@@ -147,7 +147,7 @@ function xOpenRequestModal(empId,weekKey){
   }
   html+='</select>';
   html+='<label class="flbl">السبب *</label>';
-  html+='<textarea class="rsz-none h-70 finp" id="er-reason" rows="3" placeholder="اذكر السبب..."></textarea>';
+  html+='<textarea class="rsz-none h-70 finp" id="er-reason" rows="3" placeholder="سبب طلب الإعفاء..."></textarea>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="xSubmitRequest(window._erEmpId,window._erWeekKey)">إرسال الطلب</button></div>';
   window._erEmpId=empId;window._erWeekKey=weekKey;
   showM(html);
@@ -165,7 +165,7 @@ async function xSubmitRequest(empId,wk){
   (window._exemptRequests=window._exemptRequests||[]).push(data);
   closeM();
   var body=document.getElementById('sup-mod-body');if(body)initSupVisits(body);
-  alert('✓ تم إرسال الطلب — في انتظار موافقة صالح');
+  alert('✓ تم إرسال الطلب — بانتظار موافقة الرئيس التنفيذي');
 }
 
 

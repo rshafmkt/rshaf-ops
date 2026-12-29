@@ -9,7 +9,7 @@ function advB(){return window.ADS_BRANDS[ADV.b];}
 var ADV_TABS=[['pending','طلبات'],['active','معتمدين'],['code','لديهم الكود'],['review','فيديوهات'],['closed','مقفلة']];
 var ADV_STEP={pending:['بانتظار الاعتماد','warn','pending'],arrive:['معتمد، بانتظار زيارة الفرع','info','active'],code:['استلم الكود، بانتظار الفيديو','warn','code'],late:['فاتت المهلة','bad','code'],
   review:['الفيديو للمراجعة','info','review'],done:['مكتمل','ok','closed'],rejected:['مرفوض','neutral','closed'],blocked:['مقيد','bad','closed']};
-var ADV_CAMP={on:['شغالة','ok'],ended:['انتهت','neutral'],stopped:['متوقفة','warn']};
+var ADV_CAMP={on:['نشطة','ok'],ended:['انتهت','neutral'],stopped:['متوقفة','warn']};
 var ADV_EMPTY={pending:'لا توجد طلبات بانتظار الاعتماد',active:'لا يوجد معتمدون بانتظار زيارة الفرع',code:'لا يوجد من لديه كود حالياً',review:'لا توجد فيديوهات بانتظار المراجعة',closed:'لا توجد طلبات مكتملة أو مرفوضة'};
 // 2026-12-22 21:00 ← الثلاثاء 22 ديسمبر، 9:00 م
 function advWhen(s){
@@ -19,7 +19,7 @@ function advWhen(s){
 async function advApi(action,data){
   var r;
   try{r=await (await fetch(advB().api,{method:'POST',body:JSON.stringify(Object.assign({action:action,idToken:await _authToken()},data))})).json();}
-  catch(e){throw new Error('تعذّر الاتصال، يرجى المحاولة مرة أخرى');}
+  catch(e){throw new Error('تعذّر الاتصال، الرجاء المحاولة مرة أخرى');}
   if(!r.ok)throw new Error(r.error);
   return r.data;
 }
@@ -66,14 +66,14 @@ function advRender(){
   var num=function(v,l,t){return '<div class="adv-num'+(t&&v?' '+t:'')+'"><b>'+v+'</b><span>'+l+'</span></div>';};
   var h=advBrands()+advAlert(d)+advFilter(d)+'<div class="adv-top" style="--c:'+advB().color+'"><h2>'+esc(sel?sel.name:d.camps?'كل الحملات':d.name)+'</h2><div class="adv-nums">'+num(d.free,'كود متاح',d.free<10?'warn':'')+num(P.filter(function(p){return p.coded;}).length,'استلموا الكود')+
     num(P.filter(function(p){return p.step==='done';}).length,'فيديو معتمد')+num(P.filter(function(p){return p.step==='late'||p.step==='blocked';}).length,'لم ينشروا','warn')+'</div>'+
-    (d.free<10?'<p>'+UI.icon('alert',16)+'الأكواد على وشك النفاد. يلزم طلب ملف جديد من دعم أوردر.</p>':'')+'</div>';
+    (d.free<10?'<p>'+UI.icon('alert',16)+'الأكواد على وشك الانتهاء. يجب طلب ملف جديد من دعم أوردر.</p>':'')+'</div>';
   h+=advCamps(d,sel);
   h+='<div class="adv-tabs" role="tablist">'+ADV_TABS.map(function(t){var k=n(t[0]);return '<button role="tab" aria-selected="'+(t[0]===ADV.tab)+'" onclick="advTab(\''+t[0]+'\')"><b>'+k+'</b>'+t[1]+'</button>';}).join('')+'</div>';
   h+=advBar(P);
   var c=0;
   d.people.forEach(function(p,i){if(advIn(p)&&advTabOf(p)===ADV.tab)h+=advCard(p,i,c++);});
   if(!c)h+=UI.empty('list',ADV_EMPTY[ADV.tab]);
-  ADV.body.innerHTML=h+(d.texts?UI.row(UI.btn({label:'المستبعدين ('+d.banned.length+')',icon:'ban',small:true,grow:true,variant:'soft',onclick:'advBanned()'})+UI.btn({label:'نصوص الرسائل',icon:'edit',small:true,grow:true,variant:'soft',onclick:'advTexts()'})):'')+UI.btn({label:'تحديث',icon:'refresh',variant:'ghost',block:true,onclick:'advInit(ADV.body)'});
+  ADV.body.innerHTML=h+(d.texts?UI.row(UI.btn({label:'المستبعدون ('+d.banned.length+')',icon:'ban',small:true,grow:true,variant:'soft',onclick:'advBanned()'})+UI.btn({label:'نصوص الرسائل',icon:'edit',small:true,grow:true,variant:'soft',onclick:'advTexts()'})):'')+UI.btn({label:'تحديث',icon:'refresh',variant:'ghost',block:true,onclick:'advInit(ADV.body)'});
 }
 function advCard(p,i,k){
   var st=p.move?['طلب تغيير الفرع','warn']:ADV_STEP[p.step],b=[],a=function(label,what,variant){b.push(UI.btn({label:label,small:true,variant:variant,onclick:'advSet('+i+',\''+what+'\',this)'}));};
@@ -104,9 +104,9 @@ function advCard(p,i,k){
 }
 // ══ نصوص الرسايل: الأساسي هنا، والفريق يعدّله لكل براند من «نصوص الرسايل» ══
 var ADV_TXT={
-  accept:'هلا {الاسم}، اعتمدنا طلبك في حملة {البراند}. لما توصل {الفرع} افتح الرابط واضغط «وصلت» عشان يطلع لك كود الرصيد:\n{الرابط}',
-  code:'هلا {الاسم}، استلمت كود رصيد {البراند} وننتظر الفيديو قبل {المهلة}. نزّله والصق رابطه هنا:\n{الرابط}',
-  late:'هلا {الاسم}، استلمت كود رصيد {البراند} وانتهت المهلة وما وصلنا الفيديو. نرجو ترسل لنا رابطه هنا أو تتواصل معنا.'
+  accept:'مرحباً {الاسم}، تم اعتماد طلبك في حملة {البراند}. عند وصولك {الفرع} الرجاء فتح الرابط والضغط على «وصلت» ليظهر كود الرصيد:\n{الرابط}',
+  code:'مرحباً {الاسم}، تم استلام كود رصيد {البراند}، وبانتظار الفيديو قبل {المهلة}. الرجاء نشره وإرسال رابطه هنا:\n{الرابط}',
+  late:'مرحباً {الاسم}، تم استلام كود رصيد {البراند} وانتهت المهلة ولم يصلنا الفيديو. نأمل إرسال رابطه هنا أو التواصل معنا.'
 };
 var ADV_TXT_L=[['accept','بعد الاعتماد'],['code','استلم الكود، بانتظار الفيديو'],['late','فاتت المهلة'],['refuse','النص الظاهر للمستبعد في صفحة التسجيل']];
 // رابط كل حملة: رقمها يفتحها، واسمها بعده للقراءة بس. فلو تعدّل الاسم الرابط القديم يبقى يفتح
@@ -151,7 +151,7 @@ async function advCopy(i){
 }
 function advCampEdit(i){
   var c=ADV.d.camps[i];
-  showM('<div class="shtitle">اسم الحملة</div>'+UI.note('يظهر الاسم في الرابط وأعلى صفحة المعلن وتبويب الحملات. الروابط المرسلة سابقاً تبقى صالحة.','neutral','info')+
+  showM('<div class="shtitle">اسم الحملة</div>'+UI.note('يظهر الاسم في الرابط وصفحة المعلن وتبويب الحملات. الروابط السابقة تبقى صالحة.','neutral','info')+
     '<label class="adv-lbl" for="adv-cn">الاسم</label><input id="adv-cn" class="finp" maxlength="60" value="'+UI.attr(c.name)+'"/><div class="fbrow"><button class="fok" onclick="advCampGo('+i+',this)">حفظ</button><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
 }
 async function advCampGo(i,b){
@@ -185,7 +185,7 @@ async function advBulk(b){
     R.forEach(function(r){var i=d.people.findIndex(function(p){return p.camp===r.camp&&p.phone===r.phone;});if(r.ok&&i>=0){d.people[i]=Object.assign(r.person,{past:d.people[i].past,level:d.people[i].level});ok.push(d.people[i]);}});
     if(d!==ADV.d)return;
     ADV.sel={};
-    if(ok.length<L.length)alert('تم اعتماد '+ok.length+' من '+L.length+'. تغيّرت حالة الباقي، يرجى تحديث القائمة.');else fbToast('تم اعتماد '+ok.length);
+    if(ok.length<L.length)alert('تم اعتماد '+ok.length+' من '+L.length+'. تغيّرت حالة الباقي، الرجاء تحديث القائمة.');else fbToast('تم اعتماد '+ok.length);
     if(!ok.length){advRender();return;}
     advBell();ADV.tab='active';advRender();advStartQ(ok);
   }catch(e){b.disabled=false;alert(e.message);}
@@ -212,7 +212,7 @@ function advEndQ(){ADV.q=null;closeM();advRender();}
 function advAlert(d){
   var now=Date.now(),L=(d.banned||[]).filter(function(x){return x.last&&now-new Date(x.last.replace(' ','T')+':00+03:00')<7*864e5;}).sort(function(a,b){return a.last<b.last?1:-1;});
   if(!L.length)return '';
-  return '<div class="adv-warn" role="status">'+UI.icon('alert',18)+'<div><b>'+(L.length===1?'مستبعد حاول التسجيل':L.length+' مستبعدين حاولوا التسجيل')+'</b>'+L.slice(0,3).map(function(x){return '<p>'+advWho(x)+' · '+advWhen(x.last)+(x.tries>1?' · '+x.tries+' محاولات':'')+'<br/>السبب: '+esc(x.reason)+'</p>';}).join('')+(L.length>3?'<p>والباقي في «المستبعدين».</p>':'')+'</div></div>';
+  return '<div class="adv-warn" role="status">'+UI.icon('alert',18)+'<div><b>'+(L.length===1?'مستبعد حاول التسجيل':L.length+' مستبعدين حاولوا التسجيل')+'</b>'+L.slice(0,3).map(function(x){return '<p>'+advWho(x)+' · '+advWhen(x.last)+(x.tries>1?' · '+x.tries+' محاولات':'')+'<br/>السبب: '+esc(x.reason)+'</p>';}).join('')+(L.length>3?'<p>والباقي في «المستبعدون».</p>':'')+'</div></div>';
 }
 function advWho(x){return [x.handle?'<span dir="ltr">@'+esc(String(x.handle).replace(/^@/,''))+'</span>':'',x.phone?'<span dir="ltr">'+esc(x.phone)+'</span>':''].filter(String).join(' · ');}
 function advBan(i){
@@ -260,7 +260,7 @@ function advParse(text){
 async function advOld(b){
   var r=advParse(document.getElementById('adv-old').value);
   if(r.bad.length){alert('سطور بدون جوال أو حساب واضح:\n'+r.bad.slice(0,5).join('\n'));return;}
-  if(!r.list.length){alert('يلزم جوال أو حساب واحد على الأقل');return;}
+  if(!r.list.length){alert('المطلوب جوال أو حساب واحد على الأقل');return;}
   if(!confirm('استبعاد '+r.list.length+' من حملات '+advB().name+'؟'))return;
   b.disabled=true;
   try{var x=await advApi('team_ban',{list:r.list.map(function(o){return {phone:o.phone,handle:o.handle,reason:o.reason||'من حملات سابقة'};})});ADV.d.banned=x.banned;advBanned();
@@ -268,7 +268,7 @@ async function advOld(b){
   catch(e){b.disabled=false;alert(e.message);}
 }
 function advTexts(){
-  showM('<div class="shtitle">نصوص رسائل '+advB().name+'</div>'+UI.note('تُستبدل هذه الكلمات تلقائياً لكل شخص: {الاسم} {البراند} {الحملة} {الفرع} {الرابط} {المهلة}. عند مسح النص كاملاً يعود النص الأساسي.','neutral','info')+
+  showM('<div class="shtitle">نصوص رسائل '+advB().name+'</div>'+UI.note('هذه الكلمات تتغيّر تلقائياً لكل شخص: {الاسم} {البراند} {الحملة} {الفرع} {الرابط} {المهلة}. مسح النص كاملاً يرجع النص الأساسي.','neutral','info')+
     ADV_TXT_L.map(function(t){return '<label class="adv-lbl" for="adv-t-'+t[0]+'">'+t[1]+'</label><textarea id="adv-t-'+t[0]+'" class="finp" rows="4">'+esc(advText(t[0]))+'</textarea>';}).join('')+
     '<div class="fbrow"><button class="fok" onclick="advTextsGo(this)">حفظ</button><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
 }
@@ -289,7 +289,7 @@ async function advSet(i,what,b){
 // الفرع يتغيّر لين ياخذ الكود. المعلن يغيّره بنفسه قبل الاعتماد، وبعده الفريق من هنا
 function advBranch(i){
   var p=ADV.d.people[i];
-  showM('<div class="shtitle">فرع '+esc(p.name)+'</div>'+UI.note(p.step==='arrive'?'يلزم تبليغه بعد الحفظ، لأن الكود يظهر داخل الفرع الجديد فقط.':'يتغيّر الفرع في الطلب نفسه، ويبقى بانتظار الاعتماد.','neutral','info')+
+  showM('<div class="shtitle">فرع '+esc(p.name)+'</div>'+UI.note(p.step==='arrive'?'يجب تبليغه بعد الحفظ، لأن الكود يظهر داخل الفرع الجديد فقط.':'يتغيّر الفرع في الطلب نفسه، ويبقى بانتظار الاعتماد.','neutral','info')+
     '<label class="adv-lbl" for="adv-br">الفرع</label><select id="adv-br" class="finp">'+ADV.d.branches.map(function(x){return '<option value="'+UI.attr(x)+'"'+(x===p.branch?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select><div class="fbrow"><button class="fok" onclick="advBranchGo('+i+',this)">حفظ</button><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
 }
 async function advBranchGo(i,b){

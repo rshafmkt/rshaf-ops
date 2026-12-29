@@ -41,7 +41,7 @@ same(app(['بريدة 1']).read([['بريدة 2', 5]]), {}); same(app(['بريد
   same(up(new Uint8Array(Buffer.from('الفرع,صافي المبيعات,الكود\r\nسليم,"1,000.50",B01\r\nثاني,"2,000",B02\r\nx,0,B03\r\n'))), { 'سليم': 1000.5, 'ثاني': 2000 });
   same(a.read([['سليم', '1 200.50'], ['ثاني', 0], ['ثاني', 9]]), { 'سليم': 1200.5, 'ثاني': 9 }); same(a.c._parsedMiss.miss, []); }
 // 8) اسم قريب مو نفسه: رسالة الحفظ تطلب التأكد
-{ const a = app(['عنيزة']); a.read([['عنيزة - محطة الدريس', 900]]); assert(/اسم مختلف في الملف، يرجى التأكد: عنيزة من صف «عنيزة - محطة الدريس»/.test((await a.save()).msg)); }
+{ const a = app(['عنيزة']); a.read([['عنيزة - محطة الدريس', 900]]); assert(/اسم مختلف في الملف، الرجاء التأكد: عنيزة من صف «عنيزة - محطة الدريس»/.test((await a.save()).msg)); }
 // 9) جهاز ثاني حفظ الشهر قبل دقيقة: نقرا القائمة من جديد قبل الحفظ، فما يتكرر. وبدون نت: ما ينحفظ شي، والزر يرجع
 { const a = app(['سليم']), ups = []; a.read([['سليم', 7]]); a.c.__other = [{ _docId: 'z', year: 2026, month: 12, branchId: 'B0' }]; a.c.fbUp = async (c, id) => ups.push(id); a.c.fbAdd = async () => { throw new Error('سجل ثاني'); }; await a.save(); same(ups, ['z']); assert.equal(a.c.__fresh, 1);
   a.c.__net = 1; ups.length = 0; const s = await a.save(); same(ups, []); assert(/لم يُحفظ شيء/.test(s.msg)); assert.equal(a.get('fok').disabled, false); assert(/async function saveTargets[\s\S]{0,900}loadSalesData\(true\)/.test(src('js/sales.js')), 'والمستهدفات كذلك'); }

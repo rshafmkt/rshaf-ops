@@ -28,7 +28,7 @@ button:disabled{opacity:.5}
 <div class="card">
 <h2>١. الإعداد لأول مرة</h2>
 <p>ينشئ حساب الرئيس التنفيذي بكلمة سر جديدة، ويحوّل كل المشرفين بكلماتهم الحالية إلى حسابات دخول، ويمسح كلمات السر من القاعدة.</p>
-<div class="warn">يلزم إتمامه قبل نشر قواعد الأمان (firestore.rules). بعد النشر يتوقف هذا القسم تلقائياً.</div>
+<div class="warn">يجب إتمامه قبل نشر قواعد الأمان (firestore.rules). بعد النشر يتوقف هذا القسم تلقائياً.</div>
 <label for="s-new">كلمة سر الرئيس التنفيذي الجديدة (10 أرقام)</label>
 <input id="s-new" inputmode="numeric" maxlength="10" autocomplete="off">
 <label for="s-new2">تأكيد الكلمة</label>
@@ -54,10 +54,10 @@ button:disabled{opacity:.5}
 <p>ينشئ حساباً لسكربت التقارير: يكتب أرقام المبيعات وتعليقات قوقل ماب الشهرية، ويقرأ البيانات للنسخة الاحتياطية الأسبوعية. لا يمكنه تعديل البيانات أو حذفها. إنشاء حساب جديد يلغي القديم.</p>
 <label for="i-pin">كلمة سر الرئيس التنفيذي</label>
 <input id="i-pin" inputmode="numeric" maxlength="10" autocomplete="off">
-<button id="i-btn">أنشئ حساب الربط</button>
+<button id="i-btn">إنشاء حساب الربط</button>
 <div class="log" id="i-log"></div>
 <div id="i-out" style="display:none;margin-top:12px">
-<div class="warn">يلزم نسخ الاثنين إلى إعدادات سكربت التقارير (Script Properties). لا يظهران مرة أخرى.</div>
+<div class="warn">يجب نسخ الاثنين إلى إعدادات سكربت التقارير (Script Properties). لا يظهران مرة أخرى.</div>
 <label>OPS_EMAIL</label><input id="i-email" readonly style="font-size:13px;letter-spacing:0">
 <button type="button" class="cp" data-for="i-email">نسخ</button>
 <label>OPS_PASSWORD</label><input id="i-pass" readonly style="font-size:13px;letter-spacing:0">
@@ -70,7 +70,7 @@ button:disabled{opacity:.5}
 <script>
 var FB=window.RS_FB||'https://firestore.googleapis.com/v1/projects/'+RS_CONFIG.projectId+'/databases/(default)/documents';
 var KEY=window.RS_KEY||RS_CONFIG.apiKey;
-if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div style="background:#FEF2F2;color:#B91C1C;padding:12px;text-align:center;font-weight:700;">النسخة غير مربوطة بقاعدة البيانات — يلزم إكمال ملف config.js</div>');});
+if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div style="background:#FEF2F2;color:#B91C1C;padding:12px;text-align:center;font-weight:700;">النسخة غير مربوطة بقاعدة البيانات — يجب إكمال ملف config.js</div>');});
 </script>
 <script src="js/auth.js"></script>
 <script src="js/passcode.js"></script>
@@ -102,7 +102,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
   $('s-btn').addEventListener('click',async()=>{
     const a=$('s-new').value.trim(),b=$('s-new2').value.trim();
     const log=logger('s-log');
-    if(!okPin(a)){log('يلزم أن تكون كلمة السر 10 أرقام');return;}
+    if(!okPin(a)){log('يجب أن تكون كلمة السر 10 أرقام');return;}
     if(a!==b){log('الكلمتان غير متطابقتين');return;}
     $('s-btn').disabled=true;
     try{
@@ -114,7 +114,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
 
       const emps=await listAll('employees');
       const withPin=emps.filter(d=>d.fields&&d.fields.pin&&okPin(d.fields.pin.stringValue||''));
-      if(withPin.some(d=>d.fields.pin.stringValue===a)){log('كلمة السر مستخدمة لمشرف. يلزم اختيار كلمة أخرى.');return;}
+      if(withPin.some(d=>d.fields.pin.stringValue===a)){log('كلمة السر مستخدمة لمشرف. يجب اختيار كلمة أخرى.');return;}
 
       log('⏳ إنشاء حساب الرئيس التنفيذي...');
       const adminUid=await authAccountFor(a);
@@ -137,7 +137,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
           log('✅ '+name);done++;
         }catch(e){log('❌ '+name+': '+e.message);fail++;}
       }
-      log('\nتم تحويل '+done+' مشرف'+(fail?'، و'+fail+' يحتاجون مراجعة':'')+'.');
+      log('\nتم تحويل '+done+' مشرف'+(fail?'، و'+fail+' بحاجة إلى مراجعة':'')+'.');
       log('الخطوة القادمة: نشر قواعد الأمان (firestore.rules) من Firebase، ثم تغيير كلمات سر المشرفين من صفحة المشرفين.');
     }catch(e){log('❌ '+e.message);}
     finally{authSignOut();$('s-btn').disabled=false;}
@@ -146,7 +146,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
   $('c-btn').addEventListener('click',async()=>{
     const o=$('c-old').value.trim(),a=$('c-new').value.trim(),b=$('c-new2').value.trim();
     const log=logger('c-log');
-    if(!okPin(o)||!okPin(a)){log('يلزم أن تكون كلمة السر 10 أرقام');return;}
+    if(!okPin(o)||!okPin(a)){log('يجب أن تكون كلمة السر 10 أرقام');return;}
     if(a!==b){log('الكلمتان الجديدتان غير متطابقتين');return;}
     if(a===o){log('الكلمة الجديدة مطابقة للقديمة');return;}
     if(pcCheck(a)){log(pcCheck(a));return;}
@@ -165,7 +165,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
   });
   $('i-btn').addEventListener('click',async()=>{
     const pin=$('i-pin').value.trim();const log=logger('i-log');$('i-out').style.display='none';
-    if(!okPin(pin)){log('يلزم أن تكون كلمة السر 10 أرقام');return;}
+    if(!okPin(pin)){log('يجب أن تكون كلمة السر 10 أرقام');return;}
     $('i-btn').disabled=true;
     try{
       let uid;
@@ -187,7 +187,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
   });
   document.querySelectorAll('.cp').forEach(b=>b.addEventListener('click',async()=>{
     const el=$(b.dataset.for);el.select();
-    try{await navigator.clipboard.writeText(el.value);b.textContent='✅ تم النسخ';}catch(e){b.textContent='يلزم النسخ يدوياً';}
+    try{await navigator.clipboard.writeText(el.value);b.textContent='✅ تم النسخ';}catch(e){b.textContent='يجب النسخ يدوياً';}
   }));
 }
 </script>

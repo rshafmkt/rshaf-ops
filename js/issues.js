@@ -116,7 +116,7 @@ async function saveIssue(){
   var reason=(document.getElementById('is-reason').value||'').trim();
   var date=(document.getElementById('is-date').value||'').trim();
   var deduct=parseInt((document.getElementById('is-deduct')||{value:'5'}).value)||0;
-  if(!empId){alert('يرجى اختيار المشرف');return;}
+  if(!empId){alert('الرجاء اختيار المشرف');return;}
   if(!empName){alert('اسم الموظف مطلوب');return;}
   if(!issue){alert('المشكلة مطلوبة');return;}
   if(!date){alert('التاريخ مطلوب');return;}

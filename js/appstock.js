@@ -43,7 +43,7 @@ function stkRender(){
     });
     h+=UI.card(inner,{i:i,tone:iss.length?'danger':''});
   });
-  if(curRole==='super')h+='<div class="d-flex gap-8 mt-10" style="flex-wrap:wrap">'+UI.btn({label:'ربط الفروع',variant:'soft',onclick:'stkMapForm()'})+UI.btn({label:'المتجاهل ('+(STK.cfg.ignore||[]).length+')',variant:'soft',onclick:'stkIgnoredList()'})+UI.btn({label:'مستلمين إضافيين للتنبيه',variant:'soft',onclick:'stkExtraForm()'})+'</div>';
+  if(curRole==='super')h+='<div class="d-flex gap-8 mt-10" style="flex-wrap:wrap">'+UI.btn({label:'ربط الفروع',variant:'soft',onclick:'stkMapForm()'})+UI.btn({label:'المتجاهل ('+(STK.cfg.ignore||[]).length+')',variant:'soft',onclick:'stkIgnoredList()'})+UI.btn({label:'مستلمون إضافيون للتنبيه',variant:'soft',onclick:'stkExtraForm()'})+'</div>';
   h+='<button onclick="stkInit(STK.body)" class="w-100p p-10 bg-surface-2 bd-none r-10 fs-12 cur-pointer mt-6">↻ تحديث</button>';
   STK.body.innerHTML=h;
 }
@@ -77,7 +77,7 @@ async function stkMapSave(){
 }
 function stkExtraForm(){
   var ex=STK.cfg.extra||[],ppl=(emps||[]).filter(function(e){return !e.deleted&&e.authUid;});
-  showM('<div class="shtitle">مستلمين إضافيين</div><div class="ui-hint">إضافة إلى مشرف الفرع: من يصله تنبيه كل الفروع (مثل خدمة العملاء أو التسويق).</div>'+
+  showM('<div class="shtitle">مستلمون إضافيون</div><div class="ui-hint">إضافة إلى مشرف الفرع: من يصله تنبيه كل الفروع (مثل خدمة العملاء أو التسويق).</div>'+
     ppl.map(function(e){return '<label class="d-flex ai-center gap-8 fs-13 mb-6"><input type="checkbox" class="stk-ex" value="'+UI.attr(e.id)+'"'+(ex.indexOf(e.id)!==-1?' checked':'')+'/> '+esc(e.name)+'</label>';}).join('')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" onclick="stkExtraSave()">حفظ</button></div>');
 }
@@ -97,7 +97,7 @@ async function stkBranchAlert(){
   el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('alert',17):'')+L_('متوقف في تطبيق رشف حالياً: '+iss.length,'Unavailable in the Rshaf app now: '+iss.length)+'</div>'+
     iss.slice(0,8).map(function(x){return '<div class="ar-i"><span class="ar-dot"></span><div><b>'+esc(x.kind==='item'?x.item:x.option+' ← '+x.item)+'</b><small>'+(x.state==='oos'?L_('نفدت الكمية','Out of stock'):L_('مخفي','Hidden'))+' · '+_stkAge(x.since)+'</small></div></div>';}).join('')+
     (iss.length>8?'<div class="ar-i"><span class="bg-transparent ar-dot"></span><small>+'+(iss.length-8)+'</small></div>':'')+
-    '<div class="fs-11 mt-6">'+L_('عند توفره، يلزم تفعيله في الكاشير/أوردر. الفحص كل 4 ساعات.','If it is back, re-enable it in the POS/Order. Checked every 4 hours.')+'</div>';
+    '<div class="fs-11 mt-6">'+L_('عند توفره، يجب تفعيله في الكاشير/أوردر. الفحص كل 4 ساعات.','If it is back, re-enable it in the POS/Order. Checked every 4 hours.')+'</div>';
   if(!old)host.parentNode.insertBefore(el,host);
 }
 function L_(ar,en){return typeof L==='function'?L(ar,en):ar;}

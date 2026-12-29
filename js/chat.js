@@ -63,14 +63,14 @@ function _chSel(){return Array.prototype.map.call(document.querySelectorAll('#ch
 function chPicked(){var g=document.getElementById('ch-gn');if(g&&!_ch.edit)g.style.display=_chSel().length>1?'':'none';}
 function chNew(){
   _ch.edit='';
-  if(!_chPeople().length){alert('لم تصل قائمة الأسماء. يلزم دخول الرئيس التنفيذي إلى النظام مرة، ثم تسجيل الدخول من جديد.');return;}
+  if(!_chPeople().length){alert('لم تصل قائمة الأسماء. يجب دخول الرئيس التنفيذي للنظام مرة، ثم تسجيل دخولك من جديد.');return;}
   showM('<div class="shtitle">محادثة جديدة</div><div class="ui-hint">شخص واحد لمحادثة فردية، أو أكثر لمجموعة.</div>'+_chPick()+
     '<div id="ch-gn" style="display:none"><label class="flbl">اسم المجموعة *</label><input class="finp" id="ch-name" maxlength="60"/></div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ch-ok" onclick="chCreate()">بدء</button></div>');
 }
 async function chCreate(){
   var s=_chSel(),name=document.getElementById('ch-name').value.trim();
-  if(!s.length){alert('يلزم اختيار شخص واحد على الأقل');return;}
+  if(!s.length){alert('يجب اختيار شخص واحد على الأقل');return;}
   if(s.length>1&&!name){alert('اسم المجموعة مطلوب');return;}
   if(s.length>49){alert('الحد 50 شخصاً في المجموعة');return;}
   var b=document.getElementById('ch-ok');b.disabled=true;
@@ -91,7 +91,7 @@ function chMembers(){
 }
 async function chMembersSave(){
   var c=chGet(_ch.edit),s=_chSel(),name=document.getElementById('ch-name').value.trim();
-  if(!name){alert('اسم المجموعة مطلوب');return;}if(!s.length){alert('يلزم اختيار شخص واحد على الأقل');return;}if(s.length>49){alert('الحد 50 شخصاً في المجموعة');return;}
+  if(!name){alert('اسم المجموعة مطلوب');return;}if(!s.length){alert('يجب اختيار شخص واحد على الأقل');return;}if(s.length>49){alert('الحد 50 شخصاً في المجموعة');return;}
   var names=Object.assign({},c.names);s.forEach(function(p){names[p.id]=p.name;});
   var u={name:name,members:[_ch.me].concat(s.map(function(p){return p.id;})),names:names},b=document.getElementById('ch-ok');b.disabled=true;
   try{await fbUp('chats',c.id,u);Object.assign(c,u);closeM();_chTitle(chTitle(c));}catch(e){alert('تعذّر الحفظ: '+(e.message||''));b.disabled=false;}

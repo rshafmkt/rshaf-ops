@@ -135,7 +135,7 @@ async function tfProofPick(input){
 }
 async function tfProofSave(id){
   var t=_tfFind(id);if(!t)return;
-  if(!_tfProof){alert('يلزم التصوير بعد التصحيح أولاً');return;}
+  if(!_tfProof){alert('يجب التصوير بعد التصحيح أولاً');return;}
   var b=document.getElementById('tf-ok');b.disabled=true;b.textContent='جاري الرفع...';
   var fid='proof_'+id+'_'+Date.now(),note=(document.getElementById('tf-pn').value||'').trim();
   try{await fbUp('taskFiles',fid,{taskId:id,kind:'proof',name:'إثبات.jpg',type:'image/jpeg',data:_tfProof,at:new Date().toISOString(),by:_tfMe()});}

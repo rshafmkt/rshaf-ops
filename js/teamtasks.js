@@ -127,7 +127,7 @@ function _ttCardHtml(t,i){
   var st=TT_ST[t.status]||[t.status,'neutral'],late=ttIsLate(t),soon=ttIsSoon(t),unseen=t.assigneeId===_ttMe()&&!t.seen;
   var right=UI.chip(st[0],st[1]);
   var inner=UI.head((unseen?'<span class="cal-new">جديد</span>':'')+esc(t.title),esc(t.assigneeName||''),right)+
-    '<div class="tt-meta">'+_ttBrandChip(t.brand)+UI.meta(_ttDueTxt(t),'clock')+(late?UI.chip('متأخرة','bad'):soon?UI.chip('قرّب التسليم','warn'):'')+'</div>';
+    '<div class="tt-meta">'+_ttBrandChip(t.brand)+UI.meta(_ttDueTxt(t),'clock')+(late?UI.chip('متأخرة','bad'):soon?UI.chip('اقترب موعد التسليم','warn'):'')+'</div>';
   return '<div class="tt-card" data-id="'+UI.attr(t.id)+'" onclick="ttOpen(this.getAttribute(\'data-id\'))" role="button" tabindex="0">'+UI.card(inner,{i:i,tone:late?'bad':unseen?'info':''})+'</div>';
 }
 
@@ -186,8 +186,8 @@ async function ttSave(id){
   var title=g('tt-t').trim(),aid=g('tt-a'),due=g('tt-d');
   if(!title){alert('عنوان المهمة مطلوب');return;}
   if(!due){alert('موعد التسليم مطلوب');return;}
-  if(due.slice(0,16)!==((_tt.list.find(function(x){return x.id===id;})||{}).due||'')&&due.slice(0,10)<opsNow().date){alert('انتهى موعد التسليم. يرجى اختيار اليوم أو تاريخ لاحق');return;}
-  var a=orgCard(aid);if(!a){alert(curRole==='super'?'يرجى اختيار مدير القسم':'يرجى اختيار المسؤول');return;}
+  if(due.slice(0,16)!==((_tt.list.find(function(x){return x.id===id;})||{}).due||'')&&due.slice(0,10)<opsNow().date){alert('انتهى موعد التسليم. الرجاء اختيار اليوم أو تاريخ لاحق');return;}
+  var a=orgCard(aid);if(!a){alert(curRole==='super'?'الرجاء اختيار مدير القسم':'الرجاء اختيار المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});
   if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها من الإدارة فقط، حتى لا يعتمد أحد عمله بنفسه.');return;}
@@ -257,11 +257,11 @@ async function ttOpen(id){
     return f.map(function(x){return '<button class="tt-file" data-f="'+UI.attr(x.id)+'" onclick="ttOpenFile(this.getAttribute(\'data-f\'))">'+ic('paperclip')+esc(x.name||'ملف')+'</button>';}).join('');};
   var lk=function(arr){return (arr||[]).map(function(u){return '<a class="tt-file" href="'+UI.attr(u)+'" target="_blank" rel="noopener">'+ic('link')+esc(u.replace(/^https?:\/\//,'').slice(0,48))+'</a>';}).join('');};
   var h='<div class="shtitle">'+esc(t.title)+'</div>'+
-    '<div class="tt-meta mb-11">'+UI.chip(st[0],st[1])+_ttBrandChip(t.brand)+(ttIsLate(t)?UI.chip('متأخرة','bad'):ttIsSoon(t)?UI.chip('قرّب التسليم','warn'):'')+'</div>'+
+    '<div class="tt-meta mb-11">'+UI.chip(st[0],st[1])+_ttBrandChip(t.brand)+(ttIsLate(t)?UI.chip('متأخرة','bad'):ttIsSoon(t)?UI.chip('اقترب موعد التسليم','warn'):'')+'</div>'+
     UI.meta('المسؤول: '+esc(t.assigneeName||'-'),'user')+UI.meta('التسليم: '+_ttDueTxt(t),'clock')+UI.meta('أضافها: '+esc(t.createdByName||'-'),'edit');
   if(t.details)h+='<div class="sechd">التفاصيل</div><div class="card tt-pre">'+esc(t.details)+'</div>';
   var brief=lk(t.links)+fl('brief');if(brief)h+='<div class="sechd">مرفقات المهمة</div><div class="tt-files">'+brief+'</div>';
-  var work=lk(t.workLinks)+fl('work');if(work)h+='<div class="sechd">الشغل المسلّم</div><div class="tt-files">'+work+'</div>';
+  var work=lk(t.workLinks)+fl('work');if(work)h+='<div class="sechd">العمل المسلّم</div><div class="tt-files">'+work+'</div>';
   // السجل
   if((t.log||[]).length)h+='<div class="sechd">السجل</div><div class="tt-log">'+(t.log||[]).slice().reverse().map(function(l){
     var d=new Date(l.at);return '<div><b>'+esc(l.byName||'')+'</b> '+(TT_ACT[l.act]||esc(l.act))+'<small>'+d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'numeric',timeZone:'Asia/Riyadh'})+' '+d.toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Riyadh'})+'</small>'+(l.note?'<div class="tt-note">'+esc(l.note)+'</div>':'')+'</div>';}).join('')+'</div>';
@@ -291,14 +291,14 @@ async function ttStart(id){
 function ttSubmitForm(id){
   var t=_tt.list.find(function(x){return x.id===id;});_tt.newFiles=[];
   showM('<div class="shtitle">تسليم: '+esc(t.title)+'</div>'+
-    '<label class="flbl">روابط الشغل (كل رابط في سطر)</label><textarea class="finp" id="tt-wl" rows="3" dir="ltr">'+esc((t.workLinks||[]).join('\n'))+'</textarea>'+
+    '<label class="flbl">روابط العمل (كل رابط في سطر)</label><textarea class="finp" id="tt-wl" rows="3" dir="ltr">'+esc((t.workLinks||[]).join('\n'))+'</textarea>'+
     _ttFilePickHtml()+
     '<label class="flbl">ملاحظة للمراجع (اختياري)</label><textarea class="finp" id="tt-wn" rows="2"></textarea>'+
     '<div class="fbrow"><button class="fcancel" data-id="'+UI.attr(id)+'" onclick="ttOpen(this.getAttribute(\'data-id\'))">رجوع</button><button class="fok" id="tt-ws" data-id="'+UI.attr(id)+'" onclick="ttSubmit(this.getAttribute(\'data-id\'))">إرسال للمراجعة</button></div>');
 }
 async function ttSubmit(id){
   var links=_ttLinks(document.getElementById('tt-wl').value),note=document.getElementById('tt-wn').value.trim();
-  if(!links.length&&!_tt.newFiles.length){alert('يلزم إرفاق العمل: رابط أو ملف');return;}
+  if(!links.length&&!_tt.newFiles.length){alert('يجب إرفاق العمل: رابط أو ملف');return;}
   var b=document.getElementById('tt-ws');b.disabled=true;
   try{
     await _ttSaveFiles(id,'work');

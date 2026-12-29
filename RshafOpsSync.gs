@@ -256,7 +256,7 @@ function opsSignIn_() {
   // تنظيف القيم لو انلصقت مع علامات تنصيص أو مسافات أو فاصلة
   var clean = function (v) { return v ? String(v).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '') : v; };
   var key = clean(p.getProperty('OPS_API_KEY')), email = clean(p.getProperty('OPS_EMAIL')), pass = clean(p.getProperty('OPS_PASSWORD'));
-  if (!key || !email || !pass) throw new Error('يلزم إضافة OPS_API_KEY وOPS_EMAIL وOPS_PASSWORD في Script Properties');
+  if (!key || !email || !pass) throw new Error('يجب إضافة OPS_API_KEY وOPS_EMAIL وOPS_PASSWORD في Script Properties');
   var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + key, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ email: email, password: pass, returnSecureToken: true })
@@ -532,7 +532,7 @@ function testGemini() { var r = geminiJson_([{ text: 'Return ONLY this JSON: {"o
 
 function geminiKey_() {
   var k = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!k) throw new Error('يلزم إضافة GEMINI_API_KEY في Script Properties');
+  if (!k) throw new Error('يجب إضافة GEMINI_API_KEY في Script Properties');
   return String(k).trim().replace(/^[\s'"`]+|[\s'"`,;]+$/g, '');
 }
 // أحدث موديل Flash مجاني متاح للمفتاح (نفس ترتيب نظام الدخل: الأحدث، Flash قبل Lite، الثابت قبل التجريبي)
@@ -643,7 +643,7 @@ function mapFoodics_(raw, methods) {
     if (t) vals[t.id] = r2_(vals[t.id] + amt); else if (amt) warn.push('فودكس: بند غير معروف ' + label + ' = ' + amt);
   });
   var total = raw && raw.total_payments != null ? r2_(raw.total_payments) : null;
-  if (total && Math.abs(sum - total) >= 1) warn.push('فودكس: مجموع البنود ' + sum + ' لا يساوي Total Payments ' + total + ' — يلزم مراجعة الورقة');
+  if (total && Math.abs(sum - total) >= 1) warn.push('فودكس: مجموع البنود ' + sum + ' لا يساوي Total Payments ' + total + ' — يجب مراجعة الورقة');
   if (raw && raw.readable === false) warn.push('فودكس: الورقة غير واضحة بالكامل');
   return { vals: vals, total: total, warn: warn };
 }
@@ -669,7 +669,7 @@ function aiIncome_(token, t0) {
           ai.warnings = ai.warnings.concat(f.warn);
         } else if (p.cat === 'cash') {
           var c = cashTotal_(geminiJson_([{ text: CASH_PROMPT_ }, imgPart_(p.data)]));
-          ai.cashImage = r2_(ai.cashImage + c.total); if (c.confidence === 'low') ai.warnings.push('الكاش: الصورة غير واضحة، ويلزم العد يدوياً');
+          ai.cashImage = r2_(ai.cashImage + c.total); if (c.confidence === 'low') ai.warnings.push('الكاش: الصورة غير واضحة، ويجب العد يدوياً');
         } else if (p.cat === 'network') {
           ai.networkImage = r2_(ai.networkImage + r2_(geminiJson_([{ text: NETWORK_PROMPT_ }, imgPart_(p.data)]).mada));
         }
@@ -689,7 +689,7 @@ function incomeAlerts_(sh, ai, methods) {
   var cashIds = methods.filter(function (m) { return m.isCash; }).map(function (m) { return m.id; }), cardIds = methods.filter(function (m) { return m.isCard; }).map(function (m) { return m.id; });
   if (ai.cashImage > 0 && Math.abs(sumIds(p, cashIds) - ai.cashImage) >= tol) out.push('الكاش: المكتوب ' + sumIds(p, cashIds) + ' والمعدود في الصورة ' + ai.cashImage);
   if (ai.networkImage > 0 && Math.abs(sumIds(p, cardIds) - ai.networkImage) >= tol) out.push('الشبكة: المكتوب ' + sumIds(p, cardIds) + ' وورقة الشبكة ' + ai.networkImage);
-  if (ai.errors.length && !ai.foodics) out.push('تعذّرت قراءة ورقة فودكس — تلزم مراجعتها يدوياً');
+  if (ai.errors.length && !ai.foodics) out.push('تعذّرت قراءة ورقة فودكس — يجب مراجعتها يدوياً');
   return out;
 }
 
@@ -1208,12 +1208,12 @@ function setupPush() { pushConfig_(false); }
 function pushTrialOnly() { pushConfig_(false); }
 function pushOpenAll() { pushConfig_(true); }
 function pushConfig_(all) {
-  if (typeof BigInt !== 'function') throw new Error('محرك السكربت لا يدعم BigInt. يلزم تفعيل V8 من Project Settings');
+  if (typeof BigInt !== 'function') throw new Error('محرك السكربت لا يدعم BigInt. يجب تفعيل V8 من Project Settings');
   var p = PropertiesService.getScriptProperties(), url = String(p.getProperty('PUSH_URL') || '').trim();
-  if (!PUSH.URL.test(url)) throw new Error('يُفتح رابط الـ Web app في المتصفح وآخره ‎?action=pushurl‎ (يلزم أن يرد ok:true)، ثم يُشغّل setupPush');
+  if (!PUSH.URL.test(url)) throw new Error('يُفتح رابط الـ Web app في المتصفح وآخره ‎?action=pushurl‎ (يجب أن يرد ok:true)، ثم يُشغّل setupPush');
   // نتأكد إن الرابط يرد من نسخة فيها الإشعارات قبل ما يوصل للموقع
   var r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: '{"action":"hello"}', muteHttpExceptions: true });
-  if (r.getContentText().indexOf('bad action') < 0) throw new Error('رابط الـ Web app لا يستجيب (' + r.getResponseCode() + '). يلزم نشر نسخة جديدة: Deploy ← Manage deployments ← New version');
+  if (r.getContentText().indexOf('bad action') < 0) throw new Error('رابط الـ Web app لا يستجيب (' + r.getResponseCode() + '). يجب نشر نسخة جديدة: Deploy ← Manage deployments ← New version');
   if (!p.getProperty('PUSH_PRIV')) p.setProperty('PUSH_PRIV', b64u_(big2bytes_(randScalar_())));
   var pub = b64u_(pubBytes_(ecMul_(bytes2big_(unb64u_(p.getProperty('PUSH_PRIV'))), EC.G)));
   writeImport_(opsSignIn_(), 'push', { kind: 'push', key: pub, api: url, all: all });
@@ -1263,7 +1263,7 @@ function pushPlan_(col, d, me, now) {
   var norm = function (x) { return x === 'super' ? 'admin' : x || ''; }, cut = function (s) { return String(s || '').slice(0, 110); };
   if (col === 'chats') {
     if (norm(d.lastBy) !== me || !(now - Date.parse(d.lastAt || '') < PUSH.FRESH_MS)) return [];
-    return [{ to: d.members || [], stamp: d.lastAt, title: 'رسالة جديدة من ' + cut(d.lastByName), text: d.type === 'group' ? cut(d.name) : 'للقراءة يرجى فتح النظام' }];
+    return [{ to: d.members || [], stamp: d.lastAt, title: 'رسالة جديدة من ' + cut(d.lastByName), text: d.type === 'group' ? cut(d.name) : 'للقراءة الرجاء فتح النظام' }];
   }
   var L = d.log || [], l = L[L.length - 1] || { at: d.createdAt, by: d.createdBy, act: 'create' };
   if (norm(l.by) !== me || !(now - Date.parse(l.at || '') < PUSH.FRESH_MS)) return [];
@@ -1279,9 +1279,9 @@ function pushPlan_(col, d, me, now) {
     var nm = '#' + (d.no || '') + ' ' + (d.title || '');
     if (/💬/.test(l.act || '')) { add(d.cmtUnread || [], 'تعليق جديد على طلب', nm); return out; }
     var who = d.status === 'pending' ? ((d.chain || [])[d.step || 0] || {}).who : d.status === 'in_progress' ? (d.executor || {}).who : d.status === 'done' ? (d.confirmBy || d.requesterId) : d.status === 'needs_info' ? d.requesterId : '';
-    var W = { pending: 'طلب بانتظار موافقتك', in_progress: 'طلب بانتظار تنفيذك', done: 'طلب بانتظار تأكيد الإغلاق', needs_info: 'طلب يحتاج توضيح منك' };
+    var W = { pending: 'طلب بانتظار موافقتك', in_progress: 'طلب بانتظار تنفيذك', done: 'طلب بانتظار تأكيد الإغلاق', needs_info: 'طلب يحتاج إلى توضيح منك' };
     if (who && who !== me) add(d.status === 'pending' || d.status === 'in_progress' ? orAdmin(who) : who, W[d.status], nm);
-    if (d.requesterId && d.requesterId !== who) add(d.requesterId, { in_progress: 'طلبك انتقل للتنفيذ', done: 'تم تنفيذ طلبك', closed: 'تم إغلاق طلبك', rejected: 'تم رفض طلبك', pending: 'طلبك تحرّك', cancelled: 'تم إلغاء طلبك' }[d.status] || 'تحديث على طلبك', nm);
+    if (d.requesterId && d.requesterId !== who) add(d.requesterId, { in_progress: 'طلبك انتقل للتنفيذ', done: 'تم تنفيذ طلبك', closed: 'تم إغلاق طلبك', rejected: 'تم رفض طلبك', pending: 'تم تحديث طلبك', cancelled: 'تم إلغاء طلبك' }[d.status] || 'تحديث على طلبك', nm);
   } else if (col === 'complaints') {
     var tx = '#' + (d.no || '') + ' · ' + (d.branchName || '');
     if (d.status === 'new') add(orAdmin(d.assigneeId), d.urg === 'urgent' ? 'شكوى عاجلة مسندة لك' : 'شكوى مسندة لك', tx);

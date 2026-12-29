@@ -51,7 +51,7 @@ function uxOpen(){if(curRole!=='super')return;go('pg-ux');document.getElementByI
 function uxRender(){
   if(!UX.body)return;var c=uxCfg(),G=uxGroups();
   var gone=(c.extra||[]).filter(function(x){return x.deleted;});
-  UX.body.innerHTML='<div class="fs-13 c-text-2 lh-1_7 mb-10">الضغط على أي أيقونة يتيح تغيير اسمها أو نقلها أو إخفاءها أو تعديل محتواها. يظهر التغيير للجميع عند فتح النظام من جديد.</div>'+
+  UX.body.innerHTML='<div class="fs-13 c-text-2 lh-1_7 mb-10">الضغط على أي أيقونة يتيح تغيير اسمها أو نقلها أو إخفاءها أو تعديل محتواها. التغيير يظهر للجميع عند فتح النظام من جديد.</div>'+
     '<div class="d-grid cols-1fr-1fr gap-8 mb-12">'+UI.btn({label:'أيقونة جديدة',icon:'plus',onclick:"uxIconNew()"})+UI.btn({label:'مجموعة جديدة',icon:'plus',variant:'soft',onclick:"uxGroupEdit('')"})+'</div>'+
     G.map(function(g,gi){return '<div class="card p-12 mb-12"><div class="d-flex jc-space-between ai-center gap-8 mb-6"><b class="fs-14">'+esc(g.n)+'</b><div class="le-act">'+
       _uxAr("uxGroupMove('"+g.id+"',-1)","uxGroupMove('"+g.id+"',1)")+UI.btn({icon:'edit',variant:'ghost',small:true,title:'تعديل اسم المجموعة',onclick:"uxGroupEdit('"+g.id+"')"})+'</div></div>'+
@@ -81,7 +81,7 @@ async function uxGroupDel(){
 }
 // ── أيقونة وحدة: اسمها، مكانها، إخفاؤها، واللي داخلها ──
 function uxIconNew(){
-  showM('<div class="shtitle">أيقونة جديدة</div><div class="ui-hint">تحتوي على ما يحتاجه الفريق: تعليمات، روابط ملفات، وغيرها. وتُحدد صلاحية الاطلاع من صلاحيات القسم أو الموظف.</div>'+
+  showM('<div class="shtitle">أيقونة جديدة</div><div class="ui-hint">لكل ما يحتاجه الفريق: تعليمات، روابط ملفات، وغيرها. والاطلاع حسب صلاحيات القسم أو الموظف.</div>'+
     '<label class="flbl" for="ux-n">الاسم</label><input class="finp" id="ux-n" maxlength="40" placeholder="مثال: ملفات التدريب"/>'+_uxGSel('')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="uxIconAdd()">إضافة</button></div>');
 }
@@ -138,7 +138,7 @@ function uxItem(iid){
 function uxUrl(u){try{var x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password?x.href:'';}catch(e){return '';}}
 async function uxItemSave(){
   var t=document.getElementById('ux-t').value.trim(),x=document.getElementById('ux-x').value.trim(),u0=document.getElementById('ux-u').value.trim(),u1=u0?uxUrl(u0):'',id=UX.id,iid=UX.iid;
-  if(!t){alert('العنوان مطلوب');return;}if(u0&&!u1){alert('يلزم أن يبدأ الرابط بـ https://');return;}
+  if(!t){alert('العنوان مطلوب');return;}if(u0&&!u1){alert('يجب أن يبدأ الرابط بـ https://');return;}
   document.getElementById('fok').disabled=true;
   if(secOn(id)){try{await secSave(id,function(L){var o=L.find(function(z){return z.id===iid;});if(!o){o={id:_leNewId()};L.push(o);}o.t=t;o.x=x;o.u=u1;});secDone(id);}catch(e){_uxErr(e);}return;}
   try{await uxSave((iid?'تعديل داخل «':'إضافة داخل «')+_uxN(id)+'»: '+t,function(u){u.items=u.items||{};var L=u.items[id]=u.items[id]||[],o=L.find(function(z){return z.id===iid;});if(!o){o={id:_leNewId()};L.push(o);}o.t=t;o.x=x;o.u=u1;});uxEdit(id);uxBar();}catch(e){_uxErr(e);}
@@ -171,7 +171,7 @@ function uxPage(el){UX.cur=UX.next||'';UX.next='';UX.pg=el.id;uxBar();acPage();}
 // أيقونة جديدة أضافها المدير
 function uxExtraPage(id,body){
   var m=MODS.find(function(x){return x.id===id;});if(!m)return;
-  if(secOn(id)){body.innerHTML='<div class="load-st">جاري التحميل...</div>';secLoad(id).then(function(){secPage(id,body);},function(){body.innerHTML='<div class="empty-st">تعذّر تحميل القسم، يرجى المحاولة مرة أخرى</div>';});return;}
+  if(secOn(id)){body.innerHTML='<div class="load-st">جاري التحميل...</div>';secLoad(id).then(function(){secPage(id,body);},function(){body.innerHTML='<div class="empty-st">تعذّر تحميل القسم، الرجاء المحاولة مرة أخرى</div>';});return;}
   body.innerHTML=(uxItemsHtml(id)||UI.empty('folder','لا يوجد محتوى بعد'))+(curRole==='super'?UI.btn({label:'تعديل الأيقونة',icon:'edit',variant:'soft',block:true,onclick:"uxEdit('"+id+"')"}):'');
 }
 // قسم أساسي بمحتواه (js/userroles.js): اللي له «اطلاع وتعديل» يضيف ويعدّل من نفس الصفحة

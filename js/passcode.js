@@ -7,7 +7,7 @@
 // التغيير = حساب دخول جديد وحذف صلاحية القديم، فالقديمة ودخول البصمة يتوقفون على كل الأجهزة.
 // كلمة السر ما تنحفظ ولا تنكتب في السجل. السجل يكتب مين غيّر لمين ومتى بس (js/audit.js).
 
-var PC_LEN=10,PC_NO='هذا الرقم غير مقبول. يلزم رقم آخر.';
+var PC_LEN=10,PC_NO='هذا الرقم غير مقبول. المطلوب رقم آخر.';
 // يغيّرها صاحبها بنفسه: شغّالة من نسخة 79، وقواعدها pcSwap (firestore.rules) منشورة 28 ديسمبر 2026
 var PC_SELF=window.RS_PC_SELF!==false;
 function pcMine(){return PC_SELF&&((curRole==='supervisor'&&!!curUser)||(curRole==='staff'&&!!curStaff)||curRole==='accountant');}
@@ -17,15 +17,15 @@ function pcNum(v){return String(v||'').replace(/[٠-٩]/g,function(c){return '٠
 // يرجّع سبب الرفض، أو '' لو تنفع. phones: أرقام جوال صاحبها
 function pcCheck(pin,phones){
   if(!/^\d*$/.test(pin))return 'أرقام فقط';
-  if(pin.length!==PC_LEN)return 'يلزم 10 أرقام';
+  if(pin.length!==PC_LEN)return 'المطلوب 10 أرقام';
   var i,p,run=1,dir=0,uniq={};
   for(i=0;i<10;i++){
     uniq[pin[i]]=1;if(!i)continue;
     var d=(+pin[i]-+pin[i-1]+10)%10;d=d===1?1:d===9?-1:0;run=d?(d===dir?run+1:2):1;dir=d;
-    if(run>=5)return 'أرقام متسلسلة (مثل 12345). يلزم رقم آخر.';
+    if(run>=5)return 'أرقام متسلسلة (مثل 12345). المطلوب رقم آخر.';
   }
-  if(Object.keys(uniq).length<4)return 'أرقام مكررة. يلزم رقم آخر.';
-  for(p=2;p<=5;p++){for(i=p;i<10&&pin[i]===pin[i-p];i++);if(i===10)return 'أرقام مكررة. يلزم رقم آخر.';}
+  if(Object.keys(uniq).length<4)return 'أرقام مكررة. المطلوب رقم آخر.';
+  for(p=2;p<=5;p++){for(i=p;i<10&&pin[i]===pin[i-p];i++);if(i===10)return 'أرقام مكررة. المطلوب رقم آخر.';}
   if(/^05/.test(pin))return 'لا يُقبل رقم الجوال.';
   if((phones||[]).some(function(x){x=pcNum(x).replace(/\D/g,'');return x.length>=8&&(x.indexOf(pin)>=0||pin.indexOf(x.slice(-8))>=0);}))return 'لا يُقبل رقم الجوال.';
   return '';
@@ -94,9 +94,9 @@ function pcOpen(id){
   var own=t.k==='me'||t.k==='self';
   showM('<div class="shtitle">'+(t.k==='self'?L('تغيير كلمة السر','Change passcode'):'كلمة سر '+esc(t.name))+'</div>'+
     (own?'<label class="flbl" for="pc-cur">'+L('كلمة السر الحالية','Current passcode')+'</label><input class="fs-18 fw-700 ta-center dir-ltr finp" id="pc-cur" type="password" inputmode="numeric" maxlength="14" autocomplete="off"/>':
-      '<div class="fs-13 c-text-2 mb-11">'+(t.on?'الدخول مفعّل. تحل الكلمة الجديدة محل القديمة.':'لا توجد كلمة سر. يلزم إدخال كلمة جديدة.')+'</div>')+
+      '<div class="fs-13 c-text-2 mb-11">'+(t.on?'الدخول مفعّل. تحل الكلمة الجديدة محل القديمة.':'لا توجد كلمة سر. يجب إدخال كلمة جديدة.')+'</div>')+
     pcField('pc-new',{phones:t.phones,label:own?L('كلمة السر الجديدة','New passcode'):''})+
-    UI.note(own?L('تتوقف الكلمة القديمة على كل الأجهزة، ويتوقف الدخول بالبصمة حتى إعادة تفعيله.','The old one stops on every device. Phone sign-in turns off until you turn it on again.'):t.on?'تتوقف الكلمة القديمة فوراً، ويلزم إعادة تفعيل الدخول بالبصمة.':'تُسلّم لصاحبها على الخاص فقط.','neutral','lock')+
+    UI.note(own?L('تتوقف الكلمة القديمة على كل الأجهزة، ويتوقف الدخول بالبصمة حتى إعادة تفعيله.','The old one stops on every device. Phone sign-in turns off until you turn it on again.'):t.on?'تتوقف الكلمة القديمة فوراً، ويجب إعادة تفعيل الدخول بالبصمة.':'تُسلّم لصاحبها على الخاص فقط.','neutral','lock')+
     '<div id="pc-err" class="fs-13 c-bad mt-8" role="alert"></div>'+
     (t.on&&t.k==='emp'?'<div class="mt-8">'+UI.btn({label:'إيقاف الدخول',variant:'danger-soft',small:true,onclick:'pcStop()'})+'</div>':'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="pcSave()">'+L('حفظ','Save')+'</button></div>');
@@ -126,7 +126,7 @@ async function pcSave(){
 async function pcKill(ids){
   for(var i=0;i<ids.length;i++)for(var n=0;;n++){
     try{await fbDel('roles',ids[i]);break;}
-    catch(e){if(n<2)continue;throw _pcE('تم تفعيل الكلمة الجديدة، ولم تتوقف القديمة. يلزم الحفظ مرة أخرى بكلمة مختلفة.');}
+    catch(e){if(n<2)continue;throw _pcE('تم تفعيل الكلمة الجديدة، ولم تتوقف القديمة. يجب الحفظ مرة أخرى بكلمة مختلفة.');}
   }
 }
 // كل حسابات الدخول لهذا الشخص غير الجديد. المدير العام بس يقرا الصلاحيات، وغيره يوقف اللي في البطاقة

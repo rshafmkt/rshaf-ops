@@ -47,7 +47,7 @@ function bxBranchButtons(){
   var btn=function(fn,ico,ar,en){return '<button class="inc-close-btn" onclick="'+fn+'()">'+(window.rsIcon&&RS_ICONS[ico]?rsIcon(ico,20):'')+'<span>'+L(ar,en)+'</span></button>';};
   if(bxIsSweetsDay(curBranch.id,n.date)&&listItems('labProducts').length)h+=btn('bxSweetsForm','lab','طلب الحلويات من المعمل (اليوم يوم طلبك)','Order sweets from the lab (today is your order day)');
   h+=btn('bxDeliveryForm','requests','إثبات طلب توصيل','Delivery order proof');
-  h+=btn('bxWasteForm','warehouse','إكسبير / تالف','Expired / damaged');
+  h+=btn('bxWasteForm','warehouse','منتهي / تالف','Expired / damaged');
   h+=btn('bxFaultForm','requests','الإبلاغ عن عطل','Report a fault');
   return h;
 }
@@ -72,7 +72,7 @@ async function bxFaultSave(btn){
     var pid=await bxSavePhoto('fault',b);
     await fbAdd('faultReports',Object.assign(b,{by:by,title:title,desc:desc,photoId:pid,status:'new'}));
     bxDone(L('وصل البلاغ للمشرف','Report sent to your supervisor'));
-  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، يرجى المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
+  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، الرجاء المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
 }
 
 // ── إثبات طلب توصيل ──
@@ -99,14 +99,14 @@ async function bxDeliverySave(btn){
     var pid=await bxSavePhoto('delivery',b);
     await fbAdd('deliveryProofs',Object.assign(b,{by:by,platformId:pl,platformName:listName('deliveryPlatforms',pl),orderLast4:l4,photoId:pid}));
     bxDone(L('تم حفظ الإثبات','Proof saved'));
-  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، يرجى المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
+  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، الرجاء المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
 }
 
 // ── الإكسبير والتالف ──
 function bxWasteForm(){
   window._bxPhoto=null;
   var rs=listItems('wasteReasons');
-  showM('<div class="shtitle">'+L('إكسبير / تالف','Expired / damaged')+'</div>'+
+  showM('<div class="shtitle">'+L('منتهي / تالف','Expired / damaged')+'</div>'+
     '<div class="ui-hint">'+L('يصل إلى المشرف، ويسجّله في النظام.','It goes to your supervisor, who records it in the POS system.')+'</div>'+
     bxNameField()+
     '<label class="flbl">'+L('اسم المنتج','Product name')+' *</label><input id="bx-item" class="finp"/>'+
@@ -117,7 +117,7 @@ function bxWasteForm(){
 }
 async function bxWasteSave(btn){
   var by=document.getElementById('bx-by').value.trim(),item=document.getElementById('bx-item').value.trim(),rs=document.getElementById('bx-rs').value,q=document.getElementById('bx-qty').value;
-  if(q!==''&&!(Number(q)>0)){alert(L('يلزم أن تكون الكمية أكبر من صفر','Quantity must be more than zero'));return;}
+  if(q!==''&&!(Number(q)>0)){alert(L('يجب أن تكون الكمية أكبر من صفر','Quantity must be more than zero'));return;}
   if(!by||!item){alert(L('الاسم واسم المنتج مطلوبان','Enter your name and the product'));return;}
   if(!rs){alert(L('السبب مطلوب','Choose the reason'));return;}
   if(!window._bxPhoto){alert(L('صورة المنتج إجبارية','The product photo is required'));return;}
@@ -127,7 +127,7 @@ async function bxWasteSave(btn){
     var pid=await bxSavePhoto('waste',b);
     await fbAdd('waste',Object.assign(b,{by:by,itemNameText:item,reasonId:rs,reasonName:listName('wasteReasons',rs),qty:q===''?null:Number(q),photoId:pid,status:'pending'}));
     bxDone(L('وصل للمشرف','Sent to your supervisor'));
-  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، يرجى المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
+  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، الرجاء المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
 }
 
 // ── طلب الحلويات ──
@@ -149,17 +149,17 @@ async function bxSweetsSave(btn){
   var by=document.getElementById('bx-by').value.trim();if(!by){alert(L('الاسم مطلوب','Enter your name'));return;}
   var items=[];
   document.querySelectorAll('.bx-sw').forEach(function(i){var q=Number(i.value);if(i.value!==''&&q>0){var p=listItems('labProducts').find(function(x){return x.id===i.getAttribute('data-id');})||{};items.push({productId:p.id,name:p.name||'',unit:p.unit||'',qty:q});}});
-  if(!items.length){alert(L('يلزم تحديد العدد لمنتج واحد على الأقل','Enter a quantity for at least one product'));return;}
+  if(!items.length){alert(L('يجب تحديد العدد لمنتج واحد على الأقل','Enter a quantity for at least one product'));return;}
   bxBusy(btn,true);
   try{
     var b=bxBase();bxSaveName(by);
     await fbUp('sweetsOrders',b.branchId+'_'+b.date,{branchId:b.branchId,branchName:b.branchName,date:b.date,at:b.at,by:by,items:items,status:'submitted'});
     bxDone(L('وصل طلبك للمعمل','Your order was sent to the lab'));
-  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، يرجى المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
+  }catch(e){bxBusy(btn,false);alert(L('لم يتم الحفظ، الرجاء المحاولة مرة أخرى','Not saved, try again')+' — '+(e&&e.message||''));}
 }
 
 // ══ صفحة «بلاغات الفروع» (المدير العام والمشرف) ══
-var BX_TABS=[['fault','الأعطال'],['waste','الإكسبير والتالف'],['sweets','طلبات الحلويات'],['delivery','إثبات التوصيل']];
+var BX_TABS=[['fault','الأعطال'],['waste','المنتهي والتالف'],['sweets','طلبات الحلويات'],['delivery','إثبات التوصيل']];
 var BX_COL={fault:'faultReports',waste:'waste',delivery:'deliveryProofs'};
 async function bxInit(body){
   BX.body=body||document.getElementById('bx-body');
@@ -249,7 +249,7 @@ async function bxRenderWaste(keep){
 function bxMe(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 function bxWasteRegForm(id){
   var x=BX.list.find(function(w){return w.id===id;});if(!x)return;
-  showM('<div class="shtitle">تسجيل الهدر على النظام</div><div class="ui-hint">'+esc(x.itemNameText)+' · '+esc(x.branchName)+'. يلزم تسجيله في فودكس أو رتم، ثم كتابة رقم المرجع.</div>'+
+  showM('<div class="shtitle">تسجيل الهدر على النظام</div><div class="ui-hint">'+esc(x.itemNameText)+' · '+esc(x.branchName)+'. يجب تسجيله في فودكس أو رتم، ثم كتابة رقم المرجع.</div>'+
     '<label class="flbl">رقم المرجع في النظام</label><input id="bx-ref" class="finp dir-ltr"/>'+
     '<label class="flbl">اسم المادة في المخزون (اختياري، يوحّد التقرير)</label><input id="bx-iname" class="finp" value="'+UI.attr(x.itemNameText)+'"/>'+
     (listItems('inventoryItems').length?'<label class="flbl">المادة من قائمة المخزون (لحساب تكلفة الهدر)</label><select id="bx-iid" class="finp"><option value="">— غير مربوطة —</option>'+
@@ -284,7 +284,7 @@ async function bxWasteReport(){
     UI.btn({label:'تصدير Excel',icon:'download',variant:'soft',block:true,onclick:'bxWasteXlsx()'}):UI.empty('chart','لا توجد حالات في هذا الشهر');
 }
 function bxWasteXlsx(){
-  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. يرجى التحقق من الإنترنت وتحديث الصفحة.');return;}
+  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. الرجاء التحقق من الإنترنت وتحديث الصفحة.');return;}
   var rows=[['التاريخ','الفرع','الشفت','المنتج (كما كتبه الموظف)','المادة في المخزون','السبب','الكمية','رفعه','الحالة','رقم المرجع']];
   (BX.wasteRows||[]).forEach(function(x){rows.push([x.date,x.branchName,x.shiftName||'',x.itemNameText,x.itemName||'',x.reasonName||'',x.qty==null?'':x.qty,x.by||'',x.status==='registered'?'تم التسجيل':'بانتظار التسجيل',x.systemRef||'']);});
   var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);ws['!views']=[{RTL:true}];
@@ -300,7 +300,7 @@ async function bxRenderSweets(){
   var tot={};list.forEach(function(o){(o.items||[]).forEach(function(i){var k=i.productId||i.name;(tot[k]=tot[k]||{name:i.name,unit:i.unit,qty:0}).qty+=Number(i.qty)||0;});});
   var due=(typeof opsAllBranches==='function'?opsAllBranches():[]).filter(function(b){return bxIsSweetsDay(b.id,d);});
   var missing=due.filter(function(b){return !list.some(function(o){return o.branchId===b.id;});});
-  var st={submitted:['وصل','warn'],prepared:['تجهّز','ok'],sent:['تم الإرسال','ok']};
+  var st={submitted:['وصل','warn'],prepared:['تم التجهيز','ok'],sent:['تم الإرسال','ok']};
   document.getElementById('bx-sw').innerHTML=
     UI.stats([{label:'الطلبات الواردة',value:list.length},{label:'فروع يومها اليوم',value:due.length},{label:'لم ترسل',value:missing.length}])+
     (missing.length?UI.note('لم ترسل طلبها: '+missing.map(function(b){return esc(b.name);}).join('، '),'warn'):'')+
@@ -339,7 +339,7 @@ function bxRenderSettings(){
   var el=document.getElementById('bx-tab'),brs=typeof opsAllBranches==='function'?opsAllBranches():[];
   el.innerHTML=UI.card(UI.head('القوائم','تُعدّل من هنا وتظهر في شاشة الفرع')+
     UI.row(UI.btn({label:'منصات التوصيل',variant:'soft',small:true,onclick:"openListEditor('deliveryPlatforms')"})+
-      UI.btn({label:'أسباب الإكسبير والتالف',variant:'soft',small:true,onclick:"openListEditor('wasteReasons')"})+
+      UI.btn({label:'أسباب المنتهي والتالف',variant:'soft',small:true,onclick:"openListEditor('wasteReasons')"})+
       UI.btn({label:'منتجات المعمل',variant:'soft',small:true,onclick:"openListEditor('labProducts')"})))+
     UI.card(UI.head('يوم طلب الحلويات لكل فرع','يظهر زر «طلب الحلويات» للفرع في يومه')+
       (brs.length?'<table class="w-100p fs-12"><tr><th></th>'+[6,0,1,2,3,4,5].map(function(d){return '<th>'+BX_DAYS[d]+'</th>';}).join('')+'</tr>'+

@@ -121,14 +121,14 @@ function rptWAIssues(emp,month,year){
   var wa=(_waRecords||[]).filter(function(r){return r.empId===emp.id&&(r.date||'').startsWith(mk);});
   var is=(_issues||[]).filter(function(r){return r.empId===emp.id&&(r.date||'').startsWith(mk);});
   var rows=[['النوع','التفاصيل','التاريخ','الخصم']];
-  wa.forEach(function(r){rows.push(['واتس',r.note+(r.groupName?' ('+r.groupName+')':''),r.date,'−'+r.deduction]);});
+  wa.forEach(function(r){rows.push(['واتساب',r.note+(r.groupName?' ('+r.groupName+')':''),r.date,'−'+r.deduction]);});
   is.forEach(function(r){rows.push(['مشكلة',r.empName+': '+r.issue,r.date,'−'+r.deduction]);});
   return rows;
 }
 
 function rptBonus(emp,month,year){
   var branches=(emp.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,emp);});
-  var rows=[['الفرع','التارقت','المبيعات','رضا العملاء','الخدمة','البونص']];
+  var rows=[['الفرع','الهدف','المبيعات','رضا العملاء','الخدمة','البونص']];
   branches.forEach(function(b){
     var bid=b.branchId||'';
     var r=calcBranchBonus(b,bid,month,year);
@@ -303,7 +303,7 @@ function initPDFRecordsAdmin(){
     '📁 <strong>مسار الملفات:</strong> رشف ← السنة ← الشهر ← اسم المشرف ← التقارير'+
     '</div></div>'+
     '<div class="bg-surface r-13 bd-1-solid-border p-14 mt-14"><div class="fs-13 fw-700 mb-6">'+ic('lock')+'قفل الشهور</div>'+
-    '<div class="fs-11 c-text-3 mb-10">في الشهر المقفل لا يمكن للمشرفين إضافة الزيارات والتقارير اليومية والتقييمات أو تعديلها أو حذفها. التعديل وفتح الشهر للرئيس التنفيذي فقط.</div>'+
+    '<div class="fs-11 c-text-3 mb-10">في الشهر المقفل لا يمكن للمشرفين إضافة أو تعديل أو حذف الزيارات والتقارير اليومية والتقييمات. التعديل وفتح الشهر للرئيس التنفيذي فقط.</div>'+
     '<div id="ml-body"><div class="load-st">جاري التحميل...</div></div></div>';
   mlRender();
 }
@@ -320,7 +320,7 @@ async function mlRender(){
   el.innerHTML=h;
 }
 async function mlSet(ym,lock){
-  if(!/^\d{4}-\d{2}$/.test(ym||'')){alert('يرجى اختيار الشهر');return;}
+  if(!/^\d{4}-\d{2}$/.test(ym||'')){alert('الرجاء اختيار الشهر');return;}
   if(!lock&&!confirm('فتح شهر '+ym+'؟ يمكن للمشرفين التعديل فيه حتى إقفاله مجدداً.'))return;
   var list=(await mlLoad()).filter(function(x){return x!==ym;});if(lock)list.push(ym);
   try{await fbUp('appConfig','monthLocks',{months:list.sort(),updatedAt:new Date().toISOString()});window._rsLocks=list;fbToast(lock?'تم إقفال شهر '+ym:'تم فتح شهر '+ym);mlRender();}

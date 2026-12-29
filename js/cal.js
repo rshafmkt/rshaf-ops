@@ -158,7 +158,7 @@ function calTaskPeople(){
   return team.concat(supEmps().filter(function(e){return !has[e.id];}).map(function(e){return {id:e.id,name:e.name||'',src:'tasks'};}));
 }
 function calTaskForm(day){
-  var pp=calTaskPeople();if(!pp.length){alert('لا يوجد من تُسند إليه المهمة. يلزم تفعيل قسم «مهام الفريق» للموظف من بطاقته.');return;}
+  var pp=calTaskPeople();if(!pp.length){alert('لا يوجد من تُسند إليه المهمة. يجب تفعيل قسم «مهام الفريق» للموظف من بطاقته.');return;}
   var today=opsNow().date;if(!day||day<=today)day=opsAddDays(today,3);
   _tt.newFiles=[]; // المرفقات بنفس أداة «مهام الفريق»
   showM('<div class="shtitle">مهمة جديدة</div>'+
@@ -174,8 +174,8 @@ function calTaskForm(day){
 async function calTaskSave(){
   var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date,links=_taskParseLinks(document.getElementById('ck-l').value).slice(0,10);
   if(!t){alert('العنوان مطلوب');return;}
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<=today){alert('يلزم موعد تسليم من الغد فما بعد');return;}
-  if(!ids.length){alert('يلزم اختيار شخص واحد على الأقل');return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<=today){alert('المطلوب موعد تسليم من الغد فما بعد');return;}
+  if(!ids.length){alert('يجب اختيار شخص واحد على الأقل');return;}
   var pp=calTaskPeople().filter(function(p){return ids.indexOf(p.id)>=0;}),b=document.getElementById('ck-ok'),left=[],noFile=[],files=_tt.newFiles.slice();b.disabled=true;
   var days=Math.round((Date.parse(d)-Date.parse(today))/864e5);
   for(var i=0;i<pp.length;i++){var p=pp[i],now=new Date().toISOString();
@@ -197,7 +197,7 @@ async function calTaskSave(){
   fbInvalidate('teamTasks');_cal.tasks=await calTasks();calRender();
   if(left.length){ // نخلي اللي ما انحفظت لهم بس، عشان الإعادة ما تكرر المهمة عند الباقين
     document.querySelectorAll('.ck-p').forEach(function(c){c.checked=left.some(function(p){return p.id===c.value;});});b.disabled=false;
-    alert('لم تُحفظ المهمة عند: '+left.map(function(p){return p.name;}).join('، ')+'. يرجى الضغط على حفظ مرة أخرى.');return;}
+    alert('لم تُحفظ المهمة عند: '+left.map(function(p){return p.name;}).join('، ')+'. الرجاء الضغط على حفظ مرة أخرى.');return;}
   closeM();
 }
 function calMove(n){_cal.ym=calShift(_cal.ym,n);calLoad();}
@@ -302,14 +302,14 @@ async function calSave(id){
   var t=document.getElementById('ce-t').value.trim(),f=document.getElementById('ce-f').value,to=document.getElementById('ce-to').value;
   if(!t){alert('العنوان مطلوب');return;}if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){alert('تاريخ البداية مطلوب');return;}
   if(to&&to<f){alert('تاريخ النهاية قبل البداية');return;}
-  if(calYm(f)!==_cal.ym){alert('يلزم أن يكون التاريخ في الشهر المعروض. وللشهر الآخر تُضاف من صفحته.');return;}
+  if(calYm(f)!==_cal.ym){alert('يجب أن يكون التاريخ في الشهر المعروض. وللشهر الآخر تُضاف من صفحته.');return;}
   var rep=document.getElementById('ce-r').value==='m';
-  if(rep&&to&&calYm(to)!==calYm(f)){alert('يلزم أن تبدأ الفعالية المتكررة وتنتهي في الشهر نفسه');return;}
+  if(rep&&to&&calYm(to)!==calYm(f)){alert('يجب أن تبدأ الفعالية المتكررة وتنتهي في الشهر نفسه');return;}
   var ev={id:id||('e'+Date.now().toString(36)),from:f,to:to&&to!==f?to:'',kind:document.getElementById('ce-k').value,title:t,brand:(document.getElementById('ce-b')||{}).value||'',desc:document.getElementById('ce-d').value.trim(),at:new Date().toISOString()};
   if(document.getElementById('ce-aud').value==='some'){
     var kp=document.getElementById('ce-kept');
     ev.aud={emps:_calVals('ce-ae').concat(kp?JSON.parse(kp.getAttribute('data-ids')):[]),branches:_calVals('ce-ab'),depts:_calVals('ce-ad')};
-    if(!calAud(ev)){alert('يرجى تحديد من تظهر له الفعالية، أو «الكل»');return;}
+    if(!calAud(ev)){alert('الرجاء تحديد من تظهر له الفعالية، أو «الكل»');return;}
   }
   var lk=_taskParseLinks(document.getElementById('ce-l').value).slice(0,10);if(lk.length)ev.links=lk;
   if(_cal.photos.length+_calNewPhotos.length>4){alert('الحد 4 صور للفعالية');return;}

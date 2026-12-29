@@ -14,7 +14,7 @@ function _xsDir(b){
     if(p+46>n||dv.getUint32(p,true)!==0x02014b50)throw _xsErr('الملف ليس Excel سليماً');
     var fl=dv.getUint16(p+8,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);
     var name=new TextDecoder('utf-8').decode(b.subarray(p+46,p+46+nl));
-    if(fl&1)throw _xsErr('الملف محمي بكلمة سر. يلزم إزالتها ثم رفعه من جديد');
+    if(fl&1)throw _xsErr('الملف محمي بكلمة سر. يجب إزالتها ثم رفعه من جديد');
     out[name]={method:dv.getUint16(p+10,true),csize:dv.getUint32(p+20,true),off:dv.getUint32(p+42,true)};
     p+=46+nl+xl+cl;
   }
@@ -27,7 +27,7 @@ async function _xsText(z,name){
   var s=f.off+30+z.dv.getUint16(f.off+26,true)+z.dv.getUint16(f.off+28,true),raw=z.b.subarray(s,s+f.csize);
   if(f.method===0){z.used+=raw.length;if(z.used>XS.OUT)throw _xsErr('الملف أكبر من الحد');return new TextDecoder('utf-8').decode(raw);}
   if(f.method!==8)throw _xsErr('الملف ليس Excel سليماً');
-  if(typeof DecompressionStream==='undefined')throw _xsErr('المتصفح قديم. يلزم تحديثه أو استخدام كروم');
+  if(typeof DecompressionStream==='undefined')throw _xsErr('المتصفح قديم. يجب تحديثه أو استخدام كروم');
   var rd=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),parts=[],len=0;
   for(;;){var r;try{r=await rd.read();}catch(e){throw _xsErr('الملف ليس Excel سليماً');}
     if(r.done)break;len+=r.value.length;z.used+=r.value.length;
@@ -45,12 +45,12 @@ function _xsRich(n){var s='',L=_xsAll(n,'t');for(var i=0;i<L.length;i++){var p=L
 function _xsCol(ref){var m=/^([A-Z]{1,3})\d+$/.exec(ref||''),n=0;if(!m)return -1;for(var i=0;i<m[1].length;i++)n=n*26+m[1].charCodeAt(i)-64;return n-1;}
 // يفتح الملف ويرجّع أوراقه: [{name, path}] مع النصوص المشتركة
 async function _xsOpen(file,max){
-  if(!/\.xlsx$/i.test(file.name||''))throw _xsErr('يلزم أن يكون الملف Excel بصيغة ‎.xlsx');
+  if(!/\.xlsx$/i.test(file.name||''))throw _xsErr('يجب أن يكون الملف Excel بصيغة ‎.xlsx');
   if(file.size>max)throw _xsErr('الملف أكبر من '+Math.round(max/1048576)+' ميجا');
   var b=new Uint8Array(await file.arrayBuffer());
   if(b.length<30||b[0]!==0x50||b[1]!==0x4b||b[2]!==3||b[3]!==4)throw _xsErr('الملف ليس Excel سليماً');
   var z=_xsDir(b);
-  if(Object.keys(z.files).some(function(n){return /vbaProject|\.bin$|activeX|embeddings\//i.test(n)&&!/printerSettings/i.test(n);}))throw _xsErr('يحتوي الملف على ماكرو أو ملفات مدمجة. يلزم حفظه بصيغة ‎.xlsx عادية');
+  if(Object.keys(z.files).some(function(n){return /vbaProject|\.bin$|activeX|embeddings\//i.test(n)&&!/printerSettings/i.test(n);}))throw _xsErr('يحتوي الملف على ماكرو أو ملفات مدمجة. يجب حفظه بصيغة ‎.xlsx عادية');
   var wbT=await _xsText(z,'xl/workbook.xml');if(!wbT)throw _xsErr('الملف ليس Excel سليماً');
   var wb=_xsXml(wbT),SH=_xsAll(wb,'sheet');if(!SH[0])throw _xsErr('الملف فارغ');
   var pr=_xsAll(wb,'workbookPr')[0],d1904=!!pr&&/^(1|true)$/.test(pr.getAttribute('date1904')||'');
