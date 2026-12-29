@@ -137,12 +137,14 @@ function editParsedRow(idx){
   var parsed=window._parsedActual||[];
   var r=parsed[idx];
   if(!r)return;
+  var um=document.getElementById('ua-month'),uy=document.getElementById('ua-year');
+  if(um&&uy)window._uaKeep={m:um.value,y:uy.value};
   var html='<div class="shtitle">'+ic('edit')+'تعديل — '+r.branchName+'</div>';
   html+='<label class="flbl">صافي المبيعات مع الضريبة</label>';
   html+='<input class="finp" type="number" id="ep-sales" value="'+r.actualSales.toFixed(2)+'" step="0.01"/>';
   html+='<label class="flbl">متوسط الطلب</label>';
   html+='<input class="finp" type="number" id="ep-avg" value="'+r.actualAvg.toFixed(2)+'" step="0.01"/>';
-  html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
+  html+='<div class="fbrow"><button class="fcancel" onclick="closeM();_uaBack()">إلغاء</button>';
   html+='<button class="fok" onclick="saveParsedEdit('+idx+')">حفظ</button></div>';
   showM(html);
 }
@@ -154,8 +156,19 @@ function saveParsedEdit(idx){
   var avg=parseFloat((document.getElementById('ep-avg')||{value:0}).value)||0;
   parsed[idx].actualSales=sales;
   parsed[idx].actualAvg=avg;
-  closeM();
+  _uaBack();
+}
+
+// نافذة التعديل تاخذ مكان نافذة الرفع، فنرجّعها بنفس الشهر والقراءات عشان الحفظ يكمل
+function _uaBack(){
+  var p=window._parsedActual,ms=window._parsedMiss,k=window._uaKeep||{};
+  openUploadActual();
+  window._parsedActual=p;window._parsedMiss=ms;
+  if(k.m)document.getElementById('ua-month').value=k.m;
+  if(k.y)document.getElementById('ua-year').value=k.y;
+  var f=document.getElementById('fok');if(f)f.disabled=!(p&&p.length);
   renderParsedPreview();
+  if(window.SH)SH.dirty=true; // فيها قراءات ما انحفظت
 }
 
 function exportBonusExcel(month,year){

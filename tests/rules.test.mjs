@@ -1,8 +1,23 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, limit, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, setDoc as _setDoc, updateDoc as _updateDoc, deleteDoc, getDoc, getDocs, addDoc as _addDoc, collection, query, where, orderBy, limit, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
 import fs from 'fs';
 const env = await initializeTestEnvironment({ projectId: 'demo-rshaf', firestore: { rules: fs.readFileSync(process.argv[2], 'utf8'), host: '127.0.0.1', port: 8080 } });
 await env.clearFirestore();
+// التطبيق يكتب كل سطر في السجل والتعليقات باسم صاحبه (by و byName). الاختبارات تكتب الأسطر مختصرة، وهنا تنختم باسم الحساب اللي يكتب.
+// السطر القديم يبقى زي ما هو محفوظ، والمختلف عنه يبقى زي ما كتبه الاختبار (عشان تجارب المسح والتبديل تبقى حقيقية). raw: بدون ختم
+const _who = new Map(), _ctx = env.authenticatedContext.bind(env);
+env.authenticatedContext = (uid, tok) => { const c = _ctx(uid, tok), f = c.firestore.bind(c); let d; c.firestore = () => { d = d || f(); _who.set(d, uid); if (d._delegate) _who.set(d._delegate, uid); return d; }; return c; };
+const _nz = x => x && typeof x === 'object' ? (({ by, byName, ...r }) => r)(x) : { v: x };
+async function _seal(fsdb, ref, v) {
+  const uid = _who.get(fsdb); if (!uid || !v || !['log', 'comments'].some(k => Array.isArray(v[k]) && v[k].length)) return v;
+  const o = { ...v }; await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), g = async p => (await getDoc(doc(d, p))).data() || {}; const ro = await g('roles/' + uid);
+    const me = ro.role === 'supervisor' ? { by: ro.empId || '', byName: (await g('employees/' + ro.empId)).name || '' } : ro.role === 'staff' ? { by: ro.subId, byName: ro.name || '' } : { by: 'admin', byName: 'المدير العام' }, cur = ref.id && ref.path.split('/').length % 2 === 0 ? await g(ref.path) : {};
+    for (const k of ['log', 'comments']) if (Array.isArray(o[k])) { const w = cur[k] || []; o[k] = o[k].map((x, i) => i < w.length ? (JSON.stringify(_nz(x)) === JSON.stringify(_nz(w[i])) ? w[i] : x) : x && x.by !== undefined ? { ...x, byName: x.byName || (x.by === me.by ? me.byName : '') } : { ..._nz(x), ...me }); } });
+  return o;
+}
+const _at = (r, v) => _who.get(r.firestore) && /^(teamTasks\/?|tasks\/cor_)/.test(r.path) && v && v.createdAt === undefined ? { createdAt: new Date().toISOString(), ...v } : v; // التطبيق يكتب وقت الإنشاء دايماً
+const setDoc = async (r, v, o) => { v = _at(r, await _seal(r.firestore, r, v)); return o ? _setDoc(r, v, o) : _setDoc(r, v); }, updateDoc = async (r, v) => _updateDoc(r, await _seal(r.firestore, r, v)), addDoc = async (r, v) => _addDoc(r, _at(r, await _seal(r.firestore, r, v)));
+const raw = { set: _setDoc, up: _updateDoc, add: _addDoc };
 await env.withSecurityRulesDisabled(async c => {
   const d = c.firestore(); const S = (p, v) => setDoc(doc(d, p), v);
   await S('roles/U_super', { role: 'super' });
@@ -1126,7 +1141,7 @@ await t('هيكلة: مشرف انشال من القسم ما يبقى يوصّ�
 await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'roles/U_OR'), { role: 'branch', branchId: 'bOR' }));
 const orDb = db('U_OR'), orRun = (day, date) => setDoc(D(orDb, 'opsRuns/s1_bOR_' + day), { branchId: 'bOR', date, status: 'done' }), YD = ruh(-1440).slice(0, 10);
 await t('مهام: الشفت يسجّل اليوم', orRun(TD, TD), true);
-await t('مهام: أمس ينسجل في الساعة الأولى بعد نص الليل بس', orRun(YD, YD), ruh().slice(11, 13) === '00');
+await t('مهام: أمس ينسجل في الساعة الأولى بعد نص الليل بس', orRun(YD, YD), +ruh().slice(11, 13) < 4);
 await t('مهام: ما يسجّل يوم قديم', orRun('2026-01-05', '2026-01-05'), false);
 await t('مهام: ما يسجّل يوم قديم بتاريخ اليوم', orRun('2026-01-05', TD), false);
 // ── الطلبات: كل خطوة لصاحبها (27/12) ──
@@ -1382,12 +1397,12 @@ await omSeed();
 await t('نقل: مدير التشغيل ما ينقل من عنده', omU(o), false);
 await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leaveRequests'), { type: 'final_exit', subId: 'M1', requestedBy: 'O', status: 'pending', start: '2026-12-28' }), true); await t('خروج: المدير العام يسجّل', updateDoc(D(sup, 'subEmployees/M1'), { finalExitDate: '2026-12-28' }), true);
 // ── جولة الاختبار 28/12: S1 إلى S10. كل واحد: الثغرة مقفولة، والشغل العادي ماشي ──
-{ const DY = n => ruh(n * 1440).slice(0, 10), YS = DY(-1), D2 = DY(-2), D3 = DY(-3), ch = (...w) => w.map(who => ({ who, status: 'pending' }));
+{ const DY = n => ruh(n * 1440).slice(0, 10), YS = DY(-1), YB = ruh(-1440 - 240).slice(0, 10), D2 = DY(-2), D3 = DY(-3), ch = (...w) => w.map(who => ({ who, status: 'pending' }));
   await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v);
     for (const [k, x] of [['A', {}], ['B', {}], ['O', { opsMgr: true }]]) { await S('roles/U_z' + k, { role: 'supervisor', empId: 'Z' + k }); await S('employees/Z' + k, { name: 'ز' + k, modules: [], supType: 'branch', ...x }); }
     await S('roles/U_zAM', { role: 'branch', branchId: 'zb', shiftId: 'am' }); await S('roles/U_zAL', { role: 'branch', branchId: 'zb' });
     await S('roles/U_zS', { role: 'staff', subId: 'ZS1', supervisorId: 'ZA', branchId: 'zb', start: '08:00', end: '16:00' }); await S('attGeo/zb', { lat: 26, lng: 43 }); await S('attGeo/_cfg', { radius: 150, grace: 10 });
-    await S('subEmployees/ZS1', { name: 'z', supervisorId: 'ZA', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YS, end: DY(5) }], leaveStart: YS, leaveEnd: DY(5) }); await S('subEmployees/ZS2', { name: 'z2', supervisorId: 'ZB' });
+    await S('subEmployees/ZS1', { name: 'z', supervisorId: 'ZA', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YB, end: DY(5) }], leaveStart: YB, leaveEnd: DY(5) }); await S('subEmployees/ZS2', { name: 'z2', supervisorId: 'ZB' });
     await S('reqConfig/main', { levels: [{ id: 'L1', steps: [], maxCost: 500 }, { id: 'L2', steps: [], maxCost: 0 }, { id: 'L3', steps: ['admin'], maxCost: 0 }, { id: 'L4', steps: ['oversight'], maxCost: 0 }], types: [{ id: 'maint', level: 'L1' }, { id: 'buy', level: 'L3' }, { id: 'op', level: 'L4' }] });
     await S('requests/ZC', { status: 'in_progress', requesterId: 'ZA', certSubId: 'ZS2', certField: 'healthCertExpiry', executor: { who: 'ZO' }, chain: [], log: [{ at: '1', by: 'ZA' }], comments: [{ at: '1', by: 'ZA', text: 'x' }, { at: '2', by: 'admin', text: 'y' }] });
     for (const k of ['1', '2', '3', '4']) await S('attLeaves/ZL' + k, { subId: 'ZS1', status: k === '2' ? 'rejected' : 'pending', from: '2027-02-01', to: '2027-02-03' });
@@ -1412,9 +1427,10 @@ await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leav
   // S3
   const su = x => updateDoc(D(za, 'subEmployees/ZS1'), x); await t('S3: المشرف ما يكتب خروج نهائي', su({ finalExitDate: TD }), false); await t('S3: ولا إجازة من عنده', su({ leaves: [{ start: TD, end: TD }] }), false);
   await t('S3: ولا يمد إجازة', su({ leaveEnd: DY(30) }), false); await t('S3: يعدّل بيانات موظفه', su({ name: 'ن', phone: '05', healthCertExpiry: '2027-01-01', att: { enabled: true, branchId: 'zb', start: '08:00' } }), true);
-  await t('S3: يلغي إجازته الحالية', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YS, end: YS }] }), true); await t('S3: الإلغاء ما يبدّل السجل كله', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2025-01-01', end: '2025-01-05' }, { start: '2025-02-01', end: '2025-02-02' }] }), false);
+  await t('S3: يلغي إجازته الحالية', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2026-01-01', end: '2026-01-05' }, { start: YB, end: YB }] }), true); await t('S3: الإلغاء ما يبدّل السجل كله', su({ leaveStart: '', leaveEnd: '', leaves: [{ start: '2025-01-01', end: '2025-01-05' }, { start: '2025-02-01', end: '2025-02-02' }] }), false);
   await t('84-1: ولا يمسح يوم انحسب', updateDoc(D(zo, 'subEmployees/ZS1'), { leaveStart: '', leaveEnd: '', leaves: [{ start: '2026-01-01', end: '2026-01-05' }] }), false);
   { // 84-1: الإجازات المعتمدة ما تتمدد ولا تنمسح ولا يتغير نوعها
+    const DY = n => ruh(n * 1440 - 240).slice(0, 10); // يوم الشغل (يبدأ 4 الفجر)، نفس lvDay
     const seed = o => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'subEmployees/ZS1'), { name: 'z', supervisorId: 'ZA', ...o })), off = { leaveStart: '', leaveEnd: '' };
     const A = { start: DY(10), end: DY(12), type: 'annual', reqId: 'r1' }, P = { start: DY(-20), end: DY(-18), type: 'annual', reqId: 'r2' }, Q = { start: DY(-40), end: DY(-38), type: 'sick', reqId: 'r3' }, N = { start: DY(-3), end: DY(4), type: 'annual', reqId: 'r4' }, cur = x => ({ leaveStart: x.start, leaveEnd: x.end });
     const go = async (n, from, to, w) => { await seed(from); await t('84-1: ' + n, updateDoc(D(za, 'subEmployees/ZS1'), to), w); await seed(from); await t('84-1 مدير التشغيل: ' + n, updateDoc(D(zo, 'subEmployees/ZS1'), to), w); };
@@ -1426,16 +1442,16 @@ await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leav
     await go('الجاية تنلغي كاملة (الأخيرة)', { leaves: [Q, P, A], ...cur(A) }, { ...off, leaves: [Q, P] }, true);
     await go('الجاية تنلغي كاملة (الأولى)', { leaves: [A, Q, P], ...cur(A) }, { ...off, leaves: [Q, P] }, true);
     await go('الجاية تنلغي كاملة (بالنص)', { leaves: [Q, A, P], ...cur(A) }, { ...off, leaves: [Q, P] }, true);
-    await go('الشغالة تنقطع أمس', { leaves: [Q, N, P], ...cur(N) }, { ...off, leaves: [Q, { ...N, end: YS }, P] }, true);
+    await go('الشغالة تنقطع أمس', { leaves: [Q, N, P], ...cur(N) }, { ...off, leaves: [Q, { ...N, end: YB }, P] }, true);
     await go('الشغالة ما تنمسح', { leaves: [Q, N, P], ...cur(N) }, { ...off, leaves: [Q, P] }, false);
     await go('الشغالة ما تنقطع قبل أمس', { leaves: [Q, N], ...cur(N) }, { ...off, leaves: [Q, { ...N, end: DY(-3) }] }, false);
-    await go('القطع ما يغيّر النوع', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ ...N, end: YS, type: 'unpaid' }] }, false);
-    await go('القطع ما يشيل رقم الطلب', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ start: N.start, end: YS }] }, false);
-    await go('القطع ومعه تعديل على غيرها', { leaves: [P, N], ...cur(N) }, { ...off, leaves: [{ ...P, end: DY(-20) }, { ...N, end: YS }] }, false);
+    await go('القطع ما يغيّر النوع', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ ...N, end: YB, type: 'unpaid' }] }, false);
+    await go('القطع ما يشيل رقم الطلب', { leaves: [N], ...cur(N) }, { ...off, leaves: [{ start: N.start, end: YB }] }, false);
+    await go('القطع ومعه تعديل على غيرها', { leaves: [P, N], ...cur(N) }, { ...off, leaves: [{ ...P, end: DY(-20) }, { ...N, end: YB }] }, false);
     await go('اللي خلصت: التاريخ ينمسح والقائمة نفسها', { leaves: [P], ...cur(P) }, { ...off, leaves: [P] }, true);
     await go('اللي خلصت ما تنمسح', { leaves: [P], ...cur(P) }, { ...off, leaves: [] }, false);
     await go('إجازة قديمة بدون قائمة: تنضاف بتاريخها', { leaveStart: DY(-9), leaveEnd: DY(-7) }, { ...off, leaves: [{ start: DY(-9), end: DY(-7) }] }, true);
-    await go('وشغالة بدون قائمة: تنتهي أمس', { leaveStart: DY(-9), leaveEnd: DY(7) }, { ...off, leaves: [{ start: DY(-9), end: YS }] }, true);
+    await go('وشغالة بدون قائمة: تنتهي أمس', { leaveStart: DY(-9), leaveEnd: DY(7) }, { ...off, leaves: [{ start: DY(-9), end: YB }] }, true);
     await go('وما تتمدد', { leaveStart: DY(-9), leaveEnd: DY(-7) }, { ...off, leaves: [{ start: DY(-9), end: DY(-1) }] }, false);
     await go('تاريخ البطاقة ما يتغير بدون قائمة', { leaves: [A], ...cur(A) }, { leaveStart: DY(1), leaveEnd: DY(50) }, false);
     await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'attLeaves/ZOK'), { subId: 'ZS1', status: 'approved', from: DY(20), to: DY(21) })); const K = { start: DY(20), end: DY(21), type: 'annual', reqId: 'ZOK' };
@@ -1460,7 +1476,7 @@ await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leav
   await t('S6: شفت ثاني', inc(am, 'zb_pm_' + TD, TD, { shiftId: 'pm' }), false); await t('S6: رقم ما يطابق التاريخ', inc(am, 'zb_am_zzz', TD), false); await t('S6: رقمه صح وتاريخه غلط', inc(am, 'zb_am_' + TD + '_sq', YS), false); await t('S6: يوزر بدون شفت', inc(al, 'zb_all_' + TD, TD, { shiftId: '' }), true);
   await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'appConfig/monthLocks'), { months: [TD.slice(0, 7), YS.slice(0, 7)] })); await t('S6: شهر مقفول', inc(am, 'zb_am_' + TD + '_sz', TD), false); await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'appConfig/monthLocks'), { months: [] }));
   // S7 و S10
-  const run = (day) => setDoc(D(am, 'opsRuns/z1_zb_' + day), { branchId: 'zb', date: day, status: 'done' }); await t('S7: مهمة اليوم', run(TD), true); await t('S7: مهمة أمس', run(YS), ruh().slice(11, 13) === '00');
+  const run = (day) => setDoc(D(am, 'opsRuns/z1_zb_' + day), { branchId: 'zb', date: day, status: 'done' }); await t('S7: مهمة اليوم', run(TD), true); await t('S7: مهمة أمس', run(YS), +ruh().slice(11, 13) < 4);
   await t('S10: صورة اليوم', addDoc(collection(am, 'opsPhotos'), { branchId: 'zb', date: TD, data: 'x' }), true); await t('S10: صورة بتاريخ قديم', addDoc(collection(am, 'opsPhotos'), { branchId: 'zb', date: '2025-01-01', data: 'x' }), false);
   // S8
   const C2 = [{ at: '1', by: 'ZA', text: 'x' }, { at: '2', by: 'admin', text: 'y' }]; await t('S8: ما يمسح التعليقات', updateDoc(D(zb, 'requests/ZC'), { comments: [] }), false); await t('S8: ولا يبدّلها', updateDoc(D(zb, 'requests/ZC'), { comments: [{ at: '9', by: 'ZB' }, { at: '9', by: 'ZB' }] }), false); await t('S8: ولا يبدّل السجل', updateDoc(D(zb, 'requests/ZC'), { log: [{ at: '9', by: 'ZB' }] }), false);
@@ -1469,6 +1485,52 @@ await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leav
   const mm = +HM.slice(0, 2) * 60 + +HM.slice(3) - 480, lt = mm > 10 ? mm : 0, chk = (x = {}, y = {}) => setDoc(D(zs, 'attLogs/ZS1_' + TD), { subId: 'ZS1', date: TD, branchId: 'zb', start: '08:00', end: '16:00', in: { hm: HM, dist: 20, lateMin: lt, ...y }, ...x });
   await t('S9: بعيد', chk({}, { dist: 99999 }), false); await t('S9: بدون مسافة', chk({}, { dist: null }), false); await t('S9: بداية دوام من عنده', chk({ start: HM }, { lateMin: 0 }), false); await t('S9: فرع ثاني', chk({ branchId: '' }), false); if (lt) await t('S9: بدون تأخير وهو متأخر', chk({}, { lateMin: 0 }), false);
   await t('S9: حضور عادي', chk(), true); await t('S9: وانصراف', updateDoc(D(zs, 'attLogs/ZS1_' + TD), { out: { hm: HM, dist: 20 } }), true);
+}
+{ // ══ تشديد: السجل باسم كاتبه، سجل الفروع ما ينمسح، مهمة التصحيح بوقتها، وكلمة سر البديل ══
+  const now = () => new Date().toISOString(), L = (by, byName, x = {}) => ({ at: now(), by, byName, act: 'x', ...x }), gm = L('admin', 'المدير العام', { act: 'وافق' });
+  await env.withSecurityRulesDisabled(async c => { const S = (p, v) => _setDoc(doc(c.firestore(), p), v); for (const [k, x] of [['HA', { modules: ['complaints', 'purchasing_mgr'] }], ['HB', { modules: ['complaints'], supType: 'admin', userType: 'zz', deptHead: true }], ['HC', { modules: ['complaints'], supType: 'admin', userType: 'zz', managerId: 'HB' }], ['HD', { modules: [], supType: 'admin', userType: 'zz', managerId: 'HB' }], ['HX', { modules: [], supType: 'branch', deleted: true }]]) { await S('employees/' + k, { name: 'اسم ' + k, supType: 'branch', ...x }); await S('roles/U_' + k, { role: 'supervisor', empId: k }); }
+    await S('employees/HB', { name: 'اسم HB', supType: 'admin', userType: 'zz', deptHead: true, modules: ['complaints', 'team_tasks'] });
+    await S('tasks/LG', { empId: 'HA', title: 't', status: 'pending', log: [gm] }); await S('complaints/LG', { status: 'new', assigneeId: 'HA', byId: 'HB', desc: 'x', log: [] }); await S('purchaseRequests/LG', { byId: 'HC', status: 'new', items: ['x'], log: [] });
+    await S('requests/LG', { status: 'pending', requesterId: 'HA', step: 0, chain: [{ who: 'B' }], executor: { who: 'B' }, estCost: 0, log: [gm], comments: [] }); await S('teamTasks/LG', { dept: 'zz', assigneeId: 'HC', status: 'new', createdBy: 'HB', createdByName: 'اسم HB', createdAt: now(), title: 't', log: [] });
+    await S('branchEvals/LG', { supervisorId: 'HA', branchId: 'BR1', date: TD }); await S('subEmployees/LG', { name: 's', supervisorId: 'HA', branchName: 'ب', bsHist: [{ d: '2026-01-01', b: 'أ' }, { d: '2026-06-01', b: 'ب' }] });
+    await S('roles/U_HCx', { role: 'supervisor', empId: 'HC' }); });
+  const X = k => env.authenticatedContext('U_' + k).firestore(), ha = X('HA'), hb = X('HB'), hc = X('HC'), up = (d, p, v) => _updateDoc(D(d, p), v), N = k => 'اسم ' + k;
+  for (const [n, d, p, b, k, me] of [['مهمته', ha, 'tasks/LG', { status: 'in_progress' }, [gm], 'HA'], ['شكوى مسندة له', ha, 'complaints/LG', { status: 'in_progress' }, [], 'HA'], ['مهمة فريق', hc, 'teamTasks/LG', { status: 'doing' }, [], 'HC'], ['مدير القسم في مهمة فريق', hb, 'teamTasks/LG', { title: 'z' }, [], 'HB'], ['طلب', ha, 'requests/LG', { cmtUnread: [] }, [gm], 'HA'], ['طلب شراء', ha, 'purchaseRequests/LG', { status: 'quoted' }, [], 'HA']]) {
+    for (const [m, l] of [['سطر برقم المدير العام', [...k, gm]], ['سطر باسم المدير العام مكتوب', [...k, L(me, 'المدير العام')]], ['سطرين مرة وحدة', [...k, gm, L(me, N(me))]], ['سطر بدون اسم', [...k, { act: 'x' }]]]) await t('تشديد السجل: ' + n + '، ' + m, up(d, p, { ...b, log: l }), false);
+    if (k.length) await t('تشديد السجل: ' + n + '، يبدّل القديم', up(d, p, { ...b, log: [L(me, N(me))] }), false);
+    if (me !== 'HB') await t('تشديد السجل: ' + n + '، سطره هو', up(d, p, { ...b, log: [...k, L(me, N(me))] }), true);
+  }
+  await t('تشديد: مدير القسم يعدّل المهمة بسطره', (async () => { const l = (await getDoc(D(hb, 'teamTasks/LG'))).data().log; await up(hb, 'teamTasks/LG', { title: 'z2', log: [...l, L('HB', N('HB'))] }); })(), true);
+  await t('تشديد: تعليق باسم غيره', up(ha, 'requests/LG', { comments: [L('admin', 'المدير العام', { text: 'x' })], cmtUnread: [] }), false); await t('تشديد: تعليقه هو', up(ha, 'requests/LG', { comments: [L('HA', N('HA'), { text: 'x' })], cmtUnread: [] }), true);
+  await t('تشديد: طلب جديد وفيه موافقة مكتوبة', _addDoc(collection(ha, 'requests'), { requesterId: 'HA', status: 'pending', step: 0, chain: [{ who: 'B' }], executor: { who: 'B' }, estCost: 0, log: [L('HA', N('HA')), gm] }), false); await t('تشديد: طلب جديد بسطره', _addDoc(collection(ha, 'requests'), { requesterId: 'HA', status: 'pending', step: 0, chain: [{ who: 'B' }], executor: { who: 'B' }, estCost: 0, log: [L('HA', N('HA'))] }), true);
+  await t('تشديد: التجديد التلقائي باسم النظام', _addDoc(collection(ha, 'requests'), { auto: true, requesterId: 'admin', status: 'pending', step: 0, chain: [{ who: 'HA' }], executor: { who: 'admin' }, licenseKey: 'k', estCost: 0, log: [L('system', 'النظام')] }), true); await t('تشديد: وما يكتبه باسم المدير', _addDoc(collection(ha, 'requests'), { auto: true, requesterId: 'admin', status: 'pending', step: 0, chain: [{ who: 'HA' }], executor: { who: 'admin' }, licenseKey: 'k', estCost: 0, log: [gm] }), false);
+  const tt = (x = {}) => _addDoc(collection(hb, 'teamTasks'), { dept: 'zz', assigneeId: 'HC', status: 'new', createdBy: 'HB', createdByName: N('HB'), createdAt: now(), title: 't', log: [L('HB', N('HB'))], ...x });
+  await t('تشديد: مهمة فريق عادية', tt(), true); await t('تشديد: مهمة فريق بتاريخ قديم', tt({ createdAt: '2026-01-01T00:00:00Z' }), false); await t('تشديد: مهمة فريق باسم المدير', tt({ createdByName: 'المدير العام' }), false); await t('تشديد: يغيّر منشئها بعدين', up(hb, 'teamTasks/LG', { createdByName: 'المدير العام' }), false);
+  const cor = (i, x = {}) => _setDoc(D(ha, 'tasks/cor_LG_' + i), { empId: 'A', title: 'تصحيح', description: '', links: [], deadlineDays: 1, importance: 0, status: 'pending', createdAt: now(), date: TD, createdBy: 'HA', createdByName: N('HA'), needsProof: true, reviewerId: 'HA', branchId: 'BR1', branchName: 'x', source: { type: 'visit', evalId: 'LG', visitId: '', itemIdx: i, item: 'x' }, log: [], ...x });
+  await t('تشديد: مهمة تصحيح عادية', cor(1), true); await t('تشديد: تصحيح بوقت قديم', cor(2, { createdAt: '2026-01-01T00:00:00Z' }), false); await t('تشديد: تصحيح بتاريخ غير تاريخ التقييم', cor(3, { date: '2026-01-01' }), false); await t('تشديد: تصحيح باسم المدير', cor(4, { createdByName: 'المدير العام' }), false); await t('تشديد: تصحيح لموظف محذوف', cor(5, { empId: 'HX' }), false); await t('تشديد: تصحيح لرقم ما هو موجود', cor(6, { empId: 'nope' }), false); await t('تشديد: تصحيح بحقل زيادة', cor(7, { approvedBy: 'admin' }), false);
+  const H0 = [{ d: '2026-01-01', b: 'أ' }, { d: '2026-06-01', b: 'ب' }], bs = v => up(ha, 'subEmployees/LG', { bsHist: v, branchName: 'x' });
+  await t('تشديد سجل الفروع: يمسحه', bs([]), false); await t('تشديد سجل الفروع: يبدّل سطر قديم', bs([{ d: '2026-01-01', b: 'ج' }, H0[1]]), false); await t('تشديد سجل الفروع: يشيل سطر', bs([H0[1]]), false); await t('تشديد سجل الفروع: يبدّل آخر سطر بتاريخ ثاني', bs([H0[0], { d: '2026-07-01', b: 'ج' }]), false);
+  await t('تشديد سجل الفروع: يزيد سطر', bs([...H0, { d: TD, b: 'ج' }]), true); await t('تشديد سجل الفروع: يصحّح سطر نفس اليوم', bs([...H0, { d: TD, b: 'د' }]), true); await t('تشديد سجل الفروع: تعديل عادي بدونه', up(ha, 'subEmployees/LG', { phone: '1' }), true);
+  // ── أشغال يومية وقفها التشديد مرة: بنفس اللي يكتبه التطبيق حرف بحرف (js/evals.js، js/requests.js، js/empbranch.js) ──
+  { const w = (p, v) => env.withSecurityRulesDisabled(c => _setDoc(doc(c.firestore(), p), v)), sy = L('system', 'النظام'), a2 = env.authenticatedContext('U_a').firestore();
+    await t('يومي: مهمة التصحيح ومعها updatedAt', cor(20, { updatedAt: now() }), true);
+    const ren = (id, x = {}) => w('requests/' + id, { no: 5, typeId: 'maint', typeName: 'صيانة', title: 'تجديد', desc: '', auto: true, requesterId: 'admin', requesterName: 'المدير العام', status: 'in_progress', step: 1, chain: [{ who: 'HA', status: 'approved' }], executor: { who: 'admin', name: 'x' }, curWho: 'admin', certSubId: 'LG', certField: 'healthCertExpiry', expiry: '2026-12-30', licenseKey: '', estCost: 0, toDept: '', createdAt: now(), log: [sy, L('HA', N('HA'))], comments: [], ...x });
+    const cl = (d, id, l, x = {}) => up(d, 'requests/' + id, { status: 'closed', closedAt: now(), updatedAt: now(), curWho: '', log: l, ...x });
+    await w('subEmployees/LG', { name: 's', supervisorId: 'HA', branchName: 'ب', healthCertExpiry: '2026-12-30' });
+    for (const [k, x] of [['شهادة', {}], ['شهادة تنتظر موافقة', { status: 'pending', step: 0 }], ['رخصة', { certSubId: '', certField: '', licenseKey: 'civil', branchId: 'BR1' }]]) {
+      await w('subEmployees/LG', { name: 's', supervisorId: 'HA', branchName: 'ب', healthCertExpiry: '2026-12-30' }); await ren('REN', x); const l0 = (await getDoc(D(ha, 'requests/REN'))).data().log, done = [...l0, { ...sy, act: 'إغلاق تلقائي' }];
+      if (k !== 'رخصة') await t('يومي: تجديد ' + k + ' والتاريخ ما تغيّر', cl(ha, 'REN', done), false);
+      await w('subEmployees/LG', { name: 's', supervisorId: 'HA', branchName: 'ب', healthCertExpiry: '2028-05-05' });
+      await t('يومي: تجديد ' + k + '، باسم المدير العام', cl(ha, 'REN', [...l0, gm]), false); await t('يومي: تجديد ' + k + '، ويمسح القديم', cl(ha, 'REN', [sy]), false); await t('يومي: تجديد ' + k + '، ومعه تعليق', cl(ha, 'REN', done, { comments: [gm] }), false);
+      await t('يومي: تجديد ' + k + ' يقفل لحاله من شاشة مشرفه', cl(ha, 'REN', done), true); await ren('REN2', x); const l2 = (await getDoc(D(ha, 'requests/REN2'))).data().log; await t('يومي: تجديد ' + k + ' يقفل من شاشة مشرف ثاني', cl(a2, 'REN2', [...l2, { ...sy, act: 'إغلاق تلقائي' }]), true); }
+    await ren('REN3', { auto: false, requesterId: 'HA' }); await t('يومي: طلب مو تلقائي ما يقفل باسم النظام', cl(a2, 'REN3', [sy, L('HA', N('HA')), sy]), false);
+    await ren('REN4', { taskId: 'reqtask_REN4' }); const l4 = (await getDoc(D(ha, 'requests/REN4'))).data().log; await t('يومي: المشرف يأكّد تجديد الشهادة والطلب يقفل', cl(ha, 'REN4', [...l4, L('HA', N('HA'))], { doneAt: now(), newCertDate: '2028-05-05' }), true);
+    const one = [{ d: TD, b: 'أ', s: 'am' }]; for (const [k, v, ex] of [['يصحّح السطر الوحيد في نفس اليوم', [{ d: TD, b: 'ب', s: 'pm' }], true], ['يبدّل السطر الوحيد بتاريخ ثاني', [{ d: '2026-01-01', b: 'ب' }], false], ['يمسح السطر الوحيد', [], false], ['يزيد سطر على الوحيد', [...one, { d: TD, b: 'ب' }], true]]) { await w('subEmployees/LG', { name: 's', supervisorId: 'HA', branchName: 'أ', bsHist: one }); await t('يومي: موظف انضاف اليوم، ' + k, bs(v), ex); } }
+  // كلمة سر موظف القسم: العادي ماشي، والبديل عن المدير العام للمدير العام بس
+  const mk = (id, e) => _setDoc(D(hb, 'roles/' + id), { role: 'supervisor', empId: e, inc: '' }), dg = x => env.withSecurityRulesDisabled(c => _setDoc(doc(c.firestore(), 'delegations/admin'), { fromId: 'admin', toId: x, startMs: Date.now() - 9e6, endMs: Date.now() + 9e6 }));
+  const old = await env.withSecurityRulesDisabled(async c => { const g = await getDoc(doc(c.firestore(), 'delegations/admin')); if (g.exists()) await deleteDoc(doc(c.firestore(), 'delegations/admin')); });
+  await t('تشديد: كلمة سر موظف عادي', mk('NHC1', 'HC'), true); await dg('HC'); await t('تشديد: كلمة سر بديل المدير العام', mk('NHC2', 'HC'), false); await t('تشديد: ولا يوقفها', deleteDoc(D(hb, 'roles/U_HCx')), false); await t('تشديد: وموظف ثاني ماشي', mk('NHD', 'HD'), true);
+  await env.withSecurityRulesDisabled(c => _setDoc(doc(c.firestore(), 'delegations/admin'), { fromId: 'admin', toId: 'HC', startMs: 1, endMs: Date.now() - 1000 })); await t('تشديد: بعد ما انتهى التفويض', mk('NHC3', 'HC'), true); await env.withSecurityRulesDisabled(c => deleteDoc(doc(c.firestore(), 'delegations/admin')));
 }
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
