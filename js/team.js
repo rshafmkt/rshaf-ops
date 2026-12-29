@@ -10,14 +10,34 @@ var TM_URL='https://rshafmkt.github.io/rshaf-ops/';
 var _tm={edit:null,msg:''};
 
 function tmHead(){return curRole==='supervisor'&&!!curUser&&isAdminKind(curUser)&&curUser.deptHead===true;}
-function tmMods(){var mine=(curUser&&curUser.modules)||[];return _utModsPick().filter(function(m){return mine.indexOf(m.id)!==-1&&TM_GM_ONLY.indexOf(m.id)===-1&&!acRo(m.id);});}
+// e: الموظف. بطاقة قديمة (بدون acts) تاخذ القسم كامل، فما يظهر لها إلا القسم اللي عند المدير كامل
+function tmMods(e){
+  var mine=(curUser&&curUser.modules)||[],old=!!e&&!_acList(e);
+  return _utModsPick().filter(function(m){return mine.indexOf(m.id)!==-1&&TM_GM_ONLY.indexOf(m.id)===-1&&!acRo(m.id)&&(!old||_tmFull(m.id));});
+}
+// عنده القسم كامل مثل قبل الصلاحيات الثمان؟ (نفس tmOld في firestore.rules)
+function _tmFull(m){return !_acList(curUser)||!_acMinus(acFull(m),(acOf(curUser)[m]||'')+'o');}
+// «اطلاع فقط» على بطاقة قديمة: يشوف القسم كامل، فلازم المدير يقراه كامل (نفس tmSee في firestore.rules)
+function _tmSee(m){return !_acList(curUser)||acRead(m)!=='R'||(acOf(curUser)[m]||'').indexOf('R')>=0;}
+// حروف القسم اللي يعطيها: من المعتاد لهذا القسم، واللي عنده هو بس
+function _tmGive(m){var h=acOf(curUser)[m]||'';return acNorm(m,acFull(m).split('').filter(function(l){return l==='o'||h.indexOf(l)>=0;}).join(''))||acRead(m);}
+function _tmActs(e,mods){
+  if(e?!_acList(e):!_acList(curUser))return null;var was=(e&&e.modules)||[],a=((e&&e.acts)||[]).filter(function(x){return mods.indexOf(x.slice(0,x.lastIndexOf(':')))>=0;});
+  mods.forEach(function(m){if(was.indexOf(m)<0){a=a.filter(function(x){return x.indexOf(m+':')!==0;});_tmGive(m).split('').forEach(function(l){a.push(m+':'+l);});}});return a;
+}
 function tmCanEdit(e){
   if(!e||e.deleted)return false;
   if(curRole==='super')return true;
   return tmHead()&&orgUnder(e)&&isAdminKind(e)&&e.deptHead!==true&&e.opsMgr!==true&&(e.userType||'')===userTypeOf(curUser).id;
 }
 // كلمة السر تفتح كل أقسام صاحبها: ما يغيّرها مدير القسم لو عند الموظف أقسام مو عنده
-function tmCanCode(e){var ok=tmMods().map(function(m){return m.id;});return (e.modules||[]).every(function(m){return ok.indexOf(m)!==-1;});}
+// ولا لو صلاحياته داخل القسم أعلى منه (نفس tmPow في firestore.rules)
+function tmCanCode(e){
+  var ok=tmMods().map(function(m){return m.id;}),his=_acList(e),mine=_acList(curUser),ro=e.viewMods||[];
+  if(!(e.modules||[]).every(function(m){return ok.indexOf(m)!==-1;}))return false;
+  if(his)return his.every(function(x){var i=x.lastIndexOf(':'),m=x.slice(0,i),l=x.slice(i+1);return l==='o'||(mine?mine.indexOf(x)>=0:!AC_OLD[m]||AC_OLD[m].indexOf(l)>=0);});
+  return (e.modules||[]).every(function(m){return ro.indexOf(m)>=0?_tmSee(m):_tmFull(m);});
+}
 
 // المسمى: كتابة حرة مع اقتراحات من «المسميات الوظيفية»
 function tmTitleField(id,cur){
@@ -31,7 +51,7 @@ function tmEdit(id){
   var x=PF.list.find(function(p){return p.id==='emp_'+id;});if(x&&tmCanEdit(x.emp))tmForm(x.emp);
 }
 function tmForm(e){
-  _tm.edit=e;var have=(e&&e.modules)||[],can=tmMods(),canIds=can.map(function(m){return m.id;});
+  _tm.edit=e;var have=(e&&e.modules)||[],can=tmMods(e),canIds=can.map(function(m){return m.id;});
   var locked=_utModsPick().filter(function(m){return have.indexOf(m.id)!==-1&&canIds.indexOf(m.id)===-1;});
   showM('<div class="shtitle">'+(e?'تعديل '+esc(e.name):'إضافة موظف — '+esc(userTypeName(curUser)))+'</div>'+
     '<label class="flbl" for="tm-n">الاسم</label><input class="finp" id="tm-n" maxlength="80" value="'+UI.attr(e?e.name:'')+'" autocomplete="off"/>'+
@@ -40,7 +60,7 @@ function tmForm(e){
     (can.length?'<div class="ut-mods mb-11">'+can.map(function(m){return '<label class="ut-m"><input type="checkbox" class="tm-m" value="'+m.id+'"'+(have.indexOf(m.id)!==-1?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>':'')+
     '<div class="ui-hint mb-11">'+(can.length?'يمكن منح الأقسام المتاحة لك فقط. ':'لا توجد أقسام متاحة لمنحها. ')+'تظهر الطلبات والتقويم للجميع. ما عداها من الرئيس التنفيذي.'+
       (locked.length?' ممنوح من الرئيس التنفيذي: '+esc(locked.map(function(m){return m.n;}).join('، '))+'.':'')+'</div>'+
-    (e?(tmCanCode(e)?UI.row(UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('emp_"+e.id+"')"})):'<div class="ui-hint">يغيّر الرئيس التنفيذي كلمة السر، لأن لديه أقساماً خارج صلاحيتك.</div>'):
+    (e?(tmCanCode(e)?UI.row(UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('emp_"+e.id+"')"})):'<div class="ui-hint">يغيّر الرئيس التنفيذي كلمة السر، لأن لديه صلاحيات أعلى من صلاحياتك.</div>'):
       pcField('tm-pin',{label:'كلمة السر'})+'<div class="ui-hint">بعد «إضافة» تظهر رسالة جاهزة للإرسال. ويكمل المستخدم بياناته عند أول دخول.</div>')+
     '<div id="tm-err" class="fs-12 c-bad mt-8" role="alert"></div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="tmSave()">'+(e?'حفظ':'إضافة')+'</button></div>');
@@ -51,19 +71,20 @@ async function tmSave(){
   var e=_tm.edit,name=document.getElementById('tm-n').value.trim(),role=document.getElementById('tm-r').value.trim();
   if(!name)return _tmErr('الاسم مطلوب');
   if(!role)return _tmErr('المسمى الوظيفي مطلوب');
-  var shown=tmMods().map(function(m){return m.id;});
+  var shown=tmMods(e).map(function(m){return m.id;});
   var mods=[].map.call(document.querySelectorAll('.tm-m:checked'),function(c){return c.value;})
     .concat(((e&&e.modules)||[]).filter(function(m){return shown.indexOf(m)===-1;}));
   var pc=e?null:pcRead('tm-pin');
   if(pc&&!pc.pin)return _tmErr('كلمة السر مطلوبة');
   if(pc&&pc.err)return _tmErr(pc.err);
   document.getElementById('fok').disabled=true;
+  var ac=_tmActs(e,mods),axs=ac?{acts:ac}:{};
   var now=new Date().toISOString(),id='',uid='';
   try{
-    if(e){await fbUp('employees',e.id,{name:name,role:role,modules:mods,updatedAt:now,updatedBy:curUser.id});closeM();tmRefresh();return;}
+    if(e){await fbUp('employees',e.id,Object.assign({name:name,role:role,modules:mods,updatedAt:now,updatedBy:curUser.id},axs));closeM();tmRefresh();return;}
     uid=await pcAccount(pc.pin);
-    var r=await fbAdd('employees',{name:name,role:role,phone:'',modules:mods,points:{},pin:'',supType:'admin',userType:userTypeOf(curUser).id,
-      deptHead:false,opsMgr:false,bonusSet:true,managerId:curUser.id,createdAt:now,createdBy:curUser.id});
+    var r=await fbAdd('employees',Object.assign({name:name,role:role,phone:'',modules:mods,points:{},pin:'',supType:'admin',userType:userTypeOf(curUser).id,
+      deptHead:false,opsMgr:false,bonusSet:true,managerId:curUser.id,createdAt:now,createdBy:curUser.id},axs));
     id=r.name.split('/').pop();
     window._pcWho=name;await pcLinkEmp({id:id,modules:mods},uid);
   }catch(err){

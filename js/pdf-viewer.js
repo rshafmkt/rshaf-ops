@@ -141,6 +141,6 @@ var _tasks=[], _tasksLoaded=false;
 
 async function loadTasks(){
   if(_tasksLoaded)return;
-  _tasks=await fbGet('tasks');
+  _tasks=await tkFetch();
   _tasksLoaded=true;
 }

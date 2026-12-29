@@ -1,3 +1,11 @@
+# الاختبارات
+
+كلها مرة واحدة (وهي نفسها في CI، `.github/workflows/tests.yml`):
+
+```
+for t in tests/*.test.mjs; do [ $t = tests/rules.test.mjs ] || node "$t" || echo FAIL $t; done
+```
+
 # اختبار قواعد الأمان
 
 يشغّل قواعد `firestore.rules` على Firebase emulator (بدون أي اتصال بالقاعدة الحقيقية) ويجرّب صلاحيات كل دور وقسم.
@@ -119,4 +127,13 @@ node tests/sheet.test.mjs
 ## اختبار بنود نماذج التقييم
 ```
 node tests/evalforms.test.mjs
+## اختبار قائمة ملفات التطبيق (index.html و sw.js)
+```
+node tests/shell.test.mjs
+```
+
+## مقارنة صلاحيات كل دور بين ملفي قواعد، وتجربة الاسترجاع (على المحاكي)
+```
+node tests/access.emu.mjs <old.rules> firestore.rules
+node tests/restore.emu.mjs .
 ```

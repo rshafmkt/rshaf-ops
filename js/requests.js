@@ -1175,7 +1175,7 @@ function _reqActionsHtml(r,me,admin){
   if(_reqCanRoute(r)){b.push(_reqBtn('↪️ توجيه','reqRoute()','#E8EFF8','#003B72'));if(isCur||admin)b.push(_reqBtn('❌ رفض','reqAct(\'reject\')','#DC2626'));}
   if(r.status==='done'&&(_reqIsConfirmer(r,me)||admin)){
     b.push(_reqBtn(_reqIsMaint(r)?'👍 تم الإصلاح — إغلاق':'👍 تأكيد وإغلاق','reqAct(\'close\')','#16A34A'));
-    b.push(_reqBtn(_reqIsMaint(r)?'↩️ لم يتم الإصلاح — إعادة فتح':'↩️ لم تنحل — إعادة فتح','reqAct(\'reopen\')','#F2F2F7','#DC2626'));
+    b.push(_reqBtn(_reqIsMaint(r)?'↩️ لم يتم الإصلاح — إعادة فتح':'↩️ لم تُحل المشكلة — إعادة فتح','reqAct(\'reopen\')','#F2F2F7','#DC2626'));
   } else if(r.status==='done'&&r.confirmBy)b.push('<div class="w-100p fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center">بانتظار تأكيد '+esc(r.confirmBy==='admin'?'الرئيس التنفيذي':_reqWhoName(r.confirmBy))+' بتمام الإصلاح</div>');
   if((r.status==='pending'||r.status==='needs_info')&&(isReq||admin))b.push(_reqBtn('إلغاء الطلب','reqAct(\'cancel\')','#F2F2F7','#636366'));
   var h='';
