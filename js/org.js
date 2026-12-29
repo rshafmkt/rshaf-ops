@@ -57,7 +57,7 @@ function orgHeadHint(){
 function orgTaskFilterOpts(tasks){
   var ids={};(tasks||[]).forEach(function(t){ids[t.empId]=1;});
   var old=(emps||[]).filter(function(e){return ids[e.id]&&e.deptHead!==true;});
-  return '<option value="">كل مدراء الأقسام</option>'+orgHeadOpts('')+(old.length?'<optgroup label="عندهم مهام سابقة">'+old.map(function(e){return '<option value="'+UI.attr(e.id)+'">'+esc(e.name)+'</option>';}).join('')+'</optgroup>':'');
+  return '<option value="">كل مدراء الأقسام</option>'+orgHeadOpts('')+(old.length?'<optgroup label="لديهم مهام سابقة">'+old.map(function(e){return '<option value="'+UI.attr(e.id)+'">'+esc(e.name)+'</option>';}).join('')+'</optgroup>':'');
 }
 // قوائم «المشرف» اللي تخص الفروع (تقرير يومي، زيارات، موظف فرع، مستودع): مشرفين الفروع والجودة بس، بدون حسابات الأقسام الإدارية
 function orgSups(cur){return (emps||[]).filter(function(e){return !e.deleted&&(!isAdminKind(e)||e.id===cur);});}
@@ -101,7 +101,7 @@ async function orgInit(body){
 function _orgRow(e,lvl){
   var kids=orgKids(e.id),sb=orgSubsOf(e.id),tag=e.deptHead===true?UI.chip('مدير قسم','ok'):(kids.length||sb.length||!isAdminKind(e))?UI.chip('مشرف','info'):UI.chip('موظف','neutral');
   return '<div class="org-row" style="--l:'+Math.min(lvl,3)+'" role="button" tabindex="0" data-id="'+UI.attr(e.id)+'" onclick="orgEdit(this.getAttribute(\'data-id\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(e.name)+'</b><div class="fs-12 c-text-2">'+
-    esc([e.role||'',userTypeName(e),sb.length?sb.length+' من موظفين الفروع':''].filter(Boolean).join(' · '))+'</div></div>'+tag+'</div>';
+    esc([e.role||'',userTypeName(e),sb.length?sb.length+' من موظفي الفروع':''].filter(Boolean).join(' · '))+'</div></div>'+tag+'</div>';
 }
 function _orgTree(e,lvl,seen){
   if(seen[e.id])return '';seen[e.id]=1;
@@ -109,7 +109,7 @@ function _orgTree(e,lvl,seen){
 }
 function orgRender(){
   var seen={},loose=orgLoose(),ids={};loose.forEach(function(e){ids[e.id]=1;});
-  var h=orgDeptsHtml()+rlHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">يوجّه الرئيس التنفيذي مدراء الأقسام، ويوجّه مدير القسم المشرف أو الموظف مباشرة. يُحدد مكان كل شخص بالضغط على اسمه.</div>';
+  var h=orgDeptsHtml()+rlHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">الرئيس التنفيذي يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. مكان كل شخص يتحدد بالضغط على اسمه.</div>';
   if(loose.length)h+='<div class="card p-12 mb-12"><b class="fs-14 c-warn">بدون مدير قسم ('+loose.length+')</b><div class="fs-12 c-text-2 mb-6">تتبع الرئيس التنفيذي مباشرة حتى تحديد مدير لها.</div>'+
     loose.filter(function(e){return !ids[orgMgrId(e)];}).map(function(e){return _orgTree(e,0,seen);}).join('')+'</div>';
   var hs=orgHeads(),top=hs.filter(function(e){var m=orgMgrId(e);return m==='admin'||ids[m];});
@@ -123,7 +123,7 @@ function orgRender(){
 function orgLvHtml(){
   var hr=_att.lvMode==='hr',n=(emps||[]).filter(function(e){return !e.deleted&&(e.modules||[]).indexOf('att_all')>=0;}).length;
   return '<div class="card p-12 mb-12"><label class="flbl" for="og-lv">اعتماد الإجازات</label><select class="finp" id="og-lv" onchange="orgLvSave(this)"><option value="gm"'+(hr?'':' selected')+'>الرئيس التنفيذي، وموظف الفرع لدى مشرفه</option><option value="hr"'+(hr?' selected':'')+'>مدير القسم، ثم الموارد البشرية</option></select>'+
-    (hr&&!n?'<div class="fs-12 c-warn">لا يوجد حساب موارد بشرية بعد، والموافقة النهائية لديك. يلزم منح حسابهم قسم «دوام كل الموظفين».</div>':'')+'</div>';
+    (hr&&!n?'<div class="fs-12 c-warn">لا يوجد حساب موارد بشرية، والموافقة النهائية لديك. يجب منح حسابهم قسم «دوام كل الموظفين».</div>':'')+'</div>';
 }
 async function orgLvSave(el){
   var m=el.value;if(!confirm(m==='hr'?'يوافق مدير القسم، ثم تعتمد الموارد البشرية نهائياً، دون المرور عليك. تأكيد التغيير؟':'تعود الإجازات إلى اعتمادك، وموظف الفرع إلى مشرفه. تأكيد التغيير؟')){el.value=_att.lvMode||'gm';return;}
@@ -138,13 +138,13 @@ function orgEdit(id){
     '<label class="d-flex ai-center gap-8 fs-14 fw-700 mb-12"><input type="checkbox" id="og-h"'+(e.deptHead===true?' checked':'')+' class="w-20 h-20"/> مدير قسم «'+esc(userTypeName(e))+'»</label>'+
     '<label class="flbl" for="og-m">مديره المباشر</label><select class="finp" id="og-m"><option value="">تلقائي ('+esc(an)+')</option><option value="admin"'+(e.managerId==='admin'?' selected':'')+'>الرئيس التنفيذي</option>'+
       (hs.length?'<optgroup label="مدراء الأقسام">'+hs.map(opt).join('')+'</optgroup>':'')+(ot.length?'<optgroup label="مشرف">'+ot.map(opt).join('')+'</optgroup>':'')+'</select>'+
-    '<div class="ui-hint mb-11">يسند المدير المهام ويضبط الدوام وتصله الإجازات. ولمدير القسم الصلاحية نفسها على من يتبع مشرفاً.</div>'+
+    '<div class="ui-hint mb-11">المدير يسند المهام ويضبط الدوام وتصله الإجازات. ومدير القسم له نفس الصلاحية على من يتبع مشرفاً.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="orgSave()">حفظ</button></div>');
 }
 async function orgSave(){
   var e=orgCard(ORG.edit);if(!e||curRole!=='super')return;
   var up={deptHead:document.getElementById('og-h').checked,managerId:document.getElementById('og-m').value};
-  for(var m=up.managerId,n=0;m&&m!=='admin'&&n++<20;){if(m===e.id){alert('غير ممكن: هذا الشخص تابع له. يلزم تغيير مديره أولاً.');return;}var c=orgCard(m);if(!c)break;m=orgMgrId(c);}
+  for(var m=up.managerId,n=0;m&&m!=='admin'&&n++<20;){if(m===e.id){alert('غير ممكن: هذا الشخص تابع له. يجب تغيير مديره أولاً.');return;}var c=orgCard(m);if(!c)break;m=orgMgrId(c);}
   if(up.deptHead&&e.deptHead!==true){var o=orgHeads().find(function(x){return x.id!==e.id&&orgDept(x)===orgDept(e);});
     if(o&&!confirm(o.name+' مدير القسم نفسه حالياً. إضافة مدير ثانٍ للقسم؟'))return;}
   var b=document.getElementById('fok');b.disabled=true;
@@ -248,7 +248,7 @@ function orgDeptEdit(id){
     (n?'<div class="ui-hint">لا يمكن تغيير طريقة العمل مع وجود موظفين في القسم، لأن شاشاتهم مبنية عليها.</div>':'')+
     _orgParentSel(d,id)+
     '<label class="flbl">الأيقونات الظاهرة له</label><div class="ui-hint">'+fieldModsHint()+'</div><div class="ut-mods mb-10" id="od-m">'+_utModsPick().map(function(m){return '<label class="ut-m"><input type="checkbox" value="'+UI.attr(m.id)+'"'+(md.indexOf(m.id)>=0?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>'+
-    (n?'<label class="ui-check"><span>طبّق تغيير الأيقونات على الموجودين في القسم ('+n+')</span><input type="checkbox" id="od-all"/></label><div class="ui-hint">بدونها يُطبّق على المضافين لاحقاً فقط. «الدخل اليومي» يُعدّل من بطاقة كل موظف، لأنه يعرض أرقام الدخل.</div>':'')+
+    (n?'<label class="ui-check"><span>تطبيق تغيير الأيقونات على الموجودين في القسم ('+n+')</span><input type="checkbox" id="od-all"/></label><div class="ui-hint">بدونها ينطبق على المضافين لاحقاً فقط. «الدخل اليومي» يتعدّل من بطاقة كل موظف، لأنه يعرض أرقام الدخل.</div>':'')+
     (id?UI.btn({label:'إخفاء القسم',icon:'trash',variant:'danger-soft',small:true,onclick:"orgDeptHide('"+id+"',true)"}):'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="orgDeptSave()">حفظ</button></div>');
 }
@@ -278,12 +278,12 @@ async function orgDeptSave(){
       for(var i=0;i<P.length;i++){var o=P[i].modules||[],x=o.filter(function(y){return rem.indexOf(y)<0;}).concat(add.filter(function(y){return o.indexOf(y)<0;}));
         if(JSON.stringify(x)===JSON.stringify(o))continue;try{await fbUp('employees',P[i].id,{modules:x});P[i].modules=x;}catch(e){bad.push(P[i].name);}}
     }
-    closeM();orgRender();if(bad.length)alert('تم حفظ القسم، ولم تتغيّر الأيقونات عند: '+bad.join('، ')+'. يرجى فتحه والحفظ مرة أخرى.');
+    closeM();orgRender();if(bad.length)alert('تم حفظ القسم، ولم تتغيّر الأيقونات عند: '+bad.join('، ')+'. الرجاء فتحه والحفظ مرة أخرى.');
   }catch(e){alert('لم يُحفظ: '+(e&&e.message||''));b.disabled=false;}
 }
 async function orgDeptHide(id,hide){
   if(curRole!=='super')return;var d=_listAll('userTypes').find(function(x){return x.id===id;});if(!d)return;var n=orgDeptPeople(id).length;
-  if(hide&&userTypes().length<2){alert('يلزم بقاء قسم واحد على الأقل');return;}
+  if(hide&&userTypes().length<2){alert('يجب بقاء قسم واحد على الأقل');return;}
   if(hide&&!confirm('إخفاء قسم «'+d.name+'»؟ يختفي من الاختيار'+(n?'، والموجودون فيه ('+n+') يبقون عليه وشاشاتهم كما هي':'')+'. يمكن إرجاعه من الشاشة نفسها.'))return;
   try{await _orgDeptWrite(function(L){var x=L.find(function(y){return y.id===id;});if(!x)return false;if(hide)x.deleted=true;else delete x.deleted;});closeM();orgRender();}catch(e){alert('لم يُحفظ: '+(e&&e.message||''));}
 }

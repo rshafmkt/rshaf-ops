@@ -189,7 +189,7 @@ async function saveWarehouseEval(){
   closeM();
   var body=document.getElementById('sup-mod-body');
   if(body)renderSupWarehousePage(body);
-  alert('✓ تم الحفظ: '+yes+'/'+total+' ('+grade+')'+(pdf?'':'\nحُفظ التقرير، ولم تُحفظ نسخته في «السجلات المحفوظة». لا يلزم إعادة التقرير.'));
+  alert('✓ تم الحفظ: '+yes+'/'+total+' ('+grade+')'+(pdf?'':'\nحُفظ التقرير، ولم تُحفظ نسخته في «السجلات المحفوظة». لا حاجة إلى إعادة التقرير.'));
 }
 
 // تقييم المستودع في التقييم الشهري

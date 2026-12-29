@@ -435,7 +435,7 @@ function adjLabSetting(key,delta){
 
 async function saveLabSup(){
   var sel=document.getElementById('lab-sup-sel');
-  if(!sel||!sel.value){alert('يرجى اختيار مشرف');return;}
+  if(!sel||!sel.value){alert('الرجاء اختيار مشرف');return;}
   if(!window._labSettings)window._labSettings={evalCount:2,empEvalCount:1};
   window._labSettings.supId=sel.value;
   await saveLabSettingsToDb();
@@ -485,7 +485,7 @@ function openLabEmpMgmt(){
 
 async function addLabEmp(){
   var subId=document.getElementById('lab-add-sub').value;
-  if(!subId){alert('يرجى اختيار موظف');return;}
+  if(!subId){alert('الرجاء اختيار موظف');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   await fbUp('subEmployees',subId,{isLabEmp:true});
   var i=subs.findIndex(function(x){return x.id===subId;});
@@ -513,7 +513,7 @@ async function initSupLabPage(body){
   var labSup=getLabSup();
   if(!labSup||!curUser||labSup.id!==curUser.id){
     body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('lab',0,1)+'</div>'+
-      '<div class="fs-13 mt-10">لستَ مشرف المعمل الحالي</div></div>';
+      '<div class="fs-13 mt-10">هذه الصفحة لمشرف المعمل الحالي فقط</div></div>';
     return;
   }
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';

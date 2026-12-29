@@ -82,7 +82,7 @@ function mkRender(){
     UI.btn({variant:'ghost',icon:'chev',onclick:'mkDay(1)',title:'اليوم التالي',disabled:i<=0})+'</div>';
   if(MK.late==='soon')h+=UI.note('يصل تقرير اليوم السابق يومياً نحو الساعة 9 صباحاً، وتتحدّث الصفحة تلقائياً.','info','clock');
   if(MK.late==='late')h+=UI.note('آخر تقرير وصل ليوم '+mkDate(MK.date)+'. لم يصل تقرير أمس بعد.','warn','clock');
-  var tabs=[['sum','الملخص'],['camp','الحملات'],['inf','المؤثرين'],['maps','قوقل ماب']];
+  var tabs=[['sum','الملخص'],['camp','الحملات'],['inf','المؤثرون'],['maps','قوقل ماب']];
   if(MK.s)tabs.push(['sales','المبيعات']);
   h+=UI.tabs(tabs,MK.tab,'mkTab');
   h+={sum:_mkSum,camp:_mkCamp,inf:_mkInf,maps:_mkMaps,sales:_mkSales}[MK.tab]();

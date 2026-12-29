@@ -547,7 +547,7 @@ function openNewRequest(pre){
   }
   h+='<option value="'+REQ_LIC_OTHER+'">وثيقة أخرى</option></select></div>';
   h+='<label class="flbl">العنوان</label><input class="finp" id="rq-title" maxlength="80" placeholder="مثال: مكيف الشباك لا يبرد" value="'+esc(pre.title||'')+'"/>';
-  h+='<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="rq-desc" rows="3" placeholder="اشرح المشكلة أو المطلوب">'+esc(pre.desc||'')+'</textarea>';
+  h+='<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="rq-desc" rows="3" placeholder="وصف المشكلة أو المطلوب">'+esc(pre.desc||'')+'</textarea>';
   h+='<label class="flbl">الأولوية</label><div class="d-grid cols-repeat-3-1fr gap-7 mb-11">';
   ['urgent','high','normal'].forEach(function(k){
     var on=(pre.priority||'normal')===k;
@@ -661,8 +661,8 @@ async function submitRequest(){
   var lic=t&&t.license?(document.getElementById('rq-lic').value||''):'';
   var toDept=t&&t.dept?(document.getElementById('rq-dept').value||''):'';
   var links=t&&t.dept?(document.getElementById('rq-links').value||'').split(/\s+/).filter(function(x){return /^https?:\/\//i.test(x);}).slice(0,10):[];
-  if(t&&t.dept&&!toDept){alert('يرجى اختيار المستلم');return;}
-  if(!t){alert('يرجى اختيار نوع الطلب');return;}
+  if(t&&t.dept&&!toDept){alert('الرجاء اختيار المستلم');return;}
+  if(!t){alert('الرجاء اختيار نوع الطلب');return;}
   if(!title){alert('عنوان الطلب مطلوب');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الإرسال...';
   try{
@@ -781,9 +781,9 @@ function reqCertUploaded(){
   _certUpFile=null;
   var h='<div class="shtitle">'+ic('upload')+'تم رفع الطلب — #'+r.no+'</div>';
   h+='<div class="fs-12 c-text-2 ta-center mb-12">'+esc(r.title||'')+'</div>';
-  h+='<div class="fs-12 bg-f0fdfa c-0f766e r-9 p-9-11 mb-12 lh-1_7">تُنشأ مهمة للمشرف <b>«تجديد شهادة صحية»</b> — المدة 10 أيام، الخصم 5، ويُغلق الطلب عند إتمام الشهادة وإدخال بياناتها الجديدة. يلزم إرفاق المستند أو كتابة رقم الطلب (أحدهما على الأقل).</div>';
+  h+='<div class="fs-12 bg-f0fdfa c-0f766e r-9 p-9-11 mb-12 lh-1_7">تُنشأ مهمة للمشرف <b>«تجديد شهادة صحية»</b> — المدة 10 أيام، الخصم 5، ويُغلق الطلب بعد إتمام الشهادة وإدخال بياناتها الجديدة. المطلوب: المستند أو رقم الطلب.</div>';
   h+='<label class="flbl">'+ic('paperclip')+'المستند (صورة أو PDF)</label>';
-  h+='<label class="d-flex ai-center gap-8 p-12 bd-1_5-dashed-border-2 r-10 cur-pointer mb-11 fs-13 c-text-2"><span class="fs-20">'+ic('paperclip',0,1)+'</span><span id="cu-fname">يرجى اختيار ملف</span>'+
+  h+='<label class="d-flex ai-center gap-8 p-12 bd-1_5-dashed-border-2 r-10 cur-pointer mb-11 fs-13 c-text-2"><span class="fs-20">'+ic('paperclip',0,1)+'</span><span id="cu-fname">الرجاء اختيار ملف</span>'+
     '<input type="file" accept="image/*,application/pdf" style="display:none;" onchange="_certPickFile(this)"/></label>';
   h+='<label class="flbl">رقم الطلب / رسالة</label><textarea class="finp" id="cu-note" rows="3" placeholder="مثال: رقم الطلب في بلدي 123456"></textarea>';
   h+='<div class="fbrow"><button class="fcancel" onclick="openRequest(\''+r.id+'\')">رجوع</button><button class="fok" id="fok" onclick="reqCertUploadedSave()">تأكيد</button></div>';
@@ -796,24 +796,24 @@ async function _certPickFile(input){
     var data,type=f.type||'';
     if(/^image\//.test(type)){data=await _reqCompress(f);type='image/jpeg';}
     else if(type==='application/pdf'||/\.pdf$/i.test(f.name)){
-      if(f.size>RS_FILE_MAX)throw new Error('ملف PDF أكبر من '+RS_FILE_TXT+' — يلزم تصغيره أو إرسال صورة بدلاً منه');
+      if(f.size>RS_FILE_MAX)throw new Error('ملف PDF أكبر من '+RS_FILE_TXT+' — يجب تصغيره أو إرسال صورة بدلاً منه');
       data=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsDataURL(f);});
       type='application/pdf';
-    } else throw new Error('يلزم أن يكون الملف صورة أو PDF');
+    } else throw new Error('يجب أن يكون الملف صورة أو PDF');
     _certUpFile={name:f.name,type:type,data:data};
     if(lbl)lbl.textContent='✓ '+f.name;
-  }catch(e){alert(e.message);input.value='';if(lbl)lbl.textContent='يرجى اختيار ملف';}
+  }catch(e){alert(e.message);input.value='';if(lbl)lbl.textContent='الرجاء اختيار ملف';}
 }
 async function reqCertUploadedSave(){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   var note=((document.getElementById('cu-note')||{}).value||'').trim();
-  if(!note&&!_certUpFile){alert('يلزم إرفاق المستند أو كتابة رقم الطلب');return;}
+  if(!note&&!_certUpFile){alert('يجب إرفاق المستند أو كتابة رقم الطلب');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري...';
   try{
     await _reqLoad(true);
     var fresh=_reqList.find(function(x){return x.id===r.id;});
     if(!fresh){alert('الطلب محذوف');closeM();renderRequests();return;}
-    if(fresh.status!==r.status){alert('تم تحديث الطلب من شخص آخر — يرجى مراجعة حالته الجديدة');openRequest(r.id);return;}
+    if(fresh.status!==r.status){alert('تم تحديث الطلب من شخص آخر — الرجاء مراجعة حالته الجديدة');openRequest(r.id);return;}
     r=fresh;
     var now=new Date().toISOString(),behalf=_reqIsAdmin()&&_reqCurrentWho(r)!==_reqMe()?' (بالنيابة)':'';
     var taskId=await _certCreateTask(r,note,_certUpFile);
@@ -876,7 +876,7 @@ async function certTaskSave(taskId){
     // 1) بيانات الموظف
     var cu={};cu[field]=d;if(no)cu[field==='healthEduExpiry'?'healthEduNo':'healthCertNo']=no;
     try{await fbUp('subEmployees',t.certSubId,cu);}catch(e){
-      if(curRole!=='super'&&e&&e.status===403){if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}alert('لم يتم الحفظ: هذا الموظف لم يعد ضمن فريقك. يُكمل المهمة الرئيس التنفيذي، ويرجى إبلاغه.');return;}
+      if(curRole!=='super'&&e&&e.status===403){if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}alert('لم يتم الحفظ: هذا الموظف لم يعد ضمن فريقك. يُكمل المهمة الرئيس التنفيذي، والرجاء إبلاغه.');return;}
       throw e;}
     var sb=(subs||[]).find(function(x){return x.id===t.certSubId;});if(sb)Object.assign(sb,cu);
     // 2) المهمة
@@ -991,7 +991,7 @@ function _reqOfferWA(r,who,title){
   var h='<div class="shtitle">'+esc(title)+'</div>';
   h+='<div class="fs-13 ta-center c-text mb-14">الطلب حالياً لدى <b>'+esc(name)+'</b></div>';
   if(who&&who!=='admin'&&who!==_reqMe()){
-    h+='<a href="'+_reqWALink(r,who)+'" target="_blank" onclick="setTimeout(closeM,300)" class="d-block ta-center p-12 bg-25d366 c-fff r-10 fs-14 fw-700 td-none mb-8">'+ic('phone')+'نبّه '+esc(name)+' على الواتساب</a>';
+    h+='<a href="'+_reqWALink(r,who)+'" target="_blank" onclick="setTimeout(closeM,300)" class="d-block ta-center p-12 bg-25d366 c-fff r-10 fs-14 fw-700 td-none mb-8">'+ic('phone')+'تنبيه '+esc(name)+' على الواتساب</a>';
   }
   h+='<button class="w-100p fcancel" onclick="closeM()">تم</button>';
   showM(h);
@@ -1226,11 +1226,11 @@ async function reqRoute(){
 }
 async function reqRouteSave(){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;}),who=document.getElementById('rr-w').value,note=document.getElementById('rr-n').value.trim();
-  if(!r)return;if(!who){alert('يرجى اختيار الشخص المسؤول');return;}
+  if(!r)return;if(!who){alert('الرجاء اختيار الشخص المسؤول');return;}
   var b=document.getElementById('fok');b.disabled=true;
   try{
     await _reqLoad(true);var f=_reqList.find(function(x){return x.id===r.id;});
-    if(!f||!_reqCanRoute(f)||(f.executor||{}).who!==(r.executor||{}).who){alert('تم تحديث الطلب من شخص آخر، يرجى مراجعة حالته الجديدة');if(f)openRequest(f.id);else closeM();return;}
+    if(!f||!_reqCanRoute(f)||(f.executor||{}).who!==(r.executor||{}).who){alert('تم تحديث الطلب من شخص آخر، الرجاء مراجعة حالته الجديدة');if(f)openRequest(f.id);else closeM();return;}
     var now=new Date().toISOString(),nm=_reqWhoName(who),to=who==='admin'?REQ_GM:_reqWhoDept(who)||_reqMyDept();
     if(who===_reqMe())nm=_reqMeName();
     var upd={executor:{who:who,name:nm},toDept:to,seenAt:'',workAt:'',execAt:now,updatedAt:now,log:_reqLog(f,'توجيه إلى '+nm,note)};
@@ -1245,7 +1245,7 @@ async function reqStage(stage){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   await _reqLoad(true);
   var f=_reqList.find(function(x){return x.id===r.id;});
-  if(!f||f.status!=='in_progress'){alert('تم تحديث الطلب — يرجى مراجعة حالته');openRequest(r.id);return;}
+  if(!f||f.status!=='in_progress'){alert('تم تحديث الطلب — الرجاء مراجعة حالته');openRequest(r.id);return;}
   var now=new Date().toISOString(),upd={updatedAt:now};
   var behalf=_reqIsAdmin()&&_reqCurrentWho(f)!==_reqMe()?' (بالنيابة)':'';
   if(stage==='seen'){if(f.seenAt)return openRequest(f.id);upd.seenAt=now;if(!f.execAt)upd.execAt=_reqExecAt(f);upd.log=_reqLog(f,'تم الاطلاع'+behalf,'');}
@@ -1313,7 +1313,7 @@ async function reqActSave(act){
     await _reqLoad(true);
     var fresh=_reqList.find(function(x){return x.id===r.id;});
     if(!fresh){alert('الطلب محذوف');closeM();renderRequests();return;}
-    if(fresh.status!==r.status||(fresh.step||0)!==(r.step||0)){alert('تم تحديث الطلب من شخص آخر — يرجى مراجعة حالته الجديدة');openRequest(r.id);return;}
+    if(fresh.status!==r.status||(fresh.step||0)!==(r.step||0)){alert('تم تحديث الطلب من شخص آخر — الرجاء مراجعة حالته الجديدة');openRequest(r.id);return;}
     r=fresh;
     var me=_reqMe(),now=new Date().toISOString(),upd={updatedAt:now},next='',msg='';
     var behalf=_reqIsAdmin()&&_reqCurrentWho(r)!==me?' (بالنيابة)':'';
@@ -1429,7 +1429,7 @@ function _setReqsHtml(){
   setTimeout(function(){var bt=Array.prototype.find.call(document.querySelectorAll('#set-body button'),function(x){return /الطلبات/.test(x.textContent);});if(bt&&bt.scrollIntoView)bt.scrollIntoView({block:'nearest',inline:'nearest'});},30);
   var h='<div class="fs-12 c-text-2 bg-brand-tint r-10 p-10-12 mb-12 lh-1_7">'+
     'كل <b>نوع طلب</b> يتبع <b>مستوى</b>. المستوى يحدد: هل يصل الطلب <b>مباشرة</b> للمنفّذ، أو يمر على <b>موافقات</b> بالترتيب أولاً. '+
-    'وإذا حددت للمستوى <b>حد تكلفة</b> وتجاوزه الطلب، يُصعَّد تلقائياً إلى المستوى التالي.</div>';
+    'وإذا كان للمستوى <b>حد تكلفة</b> وتجاوزه الطلب، يُصعَّد تلقائياً إلى المستوى التالي.</div>';
   h+='<div class="sechd">'+ic('compass')+'المستويات (بالترتيب)</div>';
   _reqCfg.levels.forEach(function(l,i){
     var used=_reqCfg.types.filter(function(t){return t.level===l.id;}).map(function(t){return t.icon+' '+t.name;});
@@ -1504,8 +1504,8 @@ async function _reqSaveLevel(){
 async function _reqDeleteLevel(){
   var d=window._lvlDraft;
   var used=_reqCfg.types.filter(function(t){return t.level===d.id;});
-  if(used.length){alert('المستوى مستخدم في: '+used.map(function(t){return t.name;}).join('، ')+'\nيلزم تغيير مستوى هذه الأنواع أولاً');return;}
-  if(_reqCfg.levels.length<=1){alert('يلزم بقاء مستوى واحد على الأقل');return;}
+  if(used.length){alert('المستوى مستخدم في: '+used.map(function(t){return t.name;}).join('، ')+'\nيجب تغيير مستوى هذه الأنواع أولاً');return;}
+  if(_reqCfg.levels.length<=1){alert('يجب بقاء مستوى واحد على الأقل');return;}
   if(!confirm('حذف '+d.name+'؟ (لا تتأثر الطلبات القديمة)'))return;
   _reqCfg.levels=_reqCfg.levels.filter(function(l){return l.id!==d.id;});
   await _reqSaveCfg();closeM();renderSettings();
@@ -1547,7 +1547,7 @@ async function _reqSaveType(){
 }
 async function _reqDeleteType(){
   var d=window._typeDraft;
-  if(_reqCfg.types.length<=1){alert('يلزم بقاء نوع واحد على الأقل');return;}
+  if(_reqCfg.types.length<=1){alert('يجب بقاء نوع واحد على الأقل');return;}
   if(!confirm('حذف نوع «'+d.name+'»؟ (لا تتأثر الطلبات القديمة)'))return;
   _reqCfg.types=_reqCfg.types.filter(function(t){return t.id!==d.id;});
   await _reqSaveCfg();closeM();renderSettings();

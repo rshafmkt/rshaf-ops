@@ -18,14 +18,14 @@ function fxForm(){
   var wait={};_lvReqs.forEach(function(r){if(fxIs(r)&&r.status==='pending')wait[r.subId]=1;});
   var G={};subs.filter(function(s){return !s.isLabEmp&&!s.finalExitDate&&!wait[s.id];}).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');}).forEach(function(s){var k=s.supervisorId?_empName(s.supervisorId):'بدون مشرف';(G[k]=G[k]||[]).push(s);});
   showM('<div class="shtitle">خروج نهائي</div><div class="ui-hint mb-10">من هذا اليوم يختفي من القوائم والتقييمات، وتُوقف كلمة سره. تبقى سجلاته السابقة'+(gm?'':'، ويعتمد الرئيس التنفيذي الطلب أولاً')+'.</div>'+
-    '<label class="flbl" for="fx-s">الموظف</label><select class="finp" id="fx-s"><option value="">يرجى اختيار الموظف</option>'+Object.keys(G).map(function(g){return '<optgroup label="'+UI.attr(g)+'">'+G[g].map(function(s){return '<option value="'+UI.attr(s.id)+'">'+esc(s.name)+'</option>';}).join('')+'</optgroup>';}).join('')+'</select>'+
+    '<label class="flbl" for="fx-s">الموظف</label><select class="finp" id="fx-s"><option value="">الرجاء اختيار الموظف</option>'+Object.keys(G).map(function(g){return '<optgroup label="'+UI.attr(g)+'">'+G[g].map(function(s){return '<option value="'+UI.attr(s.id)+'">'+esc(s.name)+'</option>';}).join('')+'</optgroup>';}).join('')+'</select>'+
     '<label class="flbl" for="fx-d">أول يوم بدون دوام</label><input class="finp" id="fx-d" type="date" value="'+bizDate()+'"/>'+
     '<label class="flbl" for="fx-n">ملاحظة (اختياري)</label><input class="finp" id="fx-n" maxlength="200"/>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="fxSend()">'+(gm?'تسجيل الخروج':'إرسال للاعتماد')+'</button></div>');
 }
 async function fxSend(){
   if(FX.busy)return;var gm=curRole==='super',id=document.getElementById('fx-s').value,d=document.getElementById('fx-d').value,n=document.getElementById('fx-n').value.trim(),s=subs.find(function(x){return x.id===id;});
-  if(!s){alert('يرجى اختيار الموظف');return;}
+  if(!s){alert('الرجاء اختيار الموظف');return;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){alert('التاريخ مطلوب');return;}
   if(!confirm((gm?'تسجيل':'طلب')+' خروج نهائي لـ '+s.name+' من '+d+'؟'))return;
   FX.busy=true;document.getElementById('fok').disabled=true;var now=new Date().toISOString();
@@ -35,7 +35,7 @@ async function fxSend(){
     await fbAdd('leaveRequests',r);closeM();
     alert(gm?'تم حفظ الخروج النهائي لـ '+s.name:'أُرسل الطلب إلى الرئيس التنفيذي');
     if(gm)await initLeavesAdmin();else renderLvOps();
-  }catch(e){alert('لم يُحفظ: '+(e&&e.message||'يرجى المحاولة مرة أخرى'));var b=document.getElementById('fok');if(b)b.disabled=false;}
+  }catch(e){alert('لم يُحفظ: '+(e&&e.message||'الرجاء المحاولة مرة أخرى'));var b=document.getElementById('fok');if(b)b.disabled=false;}
   finally{FX.busy=false;}
 }
 async function fxSet(s,d,n){
@@ -56,7 +56,7 @@ async function fxApprove(r){
   var s=subs.find(function(x){return x.id===r.subId;});if(!s){alert('الموظف غير موجود في القائمة');return;}
   if(FX.busy||!confirm('اعتماد الخروج النهائي لـ '+r.subName+' من '+r.start+'؟ من هذا اليوم يختفي من القوائم وتُوقف كلمة سره.'))return;FX.busy=true;
   try{await fxSet(s,r.start,r.note);var up={status:'approved',decidedAt:new Date().toISOString()};await fbUp('leaveRequests',r.id,up);Object.assign(r,up);}
-  catch(e){alert('لم يكتمل الاعتماد: '+(e&&e.message||'')+'. يرجى الضغط على «اعتماد» مرة أخرى.');return;}
+  catch(e){alert('لم يكتمل الاعتماد: '+(e&&e.message||'')+'. الرجاء الضغط على «اعتماد» مرة أخرى.');return;}
   finally{FX.busy=false;}
   _lvAdminBadge(true);renderLeavesAdmin();
 }
@@ -69,9 +69,9 @@ function fxList(gm){
 }
 async function fxUndo(id){
   var s=fxFind(id);if(!s||curRole!=='super'||FX.busy)return;var lk=bzGone(s)&&(s.att||{}).enabled;
-  if(!confirm('إلغاء الخروج النهائي لـ '+s.name+' ورجوعه للقوايم؟'))return;FX.busy=true;
+  if(!confirm('إلغاء الخروج النهائي لـ '+s.name+' وإعادته إلى القوائم؟'))return;FX.busy=true;
   try{var up={finalExitDate:'',finalExitAt:'',finalExitNote:''};await fbUp('subEmployees',id,up);Object.assign(s,up);}catch(e){alert('لم يُحفظ: '+(e&&e.message||''));return;}finally{FX.busy=false;}
-  fxResplit();renderLeavesAdmin();if(lk&&!(s.att||{}).uid)alert('رجع '+s.name+'. يلزم إدخال كلمة سر جديدة له من «بيانات الموظفين»، لتوقف القديمة.');
+  fxResplit();renderLeavesAdmin();if(lk&&!(s.att||{}).uid)alert('تمت إعادة '+s.name+'. يجب إدخال كلمة سر جديدة له من «بيانات الموظفين»، لتوقف القديمة.');
 }
 
 // ── «كل الموظفين»: مدير التشغيل يشوف موظفين كل الفروع، ويطبع، وينقل ──

@@ -230,7 +230,7 @@ function _setReportsHtml(){
     '<button id="set-wa-btn" onclick="saveReportWa()" class="flex-none p-0-16 bg-navy c-fff bd-none r-10 fs-13 fw-700 cur-pointer">حفظ</button></div>'+
     '<div class="fs-11 c-text-3 mt-6">التقرير اليومي للمشرفين يفتح واتساب على هذا الرقم.</div></div>';
   h+='<button onclick="openFormEditor(\'\')" class="w-100p p-11 bg-navy c-fff bd-none r-11 fs-13 fw-700 cur-pointer mb-12">+ نموذج / تقرير جديد</button>';
-  h+='<div class="fs-11 c-text-3 mb-10 lh-1_6">النماذج الحالية مأخوذة من البرنامج كما هي. تعديل البنود يسري على التقييمات الجديدة فقط، والتقييمات السابقة تبقى ببنودها.</div>';
+  h+='<div class="fs-11 c-text-3 mb-10 lh-1_6">تعديل البنود يسري على التقييمات الجديدة فقط، والسابقة تبقى ببنودها.</div>';
   [['النماذج الأساسية',false],['نماذج مضافة',true]].forEach(function(g){
     var keys=allFormKeys().filter(function(k){return (k.indexOf('custom_')===0)===g[1];});
     if(!keys.length)return;
@@ -285,7 +285,7 @@ async function saveFormDef(){
     var items=(el.querySelector('.fe-items').value||'').split('\n').map(function(x){return x.trim();}).filter(Boolean);
     if(items.length)secs.push({sec:(el.querySelector('.fe-title').value||'').trim(),items:items});
   });
-  if(!secs.length){alert('يلزم إضافة بند واحد على الأقل');return;}
+  if(!secs.length){alert('يجب إضافة بند واحد على الأقل');return;}
   var data={name:name,icon:(document.getElementById('fe-icon').value||'📝').trim(),sections:secs};
   var per=document.getElementById('fe-per');if(per)data.perMonth=Math.max(1,parseInt(per.value)||1);
   if(!builtin){
@@ -429,7 +429,7 @@ function renderQEmpPage(body){
   var n=new Date(),ev=evalQualityEmp(curUser,n.getFullYear(),n.getMonth());
   var list=qualitySubs(),per=Math.max(1,parseInt(formDef('q_emp_eval').perMonth)||1),mk=bizDate().slice(0,7);
   var h='<div class="bg-brand-tint r-12 p-12 mb-12 fs-13 fw-700 c-brand">'+ic('search')+'تقييمات الجودة هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
-  if(!list.length)return body.innerHTML=h+'<div class="empty-st">لا يوجد موظفون — يلزم تفعيل مدير الجودة على الفروع من الإعدادات</div>';
+  if(!list.length)return body.innerHTML=h+'<div class="empty-st">لا يوجد موظفون — يجب تفعيل مدير الجودة على الفروع من الإعدادات</div>';
   var bySup={};list.forEach(function(s){(bySup[s.supervisorId]=bySup[s.supervisorId]||[]).push(s);});
   Object.keys(bySup).forEach(function(sid){
     h+='<div class="sechd">موظفو '+_empName(sid)+'</div>';
@@ -450,7 +450,7 @@ function renderQBranchPage(body){
   var per=Math.max(1,parseInt(formDef('q_branch_eval').perMonth)||1);
   var h='<div class="bg-brand-tint r-12 p-12 mb-12 fs-13 fw-700 c-brand">'+ic('search')+'تقييمات الفروع هذا الشهر: '+(ev.noData?0:ev.done)+'/'+(ev.noData?0:ev.required)+'</div>';
   var brs=qualityBranches('branch_eval');
-  if(!brs.length)return body.innerHTML=h+'<div class="empty-st">لا توجد فروع — يلزم تفعيل مدير الجودة على الفروع من الإعدادات</div>';
+  if(!brs.length)return body.innerHTML=h+'<div class="empty-st">لا توجد فروع — يجب تفعيل مدير الجودة على الفروع من الإعدادات</div>';
   brs.forEach(function(b){
     var done=(window._branchEvals||[]).filter(function(e){return e.supervisorId===curUser.id&&e.formType==='quality_branch'&&_evalMatchesBranch(e,Object.assign({},b,{_idx:-1}))&&(e.date||'').indexOf(mk)===0;}).length;
     var ok=done>=per;

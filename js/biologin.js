@@ -44,7 +44,7 @@ function _blErr(t){var e=new Error(t);e.bl=true;return e;}
 async function _blAsk(id,salt){
   var c;
   try{c=await navigator.credentials.get({publicKey:{challenge:attRand(32),allowCredentials:[{type:'public-key',id:attUnB64(id),transports:['internal']}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:attUnB64(salt)}}}}});}
-  catch(e){throw _blErr(L('لم تتم البصمة. يرجى المحاولة مرة أخرى أو الدخول بكلمة السر.','Not verified. Try again, or type your passcode.'));}
+  catch(e){throw _blErr(L('لم تتم البصمة. الرجاء المحاولة مرة أخرى أو الدخول بكلمة السر.','Not verified. Try again, or type your passcode.'));}
   var s=_blPrf(c);if(!s)throw _blErr(L('هذا الجوال لا يدعم الدخول بالبصمة. الدخول بكلمة السر.','This phone does not support this. Use your passcode.'));
   return s;
 }
@@ -55,8 +55,8 @@ function blOffer(){
   if(!BL_ROLES[curRole]||!_auth.uid){
     if(curRole==='branch')alert(L('حساب الشفت مشترك، والدخول إليه بكلمة السر فقط.','Shift accounts are shared, so they sign in with the passcode only.'));return;}
   showM('<div class="shtitle">'+L('الدخول ببصمة الجوال','Sign in with your phone lock')+'</div>'+
-    '<div class="fs-14 lh-1_7 mb-12">'+L('الدخول القادم بقفل الجوال بدلاً من كلمة السر. تكفي بصمة الإصبع، وعند عدم توفرها يُطلب رمز القفل.','Next time, use your phone lock instead of typing the passcode. A fingerprint is enough, your face is not needed. If there is no fingerprint sensor, your phone asks for its own passcode.')+'</div>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('التفعيل على الجوال الشخصي فقط: كل من يعرف رمز القفل يمكنه الدخول. لا تغادر البصمة الجوال، ولا تُحفظ كلمة السر فيه. عند فقدان الجوال يلزم إبلاغ المدير لتغيير كلمة السر وإيقاف الدخول.','Turn it on only on your own phone: anyone who knows its passcode can sign in from it. Your fingerprint never leaves the phone and your passcode is not stored. If you lose the phone, ask your manager to change your passcode, which stops it.')+'</div>'+
+    '<div class="fs-14 lh-1_7 mb-12">'+L('الدخول القادم بقفل الجوال بدل كلمة السر. بصمة الإصبع تكفي، وإذا غير متوفرة يطلب الجوال رمز القفل.','Next time, use your phone lock instead of typing the passcode. A fingerprint is enough, your face is not needed. If there is no fingerprint sensor, your phone asks for its own passcode.')+'</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('التفعيل على جوالك الشخصي فقط، لأن من يعرف رمز القفل يقدر يدخل. البصمة لا تخرج من الجوال، وكلمة السر لا تنحفظ فيه. عند ضياع الجوال يجب إبلاغ المدير لتغيير كلمة السر وإيقاف الدخول.','Turn it on only on your own phone: anyone who knows its passcode can sign in from it. Your fingerprint never leaves the phone and your passcode is not stored. If you lose the phone, ask your manager to change your passcode, which stops it.')+'</div>'+
     '<div id="bl-msg" class="fs-13 c-bad mb-8" role="alert"></div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('لاحقاً','Not now')+'</button><button class="fok" id="bl-go" onclick="blEnroll()">'+L('تفعيل','Turn on')+'</button></div>');
 }
@@ -72,17 +72,17 @@ async function blEnroll(){
       try{c=await navigator.credentials.create({publicKey:{challenge:attRand(32),rp:{name:'Rshaf Ops'},user:{id:new Uint8Array(h).slice(0,32),name:nm,displayName:nm},
         pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},
         timeout:60000,attestation:'none',extensions:{prf:{eval:{first:salt}}}}});}
-      catch(e){throw _blErr(L('لم تتم البصمة. يرجى المحاولة مرة أخرى.','Not verified. Try again.'));}
+      catch(e){throw _blErr(L('لم تتم البصمة. الرجاء المحاولة مرة أخرى.','Not verified. Try again.'));}
       var x=c.getClientExtensionResults().prf;
       if(!x||x.enabled===false)throw _blErr(L('غير مدعومة على هذا الجوال أو المتصفح. يمكن تحديث الجوال، أو المتابعة بكلمة السر.','This phone or browser does not support it. Update it, or keep using your passcode.'));
       p={uid:uid,id:attB64(c.rawId),salt:attB64(salt)};sec=_blPrf(c);
       // بعض الجوالات تعطي السر في ثاني بصمة بس، والآيفون يحتاج ضغطة جديدة لها
       if(!sec){_bl.pend=p;b.textContent=L('التأكيد ببصمة ثانية','Confirm once more');m.textContent=L('خطوة متبقية: التأكيد بالبصمة مرة أخرى.','One more step: verify again.');return;}
-    }else{if(p.uid!==uid){_bl.pend=null;throw _blErr(L('يرجى الضغط على «تفعيل» من جديد','Press “Turn on” again'));}sec=await _blAsk(p.id,p.salt);}
+    }else{if(p.uid!==uid){_bl.pend=null;throw _blErr(L('الرجاء الضغط على «تفعيل» من جديد','Press “Turn on” again'));}sec=await _blAsk(p.id,p.salt);}
     if(_auth.uid!==uid)return; // خرج من الحساب وقت البصمة
     await _blSeal(await _blAes(sec),p.id,p.salt);_bl.pend=null;
     blUI();closeM();opsCelebrate(L('طريقة الدخول','Phone sign-in'));
-  }catch(e){m.textContent=e&&e.bl?e.message:L('لم يتم التفعيل. يرجى المحاولة مرة أخرى.','Could not turn it on. Try again.');}
+  }catch(e){m.textContent=e&&e.bl?e.message:L('لم يتم التفعيل. الرجاء المحاولة مرة أخرى.','Could not turn it on. Try again.');}
   finally{_bl.busy=false;if(document.getElementById('bl-go'))document.getElementById('bl-go').disabled=false;}
 }
 
@@ -94,12 +94,12 @@ async function blSignIn(){
   var off=function(){authSignOut();blClear();return _blErr(L('توقف الدخول بالبصمة على هذا الجوال. الدخول بكلمة السر.','Phone sign-in was turned off here. Type your passcode.'));};
   if(!d||!d.r)throw off();
   var r=await fetch(STS_URL+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(d.r)}).catch(function(){return null;});
-  if(!r||r.status===429||r.status>=500)throw _blErr(L('تعذّر الاتصال بالخادم. يرجى المحاولة بعد قليل','Could not reach the server. Try again shortly'));
+  if(!r||r.status===429||r.status>=500)throw _blErr(L('تعذّر الاتصال بالخادم. الرجاء المحاولة بعد قليل','Could not reach the server. Try again shortly'));
   if(!r.ok)throw off();
   var j=await r.json();if(j.user_id!==d.u)throw off();
   _setTok(j.id_token,j.refresh_token,j.expires_in,j.user_id);
   // كلمة السر تغيّرت أو الحساب توقف: صلاحيته ممسوحة
-  var ro;try{ro=await authRoleOf(j.user_id);}catch(e){authSignOut();throw _blErr(L('تعذّر الاتصال بالخادم. يرجى المحاولة بعد قليل','Could not reach the server. Try again shortly'));}
+  var ro;try{ro=await authRoleOf(j.user_id);}catch(e){authSignOut();throw _blErr(L('تعذّر الاتصال بالخادم. الرجاء المحاولة بعد قليل','Could not reach the server. Try again shortly'));}
   if(!ro||!BL_ROLES[ro.role])throw off();
   if(j.refresh_token!==d.r)try{await _blSeal(key,o.id,o.salt);}catch(e){}
 }

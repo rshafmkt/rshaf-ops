@@ -3,7 +3,7 @@
 // الحذف ما يمسح العنصر: يعلّمه deleted عشان البيانات القديمة اللي تشير له تبقى باسمها.
 // قائمة جديدة = سطر واحد في LISTS، وبعدها listItems('المفتاح') في الشاشة اللي تستخدمها.
 var LISTS={
-  platforms:{title:'منصات التقرير اليومي',hint:'المنصات التي يكتب المشرف ملاحظته عنها في التقرير اليومي. يُحدد «إجباري» للحقول المطلوبة.',
+  platforms:{title:'منصات التقرير اليومي',hint:'المنصات التي يكتب المشرف ملاحظته عنها في التقرير اليومي. «إجباري» للحقول المطلوبة.',
     extra:[{k:'req',type:'check',label:'إجباري',def:true}],
     defaults:['جاهز','هنقر','نينجا','كيتا','جوجل ماب','دلفركت','أوردر أونلاين'].map(function(n){return {id:n,name:n};})},
   leaveTypes:{title:'أنواع الإجازات',hint:'أنواع الإجازات المتاحة في طلب الموظف. «الرصيد السنوي» بالأيام (فارغ = بدون رصيد).',en:true,
@@ -15,22 +15,22 @@ var LISTS={
     defaults:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'branch_oversight',name:'مشرف فروع + مدير تشغيل',kind:'branch_oversight',mods:[]},{id:'quality',name:'مدير جودة',kind:'quality',mods:[]}]},
   brands:{title:'البراندات',hint:'البراندات المستخدمة في مهام الفريق وفعاليات التقويم وشكاوى العملاء، ولكل براند لونه.',color:true,
     defaults:[{id:'rshaf',name:'رشف',color:'#003B72'},{id:'rmima',name:'آرميما',color:'#B4536B'},{id:'perk',name:'بيرك',color:'#0F766E'},{id:'all',name:'عام',color:'#64748B'}]},
-  jobTitles:{title:'المسميات الوظيفية',hint:'يختار كل موظف مسماه من هذه القائمة. تعديل اسم المسمى يُطبّق على كل موظفيه. «الوصف» سطر مختصر، و«رابط الوصف الوظيفي» رابط الملف في درايف.',
+  jobTitles:{title:'المسميات الوظيفية',hint:'يختار كل موظف مسماه من هذه القائمة. تعديل المسمى ينطبق على كل موظفيه. «الوصف» سطر مختصر، و«رابط الوصف الوظيفي» رابط الملف في درايف.',
     extra:[{k:'group',type:'select',label:'المجموعة',opts:['الفروع','المعمل','الإشراف والتشغيل','الإدارة']},{k:'desc',type:'text',label:'الوصف'},{k:'file',type:'text',label:'رابط الوصف الوظيفي'}],defaults:[]},
   inventoryItems:{title:'مواد المخزون (للمشتريات)',hint:'المواد الظاهرة في طلب الشراء. تُعبأ يدوياً حتى ربط مخزون فودكس، ثم تُسحب تلقائياً.',
     extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'sku',type:'text',label:'SKU'},{k:'category',type:'text',label:'التصنيف'},{k:'cost',type:'num',label:'تكلفة الوحدة (ر.س)'}],defaults:[]},
-  equipmentTypes:{title:'أنواع المعدات',hint:'أنواع أجهزة الفروع. «العمر الافتراضي» بالسنوات لحساب الإهلاك، و«الصيانة الوقائية كل» بالأيام (فارغ = بدون صيانة وقائية). تظهر القيمة الفارغة «غير متوفر».',
+  equipmentTypes:{title:'أنواع المعدات',hint:'أنواع أجهزة الفروع. «العمر الافتراضي» بالسنوات للإهلاك، و«الصيانة الوقائية كل» بالأيام (فارغ = بدون صيانة وقائية). القيمة الفارغة تظهر «غير متوفر».',
     extra:[{k:'lifeYears',type:'num',label:'العمر الافتراضي (سنة)'},{k:'everyDays',type:'num',label:'الصيانة الوقائية كل (يوم)'}],
     defaults:['ماكينة قهوة','مطحنة','ثلاجة','فريزر','فرن','جهاز كاشير','مكيّف'].map(function(n){return {id:n,name:n};})},
   deliveryPlatforms:{title:'منصات التوصيل',hint:'المنصات المتاحة في «إثبات طلب توصيل» من شاشة الفرع.',en:true,
     defaults:[{id:'keeta',name:'كيتا',nameEn:'Keeta'},{id:'ninja',name:'نينجا',nameEn:'Ninja'},{id:'jahez',name:'جاهز',nameEn:'Jahez'},{id:'hunger',name:'هنقرستيشن',nameEn:'HungerStation'}]},
-  wasteReasons:{title:'أسباب الإكسبير والتالف',hint:'الأسباب المتاحة عند رفع منتج منتهي أو تالف.',en:true,
+  wasteReasons:{title:'أسباب المنتهي والتالف',hint:'الأسباب المتاحة عند رفع منتج منتهي أو تالف.',en:true,
     defaults:[{id:'expired',name:'منتهي الصلاحية',nameEn:'Expired'},{id:'damaged',name:'تالف',nameEn:'Damaged'},{id:'spoiled',name:'فاسد / تغيّر طعمه',nameEn:'Spoiled'},{id:'dropped',name:'سقط / انكسر',nameEn:'Dropped / broken'},{id:'other',name:'أخرى',nameEn:'Other'}]},
   complaintTypes:{title:'أنواع الشكاوى',hint:'أنواع شكاوى العملاء المتاحة عند تسجيل شكوى.',
     defaults:[{id:'product',name:'جودة المنتج'},{id:'service',name:'الخدمة والتعامل'},{id:'delay',name:'تأخير الطلب'},{id:'wrong',name:'طلب ناقص أو خاطئ'},{id:'clean',name:'النظافة'},{id:'price',name:'السعر أو الدفع'},{id:'other',name:'أخرى'}]},
   labProducts:{title:'منتجات المعمل',hint:'المنتجات المتاحة للفروع في يوم طلب الحلويات. «الوحدة» مثل: حبة، علبة، صينية.',en:true,
     extra:[{k:'unit',type:'text',label:'الوحدة'}],defaults:[]},
-  profileFields:{title:'بيانات الموظف الشخصية',hint:'الحقول المطلوبة من الموظف مرة واحدة قبل أول تسجيل حضور. تظهر له ولمديره المباشر والرئيس التنفيذي فقط.',en:true,
+  profileFields:{title:'بيانات الموظف الشخصية',hint:'الحقول المطلوبة من الموظف مرة واحدة قبل أول حضور. تظهر له ولمديره المباشر والرئيس التنفيذي فقط.',en:true,
     extra:[{k:'kind',type:'select',label:'نوع الحقل',opts:['نص','هوية أو جواز','جوال','تاريخ']},{k:'req',type:'check',label:'إجباري',def:true}],
     defaults:[{id:'fullName',name:'الاسم الكامل',nameEn:'Full name',kind:'نص',req:true},{id:'nation',name:'الجنسية',nameEn:'Nationality',kind:'نص',req:true},{id:'natId',name:'رقم الهوية أو جواز السفر',nameEn:'National ID or passport number',kind:'هوية أو جواز',req:true},{id:'address',name:'مكان الإقامة',nameEn:'Place of residence',kind:'نص',req:true},{id:'mobile',name:'رقم الجوال',nameEn:'Mobile number',kind:'جوال',req:true}]},
   calKinds:{title:'أنواع التقويم',hint:'أنواع المناسبات في تقويم الشهر، ولكل نوع لونه.',en:true,color:true,
@@ -94,8 +94,8 @@ function _leDel(btn){
 function _leRestore(i){var x=_le.gone.splice(i,1)[0];delete x.deleted;document.getElementById('le-rows').insertAdjacentHTML('beforeend',_leRow(x));document.getElementById('le-gone').innerHTML=_leGoneHtml();}
 async function saveListEditor(){
   var out=[],seen=Object.create(null),bad='';
-  document.querySelectorAll('#le-rows .le-row').forEach(function(r){var x=_leRead(r);if(!x.name)bad='كل عنصر يحتاج اسم';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
-  if(!bad&&!out.length)bad='يلزم عنصر واحد على الأقل';
+  document.querySelectorAll('#le-rows .le-row').forEach(function(r){var x=_leRead(r);if(!x.name)bad='اسم كل عنصر مطلوب';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
+  if(!bad&&!out.length)bad='المطلوب عنصر واحد على الأقل';
   if(bad){alert(bad);return;}
   out=out.concat(_le.gone.map(function(x){return Object.assign({},x,{deleted:true});}));
   var b=document.getElementById('le-save');b.disabled=true;
@@ -154,7 +154,7 @@ function openAmountsEditor(){
 async function saveAmounts(){
   var v={},bad='';
   Object.keys(AMOUNTS).forEach(function(k){var a=AMOUNTS[k],raw=document.getElementById('am-'+k).value.trim(),n=Number(raw);
-    if(raw===''||!isFinite(n)||n<a.min||n>a.max||(a.int&&n!==Math.round(n)))bad=bad||('«'+a.label+'» يلزم أن يكون رقماً'+(a.int?' صحيح':'')+' بين '+a.min+' و'+a.max);
+    if(raw===''||!isFinite(n)||n<a.min||n>a.max||(a.int&&n!==Math.round(n)))bad=bad||('«'+a.label+'» يجب أن يكون رقماً'+(a.int?' صحيح':'')+' بين '+a.min+' و'+a.max);
     v[k]=n;});
   if(bad){alert(bad);return;}
   var now=_amtNowYM(),log=_amtLog().filter(function(e){return e.from!==now;});
@@ -207,7 +207,7 @@ function _utMove(btn,d){var r=btn.closest('.ut-row'),o=d<0?r.previousElementSibl
 function _utGoneHtml(){return _ut.gone.map(function(x,i){return '<div class="inc-gone"><span>'+esc(x.name)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:'_utRestore('+i+')'})+'</div>';}).join('');}
 function openUserTypeEditor(){
   var all=_listAll('userTypes');_ut={gone:all.filter(function(x){return x.deleted;})};
-  showM('<div class="shtitle">أنواع المستخدمين</div><div class="ui-hint">لكل نوع: اسمه، وطريقة عمله (مشرف فروع، مدير جودة، أو قسم إداري)، والأقسام المحددة تلقائياً عند اختياره في «إضافة مستخدم». يمكن تعديل أقسام كل شخص لاحقاً. '+fieldModsHint()+' حذف النوع لا يغيّر المستخدمين المرتبطين به.</div>'+
+  showM('<div class="shtitle">أنواع المستخدمين</div><div class="ui-hint">لكل نوع: اسمه، وطريقة عمله (مشرف فروع، مدير جودة، أو قسم إداري)، وأقسامه التلقائية في «إضافة مستخدم». ممكن تعديل أقسام كل شخص لاحقاً، وحذف النوع لا يغيّر مستخدميه. '+fieldModsHint()+'</div>'+
     '<div id="ut-rows">'+all.filter(function(x){return !x.deleted;}).map(function(x){return _utRow(x);}).join('')+'</div>'+
     UI.btn({label:'إضافة نوع',icon:'plus',variant:'soft',block:true,onclick:'_utAdd()'})+'<div id="ut-gone">'+_utGoneHtml()+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ut-save" onclick="saveUserTypes()">حفظ</button></div>');
@@ -227,8 +227,8 @@ function _utDel(btn){
 function _utRestore(i){var x=_ut.gone.splice(i,1)[0];delete x.deleted;document.getElementById('ut-rows').insertAdjacentHTML('beforeend',_utRow(x));document.getElementById('ut-gone').innerHTML=_utGoneHtml();}
 async function saveUserTypes(){
   var out=[],seen=Object.create(null),bad='';
-  document.querySelectorAll('#ut-rows .ut-row').forEach(function(r){var x=_utRead(r);if(!x.name)bad='كل نوع يحتاج اسم';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
-  if(!bad&&!out.length)bad='يلزم نوع واحد على الأقل';
+  document.querySelectorAll('#ut-rows .ut-row').forEach(function(r){var x=_utRead(r);if(!x.name)bad='اسم كل نوع مطلوب';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
+  if(!bad&&!out.length)bad='المطلوب نوع واحد على الأقل';
   if(bad){alert(bad);return;}
   var b=document.getElementById('ut-save');b.disabled=true;
   try{
@@ -320,11 +320,11 @@ function invMerge(cur,items){
 }
 async function invImport(input){
   var f=input.files&&input.files[0],msg=document.getElementById('inv-imp');if(!f)return;
-  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. يرجى تحديث الصفحة والمحاولة مرة أخرى.');return;}
+  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. الرجاء تحديث الصفحة والمحاولة مرة أخرى.');return;}
   msg.textContent='جاري قراءة الملف...';
   try{
     var items=invParse(await _invRows(f));
-    if(!items){msg.textContent='';alert('عمودا «الاسم» و«SKU» غير موجودين في الملف. يلزم تصدير تقرير «حركة المخزون» من فودكس.');input.value='';return;}
+    if(!items){msg.textContent='';alert('عمودا «الاسم» و«SKU» غير موجودين في الملف. يجب تصدير تقرير «حركة المخزون» من فودكس.');input.value='';return;}
     if(!items.length){msg.textContent='لا توجد مواد في الملف.';input.value='';return;}
     var m=invMerge(_listAll('inventoryItems'),items);
     if(!confirm('في الملف '+items.length+' مادة: '+m.add+' جديدة و'+m.upd+' تتحدّث. لا يُحذف شيء. تأكيد الحفظ؟')){msg.textContent='';input.value='';return;}

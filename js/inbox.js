@@ -50,7 +50,7 @@ var IB_SRC={
       docs=_fbCacheDocs('requests')||docs;
       nw.forEach(function(r){[docs,_reqList].forEach(function(arr){var x=arr.find(function(y){return y.id===r.id;});if(x)Object.assign(x,r);else arr.push(r);});});
     }
-    var out=[],since=_ibSince(),W={pending:'طلب بانتظار موافقتك',in_progress:'طلب بانتظار تنفيذك',done:'طلب بانتظار تأكيد الإغلاق',needs_info:'طلب يحتاج توضيح منك'};
+    var out=[],since=_ibSince(),W={pending:'طلب بانتظار موافقتك',in_progress:'طلب بانتظار تنفيذك',done:'طلب بانتظار تأكيد الإغلاق',needs_info:'طلب يحتاج إلى توضيح منك'};
     _reqList.forEach(function(r){
       var logs=(r.log||[]).filter(function(x){return !/💬/.test(x.act||'');}),l=_ibLast(logs),od=_reqOverdue(r),nm='#'+(r.no||'')+' '+(r.title||''),open=function(){ibOpenRef('requests',r.id);};
       if(_reqNeedsMe(r,me)&&W[r.status])out.push({k:'rq:'+r.id+':'+r.status+':'+(r.step||0)+(od?':late':''),at:l.at||r.createdAt||'',title:W[r.status]+(od?' (متأخر)':''),text:nm+(r.branchName?' · '+r.branchName:''),tone:od?'bad':'warn',home:od?'late':'wait',open:open});
@@ -109,12 +109,12 @@ var IB_SRC={
     var q=await Promise.all([opsQuery('faultReports',[['status','EQUAL','new']]),opsQuery('waste',[['status','EQUAL','pending']])]),out=[];
     var open=function(tab,x){return function(){BX.tab=tab;if(x.date&&x.date<(BX.from||opsAddDays(opsNow().date,-6)))BX.from=x.date;if(curRole==='super')modClick('branch_ops','بلاغات الفروع','');else supModById('branch_ops');};};
     // بلاغ عند مشرفه من أكثر من 24 ساعة: يظهر للمدير العام سطر واحد لكل نوع، مو كومة
-    if(curRole==='super')[[q[0],'flt','fault','بلاغ عطل','بلاغات أعطال','bad','wait'],[q[1],'wst','waste','حالة إكسبير أو تالف','حالات إكسبير أو تالف','warn','']].forEach(function(z){
+    if(curRole==='super')[[q[0],'flt','fault','بلاغ عطل','بلاغات أعطال','bad','wait'],[q[1],'wst','waste','حالة منتج منتهي أو تالف','حالات منتجات منتهية أو تالفة','warn','']].forEach(function(z){
       var O=z[0].filter(function(x){return !mine(x)&&ntOld(x.at);}).sort(function(a,b){return String(a.at||'').localeCompare(String(b.at||''));}),x=O[O.length-1];if(!x)return;
       var B=O.map(function(y){return y.branchName||'';}).filter(function(n,i,a){return n&&a.indexOf(n)===i;});
       out.push({k:z[1]+'24:'+x.id,at:ntOldAt(x.at),title:(O.length>1?z[4]+' ('+O.length+')':z[3])+' بلا رد من المشرف'+NT_LATE_TX,text:O.length>1?B.slice(0,4).join('، ')+(B.length>4?' +'+(B.length-4):''):(x.title||x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:z[5],home:z[6],open:open(z[2],O[0])});});
     q[0].filter(mine).forEach(function(x){out.push({k:'flt:'+x.id,at:x.at||'',title:'بلاغ عطل جديد',text:(x.title||'')+' · '+(x.branchName||''),tone:'bad',home:'wait',open:open('fault',x)});});
-    q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'إكسبير أو تالف بانتظار التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
+    q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'منتج منتهي أو تالف بانتظار التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
     return out;
   },
   // طلبات إجازة من الجوال: موظفين الفرع لمشرفهم، وموظفين القسم لمديرهم، والكل للمدير العام
@@ -156,7 +156,7 @@ var IB_SRC={
   adv:async function(){
     if(!_ibHas('advertisers')||!window.ADS_BRANDS||(curRole==='super'&&ntHasMod('advertisers')))return []; // للتسويق
     var out=[],mem={};try{mem=JSON.parse(localStorage.getItem('rs_adv_free')||'{}');}catch(e){}
-    var ks=Object.keys(ADS_BRANDS).filter(function(k){return ADS_BRANDS[k].api;}),go=function(b,id){return function(){ADV.b=b;ADV.focus=id||'';ADV.camp=null;ADV.month='';ADV.sel={};if(curRole==='super')modClick('advertisers','معلنين تيك توك','');else supModById('advertisers');};};
+    var ks=Object.keys(ADS_BRANDS).filter(function(k){return ADS_BRANDS[k].api;}),go=function(b,id){return function(){ADV.b=b;ADV.focus=id||'';ADV.camp=null;ADV.month='';ADV.sel={};if(curRole==='super')modClick('advertisers','معلنو تيك توك','');else supModById('advertisers');};};
     var ask=async function(k,a){try{return await (await fetch(ADS_BRANDS[k].api,{method:'POST',body:JSON.stringify({action:a,idToken:await _authToken()})})).json();}catch(e){return {};}};
     // كل براند له شيته، فالطلبات تنقرا من الثلاثة سوا. طلبات الاعتماد في الذاكرة فقط، ولا تُحفظ الأسماء على الجهاز
     (await Promise.all(ks.map(async function(k){

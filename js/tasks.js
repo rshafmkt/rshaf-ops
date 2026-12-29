@@ -232,7 +232,7 @@ function openTaskAttachModal(taskId){
 async function saveTaskAttach(){
   var t=_tasks.find(function(x){return x.id===window._tAttTask;});if(!t)return;
   var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
-  if(!_tAtt.length&&!links.length){alert('يلزم إضافة ملف أو رابط');return;}
+  if(!_tAtt.length&&!links.length){alert('يجب إضافة ملف أو رابط');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الرفع...';
   try{
     var att=await _taskUploadAtt(t.id);
@@ -266,7 +266,7 @@ async function saveNewTask(){
   var days=parseInt(document.getElementById('t-days').value)||7;
   var impVal=document.getElementById('t-imp').value.trim();
   var importance=impVal===''?0:Math.max(0,parseInt(impVal)||0);
-  if(!acGrant('tasks','c'))return;if(!empId){alert(curRole==='super'?'يرجى اختيار مدير القسم':'يرجى اختيار المسؤول');return;}
+  if(!acGrant('tasks','c'))return;if(!empId){alert(curRole==='super'?'الرجاء اختيار مدير القسم':'الرجاء اختيار المسؤول');return;}
   if(!title){alert('العنوان مطلوب');return;}
   var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
@@ -360,7 +360,7 @@ function supConfirmTask(taskId){
 
 async function supSaveTaskDone(taskId){
   var note=(document.getElementById('task-note').value||'').trim();
-  if(!note){alert('الملاحظة إجبارية — يلزم توضيح ما تم تنفيذه');return;}
+  if(!note){alert('الملاحظة إجبارية — يجب توضيح ما تم تنفيذه');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   var t=_tasks.find(function(x){return x.id===taskId;});
   // الإضافة 4: تأكيد المشرف يرسلها «بانتظار الاعتماد»، والمدير يعتمدها أو يرجّعها
@@ -576,7 +576,7 @@ async function recOpen(){
 }
 function _recRender(){
   var el=document.getElementById('rec-body');if(!el)return;
-  var h=UI.note('يفتح كل قالب مهمة لمدير القسم شهرياً في اليوم المحدد (من 1 إلى 28). تُفتح المهمة مع أول فتح للرئيسية بعد هذا اليوم، ومرة واحدة في الشهر.','info');
+  var h=UI.note('كل قالب يفتح مهمة لمدير القسم مرة في الشهر، في اليوم المحدد (من 1 إلى 28)، مع أول فتح للرئيسية بعد هذا اليوم.','info');
   h+=UI.btn({label:'+ قالب شهري جديد',block:true,onclick:'recForm()'});
   if(!_rec.list.length)h+=UI.empty('لا توجد مهام شهرية ثابتة بعد');
   _rec.list.slice().sort(function(a,b){return (+a.day||0)-(+b.day||0);}).forEach(function(t){
@@ -606,7 +606,7 @@ function recForm(id){
 async function recSave(id){
   var v=function(k){return (document.getElementById(k).value||'').trim();};
   var empId=v('rc-emp'),title=v('rc-title');
-  if(!empId){alert('يرجى اختيار مدير القسم');return;}if(!title){alert('العنوان مطلوب');return;}
+  if(!empId){alert('الرجاء اختيار مدير القسم');return;}if(!title){alert('العنوان مطلوب');return;}
   var data={empId:empId,title:title,description:v('rc-desc'),day:Math.min(28,Math.max(1,parseInt(v('rc-day'))||1)),
     days:Math.max(1,parseInt(v('rc-days'))||7),importance:Math.max(0,parseInt(v('rc-imp'))||0),updatedAt:new Date().toISOString()};
   var b=document.getElementById('rc-ok');if(b){b.disabled=true;b.textContent='جاري...';}

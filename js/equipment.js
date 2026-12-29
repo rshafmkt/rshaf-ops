@@ -110,7 +110,7 @@ function eqTypePick(keep){
   var t=eqType((document.getElementById('eq-t')||{}).value),l=document.getElementById('eq-l'),hint=document.getElementById('eq-lh');if(!l)return;
   var def=t&&+t.lifeYears||0;
   if(!keep&&def)l.value=def;
-  if(hint)hint.textContent=def?'الافتراضي لهذا النوع '+def+' سنة (يمكن تغييره لهذا الجهاز).':'لا يوجد عمر افتراضي لهذا النوع في الإعدادات. يمكن كتابته هنا أو تركه فارغاً (الإهلاك غير متوفر).';
+  if(hint)hint.textContent=def?'الافتراضي لهذا النوع '+def+' سنة (يمكن تغييره لهذا الجهاز).':'لا يوجد عمر افتراضي لهذا النوع في الإعدادات. ممكن كتابته هنا أو تركه فارغاً (الإهلاك غير متوفر).';
 }
 async function eqSave(id){
   var g=function(k){return (document.getElementById(k)||{}).value||'';};
@@ -121,7 +121,7 @@ async function eqSave(id){
   var b=document.getElementById('eq-ok');b.disabled=true;b.textContent='جاري...';
   try{
     if(!id){
-      var br=_reqBranchInfo(g('eq-br'));if(!br){alert('يرجى اختيار الفرع');b.disabled=false;b.textContent='حفظ';return;}
+      var br=_reqBranchInfo(g('eq-br'));if(!br){alert('الرجاء اختيار الفرع');b.disabled=false;b.textContent='حفظ';return;}
       Object.assign(data,{branchId:br.id,branchName:br.name,ownerId:br.owner||eqMe(),moves:[],maint:[],createdAt:data.updatedAt,createdBy:eqMe()});
       var r=await fbAdd('equipment',data);data.id=r&&r.name?r.name.split('/').pop():'';EQ.list.push(data);
     }else{await fbUp('equipment',id,data);Object.assign(eqGet(id),data);}
@@ -138,7 +138,7 @@ function eqMoveForm(id){
     '<div class="fbrow"><button class="fcancel" onclick="eqOpen(\''+id+'\')">رجوع</button><button class="fok" id="eqm-ok" onclick="eqMove(\''+id+'\')">نقل</button></div>');
 }
 async function eqMove(id){
-  var e=eqGet(id);if(!e)return;var to=_reqBranchInfo(document.getElementById('eqm-b').value);if(!to){alert('يرجى اختيار الفرع');return;}
+  var e=eqGet(id);if(!e)return;var to=_reqBranchInfo(document.getElementById('eqm-b').value);if(!to){alert('الرجاء اختيار الفرع');return;}
   var now=new Date().toISOString();
   var mv={from:e.branchId,fromName:e.branchName,to:to.id,toName:to.name,date:document.getElementById('eqm-d').value||eqToday(),at:now,by:eqMe(),byName:eqMeName(),note:(document.getElementById('eqm-n').value||'').trim()};
   var upd={branchId:to.id,branchName:to.name,ownerId:to.owner||'admin',moves:(e.moves||[]).concat([mv]),updatedAt:now};
@@ -213,7 +213,7 @@ function kpiHtml(m,waste,reqs,eqs){
   if(!keys.length)return h+UI.empty('chart','لا يوجد هدر أو صيانة في هذا الشهر');
   h+='<table class="w-100p fs-12"><tr><th class="ta-right">الفرع</th><th>الهدر</th><th>تكلفته</th><th>بلاغات الصيانة</th><th>صيانات مسجّلة</th><th>تكلفتها</th></tr>'+
     keys.map(function(k){var p=per[k];return '<tr><td>'+esc(p.name)+'</td><td class="ta-center">'+p.wn+'</td><td class="ta-center">'+wcTxt(p)+'</td><td class="ta-center">'+p.rn+'</td><td class="ta-center">'+p.mn+'</td><td class="ta-center">'+(p.mn?eqMoney(p.mc):'—')+'</td></tr>';}).join('')+'</table>';
-  h+=UI.note('تُحسب تكلفة الهدر للحالات المربوطة بمادة لها «تكلفة الوحدة» في الإعدادات ← القوائم ← مواد المخزون. وتكلفة الصيانة من الصيانات المسجّلة على المعدات.','info','info');
+  h+=UI.note('تكلفة الهدر من «تكلفة الوحدة» في الإعدادات ← القوائم ← مواد المخزون. وتكلفة الصيانة من الصيانات المسجّلة على المعدات.','info','info');
   return h;
 }
 
@@ -223,17 +223,17 @@ var EQX={cols:[['br','الفرع',1],['type','النوع',1],['name','الاسم
 function eqxBranches(){return eqBranches().filter(function(b){return curRole==='super'||(b.owner||eqMe())===eqMe();});}
 function eqxForm(){
   EQX.ok=[];
-  showM('<div class="shtitle">رفع المعدات من Excel</div><div class="ui-hint">1. تنزيل النموذج وتعبئته: كل جهاز في صف. 2. رفعه ومراجعة القائمة. 3. الحفظ. الأجهزة الموجودة لا تتغير ولا تتكرر.</div>'+
+  showM('<div class="shtitle">رفع المعدات من Excel</div><div class="ui-hint">1. تنزيل النموذج وتعبئته: كل جهاز في صف. 2. رفعه ومراجعة القائمة. 3. الحفظ. الأجهزة الموجودة لا تتغيّر ولا تتكرر.</div>'+
     UI.btn({label:'تنزيل النموذج',icon:'download',variant:'soft',block:true,onclick:'eqxTemplate()'})+
     '<label class="ui-btn ui-btn-soft w-100p mt-10 cur-pointer">'+UI.icon('upload',16)+'<span>اختيار الملف (‎.xlsx حتى 1 ميجا)</span><input type="file" id="eqx-f" accept=".xlsx" style="display:none" onchange="eqxPick(this)"/></label>'+
     '<div id="eqx-out" class="mt-10" aria-live="polite"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button><button class="fok" id="eqx-ok" style="display:none" onclick="eqxSave()">حفظ</button></div>');
 }
 function eqxTemplate(){
-  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. يرجى التحقق من الإنترنت وتحديث الصفحة.');return;}
+  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. الرجاء التحقق من الإنترنت وتحديث الصفحة.');return;}
   var brs=eqxBranches(),ty=listItems('equipmentTypes'),st=Object.keys(EQ_ST).map(function(k){return EQ_ST[k][0];}),wb=XLSX.utils.book_new();
   var ws=XLSX.utils.aoa_to_sheet([EQX.cols.map(function(c){return c[1]+(c[2]?' *':'');})]);ws['!cols']=EQX.cols.map(function(){return {wch:22};});ws['!views']=[{RTL:true}];
   var L=[['الفروع','الأنواع','الحالات']];for(var i=0;i<Math.max(brs.length,ty.length,st.length);i++)L.push([brs[i]?brs[i].name:'',ty[i]?ty[i].name:'',st[i]||'']);
-  L.push([],['يُنسخ اسم الفرع والنوع كما هو هنا. التاريخ مثل 2026-01-31. تُترك القيم غير المعروفة فارغة.']);
+  L.push([],['نسخ اسم الفرع والنوع كما هو هنا. التاريخ مثل 2026-01-31. القيم غير المعروفة تبقى فارغة.']);
   var w2=XLSX.utils.aoa_to_sheet(L);w2['!cols']=[{wch:30},{wch:22},{wch:16}];w2['!views']=[{RTL:true}];
   XLSX.utils.book_append_sheet(wb,ws,'المعدات');XLSX.utils.book_append_sheet(wb,w2,'القوائم');XLSX.writeFile(wb,'نموذج_المعدات.xlsx');
 }
@@ -241,7 +241,7 @@ function eqxTemplate(){
 function eqxParse(x,brs,types,have,today){
   var hdr=-1,at={},H={};EQX.cols.forEach(function(c){H[xsKey(c[1])]=c[0];});H[xsKey('العمر الافتراضي')]='life';H[xsKey('القيمة')]='value';
   for(var i=0;i<Math.min(x.rows.length,10)&&hdr<0;i++){var m={};x.rows[i].forEach(function(v,j){var k=H[xsKey(String(v).replace(/\*/g,''))];if(k&&m[k]==null)m[k]=j;});if(m.br!=null&&m.type!=null&&m.name!=null){hdr=i;at=m;}}
-  if(hdr<0)throw _xsErr('أعمدة «الفرع» و«النوع» و«الاسم» غير موجودة. يلزم استخدام النموذج المتاح هنا');
+  if(hdr<0)throw _xsErr('أعمدة «الفرع» و«النوع» و«الاسم» غير موجودة. يجب استخدام النموذج المتاح هنا');
   var find=function(L,v){var k=xsKey(v),r=L.filter(function(b){return xsKey(b.name)===k;});if(!r.length)r=L.filter(function(b){return xsKey(b.name).replace(/^فرع /,'')===k.replace(/^فرع /,'');});return r.length===1?r[0]:null;};
   var ser=Object.create(null),cnt=Object.create(null),key=function(b,t,n){return b+'|'+t+'|'+xsKey(n);};
   have.forEach(function(e){if(e.serial)ser[xsKey(e.serial)]=1;else{var k=key(e.branchId,e.typeId,e.name);cnt[k]=(cnt[k]||0)+1;}});
@@ -257,7 +257,7 @@ function eqxParse(x,brs,types,have,today){
     if(s('date')){date=xsDate(g('date'),x.d1904);if(!date||date<'1990-01-01'||date>today)why.push('تاريخ الشراء غير صحيح');}
     if(s('value')){val=xsNum(g('value'));if(val==null||val<0||val>1e7)why.push('القيمة غير صحيحة');}
     if(s('life')){life=xsNum(g('life'));if(life==null||life<=0||life>50)why.push('العمر غير صحيح');}
-    if(s('status')){st=stOf[xsKey(s('status'))];if(!st)why.push('يلزم أن تكون الحالة من القائمة');}
+    if(s('status')){st=stOf[xsKey(s('status'))];if(!st)why.push('يجب أن تكون الحالة من القائمة');}
     if(why.length){out.bad.push({n:r.n,why:why.join('، ')});return;}
     if(serial){var sk=xsKey(serial);if(ser[sk]){out.dup++;return;}if(seen[sk]){out.bad.push({n:r.n,why:'الرقم التسلسلي مكرر في الملف'});return;}seen[sk]=1;}
     else{var k=key(b.id,t.id,name);if(cnt[k]>0){cnt[k]--;out.dup++;return;}}
@@ -271,10 +271,10 @@ async function eqxPick(inp){
   try{
     EQ.list=await fbGet('equipment',{fresh:true});
     var x=await xsRead(f),r=eqxParse(x,eqxBranches(),listItems('equipmentTypes'),EQ.list,eqToday());
-    if(x.cut||r.ok.length>EQX.MAX)throw _xsErr('يحتوي الملف على أكثر من '+EQX.MAX+' جهاز. قسّمه على أكثر من ملف');
+    if(x.cut||r.ok.length>EQX.MAX)throw _xsErr('يحتوي الملف على أكثر من '+EQX.MAX+' جهاز. يجب تقسيمه على أكثر من ملف');
     EQX.ok=r.ok;
     o.innerHTML=UI.stats([{value:r.ok.length,label:'جاهز للحفظ',tone:'ok'},{value:r.dup,label:'موجود من قبل',tone:'info'},{value:r.bad.length,label:'يوجد خطأ',tone:r.bad.length?'bad':'ok'}])+
-      (r.bad.length?UI.note('لا تُحفظ هذه الصفوف. يلزم تصحيحها في الملف ورفعه مرة أخرى، ولا يتكرر المحفوظ.','warn')+'<div class="card p-10 mb-10 fs-12 lh-1_7">'+r.bad.slice(0,50).map(function(b){return '<div>صف '+b.n+': '+esc(b.why)+'</div>';}).join('')+(r.bad.length>50?'<div>و'+(r.bad.length-50)+' صف غيرها</div>':'')+'</div>':'')+
+      (r.bad.length?UI.note('لا تُحفظ هذه الصفوف. يجب تصحيحها في الملف ورفعه مرة أخرى، ولا يتكرر المحفوظ.','warn')+'<div class="card p-10 mb-10 fs-12 lh-1_7">'+r.bad.slice(0,50).map(function(b){return '<div>صف '+b.n+': '+esc(b.why)+'</div>';}).join('')+(r.bad.length>50?'<div>و'+(r.bad.length-50)+' صف غيرها</div>':'')+'</div>':'')+
       (r.ok.length?'<table class="w-100p fs-12"><tr><th class="ta-right">الجهاز</th><th>الفرع</th><th>الشراء</th><th>القيمة</th></tr>'+r.ok.slice(0,50).map(function(e){return '<tr><td>'+esc(e.name)+'</td><td class="ta-center">'+esc(e.branchName)+'</td><td class="ta-center">'+esc(e.purchaseDate||'-')+'</td><td class="ta-center">'+(e.estValue==null?'-':eqMoney(e.estValue))+'</td></tr>';}).join('')+'</table>'+(r.ok.length>50?'<div class="fs-12 c-text-2">و'+(r.ok.length-50)+' جهاز غيرها</div>':''):'');
     if(r.ok.length){ok.style.display='';ok.disabled=false;ok.textContent='حفظ '+r.ok.length+' جهاز';}
   }catch(e){o.innerHTML=UI.note(esc(e.xs?e.message:'تعذّرت قراءة الملف: '+(e.message||'')),'bad');}
@@ -282,7 +282,7 @@ async function eqxPick(inp){
 async function eqxSave(){
   var L=EQX.ok,b=document.getElementById('eqx-ok'),n=0;if(!L.length||b.disabled)return;b.disabled=true;
   try{
-    for(;n<L.length;n++){b.textContent='نحفظ '+(n+1)+' من '+L.length;
+    for(;n<L.length;n++){b.textContent='جاري حفظ '+(n+1)+' من '+L.length;
       var now=new Date().toISOString(),d=Object.assign({},L[n],{moves:[],maint:[],createdAt:now,updatedAt:now,createdBy:eqMe(),via:'excel'}),r=await fbAdd('equipment',d);
       d.id=r&&r.name?r.name.split('/').pop():'';if(!eqGet(d.id))EQ.list.push(d);}
     EQX.ok=[];closeM();eqRender();fbToast('تم الحفظ '+n+' جهاز','ok');

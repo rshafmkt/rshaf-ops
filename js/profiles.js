@@ -12,7 +12,7 @@ function pfCheck(f,v){
   if(!v)return f.req===false?'':L('حقل مطلوب: «'+n+'»','Fill in “'+n+'”');
   if(f.kind==='هوية أو جواز'&&!/^[A-Za-z0-9]{6,15}$/.test(v))return L('«'+n+'» أرقام أو حروف إنجليزية فقط، بدون مسافات','“'+n+'” must be letters and digits only');
   if(f.kind==='جوال'&&!/^\+?\d{8,15}$/.test(v))return L('«'+n+'» غير صحيح، مثال: 05xxxxxxxx أو +2010xxxxxxxx','“'+n+'” is not valid, e.g. 05xxxxxxxx or +2010xxxxxxxx');
-  if(f.kind==='تاريخ'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return L('يلزم اختيار «'+n+'»','Choose “'+n+'”');
+  if(f.kind==='تاريخ'&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return L('يجب اختيار «'+n+'»','Choose “'+n+'”');
   return '';
 }
 
@@ -27,7 +27,7 @@ async function pfForm(body){
   await loadLists();
   var old=(curStaff._pf&&curStaff._pf.vals)||{};
   body.innerHTML='<div class="card"><b class="fs-16">'+L('بياناتك الشخصية','Your details')+'</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('تُعبأ مرة واحدة فقط، ويلزم مراجعتها قبل الحفظ. تظهر لمديرك المباشر والرئيس التنفيذي فقط.','You fill this in once, so check it before saving. Only your direct manager and the CEO can see it.')+'</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('التعبئة مرة واحدة فقط، ويجب مراجعتها قبل الحفظ. تظهر لمديرك المباشر والرئيس التنفيذي فقط.','You fill this in once, so check it before saving. Only your direct manager and the CEO can see it.')+'</div>'+
     listItems('profileFields').map(function(f){
       var t=f.kind==='تاريخ'?'type="date"':f.kind==='جوال'?'type="tel" maxlength="20" dir="ltr"':f.kind==='هوية أو جواز'?'type="text" maxlength="20" dir="ltr"':'type="text" maxlength="200"';
       return '<label class="flbl" for="pf-'+UI.attr(f.id)+'">'+esc(L(f.name,f.nameEn||f.name))+(f.req===false?' <span class="c-text-3">('+L('اختياري','optional')+')</span>':'')+'</label><input class="finp" id="pf-'+UI.attr(f.id)+'" '+t+' autocomplete="off" value="'+UI.attr(old[f.id]||'')+'"/>';
@@ -47,8 +47,8 @@ async function pfSave(){
   catch(e){
     btn.disabled=false;
     // عطل في الحفظ ما يمنع تسجيل الحضور
-    if(s.only){box.textContent='لم تُحفظ البيانات. يرجى المحاولة مرة أخرى.';return;}
-    box.innerHTML=L('لم تُحفظ البيانات. يرجى المحاولة مرة أخرى، أو ','Could not save. Try again, or ')+'<button type="button" class="bd-none c-brand fw-700 cur-pointer" style="background:none" onclick="curStaff._pfOk=true;attMeInit()">'+L('تسجيل الحضور، والتعبئة لاحقاً','check in now and fill it in later')+'</button>';
+    if(s.only){box.textContent='لم تُحفظ البيانات. الرجاء المحاولة مرة أخرى.';return;}
+    box.innerHTML=L('لم تُحفظ البيانات. الرجاء المحاولة مرة أخرى، أو ','Could not save. Try again, or ')+'<button type="button" class="bd-none c-brand fw-700 cur-pointer" style="background:none" onclick="curStaff._pfOk=true;attMeInit()">'+L('تسجيل الحضور، والتعبئة لاحقاً','check in now and fill it in later')+'</button>';
   }
 }
 

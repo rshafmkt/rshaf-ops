@@ -51,7 +51,7 @@ async function _authToken(){
     _refreshing=(async function(){
       var r=await fetch(STS_URL+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
         body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(_auth.refresh)});
-      if(!r.ok)throw new Error('انتهت الجلسة، يرجى تسجيل الدخول من جديد');
+      if(!r.ok)throw new Error('انتهت الجلسة، الرجاء تسجيل الدخول من جديد');
       var j=await r.json();
       _setTok(j.id_token,j.refresh_token,j.expires_in,j.user_id);
     })().finally(function(){_refreshing=null;});

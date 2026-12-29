@@ -67,16 +67,16 @@ async function tkEditSave(id){
 }
 function tkMoveForm(id){
   var t=_tfFind(id);if(!t||!tkCan(t,'m'))return;
-  showM('<div class="shtitle">نقل المهمة</div><div class="fs-12 c-text-2 ta-center mb-10">'+esc(t.title||'')+'</div><div class="fs-13 mb-8">عند: <b>'+esc(tkName(t.empId)||'—')+'</b></div><label class="flbl" for="tk-e">تنتقل إلى</label><select class="finp" id="tk-e"><option value="">يرجى اختيار الاسم</option>'+tkPeopleOpts('')+'</select>'+
+  showM('<div class="shtitle">نقل المهمة</div><div class="fs-12 c-text-2 ta-center mb-10">'+esc(t.title||'')+'</div><div class="fs-13 mb-8">عند: <b>'+esc(tkName(t.empId)||'—')+'</b></div><label class="flbl" for="tk-e">تنتقل إلى</label><select class="finp" id="tk-e"><option value="">الرجاء اختيار الاسم</option>'+tkPeopleOpts('')+'</select>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="tkMoveSave(this.getAttribute(\'data-id\'))">نقل</button></div>');
 }
 async function tkMoveSave(id){
-  var t=_tfFind(id),to=document.getElementById('tk-e').value;if(!t||!tkCan(t,'m')||TK.busy)return;if(!to||to===t.empId){alert('يرجى اختيار شخص آخر');return;}
+  var t=_tfFind(id),to=document.getElementById('tk-e').value;if(!t||!tkCan(t,'m')||TK.busy)return;if(!to||to===t.empId){alert('الرجاء اختيار شخص آخر');return;}
   var up={empId:to,updatedAt:new Date().toISOString(),log:_tkLog(t,'انتقلت من '+(tkName(t.empId)||'—')+' إلى '+tkName(to))};await _tkGo(function(){return _tkWrite(id,up,t);});
 }
 async function _tkGo(fn){
   var b=document.getElementById('fok');TK.busy=true;if(b)b.disabled=true;
-  try{await fn();closeM();tkRefresh();return true;}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||'يرجى المحاولة مرة أخرى'));if(b)b.disabled=false;return false;}finally{TK.busy=false;}
+  try{await fn();closeM();tkRefresh();return true;}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||'الرجاء المحاولة مرة أخرى'));if(b)b.disabled=false;return false;}finally{TK.busy=false;}
 }
 // ── الحذف والمحذوف ──
 async function tkDel(id){
@@ -93,7 +93,7 @@ function tkTrashHtml(){
 // يرجع بنفس بياناته وحالته. ولو صاحبها ما عاد نشط، لازم بديل
 function tkBack(id){
   var t=_tkGone.find(function(x){return x.id===id;});if(!t||curRole!=='super')return;if((emps||[]).some(function(e){return e.id===t.empId&&!e.deleted&&e.active!==false;}))return tkBackGo(id,'');
-  showM('<div class="shtitle">استرجاع المهمة</div><div class="fs-13 mb-8">المسؤول السابق عن المهمة لم يعد نشطاً. يرجى اختيار بديل.</div><select class="finp" id="tk-e" aria-label="البديل"><option value="">يرجى اختيار الاسم</option>'+tkPeopleOpts('')+'</select><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="var v=document.getElementById(\'tk-e\').value;if(v)tkBackGo(this.getAttribute(\'data-id\'),v);else alert(\'يرجى اختيار البديل\')">استرجاع</button></div>');
+  showM('<div class="shtitle">استرجاع المهمة</div><div class="fs-13 mb-8">المسؤول السابق عن المهمة لم يعد نشطاً. الرجاء اختيار بديل.</div><select class="finp" id="tk-e" aria-label="البديل"><option value="">الرجاء اختيار الاسم</option>'+tkPeopleOpts('')+'</select><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="var v=document.getElementById(\'tk-e\').value;if(v)tkBackGo(this.getAttribute(\'data-id\'),v);else alert(\'الرجاء اختيار البديل\')">استرجاع</button></div>');
 }
 async function tkBackGo(id,to){
   var t=_tkGone.find(function(x){return x.id===id;});if(!t||curRole!=='super'||TK.busy)return;var up={del:null,status:t.del.st,updatedAt:new Date().toISOString()},days=0;if(to)up.empId=to;
@@ -110,7 +110,7 @@ function tkRows(L){
   return [['المهمة','المسؤول','الحالة','متأخرة','الخصم','تاريخ الإنشاء','الموعد','أنشأها']].concat(L.map(function(t){return [t.title||'',tkName(t.empId),(TASK_ST[t.status]||{}).n||'',_taskOverdue(t)?'نعم':'',+t.importance||0,String(t.createdAt||t.date||'').slice(0,10),new Date(_taskDue(t).due+3*36e5).toISOString().slice(0,10),t.createdBy==='admin'?'الرئيس التنفيذي':t.createdByName||tkName(t.createdBy)||'النظام'];}));
 }
 function tkXls(){
-  if(!acGrant('tasks','x'))return;if(typeof XLSX==='undefined'){alert('لم تُحمّل مكتبة Excel. يرجى التأكد من الاتصال وتحديث الصفحة.');return;}
+  if(!acGrant('tasks','x'))return;if(typeof XLSX==='undefined'){alert('لم تُحمّل مكتبة Excel. الرجاء التأكد من الاتصال وتحديث الصفحة.');return;}
   var sel=document.getElementById('tasks-emp-sel'),f=curRole==='super'?(sel?sel.value:''):TK.f,L=autoUpdateTaskStatus(_tasks||[]).filter(function(t){return !f||t.empId===f;});
   var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(tkRows(L));ws['!cols']=[34,20,16,10,8,14,14,18].map(function(n){return {wch:n};});ws['!views']=[{RTL:true}];wb.Workbook={Views:[{RTL:true}]};
   XLSX.utils.book_append_sheet(wb,ws,'المهام');XLSX.writeFile(wb,'المهام_'+bizDate()+'.xlsx');

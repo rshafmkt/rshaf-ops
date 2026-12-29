@@ -27,9 +27,9 @@ function renderVisits(){
   }
   var sel=document.getElementById('visits-emp-sel');if(!sel)return;
   var empId=sel.value;
-  if(!empId){body.innerHTML='<div class="load-st">يرجى اختيار موظف</div>';return;}
+  if(!empId){body.innerHTML='<div class="load-st">الرجاء اختيار موظف</div>';return;}
   var emp=emps.find(function(e){return e.id===empId;});
-  if(!emp){body.innerHTML='<div class="load-st">يرجى اختيار موظف</div>';return;}
+  if(!emp){body.innerHTML='<div class="load-st">الرجاء اختيار موظف</div>';return;}
   var branches=(emp.branches||[]).filter(function(b){return b&&b.name;});
   var curP=periodOf(bizDate());
   var P=window._adminVisitPeriod?periodFromKey(window._adminVisitPeriod):curP;
@@ -166,7 +166,7 @@ function _secDetailsHtml(sec,emp,year,month){
     if(de.late){
       h+='<div class="fs-10 c-bad p-2-0">'+ic('alert')+'تقارير متأخرة (بعد 4 فجراً — لا تُحتسب): <b>'+de.late+'</b></div>';
     }
-    h+='<div class="fs-9 c-text-3 p-2-0">المطلوب 6 تقارير أسبوعياً (يوم أوف واحد مرن)، والأسبوع المشترك بين شهرين يُقسم بالأيام</div>';
+    h+='<div class="fs-9 c-text-3 p-2-0">المطلوب 6 تقارير أسبوعياً (يوم راحة واحد مرن)، والأسبوع المشترك بين شهرين يُقسم بالأيام</div>';
     h+=dailyMissingHtml(de);
   } else if(sec.label==='تقييمات الموظفين'){
     var empEvalReq=emp.empEvalCount||1;
@@ -210,7 +210,7 @@ function renderReview(){
   if(!emps.length){body.innerHTML='<div class="empty-st"><div class="fs-44">'+ic('chart',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون</div></div>';return;}
   var sel=document.getElementById('rev-month');
   var monthStr=sel?sel.value:'';
-  if(!monthStr){body.innerHTML='<div class="load-st">يرجى اختيار الشهر</div>';return;}
+  if(!monthStr){body.innerHTML='<div class="load-st">الرجاء اختيار الشهر</div>';return;}
   var parts=monthStr.split('-');
   var year=parseInt(parts[0]),month=parseInt(parts[1])-1;
   var h='';
@@ -356,7 +356,7 @@ async function vSaveDay(o){
   var srv=(await opsQuery('visits2',[['empId','EQUAL',o.empId],['date','EQUAL',o.date]])).filter(function(v){return vMatchBranch(v,o.brId,o.idx);}),now=vCounts(srv);
   if(now.m!==o.base.m||now.e!==o.base.e){
     visitsList=visitsList.filter(function(v){return !(String(v.empId)===String(o.empId)&&vMatchBranch(v,o.brId,o.idx)&&v.date===o.date);}).concat(srv);
-    var er=new Error('تغيّرت زيارات هذا اليوم من جهاز آخر (صباحي '+now.m+'، مسائي '+now.e+'). تم تحديث العدد، يرجى مراجعته والحفظ من جديد');er.changed=now;throw er;
+    var er=new Error('تغيّرت زيارات هذا اليوم من جهاز آخر (صباحي '+now.m+'، مسائي '+now.e+'). تم تحديث العدد، الرجاء مراجعته والحفظ من جديد');er.changed=now;throw er;
   }
   var W=[],add=[],gone={},wk=getWeekKeyForDate(o.date),noted=!o.note;
   [['morning',o.m-now.m],['evening',o.e-now.e]].forEach(function(t){
@@ -876,7 +876,7 @@ async function saveBranchEdit2(empId,idx){
 function brPut(list,o,idx,nb){
   var L=[].concat(list||[]),k=o&&o.branchId?L.findIndex(function(b){return b&&b.branchId===o.branchId;}):(L[idx]&&o&&L[idx].name===o.name?idx:-1);
   if(k<0&&!nb)return L; // انحذف قبل
-  if(k<0)throw new Error('تم حذف الفرع أو نقله من جهاز آخر. يرجى إغلاق الصفحة وفتحها من جديد');
+  if(k<0)throw new Error('تم حذف الفرع أو نقله من جهاز آخر. الرجاء إغلاق الصفحة وفتحها من جديد');
   if(nb)L[k]=nb;else L.splice(k,1);return L;
 }
 
@@ -918,7 +918,7 @@ function transferBranch(fromEmpId,branchIdx){
 }
 
 async function doTransferBranch(fromEmpId,branchIdx){
-  var toEmpId=document.getElementById('tbto').value;if(!toEmpId){alert('يرجى اختيار مشرف');return;}
+  var toEmpId=document.getElementById('tbto').value;if(!toEmpId){alert('الرجاء اختيار مشرف');return;}
   var fromEmp=emps.find(function(e){return e.id===fromEmpId;});
   var toEmp=emps.find(function(e){return e.id===toEmpId;});if(!fromEmp||!toEmp)return;
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري النقل...';}

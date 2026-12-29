@@ -6,7 +6,7 @@ function eBranchMatch(e,brId,idx){if(_validId(brId)&&_validId(e.branchId))return
 
 var FB=window.RS_FB||'https://firestore.googleapis.com/v1/projects/'+RS_CONFIG.projectId+'/databases/(default)/documents';
 var KEY=window.RS_KEY||RS_CONFIG.apiKey;
-if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div class="bg-bad-soft c-bad p-12 ta-center fw-700">النسخة غير مربوطة بقاعدة البيانات — يلزم إكمال ملف config.js</div>');});
+if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('afterbegin','<div class="bg-bad-soft c-bad p-12 ta-center fw-700">النسخة غير مربوطة بقاعدة البيانات — يجب إكمال ملف config.js</div>');});
 var MODS=[
   {id:'employees',   n:'الموظفون',           i:'👥', pts:false},
   {id:'visits',      n:'الزيارات الأسبوعية', i:'🗺️', pts:true},
@@ -45,7 +45,7 @@ var MODS=[
   {id:'emp_board',     n:'لوحة الأداء والتفويض', i:'📊', pts:false,always:true},
   {id:'emp_data',      n:'بيانات الموظفين',      i:'🪪', pts:false,adminOnly:true},
   {id:'org',           n:'الهيكلة',              i:'🌳', pts:false,adminOnly:true},
-  {id:'advertisers',   n:'معلنين تيك توك',       i:'🎬', pts:false},
+  {id:'advertisers',   n:'معلنو تيك توك',       i:'🎬', pts:false},
   {id:'mkt_dash',      n:'تحليل التسويق',        i:'📊', pts:false},
   {id:'inv_reports',   n:'تقارير المخزون',       i:'📦', pts:false},
   {id:'app_stock',     n:'توفر منتجات التطبيق',  i:'🛑', pts:false,always:true},
@@ -97,16 +97,16 @@ async function doLogin(how){
   var pin=p;
   try{
     try{await (how?how():authSignIn(pin));}
-    catch(e){_loginErr(e&&e.bl?e.message:_isBadLogin(e)?L('كلمة السر غير صحيحة','Wrong passcode'):L('تعذّر الاتصال بالخادم — ','Could not reach the server — ')+(e&&e.message||'')+L('. يرجى المحاولة بعد قليل','. Try again shortly'));return;}
+    catch(e){_loginErr(e&&e.bl?e.message:_isBadLogin(e)?L('كلمة السر غير صحيحة','Wrong passcode'):L('تعذّر الاتصال بالخادم — ','Could not reach the server — ')+(e&&e.message||'')+L('. الرجاء المحاولة بعد قليل','. Try again shortly'));return;}
     var r=null;
     try{r=await authRoleOf(_auth.uid);}
-    catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. يرجى المحاولة بعد قليل');return;}
+    catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
     if(r&&window.ltOwner)ltOwner();
     if(r&&r.role==='super'){
       curRole='super';curUser=null;
       go('pg-home');buildHome();loadAll().then(function(){opsBellRefresh();if(window.fxSweep)fxSweep();if(window.opsPurgeAuto)opsPurgeAuto();if(window.lbBak)lbBak();});return;
     }
-    if(r&&r.role==='branch'&&r.paused==='yes'){authSignOut();_loginErr(L('دخول هذا الشفت موقوف مؤقتاً — يرجى مراجعة المدير','This shift login is paused — contact your manager'));return;}
+    if(r&&r.role==='branch'&&r.paused==='yes'){authSignOut();_loginErr(L('دخول هذا الشفت موقوف مؤقتاً — الرجاء مراجعة المدير','This shift login is paused — contact your manager'));return;}
     if(r&&r.role==='branch'&&r.branchId){
       curRole='branch';curUser=null;curBranch={id:r.branchId,name:r.branchName||'',shiftId:r.shiftId||'',shiftName:r.shiftName||'',shiftNameEn:r.shiftNameEn||''};
       await loadLists();go('pg-branch');opsBranchInit();return;
@@ -123,14 +123,14 @@ async function doLogin(how){
     if(r&&r.role==='supervisor'&&r.empId){
       // البطاقة أول: القسم الإداري (تسويق، محاسب...) ما يقرا كل الموظفين، يقرا بطاقته وقسمه بس
       var me=null;
-      try{me=await attDoc('employees',r.empId);}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. يرجى المحاولة بعد قليل');return;}
+      try{me=await attDoc('employees',r.empId);}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
       if(me&&isAdminKind(me)){
         curRole='supervisor';curUser=me;
         document.getElementById('sup-title').textContent='مرحباً، '+me.name;
         go('pg-sup');loadAdminKindAll().then(function(){loadBadges();});
         return;
       }
-      try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. يرجى المحاولة بعد قليل');return;}
+      try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
       var emp=emps.find(function(e){return e.id===r.empId;});
       if(emp){
         curRole='supervisor';curUser=emp;
@@ -140,7 +140,7 @@ async function doLogin(how){
       }
     }
     authSignOut();
-    _loginErr(L('هذا الحساب غير مفعّل — يرجى مراجعة المدير','This account is not active — contact your manager'));
+    _loginErr(L('هذا الحساب غير مفعّل — الرجاء مراجعة المدير','This account is not active — contact your manager'));
   }finally{_loggingIn=false;upd();if(!how&&_auth.uid&&window.blOffer)setTimeout(blOffer,400);}
 }
 
@@ -183,7 +183,7 @@ window.addEventListener('unhandledrejection',function(ev){
   ev.preventDefault();
   // قراءة ما هي مفتوحة لهذا الحساب: الإعادة ما تنفع، فنوضّح السبب داخل الصفحة نفسها
   if(e.status===403&&e.rd){if(!(window.supShut&&supShut(e)))fbToast(e.message,'err');}
-  else fbToast('⚠️ '+e.message+' — لم يتم الحفظ/التحميل، يرجى المحاولة مرة أخرى','err');
+  else fbToast('⚠️ '+e.message+' — لم يتم الحفظ/التحميل، الرجاء المحاولة مرة أخرى','err');
   ['fok','save-rpt-btn'].forEach(function(id){var b=document.getElementById(id);if(b){b.disabled=false;if(/جاري/.test(b.textContent))b.textContent='إعادة المحاولة';}});
 });
 
@@ -488,7 +488,7 @@ function _waNorm(v){v=String(v||'').replace(/\D/g,'');if(/^05\d{8}$/.test(v))v='
 async function saveReportWa(){
   var el=document.getElementById('set-wa'),btn=document.getElementById('set-wa-btn');
   var v=_waNorm(el.value);
-  if(!/^\d{10,15}$/.test(v)){alert('يلزم رقم جوال صحيح، مثل 05xxxxxxxx');return;}
+  if(!/^\d{10,15}$/.test(v)){alert('المطلوب رقم جوال صحيح، مثل 05xxxxxxxx');return;}
   btn.disabled=true;
   await fbUp('appConfig','main',{reportWa:v,updatedAt:new Date().toISOString()});
   _appCfg.reportWa=v;el.value=v;btn.disabled=false;btn.textContent='✅ تم الحفظ';

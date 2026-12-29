@@ -147,7 +147,7 @@ function exportBonusCalcPDF(month,year){
     '<h2>نصيب المشرفين</h2><table><tr><th>المشرف</th><th>من فروعه</th><th>مدير التشغيل</th><th>الملاحظات</th><th>الصافي</th></tr>'+(sups||'<tr><td colspan="5">—</td></tr>')+'</table>'+
     '<div class="tot">إجمالي نصيب الموظفين: <b>'+_sar(sumEmp)+'</b></div>'+
     '<p class="mt-16">تاريخ الإصدار: '+new Date().toLocaleString('ar-SA')+'</p></body></html>';
-  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يجب السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
 async function saveBonusEmpCount(el,month,year){
@@ -499,7 +499,7 @@ function renderSupBonusResults(){
     h+='</div>';
     if(!res.hasData)h+='<span class="fs-11 c-text-3">لم ترفع نتائج</span>';
     else if(!res.hasTarget)h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
-    else if(!res.salesAchieved)h+='<div class="ta-center"><div class="fs-22">'+ic('x',0,1)+'</div><div class="fs-10 c-bad fw-700">لم يحقق التارقت ('+res.salesPct+'%)</div></div>';
+    else if(!res.salesAchieved)h+='<div class="ta-center"><div class="fs-22">'+ic('x',0,1)+'</div><div class="fs-10 c-bad fw-700">لم يحقق الهدف ('+res.salesPct+'%)</div></div>';
     else h+='<div class="ta-center"><div style="font-size:28px;font-weight:900;color:'+bc+';">'+res.bonusPct+'%</div><div style="font-size:11px;color:'+bc+';">نسبة البونص'+(res.tier<1?' — يُصرف نصف المبلغ (المبيعات '+res.salesPct+'%)':'')+'</div></div>';
     h+='</div>';
 
@@ -543,7 +543,7 @@ function openBonusDataEntry(month,year){
   }).join('');
 
   var html='<div class="shtitle">'+ic('edit')+'إدخال بيانات البونص</div>';
-  html+='<label class="flbl">يرجى اختيار الفرع</label>';
+  html+='<label class="flbl">الرجاء اختيار الفرع</label>';
   html+='<select class="finp" id="bde-branch" onchange="loadBonusEntryData('+month+','+year+')">';
   html+='<option value="">— اختيار فرع —</option>'+branchOpts;
   html+='</select>';
@@ -667,7 +667,7 @@ function updateBonusEntryPreview(month,year){
 
 async function saveBonusEntry(month,year){
   var bid=(document.getElementById('bde-branch')||{value:''}).value;
-  if(!bid){alert('يرجى اختيار فرع');return;}
+  if(!bid){alert('الرجاء اختيار فرع');return;}
   var item=window._bdeQualified&&window._bdeQualified.find(function(x){return x.bid===bid;});
   if(!item)return;
   var neg=parseInt((document.getElementById('bde-neg')||{value:0}).value)||0;

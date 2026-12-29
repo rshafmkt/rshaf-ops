@@ -19,7 +19,7 @@ function _shForm(e){return !!e.querySelector('.fok,textarea,.run-step,#bx-cam,in
 function shDirty(){var e=_shEl();if(!e||e!==SH.el||!_shForm(e))return false;return SH.dirty||(SH.sig!==null&&_shSig(e)!==SH.sig);}
 function shClose(){
   var e=_shEl();if(!e)return true;
-  if(shDirty()&&!confirm(L('لديك بيانات لم تُحفظ. هل تريد الإغلاق دون حفظها؟','You have unsaved changes. Close without saving?')))return false;
+  if(shDirty()&&!confirm(L('لديك بيانات لم تُحفظ. تأكيد الإغلاق دون حفظها؟','You have unsaved changes. Close without saving?')))return false;
   var b=[].filter.call(e.querySelectorAll('.fcancel'),function(x){return /closeM\(/.test(x.getAttribute('onclick')||'')&&!x.disabled;}).pop();
   SH.dirty=false;if(b)b.click();if(_shEl()===e)closeM();return true;
 }

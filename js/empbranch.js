@@ -21,7 +21,7 @@ function bzLine(s){
 }
 function bzBanner(list,act){
   var n=(list||[]).filter(bzMiss).length;if(!n)return '';
-  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+(n===1?'موظف واحد ينقصه':n===2?'موظفين ينقصهم':n<11?n+' موظفين ينقصهم':n+' موظف ينقصهم')+' الفرع أو الشفت'+(act?'. لعرض الأسماء':'. يمكن الإكمال من «تعديل» عند كل موظف')+'</div>';
+  return '<div role="'+(act?'button':'note')+'"'+(act?' tabindex="0" onclick="'+act+'"':'')+' class="bg-bad-soft c-bad r-11 p-12 mb-12 fs-13 fw-700'+(act?' cur-pointer':'')+'">'+ic('alert')+(n===1?'موظف واحد ينقصه':n===2?'موظفان ينقصهما':n<11?n+' موظفين ينقصهم':n+' موظف ينقصهم')+' الفرع أو الشفت'+(act?'. لعرض الأسماء':'. يمكن الإكمال من «تعديل» عند كل موظف')+'</div>';
 }
 // ── الخانات (إضافة، تعديل، نقل) ──
 function bzBranches(cur){
@@ -40,7 +40,7 @@ function bzDrv(){var b=(window._bzBr||[])[document.getElementById('bz-br').value
 function bzRead(need){
   var e=document.getElementById('bz-br');if(!e)return {v:null};
   var b=(window._bzBr||[])[e.value],drv=!!b&&b.id===BZ_DRV,v={bid:b?b.id:'',name:drv?'السائقين':b?b.name:'',sh:drv?'':document.getElementById('bz-sh').value};
-  if(need&&(!v.name||(!drv&&!v.sh)))return {err:'يرجى اختيار الفرع والشفت'};
+  if(need&&(!v.name||(!drv&&!v.sh)))return {err:'الرجاء اختيار الفرع والشفت'};
   return {v:v};
 }
 // يضيف الفرع والشفت للبيانات اللي بتنحفظ، والسجل لو تغيّروا. أول تغيير يحفظ الوضع اللي قبله
@@ -105,8 +105,8 @@ function bzReportHtml(list,m){
     '<button onclick="window.print()">طباعة أو حفظ PDF</button></body></html>';
 }
 function bzPrint(m){
-  if(!/^\d{4}-\d{2}$/.test(m||'')){alert('يرجى اختيار الشهر');return;}
-  var w=window.open('','_blank');if(!w){alert('منع المتصفح فتح الصفحة. يرجى السماح بالنوافذ المنبثقة والمحاولة مرة أخرى.');return;}
+  if(!/^\d{4}-\d{2}$/.test(m||'')){alert('الرجاء اختيار الشهر');return;}
+  var w=window.open('','_blank');if(!w){alert('منع المتصفح فتح الصفحة. الرجاء السماح بالنوافذ المنبثقة والمحاولة مرة أخرى.');return;}
   w.document.write(bzReportHtml(subs.concat(_subsOut),m));w.document.close();closeM();
 }
 // ── Excel ──
@@ -117,7 +117,7 @@ function bzRows(list){
     var b=bzOf(s),d=b.bid===BZ_DRV;return [s.isLabEmp?'المعمل':b.name||'ناقص',s.isLabEmp||d?'':BZ_SH[b.sh]||'ناقص',s.name||'',s.role||'',s.supervisorId?_empName(s.supervisorId):'',String(s.phone||''),s.healthCertExpiry||'',s.healthEduExpiry||'',isOnLeave(s)?'إجازة':'']; }));
 }
 function bzXls(){
-  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. يرجى التحقق من الإنترنت وتحديث الصفحة.');return;}
+  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. الرجاء التحقق من الإنترنت وتحديث الصفحة.');return;}
   var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(bzRows(subs));ws['!cols']=[22,10,24,18,22,14,20,18,10].map(function(n){return {wch:n};});ws['!views']=[{RTL:true}];wb.Workbook={Views:[{RTL:true}]};
   XLSX.utils.book_append_sheet(wb,ws,'الموظفين');XLSX.writeFile(wb,'الموظفين_بالفروع_'+bizDate()+'.xlsx');
 }

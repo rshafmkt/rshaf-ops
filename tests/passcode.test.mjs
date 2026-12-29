@@ -26,7 +26,7 @@ assert.deepEqual(log, ['up roles/' + u, 'up employees/e1', 'del roles/old1', 'de
 // مستخدمة: ترفض بدون ما نقول لمين
 await assert.rejects(c.pcAccount(A), e => e.pc === true && e.message === c.PC_NO);
 // القديمة ما توقفت بعد 3 محاولات: يطلع الخطأ، مو سكوت
-failDel = 2; await c.pcKill(['x']); failDel = 3; await assert.rejects(c.pcKill(['x']), /تم تفعيل الكلمة الجديدة، ولم تتوقف القديمة\. يلزم الحفظ مرة أخرى بكلمة مختلفة\./); failDel = 0;
+failDel = 2; await c.pcKill(['x']); failDel = 3; await assert.rejects(c.pcKill(['x']), /تم تفعيل الكلمة الجديدة، ولم تتوقف القديمة\. يجب الحفظ مرة أخرى بكلمة مختلفة\./); failDel = 0;
 // المدير العام لنفسه: لازم الحالية، وتكون حقته هو
 known.hcur = 'gm0'; known.hother = 'u9'; log.length = 0;
 await assert.rejects(c._pcSelf('wrong', B), /غير صحيحة/); await assert.rejects(c._pcSelf('other', B), /غير صحيحة/); assert.equal(log.length, 0);

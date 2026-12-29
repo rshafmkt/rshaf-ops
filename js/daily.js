@@ -111,7 +111,7 @@ async function saveAdminReport(){
     var sk='rpt-'+pltKey(p),pl=p.name;
     if(platReq(p)&&!(document.getElementById(sk)||{value:'x'}).value.trim())missing.push(pl);
   });
-  if(missing.length){alert('يرجى تعبئة: '+missing.join(', '));return;}
+  if(missing.length){alert('الرجاء تعبئة: '+missing.join(', '));return;}
   var btn=document.getElementById('save-rpt-btn');
   if(btn){btn.disabled=true;btn.textContent='جاري الحفظ...';}
   var data={empId:empId,date:date,generalNote:general,isReport:true,savedAt:new Date().toISOString()};
@@ -160,7 +160,7 @@ function exportAdminReport(){
     '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th class="ta-center">عدد</th><th>ملاحظات الزيارة</th></tr>'+branchRows+'</table>'+
     (report.generalNote?'<div class="st">ملاحظات عامة</div><div class="bg-surface r-9 p-12 lh-1_8">'+report.generalNote+'</div>':'')+
     '<div class="st">المنصات</div><table>'+platRows+'</table></body></html>';
-  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يجب السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);
 }
 
@@ -171,7 +171,7 @@ async function loadAndRenderDaily(){
   if(!empSel||!dateSel)return;
   var empId=empSel.value, date=dateSel.value;
   var emp=emps.find(function(e){return e.id===empId;});
-  if(!emp||!date){document.getElementById('dr-content').innerHTML='<div class="load-st">يلزم اختيار المشرف واليوم</div>';return;}
+  if(!emp||!date){document.getElementById('dr-content').innerHTML='<div class="load-st">يجب اختيار المشرف واليوم</div>';return;}
   var el=document.getElementById('dr-content');
   el.innerHTML='<div class="load-st">جاري التحميل...</div>';
   if(!visitsLoaded){visitsList=await fbGet('visits2');visitsLoaded=true;}
@@ -261,7 +261,7 @@ async function saveSupReport(){
   if(!general){alert('الملاحظات العامة إجبارية');return;}
   var missing=[];
   platList().forEach(function(p){var sk='rpt-'+pltKey(p),pl=p.name;if(platReq(p)&&!(document.getElementById(sk)||{value:'x'}).value.trim())missing.push(pl);});
-  if(missing.length){alert('يرجى تعبئة: '+missing.join(', '));return;}
+  if(missing.length){alert('الرجاء تعبئة: '+missing.join(', '));return;}
   var btn=document.getElementById('save-rpt-btn');if(btn){btn.disabled=true;btn.textContent='جاري...';}
   var data={empId:empId,date:date,generalNote:general,isReport:true,savedAt:new Date().toISOString()};
   platList().forEach(function(p){var sk=pltKey(p),pl=esc(p.name);data[sk]=(document.getElementById('rpt-'+sk)||{value:''}).value.trim();});
@@ -304,7 +304,7 @@ function exportSupReport(){
     '<div class="st">الفروع المزارة</div><table><tr><th>الفرع</th><th class="ta-center">عدد</th><th>ملاحظات</th></tr>'+brRows+'</table>'+
     (report.generalNote?'<div class="st">ملاحظات عامة</div><div class="bg-surface r-8 p-11 lh-1_8">'+report.generalNote+'</div>':'')+
     '<div class="st">المنصات</div><table>'+plRows+'</table></body></html>';
-  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يجب السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);
 }
 
@@ -352,7 +352,7 @@ function printMonthlyReview(empId,monthStr){
     '<div><div class="fs-15 fw-600">الزيارات الأسبوعية</div><div class="fs-12 c-text-3">'+(avg>=90?'ممتاز':avg>=70?'جيد جداً':avg>=50?'جيد':'يحتاج تحسين')+'</div></div></div>'+
     '<table><thead><tr><th>الأسبوع</th><th class="ta-center">الزيارات</th><th class="ta-center">النسبة</th></tr></thead><tbody>'+weekRows+'</tbody>'+
     '<tfoot><tr class="bg-surface fw-700"><td class="p-8-10">المتوسط</td><td></td><td style="padding:8px 10px;text-align:center;color:'+c+';">'+avg+'%</td></tr></tfoot></table></body></html>';
-  var w=window.open('','_blank');if(!w){alert('يلزم السماح بالنوافذ المنبثقة');return;}
+  var w=window.open('','_blank');if(!w){alert('يجب السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
 
@@ -726,7 +726,7 @@ function dailyMissingHtml(de){
     var ok=w.done>=w.required;
     h+='<div class="bdt-1-dotted-border p-4-0 fs-10">';
     h+='<div class="d-flex jc-space-between"><span class="c-text-2">'+lbl(w.start)+' ← '+lbl(w.end)+(w.days<7?' ('+w.days+' أيام من الأسبوع)':'')+'</span><b style="color:'+(ok?'#16A34A':'#DC2626')+';">'+w.done+'/'+w.required+(ok?' ✓':'')+'</b></div>';
-    if(missing.length)h+='<div style="color:'+(ok?'#8E8E93':'#DC2626')+';">بدون تقرير: '+missing.map(function(d){return lbl(d.date);}).join('، ')+(ok?' (أوف)':'')+'</div>';
+    if(missing.length)h+='<div style="color:'+(ok?'#8E8E93':'#DC2626')+';">بدون تقرير: '+missing.map(function(d){return lbl(d.date);}).join('، ')+(ok?' (يوم راحة)':'')+'</div>';
     if(late.length)h+='<div class="c-warn">'+ic('alert')+'متأخر: '+late.map(function(d){return lbl(d.date)+(d.uploadedAt?' (رُفع '+new Date(d.uploadedAt).toLocaleString('ar',{weekday:'short',hour:'2-digit',minute:'2-digit'})+')':'');}).join('، ')+'</div>';
     h+='</div>';
   });
@@ -892,7 +892,7 @@ async function drPlatTasks(empId,date){
   var h='<div class="shtitle">ملاحظات المنصات ← مهمة</div><div class="fs-11 c-text-3 mb-8">'+esc(date)+' · يمكن تحويل كل ملاحظة إلى مهمة للمشرف، ومتابعتها من «المهام».</div>';
   rows.forEach(function(p){var k=pltKey(p),id='plat_'+r.id+'_'+k,done=_tasks.some(function(t){return t.id===id;});
     h+='<div class="ui-card mb-8" style="padding:10px 12px"><div class="fw-700 fs-13">'+esc(p.name)+'</div><div class="fs-12 lh-1_8 mb-6">'+esc(r[k])+'</div>'+
-      (done?UI.chip('تحوّلت مهمة','ok'):'<label class="flbl">المدة (أيام)</label><input class="finp" type="number" min="1" max="30" value="3" id="dpt-d-'+k+'"/>'+UI.btn({label:'حوّلها مهمة',block:true,onclick:"drPlatToTask('"+empId+"','"+date+"','"+k+"',this)"}))+'</div>';});
+      (done?UI.chip('تحوّلت إلى مهمة','ok'):'<label class="flbl">المدة (أيام)</label><input class="finp" type="number" min="1" max="30" value="3" id="dpt-d-'+k+'"/>'+UI.btn({label:'تحويل إلى مهمة',block:true,onclick:"drPlatToTask('"+empId+"','"+date+"','"+k+"',this)"}))+'</div>';});
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(h);
 }
@@ -906,5 +906,5 @@ async function drPlatToTask(empId,date,k,btn){
     deadlineDays:days,importance:0,status:'pending',createdAt:new Date().toISOString(),date:bizDate(),createdBy:'admin',source:'dailyReport',reportId:r.id,platform:k};
   try{await fbUp('tasks',id,data);data.id=id;if(!_tasks.some(function(t){return t.id===id;}))_tasks.push(data);
     if(window.fbToast)fbToast('تم فتح مهمة للمشرف');drPlatTasks(empId,date);}
-  catch(e){alert('تعذّر: '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='حوّلها مهمة';}}
+  catch(e){alert('تعذّر: '+(e.message||''));if(btn){btn.disabled=false;btn.textContent='تحويل إلى مهمة';}}
 }

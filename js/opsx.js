@@ -108,7 +108,7 @@ async function ebRender(){
   var avg=s.avgH===null?'غير متوفر':(s.avgH<48?Math.round(s.avgH)+' ساعة':(s.avgH/24).toFixed(1)+' يوم');
   el.innerHTML=UI.stats([{value:s.open,label:'مفتوحة حالياً',tone:'info'},{value:s.late,label:'متأخرة',tone:'bad'},{value:s.done,label:'منجزة في الشهر',tone:'ok'},{value:avg,label:'متوسط وقت الإنجاز',tone:'brand'}])+
     ((res[0]===null||res[1]===null)?UI.note('تعذّرت قراءة جزء من المهام (صلاحية القراءة). الأرقام غير مكتملة.','warn','info'):'')+
-    '<div class="fs-11 c-text-3">من المهام ومهام الفريق. المتوسط = من إنشاء المهمة إلى اعتمادها، للمهام المكتملة في الشهر.</div>';
+    '<div class="fs-11 c-text-3">من المهام ومهام الفريق. المتوسط = من إنشاء المهمة إلى اعتمادها، للمكتملة في الشهر.</div>';
 }
 
 // ── شكاوى العملاء (11) ──
@@ -192,7 +192,7 @@ function cmForm(id){
   // القيمة القديمة المحذوفة من القائمة تبقى مختارة
   var keep=function(items,key,v){return v&&!items.some(function(x){return x.id===v;})?items.concat([{id:v,name:listName(key,v)}]):items;};
   var brs=_reqAllBranches(),ppl=_cmAssignees();
-  if(!brs.length||!ppl.length){alert('لم تصل قائمة الفروع والمشرفين إلى هذا الحساب. يلزم دخول الرئيس التنفيذي إلى النظام مرة، ثم تسجيل الدخول من جديد.');return;}
+  if(!brs.length||!ppl.length){alert('لم تصل قائمة الفروع والمشرفين. يجب دخول الرئيس التنفيذي للنظام مرة، ثم تسجيل دخولك من جديد.');return;}
   showM('<div class="shtitle">'+(id?'تعديل شكوى':'تسجيل شكوى')+'</div><div class="ui-hint">بدون جوال العميل أو اسمه الكامل.</div>'+
     '<label class="flbl">البراند *</label><select class="finp" id="cm-br">'+opt(keep(_cmBrands(),'brands',c.brand),c.brand,'— اختيار البراند —')+'</select>'+
     '<label class="flbl">نوع الشكوى *</label><select class="finp" id="cm-t">'+opt(keep(listItems('complaintTypes'),'complaintTypes',c.type),c.type,'— اختيار النوع —')+'</select>'+
@@ -208,8 +208,8 @@ function _cmLog(c,act,note){return (c&&c.log||[]).concat([{at:new Date().toISOSt
 async function cmSave(id){
   var g=function(k){return (document.getElementById(k)||{}).value||'';};
   var b=_reqBranchInfo(g('cm-b')),a=_cmAssignees().find(function(e){return e.id===g('cm-a');}),desc=g('cm-d').trim();
-  if(!g('cm-br')){alert('يرجى اختيار البراند');return;}if(!g('cm-t')){alert('يرجى اختيار نوع الشكوى');return;}
-  if(!b){alert('يرجى اختيار الفرع');return;}if(!desc){alert('الوصف مطلوب');return;}if(!a){alert('يرجى اختيار المشرف المسؤول');return;}
+  if(!g('cm-br')){alert('الرجاء اختيار البراند');return;}if(!g('cm-t')){alert('الرجاء اختيار نوع الشكوى');return;}
+  if(!b){alert('الرجاء اختيار الفرع');return;}if(!desc){alert('الوصف مطلوب');return;}if(!a){alert('الرجاء اختيار المشرف المسؤول');return;}
   var now=new Date().toISOString(),c=id?cmGet(id):null;
   var data={brand:g('cm-br'),type:g('cm-t'),urg:g('cm-u')||'normal',source:g('cm-s'),branchId:b.id,branchName:b.name,desc:desc,assigneeId:a.id,assigneeName:a.name,updatedAt:now};
   var btn=document.getElementById('cm-ok');btn.disabled=true;
@@ -290,7 +290,7 @@ async function suplRender(el){
       UI.meta(st.prices.length?st.prices.length+' عرض سعر · آخر واحد '+purMoney(st.prices[0].total)+' ('+esc(st.prices[0].date||'')+')':'لا توجد عروض أسعار','coins')+
       UI.row(UI.btn({label:'فتح',variant:'soft',small:true,onclick:"suplOpen('"+s.id+"')"})),{i:i});
   });
-  el.innerHTML=h+UI.note('سجل الأسعار من عروض الأسعار المرفقة في طلبات الشراء. تقرير المشتريات الأسبوعي من فودكس: غير متوفر حتى ربط مخزون فودكس.','info','info');
+  el.innerHTML=h+UI.note('الأسعار من عروض الأسعار المرفقة في طلبات الشراء. تقرير المشتريات الأسبوعي: غير متوفر حتى ربط مخزون فودكس.','info','info');
 }
 function suplOpen(id){
   var s=SUPL.list.find(function(x){return x.id===id;});if(!s)return;var st=suplStats(id,PUR.list||[]);

@@ -63,7 +63,7 @@ function ciRender(){
     var s=_ciStats(c),col=s.pct>=90?'#16A34A':s.pct>=50?'#D97706':'#DC2626';
     h+='<div class="card p-12 mb-9"'+(c.archived?' style="opacity:.6"':'')+'>'+
       '<div class="d-flex jc-space-between ai-flex-start gap-8"><div class="flex-1"><b class="fs-14">'+esc(c.title||'')+'</b>'+
-      '<div class="fs-11 c-text-3 mt-3">'+_tfTime(c.at)+' · '+esc(c.publishedByName||'')+' · المستهدفين: '+esc(_ciAudTxt(c))+(c.archived?' · مؤرشف':'')+'</div></div>'+
+      '<div class="fs-11 c-text-3 mt-3">'+_tfTime(c.at)+' · '+esc(c.publishedByName||'')+' · المستهدفون: '+esc(_ciAudTxt(c))+(c.archived?' · مؤرشف':'')+'</div></div>'+
       '<div class="ta-center shrink-0"><div class="fs-18 fw-800" style="color:'+col+';">'+s.pct+'%</div><div class="fs-10 c-text-3">قرأ '+s.done+' من '+s.total+'</div></div></div>'+
       '<div class="d-flex wrap-wrap gap-6 mt-9">'+
       UI.btn({label:'سجل القراءة',icon:'eye',variant:'soft',small:true,onclick:"ciReaders('"+UI.attr(c.id)+"')"})+
@@ -126,7 +126,7 @@ async function ciSave(){
   if(link){if(!/^https?:\/\//i.test(link))link='https://'+link;try{new URL(link);}catch(e){alert('الرابط غير صحيح');return;}}
   var vals=function(cls){return [].slice.call(document.querySelectorAll('.'+cls+':checked')).map(function(x){return x.value;});};
   var deptIds=aud==='dept'?vals('ci-d'):[],branchIds=aud==='branch'?vals('ci-bb'):[];
-  if(aud!=='all'&&!deptIds.length&&!branchIds.length){alert('يلزم تحديد المستهدفين');return;}
+  if(aud!=='all'&&!deptIds.length&&!branchIds.length){alert('يجب تحديد المستهدفين');return;}
   var b=document.getElementById('ci-ok');b.disabled=true;
   var data={title:t,body:body,link:link,audAll:aud==='all',deptIds:deptIds,branchIds:branchIds,
     publishedBy:_ciPubId(),publishedByName:curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'',at:new Date().toISOString(),archived:false};
@@ -155,7 +155,7 @@ async function ciHomeAlert(){
   if(!_ciMine.length){if(old)old.remove();return;}
   var el=old||document.createElement('div');el.id='ci-alert';el.className='alert-red';el.setAttribute('role','alert');
   var en=curRole==='branch'&&typeof L==='function';
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+(en?L('تعميم جديد — يرجى القراءة ثم الضغط على «قرأت»','New circular — read it and tap «Read»'):'تعميم جديد — يرجى القراءة ثم الضغط على «قرأت»')+'</div>'+
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+(en?L('تعميم جديد — الرجاء القراءة ثم الضغط على «قرأت»','New circular — read it and tap «Read»'):'تعميم جديد — الرجاء القراءة ثم الضغط على «قرأت»')+'</div>'+
     _ciMine.slice(0,4).map(function(c){return '<div class="ar-i" data-id="'+UI.attr(c.id)+'" onclick="ciOpenOne(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(c.title||'')+'</b><small>'+_tfTime(c.at)+'</small></div></div>';}).join('');
   el.style.display='';
   if(!old)host.parentNode.insertBefore(el,host);

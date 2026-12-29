@@ -67,7 +67,7 @@ function _ivTr(){
   h+='<h3 class="mk-h">معلّقة: أُرسلت ولم يُسجل استلامها</h3>'+(main.length?_ivTable(H,_ivPendRows(main)):UI.empty('check','كل التحويلات مستلمة'));
   if(f.length)h+='<p class="mk-sub">لا يعرض فودكس الفرع المستلم قبل الاستلام، لذلك خانة «إلى» مستنتجة من مواد التحويل.</p>';
   if(!on&&r.length){
-    h+='<h3 class="mk-h">فروع رتم: بالطريق <bdi>'+r.length+'</bdi></h3>'+UI.note('لم يُسجل أي استلام في رتم بعد، لذلك لا يمكن تحديد ما وصل. تُضاف التحويلات إلى المعلّقة أعلاه عند بدء تسجيل الاستلام.','info','info')+'<details><summary>عرض التحويلات</summary>'+_ivTable(H.slice(0,4).concat('من كم يوم'),_ivPendRows(r).map(function(x){x[4]=x[4].replace(/ui-(bad|warn)/,'ui-neutral');return x;}))+'</details>';
+    h+='<h3 class="mk-h">فروع رتم: بالطريق <bdi>'+r.length+'</bdi></h3>'+UI.note('لم يتسجل أي استلام في رتم، فلا يمكن تحديد ما وصل. مع بدء التسجيل تظهر التحويلات في المعلّقة بالأعلى.','info','info')+'<details><summary>عرض التحويلات</summary>'+_ivTable(H.slice(0,4).concat('المدة منذ الإرسال'),_ivPendRows(r).map(function(x){x[4]=x[4].replace(/ui-(bad|warn)/,'ui-neutral');return x;}))+'</details>';
   }
   h+='<h3 class="mk-h">حركة الشهر</h3>'+_ivNav();
   if(!m)return h+UI.empty('chart','لا توجد تحويلات في هذا الشهر');
@@ -112,7 +112,7 @@ function _ivCnt(){
     late=P.filter(function(x){return x.s.k==='late';}).length,old=P.filter(function(x){return ivOld(x.p,t);}).length,chip={late:['تجاوز موعده','bad'],today:['موعده اليوم','warn'],wait:['الموعد القادم','neutral'],ok:['تم','ok']};
   var h=UI.stats([{value:old,label:'مكان بدون جرد كامل من أكثر من '+IV_DUE.old+' يوم',tone:old?'bad':'ok'},{value:late,label:'مكان تجاوز موعده الشهري',tone:late?'bad':'neutral'},{value:P.length,label:'مكان عليه جرد شهري'}])+
     '<p class="mk-sub">تُحسب المواعيد الشهرية من '+_ivD(IV_DUE.from)+'، والجرد الناقص قبلها يظهر في الخانة الأولى فقط.</p>'+'<h3 class="mk-h">آخر جرد لكل مكان</h3>'+
-    _ivTable(['المكان','آخر جرد','من كم','المواد','الموعد'],P.map(function(x){var p=x.p,c=chip[x.s.k];
+    _ivTable(['المكان','آخر جرد','المدة','المواد','الموعد'],P.map(function(x){var p=x.p,c=chip[x.s.k];
       return [esc(p.name),p.last?_ivD(p.last):'<i class="iv-na">لا يوجد جرد في '+_ivToday().slice(0,4)+'</i>',p.last?(ivOld(p,t)?UI.chip(_ivDayTxt(_ivDays(p.last,t)),'bad'):_ivDayTxt(_ivDays(p.last,t))):'—',p.last?_ivItems(p.n)+(p.n<IV_DUE.min?' '+UI.chip('جرد جزئي','warn'):''):'—',UI.chip(c[0],c[1])+' '+_ivD(x.s.due)];}));
   var L=_ivInMonth(IV.d.counts,'at');
   h+='<h3 class="mk-h">عمليات الجرد في الشهر</h3>'+_ivNav();

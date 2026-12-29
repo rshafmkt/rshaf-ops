@@ -114,7 +114,7 @@ async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=em
 
 // ── ADD/EDIT EMP ──
 function buildMT(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;}).map(function(m){return'<div class="mt '+(selM[m.id]?'on':'')+'" onclick="togM(\''+m.id+'\')"><span class="mtico">'+m.i+'</span><span class="mtname">'+m.n+acTile(m.id)+'</span><div class="mtchk">'+(selM[m.id]?'✓':'')+'</div></div>';}).join('');}
-function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">يلزم تفعيل أقسام لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
+function buildPT(pts){var act=MODS.filter(function(m){return selM[m.id]&&m.pts;});if(!act.length)return'<div class="c-text-3 fs-11 p-6-0">يجب تفعيل أقسام لتحديد نقاطها</div>';return act.map(function(m){return'<div class="prow"><span class="fs-14">'+m.i+'</span><span class="fs-11 flex-1">'+m.n+'</span><input class="ptinp" type="number" id="pt-'+m.id+'" value="'+(pts[m.id]||10)+'" min="0" max="100"/><span class="fs-10 c-text-3"> نقطة</span></div>';}).join('');}
 function togM(id){var cp={};MODS.forEach(function(m){var x=document.getElementById('pt-'+m.id);if(x)cp[m.id]=x.value;});selM[id]=selM[id]?false:/^x_/.test(id)?'ro':true;if(!selM[id])delete selM[id];document.getElementById('mt-grid').innerHTML=buildMT();document.getElementById('pt-grid').innerHTML=buildPT(cp);rlFormHint();}
 function empForm(e){
   var pts=e?e.points||{}:{};
@@ -128,7 +128,7 @@ function empForm(e){
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
   h+='<div class="mt-11">'+pcField('m-pin',{label:'كلمة السر',ph:e&&e.authUid?'فارغة = تبقى الحالية':'',phones:[e&&e.phone]})+'</div>';
-  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'تظهر لمدير الجودة دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. تُحدد أدناه الأقسام الإضافية. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
+  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'لمدير الجودة دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. الأقسام الإضافية بالأسفل. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
   h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يطلع على كل طلبات موظفي قسمه ومراسلاتهم)</label>';
   // الإضافة 3: المدير المباشر (يوصله تنبيه التصعيد). فاضي = مدير القسم للأقسام الإدارية، وإلا المدير العام
@@ -219,7 +219,7 @@ async function saveEmp(){
 async function _linkPin(e,uid,mods){
   window._pcWho=e.name;
   try{await pcLinkEmp(e,uid,mods);return '';}
-  catch(x){return x&&x.pc?x.message:'تم حفظ البيانات، ولم تكتمل كلمة السر. يرجى حفظها مرة أخرى. ('+(x&&x.message||'')+')';}
+  catch(x){return x&&x.pc?x.message:'تم حفظ البيانات، ولم تكتمل كلمة السر. الرجاء حفظها مرة أخرى. ('+(x&&x.message||'')+')';}
   finally{window._pcWho='';}
 }
 
@@ -298,17 +298,17 @@ function moveSub(id,name){
 async function doMove(id){
   var nid=document.getElementById('ns').value;
   var sup=emps.find(function(e){return e.id===nid;});
-  if(!nid){alert('يلزم اختيار المشرف الجديد');return;}
+  if(!nid){alert('يجب اختيار المشرف الجديد');return;}
   var s0=subs.find(function(x){return x.id===id;})||{},prevSup=s0.supervisorId||'',day=(document.getElementById('mv-d')||{}).value||bizDate();
   var rd=s0.isLabEmp?{v:null}:bzRead(true),c0=bzOf(s0),v=rd.v,hs=s0.bsHist||[],last=hs.length?hs[hs.length-1].d:'';
   if(rd.err){alert(rd.err);return;}
   if(day>bizDate()){alert('التاريخ لاحق لليوم. يُسجَّل النقل في يومه.');return;}
-  if(v&&last&&day<last){alert('آخر نقل له كان '+last+'. يلزم اختيار اليوم نفسه أو بعده.');return;}
+  if(v&&last&&day<last){alert('آخر نقل له كان '+last+'. يجب اختيار اليوم نفسه أو بعده.');return;}
   if(prevSup===nid&&(!v||(v.bid===c0.bid&&v.name===c0.name&&v.sh===c0.sh))){closeM();return;}
   var btn=document.getElementById('fok');if(btn)btn.disabled=true;
   // نقل الموظف
   var up=bzApply(s0,{supervisorId:nid||'',supervisorName:sup?sup.name:''},v,day),na=bzAtt(s0,v);if(na)up.att=na;
-  try{await fbUp('subEmployees',id,up);}catch(e){alert('لم يُحفظ النقل: '+(e&&e.message||'يرجى المحاولة مرة أخرى'));if(btn)btn.disabled=false;return;}
+  try{await fbUp('subEmployees',id,up);}catch(e){alert('لم يُحفظ النقل: '+(e&&e.message||'الرجاء المحاولة مرة أخرى'));if(btn)btn.disabled=false;return;}
   var i=subs.findIndex(function(x){return x.id===id;}),mu=((subs[i]||{}).att||{}).uid,rx=mu&&prevSup!==nid&&(curRole==='super'||omCanMove())?{supervisorId:nid}:null;
   await bzAttRole(na,rx);
   // حساب حضوره يتبع مشرفه الجديد: إجازاته وطلباته توصل له هو

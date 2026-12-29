@@ -33,7 +33,7 @@ function purTab(t){PUR.tab=t;purLoad();}
 function purRender(){
   var tabs=[];
   if(curRole!=='super')tabs.push(['mine','طلباتي']);
-  if(purIsMgr())tabs.push(['all','كل الطلبات'],['prices','تقرير الأسعار'],['suppliers','الموردين']);
+  if(purIsMgr())tabs.push(['all','كل الطلبات'],['prices','تقرير الأسعار'],['suppliers','الموردون']);
   else if(purCanApprove())tabs.push(['approve','بانتظار الاعتماد (نيابة)']);
   var h=(tabs.length>1?UI.tabs(tabs,PUR.tab,'purTab'):'');
   if(PUR.tab==='prices'){PUR.body.innerHTML=h+'<div id="pur-tab"></div>';purPrices();return;}
@@ -56,7 +56,7 @@ function purItemOpts(sel){return '<option value="">— اختيار المادة
 function purForm(){
   var items=listItems('inventoryItems');
   var h='<div class="shtitle">طلب شراء جديد</div>';
-  if(!items.length)h+=UI.note('قائمة «مواد المخزون» فارغة. يضيف الرئيس التنفيذي المواد من الإعدادات ← القوائم (حتى ربط مخزون فودكس).','warn','alert');
+  if(!items.length)h+=UI.note('قائمة «مواد المخزون» فارغة. يضيفها الرئيس التنفيذي من الإعدادات ← القوائم (حتى ربط مخزون فودكس).','warn','alert');
   h+='<div id="pur-lines"></div>'+UI.btn({label:'+ مادة أخرى',variant:'ghost',block:true,onclick:'purAddLine()'})+
     '<label class="flbl">ملاحظة (اختياري)</label><textarea class="finp rsz-none h-50" id="pur-note" placeholder="سبب الطلب، الفرع أو القسم، الاستعجال"></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="pur-ok" onclick="purSave()"'+(items.length?'':' disabled')+'>إرسال الطلب</button></div>';
@@ -75,8 +75,8 @@ async function purSave(){
     if(!id||!(q>0)){bad=true;return;}
     var x=listItems('inventoryItems').find(function(i){return i.id===id;})||{};
     items.push({itemId:id,name:x.name||id,unit:x.unit||'',qty:q});});
-  if(bad){alert('يلزم في كل سطر مادة وكمية أكبر من صفر');return;}
-  if(!items.length){alert('يلزم إضافة مادة واحدة على الأقل');return;}
+  if(bad){alert('المطلوب في كل سطر مادة وكمية أكبر من صفر');return;}
+  if(!items.length){alert('يجب إضافة مادة واحدة على الأقل');return;}
   var b=document.getElementById('pur-ok');b.disabled=true;b.textContent='جاري...';
   var t=opsNow(),ut=(curRole!=='super'&&curUser&&typeof userTypeOf==='function')?userTypeOf(curUser):null;
   var data={no:t.date.replace(/-/g,'').slice(2)+'-'+Math.floor(Math.random()*900+100),byId:purMe(),byName:purMeName(),dept:ut?ut.id:'admin',deptName:ut?ut.name:'الإدارة',
@@ -178,7 +178,7 @@ function purPrices(){
     (rows[it.itemId]=rows[it.itemId]||{name:it.name,unit:it.unit,pts:[]}).pts.push({date:r.date,price:(+q.total||0)/qty,supplier:q.supplier});
   });
   var keys=Object.keys(rows);
-  var h=UI.note('الحساب من عروض طلبات الشراء المعتمدة ذات المادة الواحدة (سعر الوحدة = أقل عرض ÷ الكمية). آخر سعر شراء على فودكس: غير متوفر حتى ربط مخزون فودكس.','info','info');
+  var h=UI.note('من طلبات الشراء المعتمدة ذات المادة الواحدة (سعر الوحدة = أقل عرض ÷ الكمية). آخر سعر شراء: غير متوفر حتى ربط مخزون فودكس.','info','info');
   if(!keys.length){el.innerHTML=h+UI.empty('chart','لا توجد أسعار كافية للمقارنة بعد');return;}
   h+='<table class="w-100p fs-12"><tr><th class="ta-right">المادة</th><th>آخر سعر</th><th>السابق</th><th>الفرق</th></tr>';
   keys.forEach(function(k){var p=rows[k].pts.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');}),last=p[p.length-1],prev=p.length>1?p[p.length-2]:null;

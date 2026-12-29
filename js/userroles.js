@@ -96,7 +96,7 @@ function rlHtml(){
   var L=rlAll(),gone=rlRaw().filter(function(r){return r&&r.deleted;}),no=(emps||[]).filter(function(e){return !e.deleted&&!rlIds(e).length;}).length,used={};L.forEach(function(r){used[r.name]=1;});
   var rd=RL_READY.filter(function(n){return !used[n];});
   return '<div class="card p-12 mb-12"><div class="d-flex jc-space-between ai-center gap-8 mb-6"><b class="fs-14">الأدوار والصلاحيات ('+L.length+')</b>'+UI.btn({label:'إنشاء دور',icon:'plus',small:true,onclick:"rlEdit('')"})+'</div>'+'<div class="mb-8">'+UI.btn({label:'إضافة قسم أساسي',icon:'plus',variant:'soft',small:true,onclick:'secNew()'})+'</div>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-6">لكل قسم 8 صلاحيات، كل واحدة مستقلة. يأخذ الموظف دوراً أو أكثر وتُجمع صلاحياتها، ويسري أي تعديل على الدور على جميع المرتبطين به.</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-6">لكل قسم 8 صلاحيات مستقلة. للموظف دور أو أكثر وتنجمع صلاحياتها، وأي تعديل على الدور ينطبق على كل المرتبطين به.</div>'+
     L.map(function(r){var p=rlPeople(r.id),x=p.filter(function(e){return rlCmp(rlHisMap(e),acOf(e)).any;}).length;
       return '<div class="org-row" role="button" tabindex="0" data-role="'+UI.attr(r.id)+'" onclick="rlEdit(this.getAttribute(\'data-role\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(r.name)+'</b><div class="fs-12 c-text-2">'+
         esc([(r.mods||[]).length?(r.mods.length>10?r.mods.length+' قسم':r.mods.length>2?r.mods.length+' أقسام':r.mods.length===2?'قسمان':'قسم واحد'):'بدون صلاحيات بعد',p.length?p.map(function(e){return e.name;}).join('، '):'لا يوجد أحد بعد'].join(' · '))+(x?' · <span class="c-warn">'+x+' مختلف عن أدواره</span>':'')+'</div></div>'+UI.icon('edit',16)+'</div>';}).join('')+
@@ -117,8 +117,8 @@ function rlDraw(){
     '<label class="flbl" for="rl-n">اسم الدور</label><input class="finp" id="rl-n" maxlength="40" value="'+UI.attr(RL.n)+'" oninput="RL.n=this.value" placeholder="مثال: محاسب"/>'+
     '<div class="flbl">الصلاحيات حسب القسم</div><div id="rl-m" class="mb-8">'+rlTable()+'</div>'+
     '<div class="mb-10">'+UI.btn({label:'إضافة قسم للجدول',icon:'plus',variant:'soft',small:true,onclick:'secNew(true)'})+'</div>'+
-    '<div class="ui-hint mb-10">الصلاحية التي لا تظهر في قسم لا تنطبق عليه. '+fieldModsHint()+' تظهر الطلبات والتقويم والحضور للجميع، وتظهر لمدير القسم مهام فريقه تلقائياً من «الهيكلة».</div>'+
-    (has.length?'<label class="flbl" for="rl-c">أو نسخ صلاحيات موظف</label><select class="finp" id="rl-c" onchange="rlCopy(this)"><option value="">يرجى اختيار الاسم</option>'+has.map(function(e){return '<option value="'+UI.attr(e.id)+'">'+esc(e.name)+'</option>';}).join('')+'</select>':'')+
+    '<div class="ui-hint mb-10">الصلاحية غير الظاهرة في قسم لا تنطبق عليه. '+fieldModsHint()+' الطلبات والتقويم والحضور للجميع، ومهام الفريق تظهر لمدير القسم تلقائياً من «الهيكلة».</div>'+
+    (has.length?'<label class="flbl" for="rl-c">أو نسخ صلاحيات موظف</label><select class="finp" id="rl-c" onchange="rlCopy(this)"><option value="">الرجاء اختيار الاسم</option>'+has.map(function(e){return '<option value="'+UI.attr(e.id)+'">'+esc(e.name)+'</option>';}).join('')+'</select>':'')+
     '<div class="flbl">المرتبطون بهذا الدور</div><div id="rl-e">'+E.map(_rlPerson).join('')+'</div>'+
     '<div id="rl-s" class="mt-10" aria-live="polite"></div>'+
     (id?UI.btn({label:'حذف الدور',icon:'trash',variant:'danger-soft',small:true,onclick:'rlDel()'}):'')+
@@ -182,7 +182,7 @@ async function rlSave(){
   if(!n){alert('اسم الدور مطلوب');return;}
   if(rlAll().some(function(r){return r.id!==RL.id&&r.name===n;})){alert('يوجد دور بالاسم نفسه');return;}
   var p=rlPlan(),cl=p.list.filter(function(x){return x.d.rem.length;});
-  if(!Object.keys(p.now).length&&p.list.some(function(x){return x.on;})){alert('الدور بدون صلاحيات. يلزم تحديد صلاحياته أولاً، ثم ربط الموظفين.');return;}
+  if(!Object.keys(p.now).length&&p.list.some(function(x){return x.on;})){alert('الدور بدون صلاحيات. يجب تحديد صلاحياته أولاً، ثم ربط الموظفين.');return;}
   if(cl.length&&!confirm('تنقص صلاحيات:\n'+cl.map(function(x){return x.e.name+': '+rlCmpTxt({add:[],rem:x.d.rem},RL_WP).join('');}).join('\n')+'\nتأكيد الحفظ؟'))return;
   await _rlWrite(function(L){var r=L.find(function(x){return x.id===RL.id;});if(!r){r={id:_leNewId()};L.push(r);}r.name=n;var o=rlOut(p.now);r.mods=o.mods;r.view=o.view;r.acts=o.acts;return r;},p,n);
 }
@@ -200,7 +200,7 @@ async function _rlWrite(fn,p,name){
   var b=document.getElementById('fok');RL.busy=true;if(b)b.disabled=true;
   try{
     var cur=await attDoc('appLists','main'),had=JSON.stringify(rlRaw());
-    if(cur&&JSON.stringify(cur.userRoles||[])!==had){_lists=cur;throw Object.assign(new Error('تغيّرت الأدوار من جهاز آخر. يرجى فتح الدور مرة أخرى.'),{rl:true});}
+    if(cur&&JSON.stringify(cur.userRoles||[])!==had){_lists=cur;throw Object.assign(new Error('تغيّرت الأدوار من جهاز آخر. الرجاء فتح الدور مرة أخرى.'),{rl:true});}
     var L=JSON.parse(had),r=fn(L),W=[],N=function(c,id){return _auRoot()+'/'+c+'/'+id;},P={fieldPaths:['userRoles']};
     var log=function(e){if(e)W.push({update:{name:N('auditLog',_auId()),fields:toF(e)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]});};
     W.push({update:{name:N('appLists','main'),fields:toF({userRoles:L})},updateMask:P});
@@ -215,7 +215,7 @@ async function _rlWrite(fn,p,name){
     await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:W})});
     _lists.userRoles=L;p.list.forEach(function(x){Object.assign(x.e,x.up);});
     closeM();if(ORG.body)orgRender();
-  }catch(e){_lists.userRoles=typeof had==='string'?JSON.parse(had):_lists.userRoles;if(e&&e.rl)_lists=cur;alert('لم يُحفظ شيء: '+(e&&e.message||'يرجى المحاولة مرة أخرى'));if(b)b.disabled=false;}
+  }catch(e){_lists.userRoles=typeof had==='string'?JSON.parse(had):_lists.userRoles;if(e&&e.rl)_lists=cur;alert('لم يُحفظ شيء: '+(e&&e.message||'الرجاء المحاولة مرة أخرى'));if(b)b.disabled=false;}
   finally{RL.busy=false;}
 }
 // ── في بطاقة الموظف (إضافة وتعديل) ──

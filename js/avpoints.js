@@ -98,7 +98,7 @@ function _avNeedsTask(v,f){
   return !isNaN(c)&&Date.now()-c>=AV_TASK_AFTER_DAYS*864e5?'late':'';
 }
 async function _avMakeTask(v,f,why){
-  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'المشرف كتب إنها لم تتم':'لم يُكتب عليها رد من '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
+  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'كتب المشرف أنها لم تتم':'لم يُكتب عليها رد من '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
   var t={empId:v.supId,title:'معالجة ملاحظة زيارة: '+(v.branchName||''),description:f.item+'\n'+reason+'. الزيارة '+(v.date||''),deadlineDays:AV_TASK_DAYS,importance:AV_TASK_DEDUCT,
     status:'pending',createdAt:srvIso(),date:opsNow().date,createdBy:'system',avVisitId:v.id,avKey:f.k,branchName:v.branchName||''};
   var log=auEntry('tasks',id,'create',null,t);
@@ -135,7 +135,7 @@ async function _avTaskDone(t){
 function _avLastVisit(bid){return _avList.filter(function(o){return o.branchId===bid;}).sort(function(a,b){return _avStamp(a)<_avStamp(b)?1:-1;})[0]||null;}
 function _avFxTxt(v,f){
   var st=f.fx&&f.fx.status;
-  return st?(st==='done'?'المشرف كتب: تمت':'المشرف كتب: لم تتم')+(f.fx.note?'. '+esc(f.fx.note):''):_avLive(v)?'لم يرد المشرف':'';
+  return st?(st==='done'?'رد المشرف: تمت':'رد المشرف: لم تتم')+(f.fx.note?'. '+esc(f.fx.note):''):_avLive(v)?'لم يرد المشرف':'';
 }
 function _avMarkPrev(){
   var sel=document.getElementById('av-br'),pv=document.getElementById('av-prev');if(!sel||!pv)return;
@@ -148,7 +148,7 @@ function _avMarkPrev(){
   });
   if(!last){pv.innerHTML='';return;}
   if(!P.length){pv.innerHTML=UI.note('آخر زيارة لهذا الفرع ('+esc(last.date||'')+') بدون ملاحظات','ok','check')+'<div class="mb-10"></div>';return;}
-  pv.innerHTML='<div class="ui-group av-last"><b>ملاحظات آخر زيارة ('+esc(last.date||'')+')، يرجى التركيز عليها</b>'+P.map(function(f){
+  pv.innerHTML='<div class="ui-group av-last"><b>ملاحظات آخر زيارة ('+esc(last.date||'')+')، الرجاء التركيز عليها</b>'+P.map(function(f){
     var r=_avRepOf(last,f),t=_avFxTxt(last,f);
     return '<div class="av-pt"><span class="fs-13 fw-700 c-bad">'+esc(f.item)+'</span> '+(r>1?UI.chip('تكررت '+r+' مرات','bad'):'')+(t?'<div class="fs-12 c-text-2 mt-4">'+t+'</div>':'')+'</div>';}).join('')+'</div>';
 }

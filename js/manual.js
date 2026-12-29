@@ -124,7 +124,7 @@ function mnOpen(did,i){
 function _mnQs(){
   var sup=curRole==='super';
   _mnEl().innerHTML=_mn.qs.length?_mn.qs.map(function(q,i){
-    return UI.card(UI.head(esc(q.question),(sup?esc(q.byName||'')+' · ':'')+'<bdi>'+esc(String(q.at||'').slice(0,10))+'</bdi>',UI.chip(q.status==='answered'?'تجاوب':'بانتظار الإدارة',q.status==='answered'?'ok':'warn'))+
+    return UI.card(UI.head(esc(q.question),(sup?esc(q.byName||'')+' · ':'')+'<bdi>'+esc(String(q.at||'').slice(0,10))+'</bdi>',UI.chip(q.status==='answered'?'تمت الإجابة':'بانتظار الإدارة',q.status==='answered'?'ok':'warn'))+
       (q.answer?'<div class="fs-14 lh-1_7 mt-4" style="white-space:pre-wrap">'+esc(q.answer)+'</div>':'')+
       (sup?UI.row(UI.btn({label:q.answer?'تعديل الجواب':'إجابة',variant:'soft',small:true,onclick:"mnAns('"+UI.attr(q.id)+"')"})):''),{i:i});}).join(''):UI.empty('message',sup?'لا توجد أسئلة':'لا توجد أسئلة مرسلة');
 }
@@ -156,17 +156,17 @@ function mnPreview(){
   var id=document.getElementById('mn-d').value,secs=mnParse(document.getElementById('mn-t').value),pv=document.getElementById('mn-pv');_mn.draft=null;
   if(!secs.length){alert('نص الدليل مطلوب');return;}
   var size=new Blob([JSON.stringify(secs)]).size;
-  if(size>850000){pv.innerHTML=UI.note('النص أكبر من الحد لنسخة واحدة. يلزم تقسيمه على الأقسام.','bad','alert');return;}
+  if(size>850000){pv.innerHTML=UI.note('النص أكبر من الحد لنسخة واحدة. يجب تقسيمه على الأقسام.','bad','alert');return;}
   var seen={},dup=[],mt=secs.filter(function(s){return !s.x;}).length;secs.forEach(function(s){if(s.n){if(seen[s.n])dup.push(s.n);seen[s.n]=1;}});
   _mn.draft={id:id,sections:secs};
-  pv.innerHTML='<div class="sechd">'+secs.length+' بند</div>'+(dup.length?UI.note('أرقام مكررة: <bdi>'+esc(dup.join('، '))+'</bdi>','warn','alert'):'')+(mt?UI.note(mt+' بند بدون نص (ممكن عناوين فصول)','warn','alert'):'')+
+  pv.innerHTML='<div class="sechd">'+secs.length+' بند</div>'+(dup.length?UI.note('أرقام مكررة: <bdi>'+esc(dup.join('، '))+'</bdi>','warn','alert'):'')+(mt?UI.note(mt+' بند بدون نص (قد تكون عناوين فصول)','warn','alert'):'')+
     '<div class="card mb-12" style="max-height:44vh;overflow-y:auto">'+secs.map(function(s){return '<div class="ops-row"><span class="flex-1">'+(s.n?'<bdi>'+esc(s.n)+'</bdi> · ':'')+esc(s.t)+'</span><small class="c-text-3">'+s.x.length+' حرف</small></div>';}).join('')+'</div>'+
     UI.btn({label:'اعتماد النسخة ونشرها للإدارة',icon:'check',variant:'ok',block:true,id:'mn-ok',onclick:'mnSave()'});
 }
 async function mnSave(){
   var f=_mn.draft;if(!f||curRole!=='super')return;
   // تغيّر النص بعد المراجعة: يراجع مرة ثانية
-  if(document.getElementById('mn-d').value!==f.id||JSON.stringify(mnParse(document.getElementById('mn-t').value))!==JSON.stringify(f.sections)){alert('تغيّر النص بعد المراجعة. تلزم مراجعة البنود مرة أخرى.');mnPreview();return;}
+  if(document.getElementById('mn-d').value!==f.id||JSON.stringify(mnParse(document.getElementById('mn-t').value))!==JSON.stringify(f.sections)){alert('تغيّر النص بعد المراجعة. يجب مراجعة البنود مرة أخرى.');mnPreview();return;}
   var old=_mn.docs.find(function(x){return x.id===f.id;});
   if(!confirm('نشر '+f.sections.length+' بند في «'+_mnDeptName(f.id)+'»؟'+(old?' النسخة الحالية تنتقل للأرشيف.':'')))return;
   document.getElementById('mn-ok').disabled=true;

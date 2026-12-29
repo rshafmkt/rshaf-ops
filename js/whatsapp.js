@@ -15,7 +15,7 @@ function renderWhatsappAdminPage(body){
 
   var h='<div class="d-flex gap-8 mb-14">';
   h+='<button onclick="openAddWARecord()" class="flex-1 p-12 bg-25d366 c-fff bd-none r-11 fs-14 fw-700 cur-pointer">+ تسجيل ملاحظة</button>';
-  h+='<button onclick="openManageGroups()" class="p-12-14 bg-surface-2 c-text bd-none r-11 fs-13 fw-600 cur-pointer">'+ic('phone')+'القروبات</button>';
+  h+='<button onclick="openManageGroups()" class="p-12-14 bg-surface-2 c-text bd-none r-11 fs-13 fw-600 cur-pointer">'+ic('phone')+'المجموعات</button>';
   h+='</div>';
 
   // ── القروبات المسجلة ──
@@ -72,10 +72,10 @@ function openAddWARecord(){
   var empOpts=orgSups().map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   var groupOpts=groups.map(function(g){return'<option value="'+g.name+'">'+g.name+'</option>';}).join('');
 
-  var html='<div class="shtitle">تسجيل ملاحظة واتس</div>';
+  var html='<div class="shtitle">تسجيل ملاحظة واتساب</div>';
   html+='<div class="d-grid cols-1fr-1fr gap-8">';
   html+='<div><label class="flbl">المشرف *</label><select class="mb-0 finp" id="wa-emp"><option value="">— اختيار —</option>'+empOpts+'</select></div>';
-  html+='<div><label class="flbl">القروب</label><select class="mb-0 finp" id="wa-group"><option value="">— اختيار —</option>'+groupOpts+'</select></div>';
+  html+='<div><label class="flbl">المجموعة</label><select class="mb-0 finp" id="wa-group"><option value="">— اختيار —</option>'+groupOpts+'</select></div>';
   html+='</div>';
   html+='<label class="mt-10 flbl">أو اسم مخصص (اختياري)</label>';
   html+='<input class="finp" id="wa-custom" placeholder="اسم مخصص..."/>';
@@ -119,7 +119,7 @@ async function saveWARecord(){
   var note=(document.getElementById('wa-note').value||'').trim();
   var date=(document.getElementById('wa-date').value||'').trim();
   var deduct=window._waDeduct===5?5:parseInt((document.getElementById('wa-dcust-val')||{value:'0'}).value)||0;
-  if(!empId){alert('يرجى اختيار المشرف');return;}
+  if(!empId){alert('الرجاء اختيار المشرف');return;}
   if(!note){alert('الملاحظة مطلوبة');return;}
   if(!date){alert('التاريخ مطلوب');return;}
   if(deduct<1){alert('قيمة الخصم يجب أن تكون 1 على الأقل');return;}
@@ -157,7 +157,7 @@ function openManageGroups(){
   }
   html+='</div>';
   html+='<div class="d-flex gap-8 mt-10">';
-  html+='<input class="mb-0 flex-1 finp" id="mg-new" placeholder="اسم القروب..."/>';
+  html+='<input class="mb-0 flex-1 finp" id="mg-new" placeholder="اسم المجموعة..."/>';
   html+='<button onclick="addGroup()" class="p-10-14 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">+ إضافة</button>';
   html+='</div>';
   html+='<div class="mt-12 fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
@@ -166,9 +166,9 @@ function openManageGroups(){
 
 async function addGroup(){
   var name=((document.getElementById('mg-new')||{value:''}).value||'').trim();
-  if(!name){alert('اسم القروب مطلوب');return;}
+  if(!name){alert('اسم المجموعة مطلوب');return;}
   var groups=window._waGroupsList||[];
-  if(groups.find(function(g){return g.name===name;})){alert('القروب موجود بالفعل');return;}
+  if(groups.find(function(g){return g.name===name;})){alert('المجموعة موجودة بالفعل');return;}
   var newGroups=groups.concat({name:name,id:'g'+Date.now()});
   await _saveGroups(newGroups);
   var inp=document.getElementById('mg-new');if(inp)inp.value='';
