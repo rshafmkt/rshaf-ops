@@ -1,0 +1,22 @@
+// رفع ملف الموظفين: قراءة الأوراق، المحظور ما ينقرا، المكرر، التداخل، والإجازات ما تنخصم مرتين.  node tests/staffimport.test.mjs
+import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
+const add = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), T = '2026-12-29';
+const c = vm.createContext({ console, window: {}, opsAddDays: add, opsNow: () => ({ date: T }), _appCfg: {}, L: a => a, esc: String, TextDecoder, attDays: (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1,
+  listItems: () => [{ id: 'natId', kind: 'هوية أو جواز' }], subLeaves: s => s.leaves || [] });
+for (const f of ['xlsxsafe', 'leavebal', 'staffimport']) vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), c);
+vm.runInContext(fs.readFileSync('js/profiles.js', 'utf8').match(/function _pfNum[^\n]*/)[0], c);
+const A = ['الاسم عربي', 'رقم الاقامة', 'رقم الجوال', 'رقم الآيبان', 'رقم الجواز', 'تاريخ الالتحاق بالعمل', 'الراتب', 'أيام الخدمة'], B = ['الاسم', 'رقم الإقامة', 'الإجازة المستخدمة'], C = ['الاسم', 'رقم الاقامة', 'بداية الاجازة 1', 'عودة الاجازة 1', 'بداية الاجازة ٢', 'نهاية الاجازة ٢'];
+const sh = (...S) => ({ d1904: false, sheets: S.map((rows, i) => ({ name: 's' + i, cut: false, rows: rows.map((r, j) => Object.assign([...r], { n: j + 1 })) })) }), J = x => JSON.parse(JSON.stringify(x));
+const r = J(c.siParse(sh([A, ['عامل أول', 2000000001, 9665, 'IBAN1', 'PASS1', '2025-11-30', 987654, 365], ['عامل ثاني', '2000000002', '', '', '', '', '', ''], ['عامل ثالث', 2000000003, '', '', '', '2026-11-20', '', 10], ['عامل ثالث', 2000000004, '', '', '', '2026-11-20', '', 10], ['الإجمالي', '', '', '', '', '', 5]],
+  [B, ['عامل أول', 2000000001, 10]], [C, ['عامل اول', '2000000001', '2026-03-01', '2026-03-08', '2026-05-01', '2026-05-03'], ['شخص غريب', 2000000009, '2026-03-01', '2026-03-08']]), T));
+assert.equal(r.asOf, '2026-11-30'); assert.equal(r.rows.length, 4); assert(!/IBAN|PASS1|987654|9665/.test(JSON.stringify(r)));
+const [p1, p2, p3, p4] = r.rows; assert.deepEqual(p1.lv, [{ start: '2026-03-01', end: '2026-03-07' }, { start: '2026-05-01', end: '2026-05-03' }]); assert.equal(p1.used, 10); assert.deepEqual([p1.bad, p1.warn], [[], []]);
+assert(/غير مكتوب/.test(p2.bad[0]) && /مكرر/.test(p3.bad[0]) && /غير موجود/.test(p4.bad[0]));
+const lv = c.siLv(p1, r.asOf); assert.deepEqual(J(lv), { start: '2025-11-30', annual: 21, used0: 10, asOf: '2026-11-30', adj: [] }); assert.equal(c.lbCalc(lv, p1.lv, [], T).used, 10);
+assert.throws(() => c.siParse(sh([['شيء'], [1]]), T), /غير موجودة/);
+// الموجود: بالرقم، ثم بالاسم، والمشابه ينسأل عنه
+const cards = [{ pid: 'a', name: 'عامل', o: {} }, { pid: 'b', name: 'اسم قديم', o: {} }], rows = [J(p1), { name: 'فلان', iq: '2000000007', lv: [], bad: [], warn: [] }];
+c.siMatch(rows, cards, { b: { vals: { natId: '2000000007' } } }); assert.equal(rows[0].card, null); assert.equal(rows[0].like[0].pid, 'a'); assert.equal(rows[1].card.pid, 'b');
+// المكتوب ما يتغير، والرصيد المسجّل ما تنزاد عليه إجازات تخصم منه
+const S = c.SI; S.asOf = r.asOf; S.docs = { a: { vals: { natId: '2000000008' }, lv: { start: '2025-01-01', used0: 0, asOf: '' } } }; const f = J(c.siFill(p1, { pid: 'a', o: {} })); assert.equal(f.any, false); assert.equal(f.note.length, 3);
+console.log('رفع ملف الموظفين: كل الفحوصات نجحت');

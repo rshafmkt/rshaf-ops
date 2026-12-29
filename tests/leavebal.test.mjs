@@ -15,6 +15,8 @@ assert.equal(K({}, [{ start: '2026-12-01', end: '2026-12-02' }], [{ id: 'r', typ
 assert.equal(K({}, [{ start: '2026-12-01', end: '2026-12-02' }, { start: '2026-12-02', end: '2026-12-03' }]).used, 3); // المتداخل مرة وحدة
 assert.equal(K({}, [{ start: '2026-09-01', end: '2026-09-05' }]).used, 0); // قبل المباشرة
 assert.equal(K({ used0: 1, asOf: '2026-12-02' }, [{ start: '2026-12-01', end: '2026-12-03' }]).used, 2); // اللي داخل «من قبل» ما يتكرر
+// 30 يوم بعد خمس سنوات مكتملة، واللي قبلها على 21. والصفر واللي فوق 30 ما يتغيرون
+assert.deepEqual([K({ start: '2021-12-28' }).left, K({ start: '2021-12-28' }).annual], [105, 30]); assert.equal(K({ start: '2020-12-28' }).left, 135); assert.equal(K({ start: '2022-01-28' }).annual, 21); assert.equal(K({ start: '2019-12-28', annual: 0 }).left, 0); assert.equal(K({ start: '2019-12-28', annual: 36 }).left, 252);
 const n = K({}, [{ start: '2026-12-27', end: '2026-12-30' }]); assert.deepEqual([n.used, n.next, n.left, n.ok], [4, 2, -0.5, 0]);
 assert.equal(K({ adj: [{ d: 5 }, { d: -1.5 }] }).left, 7);
 for (const a of [['', '', '', ''], ['2027-01-01', '', '', ''], ['2026-01-01', '91', '', ''], ['2026-01-01', '21', '-1', T], ['2026-01-01', '21', '3', '2025-01-01'], ['2026-01-01', '21', 'x', T]]) assert.ok(c.lbParse(...a).err, a.join());
