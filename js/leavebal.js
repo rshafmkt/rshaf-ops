@@ -7,7 +7,7 @@
 // المستخدم من سجل الإجازات نفسه (leaves في البطاقة، js/employees.js و js/att.js)، مو من سجل ثاني.
 // شغّال من نسخة 79، وقواعده pfLv (firestore.rules) منشورة 28 ديسمبر 2026.
 var LB_ON=true;
-var LB={docs:{},no:{},q:''},LB_DEF={annual:21,type:'annual'};
+var LB={docs:{},no:{},q:''},LB_DEF={annual:21,long:30,type:'annual'};
 function lbCfg(){return Object.assign({},LB_DEF,(typeof _appCfg!=='undefined'&&_appCfg&&_appCfg.lvBal)||{});}
 function lbN(n){n=Math.round(n*100)/100;return (n<0?'−':'')+String(Math.abs(n));}
 // الأشهر المكتملة. مباشرة يوم 31 يكتمل شهرها آخر يوم في الشهر القصير
@@ -31,8 +31,10 @@ function lbUsed(lv,leaves,reqs,type,today){
 function lbCalc(lv,leaves,reqs,today){
   if(!lv||!lv.start)return null;
   var cfg=lbCfg(),y=lv.annual===0||lv.annual?+lv.annual:+cfg.annual,m=lbMonths(lv.start,today),u=lbUsed(lv,leaves,reqs,cfg.type,today),adj=(lv.adj||[]).reduce(function(a,x){return a+(+x.d||0);},0);
-  var earned=y*m/12,used=(+lv.used0||0)+u.n,left=Math.round((earned-used+adj)*100)/100;
-  return {start:lv.start,annual:y,months:m,earned:earned,used:used,next:u.next,adj:adj,left:left,ok:Math.max(0,Math.floor(left+1e-9))};
+  // بعد خمس سنوات مكتملة يصير الرصيد 30 يوم في السنة، واللي قبلها يبقى على رصيده. واللي رصيده صفر أو أكثر من 30 ما يتغير
+  var y2=y>0&&cfg.long>y?+cfg.long:y,m5=Math.min(m,60);
+  var earned=(y*m5+y2*(m-m5))/12,used=(+lv.used0||0)+u.n,left=Math.round((earned-used+adj)*100)/100;
+  return {start:lv.start,annual:m>=60?y2:y,months:m,earned:earned,used:used,next:u.next,adj:adj,left:left,ok:Math.max(0,Math.floor(left+1e-9))};
 }
 function lbSubLeaves(s){var o=s&&s.emp?s.emp:s;return typeof subLeaves==='function'?(Array.isArray(o&&o.leaves)?o.leaves:[]).concat(subLeaves(Object.assign({},o,{leaves:[]}))):(o&&o.leaves)||[];}
 function lbRow(k,v,b){return '<div class="d-flex jc-space-between gap-8 p-9-0 bdt-1-solid-border fs-13"><span class="c-text-2">'+k+'</span><'+(b?'b':'span')+'>'+v+'</'+(b?'b':'span')+'></div>';}
@@ -211,7 +213,7 @@ function lbCfgForm(){
   if(curRole!=='super')return;
   var c=lbCfg();
   showM('<div class="shtitle">إعدادات الرصيد</div><label class="flbl" for="lc-y">الرصيد السنوي للموظف الجديد (يوم)</label><input class="finp" type="number" id="lc-y" min="0" max="90" step="0.5" value="'+UI.attr(c.annual)+'"/>'+
-    '<div class="ui-hint mb-11">يُعبأ تلقائياً للموظف الجديد، ويمكن تغييره لكل موظف. القيم المسجلة سابقاً لا تتغيّر.</div>'+
+    '<div class="ui-hint mb-11">يُعبأ تلقائياً للموظف الجديد، ويمكن تغييره لكل موظف. القيم المسجلة سابقاً لا تتغيّر. وبعد إكمال خمس سنوات من المباشرة يُحسب 30 يوماً في السنة.</div>'+
     '<label class="flbl" for="lc-t">نوع الإجازة المخصومة من الرصيد</label><select class="finp" id="lc-t">'+listItems('leaveTypes').map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(x.id===c.type?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<div class="ui-hint mb-11">الأنواع الأخرى لا تُخصم من الرصيد. تُحسب الأيام من أول يوم إلى آخر يوم، وتشمل الجمعة.</div>'+
     '<div id="lb-err" class="fs-13 c-bad mb-8" role="alert"></div><div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="lbCfgSave()">حفظ</button></div>');

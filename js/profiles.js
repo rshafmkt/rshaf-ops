@@ -96,6 +96,7 @@ function _pfDone(id){var d=PF.docs[id];return !!d&&!!d.vals&&d.reopen!==true;}
 function pfRender(){
   if(PF.list.length<=5)PF.q='';
   var add=curRole==='super'||tmHead()?UI.btn({label:'إضافة موظف',icon:'plus',block:true,onclick:'tmAdd()'})+'<div class="mb-10"></div>':'';
+  if(curRole==='super')add+=UI.btn({label:'رفع ملف الموظفين من Excel',icon:'upload',variant:'soft',block:true,onclick:'siOpen()'})+'<div class="mb-10"></div>';
   if(curRole!=='super'&&window.auCan&&auCan())add+=UI.btn({label:'سجل تعديلات القسم',icon:'clock',variant:'soft',small:true,onclick:"onSupModClick('audit','سجل التعديلات')"})+'<div class="mb-10"></div>';
   if(!PF.list.length&&curRole!=='super'){PF.body.innerHTML=add+UI.empty('user','لا يوجد موظفون تابعون لك');return;}
   var n=PF.list.filter(function(x){return _pfDone(x.id);}).length;
