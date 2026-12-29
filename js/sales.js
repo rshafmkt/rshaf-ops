@@ -286,13 +286,14 @@ function _uaNear(a,b){
 }
 function _uaKey(b){return b.bid||b.branch.name;}
 function _uaMatch(rows,branches){
+  rows=rows.filter(function(r){return r.sales;}).concat(rows.filter(function(r){return !r.sales;})); // صف فيه مبلغ قبل صف مكرر بدون مبلغ
   var seen={},all=branches.filter(function(b){var k=_uaKey(b);return seen[k]?false:(seen[k]=1);}),used={},ok=[],miss=[],left=rows;
   [function(a,b){return a===b;},function(a,b){return !!_uaNorm(a)&&_uaNorm(a)===_uaNorm(b);}].forEach(function(eq){
     left=left.filter(function(r){
       var c=all.filter(function(b){return eq(String(b.branch.name).trim(),r.name);});
       if(!c.length)return true;
       if(c.length>1){miss.push({name:r.name,why:'أكثر من فرع في النظام بهذا الاسم'});return false;}
-      if(used[_uaKey(c[0])]){miss.push({name:r.name,why:'مكرر في الملف، وحُسب الصف الأول'});return false;}
+      if(used[_uaKey(c[0])]){if(r.sales||r.bad)miss.push({name:r.name,why:'مكرر في الملف، وحُسب الصف الأول'});return false;}
       used[_uaKey(c[0])]=1;ok.push({b:c[0],r:r});return false;
     });
   });
@@ -313,6 +314,7 @@ function _uaMissLines(pre){
   var m=window._parsedMiss||{miss:[],none:[]},o=[];
   if(m.miss.length)o.push((pre?'لن يُحفظ من الملف: ':'لم يُحفظ من الملف: ')+m.miss.map(function(x){return x.name+' ('+x.why+')';}).join('، '));
   if(m.none.length)o.push('فروع بدون نتيجة: '+m.none.join('، '));
+  if((m.near||[]).length)o.push('اسم مختلف في الملف، يرجى التأكد: '+m.near.map(function(x){return x.rec.branchName+' من صف «'+x.file+'»';}).join('، '));
   return o;
 }
 function _allSiteBranches(){
@@ -423,7 +425,7 @@ function handleExcelFile(input){
       var data=new Uint8Array(e.target.result);
       // اقرأ الملف كـ text أولاً — لأن .xls من Foodics هو HTML
       var rows=[];
-      var encodings=['utf-8','windows-1256','utf-16le'];
+      var encodings=(data[0]===0x50&&data[1]===0x4B)||(data[0]===0xD0&&data[1]===0xCF)?[]:['utf-8','windows-1256','utf-16le'];
       for(var ei=0;ei<encodings.length;ei++){
         try{
           var text=new TextDecoder(encodings[ei]).decode(data);
@@ -476,7 +478,7 @@ function parseAsText(text){
   var lines=text.split('\n');
   lines.forEach(function(line){
     if(line.trim()){
-      rows.push(line.split(sep).map(function(c){return c.replace(/^"|"$/g,'').trim();}));
+      rows.push((sep===','?line.replace(/\r$/,'').match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(function(c){return c.replace(/,$/,'');}):line.split(sep)).map(function(c){return c.replace(/^"|"$/g,'').trim();}));
     }
   });
   return rows;
@@ -527,9 +529,9 @@ function parseExcelRows(rows){
     if(!row2||!row2.length)continue;
     var branchName=String(row2[colBranch]||'').trim();
     if(!branchName||branchName===hdr||/^(ال)?(اجمالي|مجموع)|^(grand )?total/i.test(_normName(branchName)))continue;
-    var raw=String(row2[colSales]||'').replace(/,/g,'').trim();
+    var raw=String(row2[colSales]||'').replace(/[,\s]/g,'').trim();
     list.push({name:branchName,sales:parseFloat(raw)||0,bad:!!raw&&isNaN(parseFloat(raw)),
-      avg:colAvg>-1?parseFloat(String(row2[colAvg]||'').replace(/,/g,''))||0:0});
+      avg:colAvg>-1?parseFloat(String(row2[colAvg]||'').replace(/[,\s]/g,''))||0:0});
   }
   var res=_uaMatch(list,allBranches),parsed=[];
   res.ok.forEach(function(o){

@@ -29,4 +29,17 @@ same(app(['بريدة 1']).read([['بريدة 2', 5]]), {}); same(app(['بريد
 { const a = app(['سليم', 'تعطل']); a.read([['سليم', 1], ['تعطل', 2]]); const s = await a.save(); assert(/تعذّر حفظ: تعطل/.test(s.msg) && /تم حفظ 1 فرع/.test(s.msg), s.msg); }
 // 5) تعديل قراءة ما يضيّع الرفع ولا الشهر
 { const a = app(['سليم', 'ثاني']); a.c.openUploadActual(); a.get('ua-month').value = '12'; a.get('ua-year').value = '2026'; a.read([['سليم', 1]]); a.c.editParsedRow(0); a.get('ep-sales').value = '7'; a.get('ep-avg').value = '2'; a.get('ua-month').value = '1'; a.get('fok').disabled = true; a.c.saveParsedEdit(0); assert.equal(a.get('ua-month').value, '12'); assert.equal(a.get('fok').disabled, false); assert.equal(a.c._parsedActual[0].actualSales, 7); assert(/ثاني/.test((await a.save()).msg)); }
+// 6) السجل المقري من القاعدة ينعدّل وينحذف برقمه هو: رفع نفس الشهر مرة ثانية، والمستهدفات، ومشاكل الموظفين، والواتساب وقروباته
+{ const core = src('js/core.js'), fn = n => { const i = core.indexOf('function ' + n + '('); return core.slice(i, core.indexOf('\n}', i) + 2); }, k = vm.createContext({ parseDoc: d => ({ year: 2026, month: 12, branchId: 'B0', branchName: 'سليم', ...(d.x || {}) }) }); vm.runInContext(fn('_fbDoc'), k);
+  const d = k._fbDoc({ name: 'p/salesActual/abc', createTime: 't' }); assert.equal(d._docId, 'abc'); assert(!Object.keys(d).includes('_docId'), 'ما ينحفظ مع البيانات'); assert(!/_docId/.test(JSON.stringify(d))); assert.equal(k._fbDoc({ name: 'p/x/abc', x: { _docId: 'قديم' } })._docId, 'abc');
+  const a = app(['سليم']), ups = []; a.c._salesActual.push(d); a.c.fbUp = async (c, id, r) => ups.push([c, id, r.actualSales]); a.c.fbAdd = async () => { throw new Error('سجل ثاني'); }; a.read([['سليم', 7]]); await a.save(); same(ups, [['salesActual', 'abc', 7]], 'يعدّل نفس السجل');
+  for (const f of ['issues', 'whatsapp', 'sales']) for (const m of src('js/' + f + '.js').matchAll(/fb(?:Up|Del)\('(?:empIssues|waRecords|waGroups|salesTargets|salesActual)',([\w.]+)/g)) assert(/_docId|docId/.test(m[1]), f + ' ' + m[1]); }
+// 7) أنواع الملفات: xlsx ما ينقرا كأنه كلام، وcsv فيه فاصلة داخل المبلغ، ومبلغ فيه مسافة، وصف صفر قبل صف فيه مبلغ
+{ const a = app(['سليم', 'ثاني']); let xl = 0; a.c.XLSX = { read: () => (xl++, { SheetNames: ['a'], Sheets: { a: 1 } }), utils: { sheet_to_json: () => [['الفرع', 'صافي المبيعات'], ['سليم', '5'], ['ثاني', '6']] } }; Object.assign(a.c, { TextDecoder, Uint8Array });
+  a.c.FileReader = class { readAsArrayBuffer(b) { this.onload({ target: { result: b } }); } }; const up = b => { a.c._parsedActual = null; a.c.handleExcelFile({ files: [Object.assign(b, { name: 'x' })] }); return Object.fromEntries((a.c._parsedActual || []).map(p => [p.branchName, p.actualSales])); };
+  same(up(new Uint8Array([0x50, 0x4B, 3, 4, ...Buffer.from('B0 B1 &# \na,b\nc,d\ne,f\ng,h')])), { 'سليم': 5, 'ثاني': 6 }); assert.equal(xl, 1, 'المضغوط يروح لقارئ الإكسل');
+  same(up(new Uint8Array(Buffer.from('الفرع,صافي المبيعات,الكود\r\nسليم,"1,000.50",B01\r\nثاني,"2,000",B02\r\nx,0,B03\r\n'))), { 'سليم': 1000.5, 'ثاني': 2000 });
+  same(a.read([['سليم', '1 200.50'], ['ثاني', 0], ['ثاني', 9]]), { 'سليم': 1200.5, 'ثاني': 9 }); same(a.c._parsedMiss.miss, []); }
+// 8) اسم قريب مو نفسه: رسالة الحفظ تطلب التأكد
+{ const a = app(['عنيزة']); a.read([['عنيزة - محطة الدريس', 900]]); assert(/اسم مختلف في الملف، يرجى التأكد: عنيزة من صف «عنيزة - محطة الدريس»/.test((await a.save()).msg)); }
 console.log('رفع المبيعات: تمام');
