@@ -181,12 +181,11 @@ async function savePermMatrix(){
 
 // ══════════ منشئ النماذج (التقارير) ══════════
 // النماذج المدمجة تبدأ بمحتوى البرنامج الحالي كما هو؛ أي تعديل يُحفظ في formDefs ويطغى على الأصل (ويمكن استعادته).
-function _beDefault(){return BRANCH_EVAL_ITEMS.map(function(c){return{sec:c.cat,items:c.items};});}
 var FORM_REGISTRY=[
   {key:'emp_eval',     name:'تقييم الموظف — المشرف',      icon:'⭐',target:'employee',scale:'5',    role:'primary',def:function(){return FORM_BRANCH;}},
-  {key:'q_emp_eval',   name:'تقييم الموظف — مدير الجودة', icon:'🔍',target:'employee',scale:'5',    role:'quality',perMonth:1,def:function(){return FORM_BRANCH;}},
-  {key:'branch_eval',  name:'تقييم الفرع — المشرف',        icon:'🏪',target:'branch',  scale:'yesno',role:'primary',def:_beDefault},
-  {key:'q_branch_eval',name:'تقييم الفرع — مدير الجودة',   icon:'🔍',target:'branch',  scale:'yesno',role:'quality',perMonth:1,def:_beDefault},
+  {key:'q_emp_eval',   name:'تقييم الموظف — مدير الجودة', icon:'🔍',target:'employee',scale:'5',    role:'quality',perMonth:1,def:function(){return FORM_Q_EMP;}},
+  {key:'branch_eval',  name:'تقييم الفرع — المشرف',        icon:'🏪',target:'branch',  scale:'yesno',role:'primary',def:function(){return FORM_BR_EVAL;}},
+  {key:'q_branch_eval',name:'تقييم الفرع — مدير الجودة',   icon:'🔍',target:'branch',  scale:'yesno',role:'quality',perMonth:1,def:function(){return FORM_Q_BR;}},
   {key:'housing',      name:'تقييم السكن',                  icon:'🏠',target:'branch',  scale:'yesno',role:'primary',def:function(){return[{sec:'',items:HOUSING_FORM}];}},
   {key:'warehouse',    name:'تقرير المستودع',               icon:'📦',target:'none',    scale:'yesno',role:'primary',def:function(){return BFORM_WAREHOUSE;}},
   {key:'lab_facility', name:'تقرير المعمل',                 icon:'🧪',target:'none',    scale:'yesno',role:'primary',def:function(){return BFORM_LAB;}}
