@@ -1638,6 +1638,12 @@ await t('قراءة الكل: مدير التشغيل يقرا موظف غيره
     await t('المستودع: ' + n + ' يغيّر الإعداد', updateDoc(doc(d, 'warehouseSettings/WS'), { evalCount: 1 }), false); await t('المستودع: ' + n + ' يقرا إعداد المعمل', getDoc(doc(d, 'labSettings/X')), false);
     await t('المستودع: ' + n + ' نسخة PDF', addDoc(collection(d, 'warehouseEvalPDFs'), { type: 'warehouse_eval' }), ok);
   }
+  // مشرف الفروع ومدير التشغيل ما يقرون المستودع بأي طريق، وباقي قراءتهم ما تغيّرت
+  for (const [d, n] of [[a, 'مشرف الفروع'], [o, 'مدير التشغيل'], [q, 'الجودة'], [m, 'التسويق']]) {
+    for (const c of ['warehouseEvals', 'warehouseSettings', 'warehouseEvalPDFs']) await t('المستودع: ' + n + ' ما يقرا ' + c, getDocs(collection(d, c)), false);
+    await t('المستودع: ' + n + ' ما يقرا تقرير بعينه', getDoc(doc(d, 'warehouseEvals/WE')), false);
+  }
+  for (const c of ['branchEvals', 'housingEvals', 'branchEvalPDFs', 'labSettings']) await t('المشرف يبقى يقرا ' + c, getDocs(collection(a, c)), true);
   // رقم القسم: يتغيّر أو يختفي = يقفل، وما يكتبه إلا الرئيس التنفيذي
   const w1 = env.authenticatedContext('UW1').firestore(), w3 = env.authenticatedContext('UW3').firestore(), acc = v => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'appLists/main'), { accDept: v }, { merge: true })), see = d => getDocs(collection(d, 'warehouseEvals'));
   await t('المستودع: قسم ثاني يكتب رقمه قسم الحسابات', setDoc(doc(w3, 'appLists/main'), { accDept: 'mkt' }, { merge: true }), false); await t('المستودع: وينقل نفسه للحسابات', updateDoc(doc(w3, 'employees/EW3'), { userType: 'acc' }), false);

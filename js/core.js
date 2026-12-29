@@ -528,6 +528,8 @@ async function loadAdminKindAll(){
   renderSupHome();
   loadReqBadge();
 }
+// تقارير المستودع للحسابات والرئيس التنفيذي بس (accOn في firestore.rules). المشرف ما يطلبها، ونسختها القديمة تنمسح من جهازه
+function whLoad(col){if(curRole==='super')return fbGet(col);if(window.ltHas&&ltHas(col))_idbDel(_ltKey(col)).catch(function(){});return Promise.resolve([]);}
 async function loadAll(){
   var _cf=loadAppCfg().then(function(){if(curRole==='super'&&_appCfg.ui)buildHome();});await Promise.all([_cf,loadLists()]);
   var results=await Promise.all([
@@ -537,8 +539,8 @@ async function loadAll(){
     fbGet('dailyReports'),
     fbGet('empEvals'),
     fbGet('branchEvals'),
-    fbGet('warehouseEvals'),
-    fbGet('warehouseSettings'),
+    whLoad('warehouseEvals'),
+    whLoad('warehouseSettings'),
     fbGet('housingEvals'),
     tkFetch(),
     fbGet('waRecords'),
