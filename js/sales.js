@@ -608,8 +608,14 @@ async function saveActualData(){
 async function initSupSalesPage(body){
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   if(!curUser)return;
-  await loadSalesData();
+  await Promise.all([loadSalesData(),_isAdmUser()&&!_brDir?brDirLoad():null]);
+  if(_isAdmUser()&&window._supModId!=='sales_target')return;
   renderSupSalesPage(body);
+}
+// المشرف: فروعه. قسم التسويق: كل الفروع من دليل الفروع، للاطلاع فقط (هذه الصفحة ما فيها أي حفظ)
+function _ssBranches(){
+  if(_isAdmUser())return _reqAllBranches().filter(function(b){return !/معمل/.test(b.name);}).map(function(b){return {branchId:b.id===b.name?'':b.id,name:b.name};});
+  return (curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);});
 }
 
 function renderSupSalesPage(body){
@@ -618,7 +624,7 @@ function renderSupSalesPage(body){
   var curYear=now.getFullYear();
   var curQ=_currentQuarter(now.getMonth());
 
-  var branches=(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);});
+  var branches=_ssBranches();
   if(!branches.length){
     body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('sales_target',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';
     return;
@@ -684,7 +690,7 @@ function renderSupQuarterTargets(){
   var q=parseInt((document.getElementById('ss-q')||{value:1}).value);
   var year=parseInt((document.getElementById('ss-qyear')||{value:new Date().getFullYear()}).value);
   var months=_quarterMonths(q);
-  var branches=(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);});
+  var branches=_ssBranches();
 
   var h='<div class="sechd">أهداف Q'+q+' — '+year+'</div>';
 
@@ -713,8 +719,8 @@ function renderSupQuarterTargets(){
         var achieved=null;
         if(aDoc&&(hasSales||hasAvg)){
           var conds=[];
-          if(hasSales)conds.push(parseFloat(aDoc.actualSales)||0 >= parseFloat(ms.sales)||0);
-          if(hasAvg)conds.push(parseFloat(aDoc.actualAvg)||0 >= parseFloat(ms.avgBill)||0);
+          if(hasSales)conds.push((parseFloat(aDoc.actualSales)||0)>=(parseFloat(ms.sales)||0));
+          if(hasAvg)conds.push((parseFloat(aDoc.actualAvg)||0)>=(parseFloat(ms.avgBill)||0));
           achieved=conds.every(function(x){return x;});
         }
 
@@ -764,7 +770,7 @@ function renderSupSalesResults(){
   var month=parseInt((document.getElementById('ss-month')||{value:1}).value);
   var year=parseInt((document.getElementById('ss-year')||{value:new Date().getFullYear()}).value);
   var q=_currentQuarter(month-1);
-  var branches=(curUser.branches||[]).filter(function(b){return b&&b.name&&!b.isLabBranch&&!_isOvCopy(b,curUser);});
+  var branches=_ssBranches();
 
   var achieved=0;
   var h='';

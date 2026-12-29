@@ -33,7 +33,7 @@ function purTab(t){PUR.tab=t;purLoad();}
 function purRender(){
   var tabs=[];
   if(curRole!=='super')tabs.push(['mine','طلباتي']);
-  if(purIsMgr())tabs.push(['all','كل الطلبات'],['prices','تقرير الأسعار'],['suppliers','الموردين']);
+  if(purIsMgr())tabs.push(['all','كل الطلبات'],['prices','تقرير الأسعار'],['suppliers','الموردون']);
   else if(purCanApprove())tabs.push(['approve','بانتظار الاعتماد (نيابة)']);
   var h=(tabs.length>1?UI.tabs(tabs,PUR.tab,'purTab'):'');
   if(PUR.tab==='prices'){PUR.body.innerHTML=h+'<div id="pur-tab"></div>';purPrices();return;}

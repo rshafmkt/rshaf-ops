@@ -179,7 +179,7 @@ function budRender(){
       var rem=(a!==null&&sp.v!==null)?Math.round((a-sp.v)*100)/100:null;
       var tone=!known?'na':pct>100?'bad':(pace.days&&pct>=pace.pct+20)?'warn':'ok';
       var pc=it.kind==='ad'&&it.platform?BUD_PCOL[it.platform]:'var(--bc)';
-      var ab=it.kind==='ad'&&it.platform?BUD_PLAT[it.platform]:(kind==='inf'?'مؤثرين':'أخرى');
+      var ab=it.kind==='ad'&&it.platform?BUD_PLAT[it.platform]:(kind==='inf'?'مؤثرون':'أخرى');
       var tag=ed?'button type="button" onclick="budEdit('+r.i+')"':'div';
       h+='<'+tag+' class="bud-c is-'+tone+'" style="--i:'+(k++)+';--pc:'+pc+'">'+
         '<div class="bud-c-h"><span class="bud-dot"></span><div><b>'+esc(it.name||'—')+'</b><small>'+ab+(sp.auto?' · تلقائي':(sp.v!==null&&it.kind!=='ad'?' · يدوي':''))+'</small></div>'+

@@ -115,7 +115,7 @@ function _attBodyEl(){return window._attBody||document.getElementById('att-body'
 function attTab(t){_att.tab=t;attRender();}
 function attRender(){
   var pend=(_att.leaves||[]).filter(attCanLeave).length;
-  var tabs=[['today','اليوم'],['leaves','الإجازات'+(pend?' ('+pend+')':'')],['month','الشهر'],['staff','الموظفين']];if(lbCanSee())tabs.splice(2,0,['bal','الأرصدة']);if(attAll())tabs.push(['docs','الإقامات والعقود']);if(curRole==='super')tabs.push(['settings','المواقع والإعدادات']);
+  var tabs=[['today','اليوم'],['leaves','الإجازات'+(pend?' ('+pend+')':'')],['month','الشهر'],['staff','الموظفون']];if(lbCanSee())tabs.splice(2,0,['bal','الأرصدة']);if(attAll())tabs.push(['docs','الإقامات والعقود']);if(curRole==='super')tabs.push(['settings','المواقع والإعدادات']);
   if(!tabs.some(function(t){return t[0]===_att.tab;}))_att.tab='today';
   [].forEach.call(document.querySelectorAll?document.querySelectorAll('#att-tab'):[],function(x){x.removeAttribute('id');}); // نسخة قديمة من حساب ثاني على نفس الجهاز
   _attBodyEl().innerHTML='<div class="seg" role="tablist">'+tabs.map(function(t){return '<button role="tab" class="'+(_att.tab===t[0]?'on':'')+'" onclick="attTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div><div id="att-tab" class="rs-in"></div>';
