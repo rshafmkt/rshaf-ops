@@ -274,6 +274,49 @@ function _matchExt(siteName,names){
   if(scored.length>1&&scored[0].c===scored[1].c)return '';
   return scored[0].x;
 }
+// ── رفع مبيعات الشهر من ملف: كل صف لفرعه هو ──
+// الاسم نفسه أول، ثم نفسه بعد توحيد الكتابة، ثم الكلمات لو ما تنطبق إلا على فرع واحد وصف واحد. واللي ما ينعرف يطلع باسمه، ما ينسكت عنه
+function _uaNorm(v){return _normName(String(v||'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);}));}
+function _uaTok(v){return _uaNorm(v).split(' ').filter(Boolean).map(function(t){return t.length>4&&t.indexOf('ال')===0?t.slice(2):t;});}
+function _uaNear(a,b){
+  var x=_uaTok(a),y=_uaTok(b),num=function(t){return t.filter(function(w){return w.length<2||/\d/.test(w);}).sort().join();};
+  if(!x.length||!y.length||num(x)!==num(y))return false; // «بريدة 1» مو «بريدة 2»
+  var s=x.length<=y.length?x:y,l=s===x?y:x;
+  return s.some(function(w){return w.length>1&&!/\d/.test(w);})&&s.every(function(w){return l.indexOf(w)>-1;});
+}
+function _uaKey(b){return b.bid||b.branch.name;}
+function _uaMatch(rows,branches){
+  rows=rows.filter(function(r){return r.sales;}).concat(rows.filter(function(r){return !r.sales;})); // صف فيه مبلغ قبل صف مكرر بدون مبلغ
+  var seen={},all=branches.filter(function(b){var k=_uaKey(b);return seen[k]?false:(seen[k]=1);}),used={},ok=[],miss=[],left=rows;
+  [function(a,b){return a===b;},function(a,b){return !!_uaNorm(a)&&_uaNorm(a)===_uaNorm(b);}].forEach(function(eq){
+    left=left.filter(function(r){
+      var c=all.filter(function(b){return eq(String(b.branch.name).trim(),r.name);});
+      if(!c.length)return true;
+      if(c.length>1){miss.push({name:r.name,why:'أكثر من فرع في النظام بهذا الاسم'});return false;}
+      if(used[_uaKey(c[0])]){if(r.sales||r.bad)miss.push({name:r.name,why:'مكرر في الملف، وحُسب الصف الأول'});return false;}
+      used[_uaKey(c[0])]=1;ok.push({b:c[0],r:r});return false;
+    });
+  });
+  var free=all.filter(function(b){return !used[_uaKey(b)];}),cand=left.map(function(r){return free.filter(function(b){return _uaNear(b.branch.name,r.name);});});
+  left.forEach(function(r,i){
+    var c=cand[i],one=c.length===1&&cand.filter(function(x){return x.indexOf(c[0])>-1;}).length===1;
+    if(one){used[_uaKey(c[0])]=1;ok.push({b:c[0],r:r,near:1});}
+    else if(r.sales||r.bad)miss.push({name:r.name,why:c.length?'الاسم لا يطابق فرعًا واحدًا بوضوح':'لا يوجد فرع بهذا الاسم'});
+  });
+  return {ok:ok,miss:miss};
+}
+// فروع في النظام بدون نتيجة (بدون المعمل)
+function _uaNone(parsed,miss){
+  var has={};parsed.forEach(function(p){has[p.branchId||p.branchName]=1;});(miss||[]).forEach(function(m){if(m.key)has[m.key]=1;});
+  return _allSiteBranches().filter(function(b){var k=_uaKey(b);return has[k]?false:(has[k]=1);}).map(function(b){return b.branch.name;});
+}
+function _uaMissLines(pre){
+  var m=window._parsedMiss||{miss:[],none:[]},o=[];
+  if(m.miss.length)o.push((pre?'لن يُحفظ من الملف: ':'لم يُحفظ من الملف: ')+m.miss.map(function(x){return x.name+' ('+x.why+')';}).join('، '));
+  if(m.none.length)o.push('فروع بدون نتيجة: '+m.none.join('، '));
+  if((m.near||[]).length)o.push('اسم مختلف في الملف، يرجى التأكد: '+m.near.map(function(x){return x.rec.branchName+' من صف «'+x.file+'»';}).join('، '));
+  return o;
+}
 function _allSiteBranches(){
   var out=[];
   supEmps().forEach(function(emp){
@@ -338,6 +381,8 @@ async function applySalesImport(){
   }
   if(!parsed.length){alert('لا يوجد أي فرع مربوط');return;}
   await _saveBranchMap('sales',pairs);
+  var ms=imp.rows.filter(function(r){return !used[r.name]&&Number(r.sales);}).map(function(r){return {name:r.name,why:'غير مربوط بفرع'};});
+  window._parsedMiss={miss:ms,none:_uaNone(parsed,ms),near:[]};
   window._parsedActual=parsed;
   var fok=document.getElementById('fok');if(fok)fok.disabled=false;
   renderParsedPreview();
@@ -367,7 +412,7 @@ function openUploadActual(){
   html+='<div id="ua-preview" class="maxh-200 ofy-auto mb-8"></div>';
   html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
   html+='<button class="fok" id="fok" onclick="saveActualData()" disabled>حفظ النتائج</button></div>';
-  window._parsedActual=null;
+  window._parsedActual=null;window._parsedMiss=null;
   showM(html);
 }
 
@@ -380,7 +425,7 @@ function handleExcelFile(input){
       var data=new Uint8Array(e.target.result);
       // اقرأ الملف كـ text أولاً — لأن .xls من Foodics هو HTML
       var rows=[];
-      var encodings=['utf-8','windows-1256','utf-16le'];
+      var encodings=(data[0]===0x50&&data[1]===0x4B)||(data[0]===0xD0&&data[1]===0xCF)?[]:['utf-8','windows-1256','utf-16le'];
       for(var ei=0;ei<encodings.length;ei++){
         try{
           var text=new TextDecoder(encodings[ei]).decode(data);
@@ -433,7 +478,7 @@ function parseAsText(text){
   var lines=text.split('\n');
   lines.forEach(function(line){
     if(line.trim()){
-      rows.push(line.split(sep).map(function(c){return c.replace(/^"|"$/g,'').trim();}));
+      rows.push((sep===','?line.replace(/\r$/,'').match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(function(c){return c.replace(/,$/,'');}):line.split(sep)).map(function(c){return c.replace(/^"|"$/g,'').trim();}));
     }
   });
   return rows;
@@ -478,32 +523,29 @@ function parseExcelRows(rows){
     });
   });
 
-  var parsed=[];
+  var list=[],hdr=String(rows[headerRowIdx][colBranch]||'').trim();
   for(var ri2=headerRowIdx+1;ri2<rows.length;ri2++){
     var row2=rows[ri2];
     if(!row2||!row2.length)continue;
     var branchName=String(row2[colBranch]||'').trim();
-    if(!branchName||branchName===String(rows[headerRowIdx][colBranch]||'').trim())continue;
-
-    var match=allBranches.find(function(item){
-      var n=item.branch.name;
-      return n===branchName||n.includes(branchName)||branchName.includes(n);
-    });
-    if(!match)continue;
-
-    var sales=parseFloat(String(row2[colSales]||'').replace(/,/g,''))||0;
-    var avg=colAvg>-1?parseFloat(String(row2[colAvg]||'').replace(/,/g,''))||0:0;
-    if(!sales)continue;
-
-    var dup=parsed.find(function(p){return p.branchName===match.branch.name;});
-    if(!dup)parsed.push({branchName:match.branch.name,branchId:match.bid,empId:match.emp.id,actualSales:sales,actualAvg:avg});
+    if(!branchName||branchName===hdr||/^(ال)?(اجمالي|مجموع)|^(grand )?total/i.test(_normName(branchName)))continue;
+    var raw=String(row2[colSales]||'').replace(/[,\s]/g,'').trim();
+    list.push({name:branchName,sales:parseFloat(raw)||0,bad:!!raw&&isNaN(parseFloat(raw)),
+      avg:colAvg>-1?parseFloat(String(row2[colAvg]||'').replace(/[,\s]/g,''))||0:0});
   }
+  var res=_uaMatch(list,allBranches),parsed=[];
+  res.ok.forEach(function(o){
+    if(!o.r.sales){res.miss.push({name:o.b.branch.name,why:o.r.bad?'المبلغ غير مقروء':'المبيعات صفر',key:_uaKey(o.b)});return;}
+    var rec={branchName:o.b.branch.name,branchId:o.b.bid,empId:o.b.emp.id,actualSales:o.r.sales,actualAvg:o.r.avg};
+    parsed.push(rec);if(o.near)res.near=(res.near||[]).concat({rec:rec,file:o.r.name});
+  });
+  window._parsedMiss={miss:res.miss,none:_uaNone(parsed,res.miss),near:res.near||[]};
 
   window._parsedActual=parsed;
   var fok=document.getElementById('fok');if(fok)fok.disabled=parsed.length===0;
 
   if(!parsed.length){
-    if(preview)preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'لم يتم التعرف على أي فرع</div>';
+    if(preview)preview.innerHTML='<div class="c-warn fs-12 p-8">'+ic('alert')+'لم يتم التعرف على أي فرع</div>'+_uaMissLines(1).map(function(x){return '<div class="c-warn fs-11 mb-6">'+esc(x)+'</div>';}).join('');
     return;
   }
   renderParsedPreview();
@@ -514,9 +556,12 @@ function renderParsedPreview(){
   var parsed=window._parsedActual||[];
   if(!preview||!parsed.length)return;
   var h='<div class="fs-11 fw-700 c-brand mb-6">✓ '+parsed.length+' فرع — ✏️ لتعديل أي قراءة</div>';
+  h+=_uaMissLines(1).map(function(x){return '<div class="c-warn fs-11 mb-6">'+ic('alert')+esc(x)+'</div>';}).join('');
+  var near=(window._parsedMiss||{}).near||[];
   parsed.forEach(function(r,idx){
     h+='<div class="d-flex ai-center jc-space-between p-6-0 bdb-1-solid-border">';
-    h+='<span class="fs-12 fw-600 flex-1">'+r.branchName+'</span>';
+    var nr=near.find(function(x){return x.rec===r;});
+    h+='<span class="fs-12 fw-600 flex-1">'+esc(r.branchName)+(nr?'<br/><span class="fs-10 c-text-2">الاسم في الملف: '+esc(nr.file)+'</span>':'')+'</span>';
     h+='<div class="ta-left ml-8">';
     h+='<div class="fs-11 c-ok">'+Number(r.actualSales).toLocaleString('ar-SA')+' ﷼</div>';
     h+='<div class="fs-10 c-text-2">متوسط: '+r.actualAvg.toFixed(2)+'</div></div>';
@@ -533,7 +578,7 @@ async function saveActualData(){
   if(!data||!data.length){alert('لا توجد بيانات');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
 
-  var saved=0, errors=0;
+  var saved=0, bad=[];
   for(var i=0;i<data.length;i++){
     var row=data[i];
     try{
@@ -550,11 +595,11 @@ async function saveActualData(){
         _salesActual.push(rec);
       }
       saved++;
-    }catch(e){console.error('Save error for '+row.branchName+':',e);errors++;}
+    }catch(e){console.error('Save error for '+row.branchName+':',e);bad.push(row.branchName);}
   }
   closeM();
   renderSalesResults();
-  alert('✓ تم حفظ '+saved+' فرع'+(errors?' ('+errors+' خطأ)':''));
+  alert([(saved?'✓ ':'')+'تم حفظ '+saved+' فرع'].concat(bad.length?['تعذّر حفظ: '+bad.join('، ')+'. يرجى رفع الملف مرة أخرى']:[],_uaMissLines()).join('\n'));
 }
 
 // ══ صفحة المبيعات عند المشرف ══
