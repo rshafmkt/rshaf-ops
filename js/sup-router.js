@@ -54,7 +54,9 @@ function onSupModClick(id,name,ico){
 // القسم ما هو مفتوح لنوع هذا الحساب وصفحته للحين تنتظر بياناته: رسالة واضحة بدل صفحة فاضية
 function supShut(e){
   var body=document.getElementById('sup-mod-body'),pg=document.getElementById('pg-sup-mod');
-  if(!body||!pg||!pg.classList.contains('on')||e.mod!==window._supModId)return false;
+  if(!body||!pg||e.mod!==window._supModId)return false;
+  // الرفض وصل قبل ما تخلص حركة فتح الصفحة: نعيد الفحص بعدها مرة وحدة
+  if(!pg.classList.contains('on')){if(e.re)return false;e.re=1;setTimeout(function(){if(!supShut(e))fbToast(e.message,'err');},600);return true;}
   if(body.querySelector('[data-shut]'))return true;
   if(!body.querySelector('.load-st'))return false;
   body.innerHTML='<div data-shut></div>'+UI.empty('lock','قسم «'+esc(document.getElementById('sup-mod-title').textContent)+'» غير متاح لهذا الحساب.<br>'+(isAdminKind(curUser)?'هذا القسم مخصص لحسابات مشرفي الفروع والجودة.':'يمكن الاستفسار عنه من الرئيس التنفيذي.'));

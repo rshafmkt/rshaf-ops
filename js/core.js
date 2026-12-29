@@ -588,7 +588,7 @@ async function loadAll(){
   }
   
   if(curRole==='super'){
-    brDirSync();
+    brDirSync();evViewSync(window._branchEvals);
     renderEmps(); renderSubs(); renderReview();
   } else if(curRole==='supervisor'){
     renderSupHome();

@@ -210,7 +210,44 @@ function renderSupEvalsList(body){
   });
   body.innerHTML=h;
 }
+// ══ ملخص درجات الفروع للتسويق (اطلاع فقط) ══
+// التقييم نفسه فيه اسم المقيّم وملاحظاته وبنوده، فما ينفتح للقسم. جهاز الرئيس التنفيذي يكتب ملخص الشهر في mktView/ev_<yyyy-MM>:
+// الفرع والتاريخ والشفت والدرجة بس، مع كل دخول له أو فتحه لتقييمات الفروع. القراءة لقسم التسويق بالأيقونة (mktSee في firestore.rules).
+function evMonths(n){var d=bizDate(),y=+d.slice(0,4),m=+d.slice(5,7),o=[];for(var i=0;i<n;i++){o.push(y+'-'+String(m).padStart(2,'0'));if(--m<1){m=12;y--;}}return o;}
+function evRows(month,evals,brs){
+  return (evals||[]).filter(function(e){return (e.date||'').slice(0,7)===month&&e.formType!=='lab_facility'&&e.pct!=null;}).map(function(e){
+    var b=brs.find(function(x){return e.branchId?x.id===e.branchId:x.name===e.branchName;});
+    return {b:b?b.id:'',n:b?b.name:e.branchName||'',d:e.date,s:e.shift==='evening'?'evening':'morning',p:Number(e.pct)||0,g:e.grade||''};
+  }).filter(function(r){return r.n;}).sort(function(a,b){return b.d.localeCompare(a.d)||a.n.localeCompare(b.n,'ar')||a.s.localeCompare(b.s)||a.p-b.p;});
+}
+var _evK=function(L){return JSON.stringify((L||[]).map(function(r){return [r.b,r.n,r.d,r.s,r.p,r.g];}));};
+async function evViewSync(evals){
+  if(curRole!=='super'||!emps.length||!Array.isArray(evals))return;
+  try{
+    var brs=_reqAllBranches(),day=opsNow().date,M=evMonths(2);
+    for(var i=0;i<M.length;i++){
+      var rows=evRows(M[i],evals,brs),was=await attDoc('mktView','ev_'+M[i]);
+      if(was?_evK(was.rows)===_evK(rows)&&(i>0||was.day===day):!rows.length&&i>0)continue;
+      await fbUp('mktView','ev_'+M[i],{m:M[i],day:day,at:new Date().toISOString(),rows:rows});
+    }
+  }catch(e){console.warn('evView',e);}
+}
+async function evMktPage(body,month){
+  var M=evMonths(3);month=M.indexOf(month)>=0?month:M[0];
+  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  var r=await Promise.all([attDoc('mktView','ev_'+month),_brDir?null:brDirLoad()]),D=r[0]||{},rows=D.rows||[];
+  if(window._supModId!=='branch_rate')return;
+  var tone=function(p){return p>=90?'ok':p>=70?'warn':'bad';},avg=function(L){return Math.round(L.reduce(function(a,x){return a+x.p;},0)/L.length);};
+  var L=_reqAllBranches().filter(function(b){return !/معمل/.test(b.name);}).map(function(b){return {n:b.name,r:rows.filter(function(x){return x.b?x.b===b.id:x.n===b.name;})};});
+  L.sort(function(a,b){return !!b.r.length-!!a.r.length||a.n.localeCompare(b.n,'ar');});var on=L.filter(function(x){return x.r.length;}),all=[].concat.apply([],on.map(function(x){return x.r;}));
+  body.innerHTML='<div class="d-flex ai-center jc-space-between gap-8 mb-10"><select class="mb-0 finp flex-1" id="ev-mon" aria-label="الشهر" onchange="evMktPage(document.getElementById(\'sup-mod-body\'),this.value)">'+M.map(function(m){return '<option value="'+m+'"'+(m===month?' selected':'')+'>'+_monthName(+m.slice(5))+' '+m.slice(0,4)+'</option>';}).join('')+'</select>'+UI.chip('للاطلاع فقط','info')+'</div>'+
+    '<div class="ui-hint mb-10">'+(D.at?'آخر تحديث للدرجات: '+opsAlertTime(D.at):'لم تُسجّل درجات لهذا الشهر بعد')+'</div>'+
+    (all.length?UI.stats([{value:avg(all)+'%',label:'متوسط الدرجات',tone:tone(avg(all))},{value:all.length,label:'تقييم',tone:'info'},{value:on.length+'/'+L.length,label:'فروع قُيّمت',tone:'neutral'}]):'')+
+    (L.length?L.map(function(x){return '<div class="card mb-8"><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">'+esc(x.n)+'</b></div>'+(x.r.length?UI.chip(avg(x.r)+'%',tone(avg(x.r))):UI.chip('بدون تقييم','neutral'))+'</div>'+
+      x.r.map(function(e){return '<div class="d-flex jc-space-between fs-12 c-text-2 lh-1_7"><span>'+esc(e.d)+' · '+(e.s==='evening'?'مسائي':'صباحي')+'</span><span>'+e.p+'%'+(e.g?' ('+esc(e.g)+')':'')+'</span></div>';}).join('')+'</div>';}).join(''):UI.empty('branch','لا توجد فروع'));
+}
 async function initBranchEvals(body){
+  if(_isAdmUser())return evMktPage(body);
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   var res=await Promise.all([fbGet('branchEvals'),fbGet('employees')]);
   window._branchEvals=res[0];
@@ -228,7 +265,7 @@ async function initAdminBranchEvals(){
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   var res=await Promise.all([fbGet('branchEvals'),fbGet('employees')]);
   window._branchEvals=res[0];
-  emps=res[1];
+  emps=res[1];evViewSync(res[0]);
   renderAdminBranchEvals(body);
 }
 
