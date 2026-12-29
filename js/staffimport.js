@@ -124,7 +124,7 @@ function siSt(p){
 // تنبيهات الصف ومعها الرصيد السالب، ويتغير مع تاريخ «محسوبة حتى»
 function siBal(p){if(p.bad.length)return null;var c=siCard(p);if(c&&!siFill(p,c).lv)return null;return lbCalc(siLv(p,SI.asOf),p.lv,[],opsNow().date);}
 // والاسم المحذوف ينقرا من آخر قراءة للموجود، فينذكر حتى لو انحذف بعد فتح المعاينة
-function siWarn(p){var b=siBal(p),w=p.warn;if(!p.card&&(SI.gone||[]).indexOf(xsKey(p.name))>=0)w=w.concat('يوجد موظف بالاسم نفسه حُذف من النظام أو سُجّل خروجه النهائي');return b&&b.left<0?w.concat('الرصيد سالب'):w;}
+function siWarn(p){var b=siBal(p),w=p.warn;if(!p.card&&(p.lost||(SI.gone||[]).indexOf(xsKey(p.name))>=0))w=w.concat('يوجد موظف بالاسم نفسه حُذف من النظام أو سُجّل خروجه النهائي');return b&&b.left<0?w.concat('الرصيد سالب'):w;}
 function siOk(p){var s=siSt(p);return (s==='new'||s==='fill')&&(!siWarn(p).length||p.ok===true);}
 var SI_T={del:['محذوف سابقاً','bad'],bad:['ناقص','bad'],ask:['تعارض','warn'],need:['جديد، يلزم الفرع والشفت','warn'],'new':['جديد','ok'],fill:['موجود، يُستكمل','info'],same:['موجود ومكتمل','neutral'],done:['تم الحفظ','ok']};
 function siBranches(){
@@ -224,7 +224,7 @@ function siProfile(id,p,o,raw){
 // بطاقته انحذفت أو انسجل خروجه والحفظ شغّال: ما ينكتب عليها شي، وصفه يرجع للمراجعة، والباقي ينحفظ بضغطة ثانية
 function siLost(p,c){
   SI.cards=SI.cards.filter(function(x){return x!==c&&x.pid!==c.pid;});SI.gone=(SI.gone||[]).concat(xsKey(c.name),xsKey(p.name));
-  p.card=null;p.like=p.like.filter(function(x){return x.pid!==c.pid;});if(p.pick===c.pid)p.pick='';p.ok=false;
+  p.lost=1;p.card=null;p.like=p.like.filter(function(x){return x.pid!==c.pid;});if(p.pick===c.pid)p.pick='';p.ok=false;
   throw _xsErr('الموظف «'+c.name+'» '+(c.o.deleted?'حُذف من النظام':'سُجّل خروجه النهائي')+' أثناء الحفظ، ولم يُحفظ له شيء. يُحفظ باقي القائمة بالضغط على «حفظ» مرة أخرى');
 }
 // البطاقة وسجلها المحمي ينكتبان سوا أو ما ينكتب شي، وبشرط إن ما غيّرهما أحد بعد ما قريناهما.

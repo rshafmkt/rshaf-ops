@@ -181,7 +181,9 @@ function fbToast(msg,kind){
 window.addEventListener('unhandledrejection',function(ev){
   var e=ev.reason;if(!e||!e.fb)return;
   ev.preventDefault();
-  fbToast('⚠️ '+e.message+' — لم يتم الحفظ/التحميل، يرجى المحاولة مرة أخرى','err');
+  // قراءة ما هي مفتوحة لهذا الحساب: الإعادة ما تنفع، فنوضّح السبب داخل الصفحة نفسها
+  if(e.status===403&&e.rd){if(!(window.supShut&&supShut(e)))fbToast(e.message,'err');}
+  else fbToast('⚠️ '+e.message+' — لم يتم الحفظ/التحميل، يرجى المحاولة مرة أخرى','err');
   ['fok','save-rpt-btn'].forEach(function(id){var b=document.getElementById(id);if(b){b.disabled=false;if(/جاري/.test(b.textContent))b.textContent='إعادة المحاولة';}});
 });
 
@@ -203,7 +205,7 @@ function _srvSee(j){
 function srvNow(){return _srv?Math.max(Date.now()+_srv.off,_srv.at+(performance.now()-_srv.pf)):Date.now();}
 function srvIso(){return new Date(srvNow()).toISOString();}
 async function _fbFetch(url,opts){
-  var delays=[1000,2500,5000,10000];
+  var delays=[1000,2500,5000,10000],rd=!opts||!opts.method||opts.method==='GET'||/:(runQuery|batchGet|runAggregationQuery)/.test(url),mod=window._supModId;
   for(var a=0;;a++){
     var r=null;
     try{var o=Object.assign({},opts||{});o.headers=await authHeaders(o.headers);r=await fetch(url,o);}catch(e){r=null;}
@@ -231,8 +233,9 @@ async function _fbFetch(url,opts){
     var msg=!r?'تعذّر الاتصال بالإنترنت':r.status===429?'تجاوز حد الاستخدام في Firebase (429)':'خطأ من الخادم ('+r.status+')';
     // قفل الشهر: الكتابة في شهر مقفول ترجع 403 — نوضّح السبب بدل «خطأ من الخادم»
     if(r&&r.status===403&&opts&&opts.method&&opts.method!=='GET'&&(window._rsLocks||[]).length)msg='تعذّر الحفظ: الشهر مقفل (يفتحه المدير) أو لا توجد صلاحية';
-    var err=new Error(msg);err.fb=true;err.status=r?r.status:0;err.detail=detail;
-    console.error('Firebase:',msg,detail,url);
+    if(r&&r.status===403&&rd)msg='هذه البيانات غير متاحة لهذا الحساب';
+    var err=new Error(msg);err.fb=true;err.status=r?r.status:0;err.detail=detail;err.rd=rd;err.mod=mod;
+    console.error('Firebase:',msg,r?'('+r.status+')':'',detail,url);
     throw err;
   }
 }

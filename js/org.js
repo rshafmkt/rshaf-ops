@@ -247,7 +247,7 @@ function orgDeptEdit(id){
     '<label class="flbl" for="od-k">طريقة عمله</label><select class="finp" id="od-k"'+(n?' disabled':'')+'>'+Object.keys(USER_KINDS).map(function(k){return '<option value="'+k+'"'+(d.kind===k?' selected':'')+'>'+USER_KINDS[k]+'</option>';}).join('')+'</select>'+
     (n?'<div class="ui-hint">لا يمكن تغيير طريقة العمل مع وجود موظفين في القسم، لأن شاشاتهم مبنية عليها.</div>':'')+
     _orgParentSel(d,id)+
-    '<label class="flbl">الأيقونات الظاهرة له</label><div class="ut-mods mb-10" id="od-m">'+_utModsPick().map(function(m){return '<label class="ut-m"><input type="checkbox" value="'+UI.attr(m.id)+'"'+(md.indexOf(m.id)>=0?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>'+
+    '<label class="flbl">الأيقونات الظاهرة له</label><div class="ui-hint">'+fieldModsHint()+'</div><div class="ut-mods mb-10" id="od-m">'+_utModsPick().map(function(m){return '<label class="ut-m"><input type="checkbox" value="'+UI.attr(m.id)+'"'+(md.indexOf(m.id)>=0?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>'+
     (n?'<label class="ui-check"><span>طبّق تغيير الأيقونات على الموجودين في القسم ('+n+')</span><input type="checkbox" id="od-all"/></label><div class="ui-hint">بدونها يُطبّق على المضافين لاحقاً فقط. «الدخل اليومي» يُعدّل من بطاقة كل موظف، لأنه يعرض أرقام الدخل.</div>':'')+
     (id?UI.btn({label:'إخفاء القسم',icon:'trash',variant:'danger-soft',small:true,onclick:"orgDeptHide('"+id+"',true)"}):'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="orgDeptSave()">حفظ</button></div>');

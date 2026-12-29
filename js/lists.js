@@ -188,6 +188,8 @@ function userTypeOptions(e){
   if(cur&&!list.some(function(x){return x.id===cur.id;}))list=list.concat([cur]);
   return list.map(function(x){var k=USER_KINDS[x.kind];return '<option value="'+UI.attr(x.id)+'"'+(cur&&x.id===cur.id?' selected':'')+'>'+esc(x.name+(k&&x.kind!=='admin'&&k!==x.name?' ('+k+')':''))+'</option>';}).join('');
 }
+// أقسام بياناتها لمشرفي الفروع والجودة: لو تحددت لقسم إداري تطلع أيقونتها وما تفتح، فنذكرها عند الاختيار
+function fieldModsHint(){return 'تعمل زيارات الفروع والتقارير اليومية والتقييمات والسكن والتفاعل مع الواتساب ومشاكل الموظفين وهدف المبيعات والبونص لمشرفي الفروع والجودة فقط، ولا تفتح لموظفي الأقسام الإدارية.';}
 function _utModsPick(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;});}
 var _ut={gone:[]};
 function _utRow(x,isNew){
@@ -205,7 +207,7 @@ function _utMove(btn,d){var r=btn.closest('.ut-row'),o=d<0?r.previousElementSibl
 function _utGoneHtml(){return _ut.gone.map(function(x,i){return '<div class="inc-gone"><span>'+esc(x.name)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:'_utRestore('+i+')'})+'</div>';}).join('');}
 function openUserTypeEditor(){
   var all=_listAll('userTypes');_ut={gone:all.filter(function(x){return x.deleted;})};
-  showM('<div class="shtitle">أنواع المستخدمين</div><div class="ui-hint">لكل نوع: اسمه، وطريقة عمله (مشرف فروع، مدير جودة، أو قسم إداري)، والأقسام المحددة تلقائياً عند اختياره في «إضافة مستخدم». يمكن تعديل أقسام كل شخص لاحقاً. حذف النوع لا يغيّر المستخدمين المرتبطين به.</div>'+
+  showM('<div class="shtitle">أنواع المستخدمين</div><div class="ui-hint">لكل نوع: اسمه، وطريقة عمله (مشرف فروع، مدير جودة، أو قسم إداري)، والأقسام المحددة تلقائياً عند اختياره في «إضافة مستخدم». يمكن تعديل أقسام كل شخص لاحقاً. '+fieldModsHint()+' حذف النوع لا يغيّر المستخدمين المرتبطين به.</div>'+
     '<div id="ut-rows">'+all.filter(function(x){return !x.deleted;}).map(function(x){return _utRow(x);}).join('')+'</div>'+
     UI.btn({label:'إضافة نوع',icon:'plus',variant:'soft',block:true,onclick:'_utAdd()'})+'<div id="ut-gone">'+_utGoneHtml()+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ut-save" onclick="saveUserTypes()">حفظ</button></div>');

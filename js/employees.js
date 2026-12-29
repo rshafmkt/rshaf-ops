@@ -135,7 +135,7 @@ function empForm(e){
   h+='<label class="flbl">المدير المباشر (يصله تنبيه التأخير ويطلع على البيانات)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو الرئيس التنفيذي)</option><option value="admin"'+(e&&e.managerId==='admin'?' selected':'')+'>الرئيس التنفيذي</option>'+
     (emps||[]).filter(function(x){return !e||x.id!==e.id;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e&&e.managerId===x.id?' selected':'')+'>'+esc(x.name||'')+'</option>';}).join('')+'</select>';
   h+='<div id="m-supmods">'+rlField(e);
-  h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';
+  h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div><div class="ui-hint mb-10" id="m-fldhint" style="display:'+(st==='admin'?'':'none')+'">'+fieldModsHint()+'</div>';
   h+='<div id="m-ptwrap" style="display:'+(st==='admin'?'none':'')+'"><div class="sechd">النقاط</div><div id="pt-grid">'+buildPT(pts)+'</div></div>';
   h+='</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveEmp()">'+(e?'حفظ':'إضافة')+'</button></div>';
@@ -153,6 +153,7 @@ function _empTypeChange(sel){
   document.getElementById('m-qnote').style.display=t.kind==='quality'?'block':'none';
   document.getElementById('m-opswrap').style.display=adm?'none':'';
   document.getElementById('m-ptwrap').style.display=adm?'none':'';
+  document.getElementById('m-fldhint').style.display=adm?'':'none';
   if(adm){var om=document.getElementById('m-opsmgr');if(om)om.checked=false;}
 }
 function openEditEmp(){editEmpId=curEmp;var e=emps.find(function(x){return x.id===curEmp;});if(!e)return;selM={};(e.modules||[]).forEach(function(m){selM[m]=_acList(e)?acLet(m,false,e.acts):(e.viewMods||[]).indexOf(m)>=0||(!e.viewMods&&/^x_/.test(m))?'ro':true;});if(!e.bonusSet&&!e.modSet)selM.bonus=true;empForm(e);}

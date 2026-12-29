@@ -8,7 +8,7 @@ function onSupModClick(id,name,ico){
   if(id==='q_emp'){renderQEmpPage(body);}
   else if(id==='q_branch'){renderQBranchPage(body);}
   else if(id==='forms'){renderFormsPage(body);}
-  else if(id==='visits'){initSupVisits(body);}
+  else if(id==='visits'){body.innerHTML='<div class="load-st">جاري التحميل...</div>';initSupVisits(body);}
   else if(id==='daily'){initSupDailyMod(body);}
   else if(id==='leaves'){if(_isOpsMgr(curUser))renderLvOps(body);else renderSupLeavesList(body);}
   else if(id==='attendance'||id==='att_all'){attInit(body);}
@@ -51,6 +51,15 @@ function onSupModClick(id,name,ico){
   else{body.innerHTML='<div class="empty-st"><div class="fs-44">'+ico+'</div><div class="fs-13 mt-10">'+name+'<br>قيد التطوير</div></div>';}
 }
 
+// القسم ما هو مفتوح لنوع هذا الحساب وصفحته للحين تنتظر بياناته: رسالة واضحة بدل صفحة فاضية
+function supShut(e){
+  var body=document.getElementById('sup-mod-body'),pg=document.getElementById('pg-sup-mod');
+  if(!body||!pg||!pg.classList.contains('on')||e.mod!==window._supModId)return false;
+  if(body.querySelector('[data-shut]'))return true;
+  if(!body.querySelector('.load-st'))return false;
+  body.innerHTML='<div data-shut></div>'+UI.empty('lock','قسم «'+esc(document.getElementById('sup-mod-title').textContent)+'» غير متاح لهذا الحساب.<br>'+(isAdminKind(curUser)?'هذا القسم مخصص لحسابات مشرفي الفروع والجودة.':'يمكن الاستفسار عنه من الرئيس التنفيذي.'));
+  return true;
+}
 function initSupDailyMod(body){
   body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   fbGet('dailyReports').then(function(dr){
