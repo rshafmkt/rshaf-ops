@@ -124,6 +124,9 @@ node tests/finalexit.test.mjs
 node tests/sheet.test.mjs
 ```
 
+## اختبار بنود نماذج التقييم
+```
+node tests/evalforms.test.mjs
 ## اختبار قائمة ملفات التطبيق (index.html و sw.js)
 ```
 node tests/shell.test.mjs
