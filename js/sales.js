@@ -226,6 +226,7 @@ async function saveTargets(){
   var branches=window._tqBranches||[];
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
 
+  try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، يرجى المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ الأهداف';}return;}
   for(var bi=0;bi<branches.length;bi++){
     var item=branches[bi];
     var b=item.branch, bid=item.branchId;
@@ -578,6 +579,7 @@ async function saveActualData(){
   if(!data||!data.length){alert('لا توجد بيانات');return;}
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
 
+  try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، يرجى المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ النتائج';}return;} // جهاز ثانٍ قد يكون حفظ الشهر نفسه قبل قليل
   var saved=0, bad=[];
   for(var i=0;i<data.length;i++){
     var row=data[i];

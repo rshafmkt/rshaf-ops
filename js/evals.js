@@ -803,10 +803,13 @@ async function loadWarehouseSettings(){
   return window._warehouseSettings;
 }
 
+// المسؤول عن تقرير المستودع ثابت: قسم الحسابات (مديره، وإلا أول شخص فيه). ما ينختار من الشاشة
 function getWarehouseSup(){
-  var sid=window._warehouseSettings&&window._warehouseSettings.supId;
-  return emps.find(function(e){return e.id===sid;})||null;
+  var d=orgAccDept();if(!d)return null;
+  var P=(emps||[]).filter(function(e){return !e.deleted&&e.userType===d.id;});
+  return P.find(function(e){return e.deptHead===true;})||P[0]||null;
 }
+function warehouseMine(){var d=orgAccDept();return !!(d&&curUser&&curUser.userType===d.id);}
 
 
 // ── تقييم الفروع (إنجاز التقييم = الإجراء) ──
@@ -1104,5 +1107,5 @@ function buildHousingEvalPDF(data){
 }
 
 async function savePDFRecord(collection,pdfData){
-  try{await fbAdd(collection,pdfData);}catch(e){console.warn('PDF save error:',e);}
+  try{await fbAdd(collection,pdfData);return true;}catch(e){console.warn('PDF save error:',e);return false;}
 }

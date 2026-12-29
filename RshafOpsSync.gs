@@ -303,8 +303,8 @@ function fsPlain_(v) {
 function plainDocs_(docs) { return docs.map(function (d) { var o = { id: d.id }; Object.keys(d.fields).forEach(function (k) { o[k] = fsPlain_(d.fields[k]); }); return o; }); }
 
 // يرجع المهام اللي فاتت اليوم: [{id, list, branch, start, end}]
-// كل مهام اليوم اللي انتهى وقتها، مع حالة التنفيذ
-function dueToday_(token, date, nowMin) {
+// كل مهام اليوم اللي انتهى وقتها، مع حالة التنفيذ. minEnd: بس اللي تنتهي من هالدقيقة وبعد (بعد نص الليل تكمل فوق 1440)
+function dueToday_(token, date, nowMin, minEnd) {
   var cache = CacheService.getScriptCache();
   var scheds = JSON.parse(cache.get('opsScheds') || 'null');
   if (!scheds) { scheds = plainDocs_(listCollection_(token, 'opsSchedules')); cache.put('opsScheds', JSON.stringify(scheds), 3600); }
@@ -314,19 +314,21 @@ function dueToday_(token, date, nowMin) {
     plainDocs_(listCollection_(token, 'employees')).forEach(function (e) { (e.branches || []).forEach(function (b) { if (b && b.name) names[b.branchId || b.name] = b.name; }); });
     cache.put('opsBranchNames', JSON.stringify(names), 3600);
   }
-  var done = doneToday_(token, date);
   var dow = new Date(date + 'T12:00:00Z').getUTCDay(), out = [];
   scheds.forEach(function (s) {
     if (s.active === false && !(s.until && date <= s.until)) return;
     if ((s.from && date < s.from) || (s.until && date > s.until)) return;
     if ((s.days || []).map(Number).indexOf(dow) < 0) return;
     var st = opsMin_(s.start), en = st + (parseInt(s.windowMin, 10) || 60);
-    if (nowMin <= en) return;
+    if (nowMin <= en || en < (minEnd || 0)) return;
     (s.branchIds || []).forEach(function (bid) {
       var id = s.id + '_' + bid + '_' + date;
-      out.push({ id: id, done: !!done[id], list: s.listName, branch: names[bid] || bid, start: s.start, end: opsHHMM_(en) });
+      out.push({ id: id, date: date, list: s.listName, branch: names[bid] || bid, start: s.start, end: opsHHMM_(en) });
     });
   });
+  if (!out.length) return out;
+  var done = doneToday_(token, date);
+  out.forEach(function (x) { x.done = !!done[x.id]; });
   return out;
 }
 // أرقام المهام اللي خلصت اليوم. محفوظة 6 ساعات، وكل مرة نقرا اللي خلص من آخر مرة (بهامش ساعتين لو ساعة الجوال متأخرة)
@@ -340,6 +342,9 @@ function doneToday_(token, date) {
   return done;
 }
 function missedToday_(token, date, nowMin) { return dueToday_(token, date, nowMin).filter(function (x) { return !x.done; }); }
+// قوائم أمس اللي تنتهي عند 12 الليل أو بعدها (لين 4 الفجر): تنحسب على يومها، وتنفحص بعد ما يخلص وقتها
+function missedLate_(token, date, nowMin) { return dueToday_(token, addDay_(date, -1), nowMin + 1440, 1440).filter(function (x) { return !x.done; }); }
+function addDay_(date, n) { var d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
 function riyadhNow_() {
   var now = new Date();
@@ -356,9 +361,11 @@ function checkMissedOps() {
   // نحفظ بصمة قصيرة (6 حروف) لكل مهمة بدل اسمها الكامل: القيمة فوق 9KB توقف حفظ شاشة Script Properties كلها
   var raw = props.getProperty(key) || '', sent = raw.charAt(0) === '[' ? JSON.parse(raw).map(alertedKey_) : raw.match(/.{6}/g) || [];
   if (raw.charAt(0) === '[') props.setProperty(key, sent.join(''));
-  var missed = missedToday_(opsSignIn_(), t.date, t.min).filter(function (m) { return sent.indexOf(alertedKey_(m.id)) < 0; });
+  var token = opsSignIn_(), missed = missedToday_(token, t.date, t.min);
+  if (t.min < 360) missed = missedLate_(token, t.date, t.min).concat(missed);
+  missed = missed.filter(function (m) { return sent.indexOf(alertedKey_(m.id)) < 0; });
   if (missed.length) {
-    var lines = missed.map(function (m) { return '• ' + m.branch + ': ' + m.list + ' (' + m.start + ' إلى ' + m.end + ')'; });
+    var lines = missed.map(function (m) { return '• ' + m.branch + ': ' + m.list + ' (' + m.start + ' إلى ' + m.end + ')' + (m.date && m.date !== t.date ? ' من قوائم يوم ' + m.date : ''); });
     var text = '⚠️ مهام فائتة — ' + missed.length + ' مهمة (' + t.date + ')\n\n' + lines.join('\n') + '\n\nالتفاصيل في موقع نظام رشف ← مهام الفروع اليومية.';
     if (toOps_('missed', '⚠️ مهام فائتة — ' + missed.length + ' مهمة', text, t.date + '_' + t.min)) { /* وصلت لمدير التشغيل */ }
     else if (waOn) waEnqueue_(text, t.date);
@@ -372,12 +379,14 @@ function checkMissedOps() {
 function alertedKey_(id) { return b64u_(sha_(str2bytes_(id))).slice(0, 6); }
 
 // ملخص آخر اليوم لكل فرع: كم مهمة خلصت وكم فاتت
+var SUM_MIN = 1380; // 11 مساء
 function dailyOpsSummary() {
   var props = PropertiesService.getScriptProperties();
   var waOn = !!props.getProperty('WA_BRIDGE_KEY'), to = props.getProperty('OPS_ALERT_EMAILS');
   if (!waOn && !to) return;
   var t = riyadhNow_();
-  var items = dueToday_(opsSignIn_(), t.date, 1440);
+  // الملخص من 11 مساء أمس إلى 11 مساء اليوم: القائمة اللي وقتها ما خلص تدخل في ملخص بكرة وما تنحسب فايتة
+  var token = opsSignIn_(), items = dueToday_(token, addDay_(t.date, -1), 2880, SUM_MIN + 1).concat(dueToday_(token, t.date, SUM_MIN + 1));
   if (!items.length) return;
   var by = {};
   items.forEach(function (x) { var b = by[x.branch] = by[x.branch] || { done: 0, missed: 0 }; if (x.done) b.done++; else b.missed++; });

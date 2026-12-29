@@ -330,8 +330,15 @@ service cloud.firestore {
     match /housingEvals/{docId} {
       allow create: if canMod('housing') && newMine('supervisorId') && newOpen();
     }
+    // تقرير المستودع: موظف قسم الحسابات اللي معه الأيقونة بس (الشرطين سوا). رقم القسم في appLists/main.accDept، ينكتب مع قائمة الأقسام (js/org.js) وما يكتبه إلا الرئيس التنفيذي.
+    // ما فيه رقم مكتوب = ما يفتح لأحد
+    function accOn() { let d = get(/databases/$(database)/documents/appLists/main).data.get('accDept', ''); return d is string && d != '' && myCard().get('userType', '') == d; }
     match /warehouseEvals/{docId} {
-      allow create: if canMod('warehouse') && newMine('supervisorId') && newOpen();
+      allow read: if hasMod('warehouse') && accOn();
+      allow create: if canMod('warehouse') && accOn() && newMine('supervisorId') && newOpen();
+    }
+    match /warehouseSettings/{docId} {
+      allow read: if hasMod('warehouse') && accOn();
     }
     // النماذج الإضافية اللي يعبّيها المشرف
     match /customEvals/{docId} {
@@ -340,7 +347,7 @@ service cloud.firestore {
     // نسخ PDF للتقييمات (أرشيف «السجلات المحفوظة»): إضافة بس
     match /branchEvalPDFs/{docId} { allow create: if isFieldSup(); }
     match /empEvalPDFs/{docId} { allow create: if isFieldSup(); }
-    match /warehouseEvalPDFs/{docId} { allow create: if isFieldSup(); }
+    match /warehouseEvalPDFs/{docId} { allow create: if canMod('warehouse') && accOn(); }
     match /housingEvalPDFs/{docId} { allow create: if isFieldSup(); }
 
     // المهام (الإضافة 4): المدير يضيفها. المسؤول (empId) يمشّي حالتها بالمسار بس:

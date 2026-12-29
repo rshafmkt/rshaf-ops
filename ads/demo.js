@@ -6,7 +6,7 @@ window.ADS_DEMO = (function () {
   }
   return async function (action, d) {
     await wait(action === 'claim' ? 1200 : 300);
-    if (action === 'info') return { open: true, name: 'حملة تجريبية', hours: 48, wa: '', branches: ['المدينة - فرع التجربة 1', 'المدينة - فرع التجربة 2', 'فرع التجربة 3'] };
+    if (action === 'info') return { move: true, open: true, name: 'حملة تجريبية', hours: 48, wa: '', branches: ['المدينة - فرع التجربة 1', 'المدينة - فرع التجربة 2', 'فرع التجربة 3'] };
     if (action === 'register' && s && s.handle === d.handle.replace(/^@/, '').toLowerCase()) throw new Error('الرقم أو اليوزر مسجل من قبل. ادخل من «مسجل من قبل».');
     if (action === 'register') { s = { step: 'pending', name: d.name || 'معلن تجريبي', branch: d.branch, handle: d.handle.replace(/^@/, '').toLowerCase(), code: '', deadline: '' }; return { token: 'demo', view: s }; }
     if (action === 'login') return s ? { token: 'demo', view: s } : { known: true };
@@ -15,6 +15,13 @@ window.ADS_DEMO = (function () {
     if (action === 'branch') s = Object.assign({}, s, { branch: s.branch === 'فرع التجربة 3' ? 'المدينة - فرع التجربة 1' : 'فرع التجربة 3' });
     if (action === 'edit' && s.step !== 'pending') throw new Error('طلبك انراجع خلاص، فما يتغيّر من هنا. كلّم الفريق.');
     if (action === 'edit') { s = Object.assign({}, s, { name: d.name || s.name, branch: d.branch || s.branch, handle: d.handle ? d.handle.replace(/^@/, '').toLowerCase() : s.handle }); return s; }
+    if (action === 'move') {
+      if (d.branch && d.branch === s.refused) throw new Error('الفريق ما وافق على تغيير فرعك إلى ' + d.branch + '. اختر فرع ثاني أو كلّم الفريق.');
+      if (s.code) throw new Error('كودك طلع لك من ' + s.branch + '، ولك كود واحد في الحملة، فالفرع ما يتغيّر بعده.');
+      s = Object.assign({}, s, s.step === 'pending' ? { branch: d.branch } : { want: d.branch === s.branch ? '' : d.branch, refused: '' }); return s;
+    }
+    if (action === 'move_ok') s = Object.assign({}, s, { branch: s.want, want: '' });
+    if (action === 'move_no') s = Object.assign({}, s, { refused: s.want, want: '' });
     if (action === 'near') { if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.'); return { away: 0 }; }
     if (action === 'claim') {
       if (d.sim === 'away') throw new Error('أنت بعيد عن الفرع حوالي 2400 متر. لازم تكون داخل الفرع.');
