@@ -1,0 +1,56 @@
+# فحص كل طلب دمج وكل تحديث على main: قراءة فقط، وبدون أسرار ولا اتصال ببيانات النظام
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  suite:
+    name: Syntax check + full test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: |
+          bad=0
+          for f in js/*.js ads/*.js trial/*.js sw.js config.js tools/*.mjs tests/*.mjs; do node --check "$f" || { echo "FAIL $f"; bad=1; }; done
+          for f in *.gs ads/*.gs; do cp "$f" "$RUNNER_TEMP/gs.js"; node --check "$RUNNER_TEMP/gs.js" || { echo "FAIL $f"; bad=1; }; done
+          exit $bad
+      - name: Test suite
+        run: |
+          bad=0
+          for t in tests/*.test.mjs; do
+            [ "$t" = tests/rules.test.mjs ] && continue # على المحاكي في الفحص الثاني
+            node "$t" || { echo "FAIL $t"; bad=1; }
+          done
+          exit $bad
+  rules:
+    name: Firestore rules on emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 22
+      - name: Rules tests
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}" PATH="${JAVA_HOME_21_X64:-$JAVA_HOME}/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/emu" && cp -r tests js "$RUNNER_TEMP/emu/" && cp firestore.rules *.gs "$RUNNER_TEMP/emu/" && cd "$RUNNER_TEMP/emu"
+          echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8080,"host":"127.0.0.1"},"ui":{"enabled":false}}}' > firebase.json
+          npm init -y >/dev/null
+          npm i --no-audit --no-fund --ignore-scripts firebase-tools@14.27.0 firebase@12.19.0 @firebase/rules-unit-testing@5.0.2 >/dev/null
+          npx firebase emulators:exec --only firestore --project demo-rshaf "node tests/rules.test.mjs firestore.rules"
