@@ -149,7 +149,7 @@ function lbParse(st,y,u,as){
   var t=opsNow().date;y=y===''?lbCfg().annual:+y;u=u===''?0:+u;
   if(!/^\d{4}-\d\d-\d\d$/.test(st)||st<'1980-01-01')return {err:'تاريخ المباشرة مطلوب'};
   if(st>t)return {err:'تاريخ المباشرة بعد اليوم'};
-  if(!(y>=0&&y<=90))return {err:'الرصيد السنوي من 0 إلى 90 يوم'};
+  if(!(y>=0&&y<=90))return {err:'الرصيد السنوي من 0 إلى 90 يوماً'};
   if(!(u>=0&&u<=900))return {err:'أيام الاستخدام غير صحيحة'};
   if(u&&(!/^\d{4}-\d\d-\d\d$/.test(as)||as<st||as>t))return {err:'يلزم أن يكون «محسوبة حتى يوم» بين المباشرة واليوم'};
   return {v:{start:st,annual:y,used0:u,asOf:u?as:''}};
@@ -220,7 +220,7 @@ function lbCfgForm(){
 }
 async function lbCfgSave(){
   if(curRole!=='super')return;
-  var y=document.getElementById('lc-y').value.trim(),t=document.getElementById('lc-t').value;if(y===''||!(+y>=0&&+y<=90))return _lbErr('من 0 إلى 90 يوم');
+  var y=document.getElementById('lc-y').value.trim(),t=document.getElementById('lc-t').value;if(y===''||!(+y>=0&&+y<=90))return _lbErr('من 0 إلى 90 يوماً');
   document.getElementById('fok').disabled=true;
   try{var v={annual:+y,type:t};await fbUp('appConfig','main',{lvBal:v});_appCfg.lvBal=v;fbInvalidate('appConfig');closeM();lbRender();}catch(e){_lbErr('لم يُحفظ: '+(e&&e.message||''));}
 }

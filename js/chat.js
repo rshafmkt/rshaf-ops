@@ -183,7 +183,7 @@ async function chLinkPick(){
   try{if(!_reqList.length||!_reqCfg)await _reqLoad();}catch(e){}
   G.push(['الطلبات','requests',_reqList.filter(_reqVisible).sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');}).map(function(r){return [r.id,'طلب #'+(r.no||'')+' '+(r.title||'')];})]);
   if(_ibHas('team_tasks')){try{if(!_tt.list.length)await _ttLoad();}catch(e){}G.push(['مهام الفريق','teamTasks',_tt.list.slice().sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');}).map(function(t){return [t.id,'مهمة: '+(t.title||'')];})]);}
-  try{var cs=cmIsMgr()?await opsQuery('complaints',[['updatedAt','GREATER_THAN',_ibSince()]]):await opsQuery('complaints',[['assigneeId','EQUAL',_ch.me]]);
+  try{var cs=cmIsMgr()&&acCan('complaints','R')?await opsQuery('complaints',[['updatedAt','GREATER_THAN',_ibSince()]]):await opsQuery('complaints',[['assigneeId','EQUAL',_ch.me]]);
     G.push(['الشكاوى','complaints',cs.sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');}).map(function(c){return [c.id,'شكوى #'+(c.no||'')+' '+(c.branchName||'')];})]);}catch(e){}
   var h=G.filter(function(g){return g[2].length;}).map(function(g){return '<div class="sechd">'+g[0]+'</div>'+g[2].slice(0,30).map(function(x){return '<button type="button" class="ib-row" data-c="'+g[1]+'" data-i="'+UI.attr(x[0])+'" data-l="'+UI.attr(x[1])+'" onclick="chLinkSet(this)"><span><b>'+esc(x[1])+'</b></span></button>';}).join('');}).join('');
   showM('<div class="shtitle">ربط الرسالة</div>'+(h||UI.empty('link','لا توجد طلبات أو مهام أو شكاوى للربط'))+'<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button></div>');
