@@ -56,7 +56,7 @@ function purItemOpts(sel){return '<option value="">— اختيار المادة
 function purForm(){
   var items=listItems('inventoryItems');
   var h='<div class="shtitle">طلب شراء جديد</div>';
-  if(!items.length)h+=UI.note('قائمة «مواد المخزون» فارغة. يضيف المدير العام المواد من الإعدادات ← القوائم (حتى ربط مخزون فودكس).','warn','alert');
+  if(!items.length)h+=UI.note('قائمة «مواد المخزون» فارغة. يضيف الرئيس التنفيذي المواد من الإعدادات ← القوائم (حتى ربط مخزون فودكس).','warn','alert');
   h+='<div id="pur-lines"></div>'+UI.btn({label:'+ مادة أخرى',variant:'ghost',block:true,onclick:'purAddLine()'})+
     '<label class="flbl">ملاحظة (اختياري)</label><textarea class="finp rsz-none h-50" id="pur-note" placeholder="سبب الطلب، الفرع أو القسم، الاستعجال"></textarea>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="pur-ok" onclick="purSave()"'+(items.length?'':' disabled')+'>إرسال الطلب</button></div>';
@@ -113,7 +113,7 @@ async function purSet(id,st,extra){
   var r=purGet(id);if(!r)return;
   var note='';if(st==='rejected'||st==='cancelled'){note=prompt(st==='rejected'?'سبب الرفض (اختياري)':'سبب الإلغاء (اختياري)','');if(note===null)return;}
   if(st==='approved'&&!(r.quotes||[]).length&&!confirm('لا يوجد عرض سعر مرفق. تأكيد الاعتماد؟'))return;
-  var ob=curRole!=='super'&&(st==='approved'||st==='rejected')&&purCanApprove()?'نيابة عن المدير العام':'';
+  var ob=curRole!=='super'&&(st==='approved'||st==='rejected')&&purCanApprove()?'نيابة عن الرئيس التنفيذي':'';
   var log=(r.log||[]).concat([{at:new Date().toISOString(),by:purMe(),byName:purMeName(),act:(PUR_ACT[st]||st)+(ob?' ('+ob+')':''),note:note}]);
   var u=Object.assign({status:st,log:log,updatedAt:new Date().toISOString()},extra||{});
   try{await fbUp('purchaseRequests',id,u);Object.assign(r,u);fbToast('تم تحديث الطلب');purOpen(id);purRender();}

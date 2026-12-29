@@ -27,7 +27,7 @@ async function pfForm(body){
   await loadLists();
   var old=(curStaff._pf&&curStaff._pf.vals)||{};
   body.innerHTML='<div class="card"><b class="fs-16">'+L('بياناتك الشخصية','Your details')+'</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('تُعبأ مرة واحدة فقط، ويلزم مراجعتها قبل الحفظ. تظهر لمديرك المباشر والمدير العام فقط.','You fill this in once, so check it before saving. Only your direct manager and the general manager can see it.')+'</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-12">'+L('تُعبأ مرة واحدة فقط، ويلزم مراجعتها قبل الحفظ. تظهر لمديرك المباشر والرئيس التنفيذي فقط.','You fill this in once, so check it before saving. Only your direct manager and the CEO can see it.')+'</div>'+
     listItems('profileFields').map(function(f){
       var t=f.kind==='تاريخ'?'type="date"':f.kind==='جوال'?'type="tel" maxlength="20" dir="ltr"':f.kind==='هوية أو جواز'?'type="text" maxlength="20" dir="ltr"':'type="text" maxlength="200"';
       return '<label class="flbl" for="pf-'+UI.attr(f.id)+'">'+esc(L(f.name,f.nameEn||f.name))+(f.req===false?' <span class="c-text-3">('+L('اختياري','optional')+')</span>':'')+'</label><input class="finp" id="pf-'+UI.attr(f.id)+'" '+t+' autocomplete="off" value="'+UI.attr(old[f.id]||'')+'"/>';
@@ -58,7 +58,7 @@ async function pfPeople(){
   if(curRole==='super'){
     var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('subEmployees',{fresh:true})]);
     var nm={};r[0].forEach(function(e){nm[e.id]=e.name;});
-    return r[0].filter(function(e){return !e.deleted;}).map(function(e){return {id:'emp_'+e.id,name:e.name||'',emp:e,sub:e.role||userTypeName(e),by:nm[e.createdBy]||'',mgr:e.managerId==='admin'?'المدير العام':nm[e.managerId]||'تلقائي'};})
+    return r[0].filter(function(e){return !e.deleted;}).map(function(e){return {id:'emp_'+e.id,name:e.name||'',emp:e,sub:e.role||userTypeName(e),by:nm[e.createdBy]||'',mgr:e.managerId==='admin'?'الرئيس التنفيذي':nm[e.managerId]||'تلقائي'};})
       .concat(r[1].filter(function(s){return !s.deleted;}).map(function(s){return {id:s.id,name:s.name||'',s:s,sub:s.role||'',mgr:nm[s.supervisorId]||''};}))
       .concat(Object.keys((_appCfg&&_appCfg.accountants)||{}).map(function(u){return {id:'acc_'+u,name:_appCfg.accountants[u]||'',sub:'محاسب',np:true,acc:true};}));
   }
@@ -106,9 +106,9 @@ function pfRender(){
 function pfRows(){
   var box=PF.body.querySelector('.pf-rows'),q=PF.q.trim();if(!box)return;
   // المدير العام أول واحد في القائمة: يغيّر كلمة سره بنفسه
-  var me=curRole==='super'?'<div class="mb-8 card"><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">المدير العام</b><div class="fs-12 c-text-2 mt-2">حسابك أنت</div></div></div>'+UI.row(_pfPin('me'))+'</div>':'';
+  var me=curRole==='super'?'<div class="mb-8 card"><div class="list-row"><div class="flex-1 minw-0"><b class="fs-14">الرئيس التنفيذي</b><div class="fs-12 c-text-2 mt-2">حسابك أنت</div></div></div>'+UI.row(_pfPin('me'))+'</div>':'';
   var L=PF.list.filter(function(x){return !q||(x.name+' '+x.sub).indexOf(q)!==-1;});
-  if(q&&'المدير العام'.indexOf(q)===-1)me='';
+  if(q&&'الرئيس التنفيذي'.indexOf(q)===-1)me='';
   box.innerHTML=me+(L.length||me?'':UI.empty('user','لا توجد نتائج بهذا الاسم'))+L.map(function(x){
     var has=!!(PF.docs[x.id]&&PF.docs[x.id].vals),b=(x.emp?pcCanEmp(x.emp):x.s?pcCanSub(x.s):x.acc)?_pfPin(x.id):'';
     if(x.emp&&tmCanEdit(x.emp))b+=UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:'tmEdit(\''+x.emp.id+'\')'});

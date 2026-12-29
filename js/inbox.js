@@ -21,7 +21,7 @@ var IB_SRC={
     if(!_ibHas('team_tasks'))return [];
     var me=_ttMe(),out=[],since=_ibSince();
     (await _ttLoad()).forEach(function(t){
-      var gm=curRole!=='super'||ntTeamGm(t); // مهام الأقسام عند مدرائها، والمدير العام يوصله اللي كلّف فيه أو اللي ما فوقه مدير
+      var gm=curRole!=='super'||ntTeamGm(t); // مهام الأقسام عند مدرائها، والرئيس التنفيذي يوصله اللي كلّف فيه أو اللي ما فوقه مدير
       var l=_ibLast(t.log),due=_ttDueMs(t),mine=t.assigneeId===me,open=function(){ibOpenRef('teamTasks',t.id);};
       var add=function(k,at,title,tone,home,text){out.push({k:'tt:'+t.id+':'+k,at:at||t.updatedAt||t.createdAt||'',title:title,text:text||t.title||'',tone:tone,home:home,open:open});};
       if(mine&&t.status!=='done'){
@@ -104,7 +104,7 @@ var IB_SRC={
   brx:async function(me){
     await ntReady();
     if(curRole!=='super'&&(_isAdmUser()||supType(curUser)==='quality'))return [];
-    var mine=function(x){if(curRole==='super')return !ntBranchOwned(x.branchId); // لمشرف الفرع، وللمدير العام لو الفرع بدون مشرف
+    var mine=function(x){if(curRole==='super')return !ntBranchOwned(x.branchId); // لمشرف الفرع، وللرئيس التنفيذي لو الفرع بدون مشرف
      var b=_reqBranchInfo(x.branchId);return !!b&&b.owner===me;};
     var q=await Promise.all([opsQuery('faultReports',[['status','EQUAL','new']]),opsQuery('waste',[['status','EQUAL','pending']])]),out=[];
     var open=function(tab,x){return function(){BX.tab=tab;if(x.date&&x.date<(BX.from||opsAddDays(opsNow().date,-6)))BX.from=x.date;if(curRole==='super')modClick('branch_ops','بلاغات الفروع','');else supModById('branch_ops');};};
@@ -120,7 +120,7 @@ var IB_SRC={
   // طلبات إجازة من الجوال: موظفين الفرع لمشرفهم، وموظفين القسم لمديرهم، والكل للمدير العام
   lv:async function(me){
     await ntReady();
-    var L=[],W=[]; // W: ينتظر غير المدير العام من أكثر من 24 ساعة
+    var L=[],W=[]; // W: ينتظر غير الرئيس التنفيذي من أكثر من 24 ساعة
     var hr=(await attLvLoad())==='hr',q=function(f){return opsQuery('attLeaves',f).catch(function(){return [];});};
     // المدير العام في مسار الموارد البشرية: اللي ما فوقه مدير، والنهائي لو ما فيه حساب موارد بشرية أو الطلب لصاحبه
     if(curRole==='super'){var A=L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);

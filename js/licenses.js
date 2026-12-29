@@ -321,7 +321,7 @@ function sdPaint(){
   var all=attScopeSubs().map(function(s){var d=SD.docs[s.id]||null;return {s:s,d:d,m:sdMin(d),miss:_sdMiss(d)};});
   var n={bad:0,warn:0,miss:0};all.forEach(function(x){if(x.m!=null&&x.m<0)n.bad++;else if(x.m!=null&&x.m<=30)n.warn++;if(x.miss)n.miss++;});
   el.innerHTML=UI.stats([{label:'منتهية',value:n.bad,tone:'bad'},{label:'خلال 30 يوم',value:n.warn,tone:'warn'},{label:'تاريخها غير مسجل',value:n.miss,tone:'info'}])+
-    UI.note('يُسجَّل تاريخ الانتهاء فقط، بدون رقم أو صورة. تظهر هذه الصفحة للمدير العام والموارد البشرية فقط، ويصلهم التنبيه قبل 30 يوماً، ثم قبل 7، ثم عند الانتهاء.','info')+
+    UI.note('يُسجَّل تاريخ الانتهاء فقط، بدون رقم أو صورة. تظهر هذه الصفحة للرئيس التنفيذي والموارد البشرية فقط، ويصلهم التنبيه قبل 30 يوماً، ثم قبل 7، ثم عند الانتهاء.','info')+
     '<div class="d-grid cols-1fr-1fr gap-8"><input class="finp" type="search" aria-label="بحث بالاسم" placeholder="بحث بالاسم" value="'+UI.attr(SD.q)+'" oninput="SD.q=this.value;sdList()"/>'+
     '<select class="finp" aria-label="عرض" onchange="SD.flt=this.value;sdList()">'+[['all','كل الموظفين'],['soon','منتهية أو قريبة'],['miss','تاريخها غير مسجل']].map(function(o){return '<option value="'+o[0]+'"'+(SD.flt===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div><div id="sd-list"></div>';
   SD.rows=all.sort(function(a,b){return (a.m==null?1e9:a.m)-(b.m==null?1e9:b.m)||String(a.s.name).localeCompare(String(b.s.name),'ar');});sdList();
@@ -330,7 +330,7 @@ function sdList(){
   var box=document.getElementById('sd-list');if(!box)return;var q=_sdNorm(SD.q);
   var L=(SD.rows||[]).filter(function(x){return (!q||_sdNorm(x.s.name).indexOf(q)>=0)&&(SD.flt==='soon'?x.m!=null&&x.m<=30:SD.flt==='miss'?x.miss:true);});
   box.innerHTML=L.length?L.map(function(x,i){var s=x.s,d=x.d||{};
-    return UI.card(UI.head(esc(s.name),esc(s.emp?(s.emp.role||'حساب إداري'):((s.att||{}).branchName||s.branchName||'موظف فرع')),attIsSelf(s)?'<span class="fs-11 c-text-3">يعدّلها المدير العام</span>':
+    return UI.card(UI.head(esc(s.name),esc(s.emp?(s.emp.role||'حساب إداري'):((s.att||{}).branchName||s.branchName||'موظف فرع')),attIsSelf(s)?'<span class="fs-11 c-text-3">يعدّلها الرئيس التنفيذي</span>':
         '<button type="button" class="ui-btn ui-btn-ghost ui-sm" data-id="'+UI.attr(s.id)+'" onclick="sdForm(this.getAttribute(\'data-id\'))">'+UI.icon('edit',15)+'<span>'+(x.d?'تعديل':'كتابة التواريخ')+'</span></button>')+
       '<div class="d-flex wrap-wrap gap-6">'+SD_F.map(function(f){return _sdChip(f,d[f.k]);}).join('')+'</div>',{i:Math.min(i,12)});}).join(''):UI.empty('licenses','لا توجد نتائج للبحث');
 }
@@ -350,7 +350,7 @@ async function sdSave(id){
     if(v!=='na'&&licDaysLeft(v)!=null&&licDaysLeft(v)<0)old.push(f.n);d[f.k]=v;}
   if(!d.iqama&&!d.contract&&!SD.docs[id]){alert('يلزم إدخال تاريخ واحد على الأقل');return;}
   if(old.length&&!confirm('التاريخ المكتوب انتهى في: '+old.join('، ')+'. تأكيد؟'))return;
-  d.by=curRole==='super'?'admin':curUser.id;d.byName=curRole==='super'?'المدير العام':String(curUser.name||'').slice(0,80);d.at=new Date().toISOString();
+  d.by=curRole==='super'?'admin':curUser.id;d.byName=curRole==='super'?'الرئيس التنفيذي':String(curUser.name||'').slice(0,80);d.at=new Date().toISOString();
   b.disabled=true;b.textContent='جاري...';
   try{await fbUp('staffDocs',id,d);SD.docs[id]=Object.assign({id:id},d);closeM();sdPaint();if(window.ibRefresh)ibRefresh('doc');}
   catch(e){b.disabled=false;b.textContent='حفظ';alert('تعذّر الحفظ: '+(e&&e.message||''));}

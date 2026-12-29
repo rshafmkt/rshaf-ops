@@ -23,13 +23,13 @@ button:disabled{opacity:.5}
 <body>
 <div class="wrap">
 <h1>إعداد الدخول الآمن</h1>
-<p>تُستخدم هذه الصفحة مرة واحدة عند التحويل للدخول الآمن، ثم لتغيير كلمة سر المدير العام.</p>
+<p>تُستخدم هذه الصفحة مرة واحدة عند التحويل للدخول الآمن، ثم لتغيير كلمة سر الرئيس التنفيذي.</p>
 
 <div class="card">
 <h2>١. الإعداد لأول مرة</h2>
-<p>ينشئ حساب المدير العام بكلمة سر جديدة، ويحوّل كل المشرفين بكلماتهم الحالية إلى حسابات دخول، ويمسح كلمات السر من القاعدة.</p>
+<p>ينشئ حساب الرئيس التنفيذي بكلمة سر جديدة، ويحوّل كل المشرفين بكلماتهم الحالية إلى حسابات دخول، ويمسح كلمات السر من القاعدة.</p>
 <div class="warn">يلزم إتمامه قبل نشر قواعد الأمان (firestore.rules). بعد النشر يتوقف هذا القسم تلقائياً.</div>
-<label for="s-new">كلمة سر المدير العام الجديدة (10 أرقام)</label>
+<label for="s-new">كلمة سر الرئيس التنفيذي الجديدة (10 أرقام)</label>
 <input id="s-new" inputmode="numeric" maxlength="10" autocomplete="off">
 <label for="s-new2">تأكيد الكلمة</label>
 <input id="s-new2" inputmode="numeric" maxlength="10" autocomplete="off">
@@ -38,8 +38,8 @@ button:disabled{opacity:.5}
 </div>
 
 <div class="card">
-<h2>٢. تغيير كلمة سر المدير العام</h2>
-<p>أصبحت من داخل النظام: «بيانات الموظفين»، أول اسم «المدير العام»، ثم «كلمة السر». ويبقى هذا القسم احتياطياً.</p>
+<h2>٢. تغيير كلمة سر الرئيس التنفيذي</h2>
+<p>أصبحت من داخل النظام: «بيانات الموظفين»، أول اسم «الرئيس التنفيذي»، ثم «كلمة السر». ويبقى هذا القسم احتياطياً.</p>
 <label for="c-old">كلمة السر الحالية</label>
 <input id="c-old" inputmode="numeric" maxlength="10" autocomplete="off">
 <label for="c-new">كلمة السر الجديدة</label>
@@ -52,7 +52,7 @@ button:disabled{opacity:.5}
 <div class="card">
 <h2>٣. حساب الربط مع نظام التقارير</h2>
 <p>ينشئ حساباً لسكربت التقارير: يكتب أرقام المبيعات وتعليقات قوقل ماب الشهرية، ويقرأ البيانات للنسخة الاحتياطية الأسبوعية. لا يمكنه تعديل البيانات أو حذفها. إنشاء حساب جديد يلغي القديم.</p>
-<label for="i-pin">كلمة سر المدير العام</label>
+<label for="i-pin">كلمة سر الرئيس التنفيذي</label>
 <input id="i-pin" inputmode="numeric" maxlength="10" autocomplete="off">
 <button id="i-btn">أنشئ حساب الربط</button>
 <div class="log" id="i-log"></div>
@@ -110,17 +110,17 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
       let roles;
       try{roles=await listAll('roles');}
       catch(e){if(e.status===403){log('القاعدة محمية بقواعد الأمان، والإعداد تم مسبقاً. لتغيير كلمة السر يُستخدم القسم الثاني.');return;}throw e;}
-      if(roles.some(d=>d.fields&&d.fields.role&&d.fields.role.stringValue==='super')){log('يوجد مدير عام معرّف مسبقاً. لتغيير كلمة السر يُستخدم القسم الثاني.');return;}
+      if(roles.some(d=>d.fields&&d.fields.role&&d.fields.role.stringValue==='super')){log('يوجد رئيس تنفيذي معرّف مسبقاً. لتغيير كلمة السر يُستخدم القسم الثاني.');return;}
 
       const emps=await listAll('employees');
       const withPin=emps.filter(d=>d.fields&&d.fields.pin&&okPin(d.fields.pin.stringValue||''));
       if(withPin.some(d=>d.fields.pin.stringValue===a)){log('كلمة السر مستخدمة لمشرف. يلزم اختيار كلمة أخرى.');return;}
 
-      log('⏳ إنشاء حساب المدير العام...');
+      log('⏳ إنشاء حساب الرئيس التنفيذي...');
       const adminUid=await authAccountFor(a);
       await authSignIn(a);
       await setRole(adminUid,'super');
-      log('✅ حساب المدير العام جاهز');
+      log('✅ حساب الرئيس التنفيذي جاهز');
 
       let done=0,fail=0;
       for(const d of emps){
@@ -155,7 +155,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
       let oldUid;
       try{oldUid=await authSignIn(o);}catch(e){log(_isBadLogin(e)?'كلمة السر الحالية غير صحيحة':'❌ '+e.message);return;}
       const me=await authRoleOf(oldUid);
-      if(!me||me.role!=='super'){log('ليست كلمة سر المدير العام');return;}
+      if(!me||me.role!=='super'){log('ليست كلمة سر الرئيس التنفيذي');return;}
       const newUid=await pcAccount(a);
       await setRole(newUid,'super');
       await fsReq('DELETE','/roles/'+encodeURIComponent(oldUid));
@@ -171,7 +171,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
       let uid;
       try{uid=await authSignIn(pin);}catch(e){log(_isBadLogin(e)?'كلمة السر غير صحيحة':'❌ '+e.message);return;}
       const me=await authRoleOf(uid);
-      if(!me||me.role!=='super'){log('ليست كلمة سر المدير العام');return;}
+      if(!me||me.role!=='super'){log('ليست كلمة سر الرئيس التنفيذي');return;}
       const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');
       const email='sync-'+rnd(8).toLowerCase()+'@'+AUTH_DOMAIN,pass=rnd(24);
       const j=await _idt('accounts:signUp',{email,password:pass,returnSecureToken:true});

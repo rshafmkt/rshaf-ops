@@ -163,7 +163,7 @@ function ttEdit(id){
   if(!_ttIsMgr())return;
   var t=_tt.list.find(function(x){return x.id===id;})||{title:'',brand:'',assigneeId:'',due:'',details:'',links:[]};
   var people=_ttPeople([t.assigneeId]);
-  if(!people.length){if(curRole==='super'){if(confirm('لا يوجد مدير قسم محدد، والقائمة فارغة. فتح «الهيكلة» لتحديد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('لا يوجد موظفون تابعون لك في «الهيكلة». يربطهم المدير العام.');return;}
+  if(!people.length){if(curRole==='super'){if(confirm('لا يوجد مدير قسم محدد، والقائمة فارغة. فتح «الهيكلة» لتحديد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('لا يوجد موظفون تابعون لك في «الهيكلة». يربطهم الرئيس التنفيذي.');return;}
   _tt.newFiles=[];
   var due=t.due||opsAddDays(opsNow().date,2)+'T17:00';
   showM('<div class="shtitle">'+(id?'تعديل المهمة':'مهمة جديدة')+'</div>'+
