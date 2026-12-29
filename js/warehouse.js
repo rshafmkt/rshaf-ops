@@ -8,6 +8,7 @@ async function initWarehousePage(){
   window._warehouseEvals=res[1];
   var ws=res[2]||[];
   window._warehouseSettings=ws.length?ws[0]:{supId:'',evalCount:1};
+  await orgAccSync();
   renderWarehouseAdminPage(body);
 }
 
@@ -184,11 +185,11 @@ async function saveWarehouseEval(){
   var res=await fbAdd('warehouseEvals',data);
   if(!window._warehouseEvals)window._warehouseEvals=[];
   window._warehouseEvals.push(Object.assign({id:res&&res.name?res.name.split('/').pop():''},data));
-  await savePDFRecord('warehouseEvalPDFs',buildWarehouseEvalPDF(data));
+  var pdf=await savePDFRecord('warehouseEvalPDFs',buildWarehouseEvalPDF(data));
   closeM();
   var body=document.getElementById('sup-mod-body');
   if(body)renderSupWarehousePage(body);
-  alert('✓ تم الحفظ: '+yes+'/'+total+' ('+grade+')');
+  alert('✓ تم الحفظ: '+yes+'/'+total+' ('+grade+')'+(pdf?'':'\nحُفظ التقرير، ولم تُحفظ نسخته في «السجلات المحفوظة». لا يلزم إعادة التقرير.'));
 }
 
 // تقييم المستودع في التقييم الشهري
