@@ -80,7 +80,7 @@ async function _tkGo(fn){
 }
 // ── الحذف والمحذوف ──
 async function tkDel(id){
-  var t=_tfFind(id);if(!t||!tkCan(t,'d')||TK.busy||!confirm('حذف «'+(t.title||'')+'»؟ تُنقل إلى تبويب «محذوف»، ويمكن للمدير العام استرجاعها.'))return;
+  var t=_tfFind(id);if(!t||!tkCan(t,'d')||TK.busy||!confirm('حذف «'+(t.title||'')+'»؟ تُنقل إلى تبويب «محذوف»، ويمكن للرئيس التنفيذي استرجاعها.'))return;
   var up={del:{at:new Date().toISOString(),by:_tfMe(),byName:_tfMeName(),st:t.status||'pending'},status:'cancelled',log:tfLogAdd(t,'cancelled','حُذفت'),updatedAt:new Date().toISOString()};
   await _tkGo(async function(){await _tkWrite(id,up,t);_tkGone.push(t);_tasks=_tasks.filter(function(x){return x.id!==id;});});
 }
@@ -107,7 +107,7 @@ async function tkPurge(id){
 }
 // ── التصدير ──
 function tkRows(L){
-  return [['المهمة','المسؤول','الحالة','متأخرة','الخصم','تاريخ الإنشاء','الموعد','أنشأها']].concat(L.map(function(t){return [t.title||'',tkName(t.empId),(TASK_ST[t.status]||{}).n||'',_taskOverdue(t)?'نعم':'',+t.importance||0,String(t.createdAt||t.date||'').slice(0,10),new Date(_taskDue(t).due+3*36e5).toISOString().slice(0,10),t.createdBy==='admin'?'المدير العام':t.createdByName||tkName(t.createdBy)||'النظام'];}));
+  return [['المهمة','المسؤول','الحالة','متأخرة','الخصم','تاريخ الإنشاء','الموعد','أنشأها']].concat(L.map(function(t){return [t.title||'',tkName(t.empId),(TASK_ST[t.status]||{}).n||'',_taskOverdue(t)?'نعم':'',+t.importance||0,String(t.createdAt||t.date||'').slice(0,10),new Date(_taskDue(t).due+3*36e5).toISOString().slice(0,10),t.createdBy==='admin'?'الرئيس التنفيذي':t.createdByName||tkName(t.createdBy)||'النظام'];}));
 }
 function tkXls(){
   if(!acGrant('tasks','x'))return;if(typeof XLSX==='undefined'){alert('لم تُحمّل مكتبة Excel. يرجى التأكد من الاتصال وتحديث الصفحة.');return;}

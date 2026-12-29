@@ -74,7 +74,7 @@ function calForMe(e){
 // اللي يعدّل التقويم يشوف كل الفعاليات عشان يديرها
 function calSees(e){return _cal.edit||calForMe(e);}
 // القوائم: المدير العام ومشرفين الفروع من البطاقات، والقسم الإداري من دليل الفروع (appConfig/branchDir)
-var CAL_GM={id:'admin',name:'المدير العام'};
+var CAL_GM={id:'admin',name:'الرئيس التنفيذي'};
 var CAL_ALLBR={id:'*',name:'كل الفروع (تشمل الفروع الجديدة تلقائياً)'};
 function calPeople(){return [CAL_GM].concat(orgAll());}
 // مين ينختار بالاسم، حسب الهيكلة (js/org.js): المدير العام يشوف مدراء الأقسام، ومدير القسم يشوف المشرفين،
@@ -105,7 +105,7 @@ function calAudTag(e){return _cal.edit&&calAud(e)?'<div class="cal-sub">تظهر
 function _calChecks(cls,title,list,on,empty){
   var n=list.filter(function(x){return on.indexOf(x.id)>=0;}).length;
   return '<details class="cal-aud"'+(n?' open':'')+'><summary>'+title+(n?' ('+n+')':'')+'</summary>'+
-    (list.length?list.map(function(x){return '<label><input type="checkbox" class="'+(x.cls||cls)+'" value="'+UI.attr(x.val||x.id)+'"'+(on.indexOf(x.id)>=0?' checked':'')+'/> '+esc(x.name)+'</label>';}).join(''):'<div class="cal-sub">'+(empty||'القائمة فارغة. تكتمل عند دخول المدير العام إلى النظام.')+'</div>')+'</details>';
+    (list.length?list.map(function(x){return '<label><input type="checkbox" class="'+(x.cls||cls)+'" value="'+UI.attr(x.val||x.id)+'"'+(on.indexOf(x.id)>=0?' checked':'')+'/> '+esc(x.name)+'</label>';}).join(''):'<div class="cal-sub">'+(empty||'القائمة فارغة. تكتمل عند دخول الرئيس التنفيذي إلى النظام.')+'</div>')+'</details>';
 }
 function calDeptsHtml(a){
   // رقم «المدير العام» يتحفظ مع الأشخاص زي أول (ce-ae)، بس يطلع مع الأقسام

@@ -118,7 +118,7 @@ async function loadLicenseBadge(){
   try{
     var docs=await fbGet('branchLicenses');
     var br=curRole==='supervisor'&&curUser?(curUser.branches||[]).filter(function(b){return licOwnBranch(b,curUser);}):[].concat.apply([],(emps||[]).map(function(e){return e.branches||[];}));
-    _badges.licenses=countExpiringLicenses(br,docs,curRole==='supervisor'?30:-1); // المدير العام: المنتهية بس، والقريبة عند مشرف الفرع
+    _badges.licenses=countExpiringLicenses(br,docs,curRole==='supervisor'?30:-1); // الرئيس التنفيذي: المنتهية بس، والقريبة عند مشرف الفرع
     renderBadges();
   }catch(e){console.warn('license badge',e);}
 }

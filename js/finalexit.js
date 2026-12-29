@@ -17,7 +17,7 @@ function fxForm(){
   var gm=curRole==='super';if(!gm&&!_isOpsMgr(curUser))return;
   var wait={};_lvReqs.forEach(function(r){if(fxIs(r)&&r.status==='pending')wait[r.subId]=1;});
   var G={};subs.filter(function(s){return !s.isLabEmp&&!s.finalExitDate&&!wait[s.id];}).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');}).forEach(function(s){var k=s.supervisorId?_empName(s.supervisorId):'بدون مشرف';(G[k]=G[k]||[]).push(s);});
-  showM('<div class="shtitle">خروج نهائي</div><div class="ui-hint mb-10">من هذا اليوم يختفي من القوائم والتقييمات، وتُوقف كلمة سره. تبقى سجلاته السابقة'+(gm?'':'، ويعتمد المدير العام الطلب أولاً')+'.</div>'+
+  showM('<div class="shtitle">خروج نهائي</div><div class="ui-hint mb-10">من هذا اليوم يختفي من القوائم والتقييمات، وتُوقف كلمة سره. تبقى سجلاته السابقة'+(gm?'':'، ويعتمد الرئيس التنفيذي الطلب أولاً')+'.</div>'+
     '<label class="flbl" for="fx-s">الموظف</label><select class="finp" id="fx-s"><option value="">يرجى اختيار الموظف</option>'+Object.keys(G).map(function(g){return '<optgroup label="'+UI.attr(g)+'">'+G[g].map(function(s){return '<option value="'+UI.attr(s.id)+'">'+esc(s.name)+'</option>';}).join('')+'</optgroup>';}).join('')+'</select>'+
     '<label class="flbl" for="fx-d">أول يوم بدون دوام</label><input class="finp" id="fx-d" type="date" value="'+bizDate()+'"/>'+
     '<label class="flbl" for="fx-n">ملاحظة (اختياري)</label><input class="finp" id="fx-n" maxlength="200"/>'+
@@ -33,7 +33,7 @@ async function fxSend(){
   try{
     if(gm){await fxSet(s,d,n);r.status='approved';r.decidedAt=now;}
     await fbAdd('leaveRequests',r);closeM();
-    alert(gm?'تم حفظ الخروج النهائي لـ '+s.name:'أُرسل الطلب إلى المدير العام');
+    alert(gm?'تم حفظ الخروج النهائي لـ '+s.name:'أُرسل الطلب إلى الرئيس التنفيذي');
     if(gm)await initLeavesAdmin();else renderLvOps();
   }catch(e){alert('لم يُحفظ: '+(e&&e.message||'يرجى المحاولة مرة أخرى'));var b=document.getElementById('fok');if(b)b.disabled=false;}
   finally{FX.busy=false;}

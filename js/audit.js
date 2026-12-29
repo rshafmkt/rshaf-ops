@@ -19,7 +19,7 @@ var AU_SHOW={deadlineDays:1,importance:1,finalExitDate:1,name:1,nameEn:1,title:1
 var AU_W={approved:'معتمد',rejected:'مرفوض',active:'نشط',repair:'في الصيانة',retired:'خارج الخدمة',supervisor:'موظف إداري أو مشرف',staff:'موظف فرع',branch:'فرع',accountant:'محاسب','new':'جديد',pending:'قيد المراجعة',late:'متأخرة',not_done:'لم تنفذ',done:'مكتملة',pending_approval:'بانتظار الاعتماد',in_progress:'قيد التنفيذ',on_hold:'متوقفة',returned:'مرجّعة',cancelled:'ملغاة'};
 var AU_SKIP={uv:1,finalExitAt:1,modSet:1,bonusSet:1,bsHist:1,supervisorName:1,updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1,who:1,byName:1,by:1};
 function _auCut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;}
-function _auName(id){if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';}
+function _auName(id){if(id==='admin')return 'الرئيس التنفيذي';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';}
 // هل هالكتابة تنسجل؟ يرجّع اسم القسم أو ''
 function auSec(col,id,act){
   if(!AU_ON)return '';
@@ -76,7 +76,7 @@ function _auActs(k,b,a){
 }
 function AU_LISTS(){return typeof LISTS==='object'&&LISTS?LISTS:{};}
 function _auLabel(col,id,o){
-  if(col==='roles')return o.role==='super'?'المدير العام':_auName(o.empId)||o.name||window._pcWho||(o.branchName?o.branchName+(o.shiftName?' '+o.shiftName:''):'')||'حساب دخول';
+  if(col==='roles')return o.role==='super'?'الرئيس التنفيذي':_auName(o.empId)||o.name||window._pcWho||(o.branchName?o.branchName+(o.shiftName?' '+o.shiftName:''):'')||'حساب دخول';
   if(col==='opsCalendar')return id==='0000-00'?'المتكرر كل شهر':id;
   if(col==='appConfig'||col==='appLists'||col==='reqConfig')return '';
   return o.name||o.title||o.listName||o.subName||(o.branchName?o.branchName+(o.date?' '+o.date:''):'')||o.date||'';
@@ -92,7 +92,7 @@ function auEntry(col,id,act,before,data,blind){
   // مهمة خصم نقاط الزيارة: ينكتب هل الخصم انحسب ولا انشال (نفس evalTasksRating)
   if(col==='tasks'&&act==='update'&&data.status&&/^avtask_/.test(id)&&['late','not_done','done','cancelled'].indexOf(data.status)>=0)ch.push({f:'خصم '+(all.importance||AV_TASK_DEDUCT)+' نقاط',b:'',a:data.status==='late'||data.status==='not_done'?'محتسب':'غير محتسب'});
   var sup=curRole==='supervisor'&&curUser;
-  return {uid:_auth.uid,by:curRole==='super'?'admin':curRole==='accountant'?'acc':sup?curUser.id:'',byName:_auCut(curRole==='super'?'المدير العام':sup?curUser.name:(typeof curAcc!=='undefined'&&curAcc&&curAcc.name)||'المحاسب',80),
+  return {uid:_auth.uid,by:curRole==='super'?'admin':curRole==='accountant'?'acc':sup?curUser.id:'',byName:_auCut(curRole==='super'?'الرئيس التنفيذي':sup?curUser.name:(typeof curAcc!=='undefined'&&curAcc&&curAcc.name)||'المحاسب',80),
     byDept:sup?String(curUser.userType!=null?curUser.userType:curUser.supType!=null?curUser.supType:'branch'):'',act:act,col:col,doc:String(id).slice(0,200),label:_auCut(_auLabel(col,id,all),150),ch:ch.slice(0,20),day:opsNow().date};
 }
 function _auId(){var A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',b=new Uint8Array(20),s='';crypto.getRandomValues(b);for(var i=0;i<20;i++)s+=A[b[i]%62];return s;}
@@ -140,7 +140,7 @@ var AU={body:null,days:7,who:'',sec:'',list:[],max:100};
 if(window.RS_ICONS&&!RS_ICONS.audit)RS_ICONS.audit=RS_ICONS.clock;
 function auCan(){return AU_ON&&(curRole==='super'||tmHead());}
 async function auInit(body){
-  if(body)AU.body=body;if(!auCan()){AU.body.innerHTML=UI.empty('lock','السجل للمدير العام ومدير القسم فقط');return;}
+  if(body)AU.body=body;if(!auCan()){AU.body.innerHTML=UI.empty('lock','السجل للرئيس التنفيذي ومدير القسم فقط');return;}
   AU.body.innerHTML='<div class="load-st">جاري التحميل...</div>';AU.max=100;
   var t=opsNow().date,days=[];for(var i=0;i<AU.days;i++)days.push(opsAddDays(t,-i));
   var f=[['day','IN',days]];if(curRole!=='super')f.push(['byDept','EQUAL',curUser.userType!=null?curUser.userType:curUser.supType||'branch']);

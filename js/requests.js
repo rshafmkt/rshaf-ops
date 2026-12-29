@@ -94,7 +94,7 @@ async function _reqLoad(fresh){
 
 // ── هوية المستخدم الحالي ──
 function _reqMe(){return curRole==='super'?'admin':(curUser&&curUser.id)||'';}
-function _reqMeName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
+function _reqMeName(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 function _reqIsAdmin(){return curRole==='super';}
 // ── الأقسام: القسم = نوع المستخدم (محاسب، تسويق، جودة...) ──
 function _reqMyDept(){return curRole==='super'||!curUser?'':userTypeOf(curUser).id;}
@@ -119,14 +119,14 @@ function _reqDeptRoute(to){
 }
 // الأنواع المتاحة: القسم الإداري (تسويق، محاسب...) يرفع «طلب لقسم» بس، لأن قواعد الأمان تمنع عنه طلبات الفروع
 function _reqTypesForMe(){return _isAdmUser()?_reqCfg.types.filter(function(t){return t.dept;}):_reqCfg.types;}
-function _reqDeptName(id){if(id===REQ_GM)return 'المدير العام';if(id===REQ_SUP)return 'مشرف الموظف';var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
+function _reqDeptName(id){if(id===REQ_GM)return 'الرئيس التنفيذي';if(id===REQ_SUP)return 'مشرف الموظف';var t=_listAll('userTypes').find(function(x){return x.id===id;});return t?t.name:id;}
 // «أنا» تشمل القسم: طلب منفّذه «قسم المحاسبة» ينتظر أي موظف في المحاسبة
 function _reqIsMe(who,me){me=me||_reqMe();if(!who||!me)return false;if(who===me)return true;
   if(me===_reqMe()&&typeof dgIsFor==='function'&&dgIsFor(who))return true; // الإضافة 12: بديل خلال التفويض
   return me!=='admin'&&!!_reqWhoDept(who)&&_reqWhoDept(who)===_reqMyDept()&&(who.indexOf('dept:')===0||_reqIsDeptHead());}
 function _reqWhoName(who){
   if(!who)return '—';
-  if(who==='admin')return 'المدير العام';
+  if(who==='admin')return 'الرئيس التنفيذي';
   if(who==='oversight')return 'مدير التشغيل';
   if(who==='owner')return 'مشرف الفرع';
   if(who==='requester')return 'صاحب الطلب نفسه';
@@ -526,7 +526,7 @@ function openNewRequest(pre){
   var myDp=_reqMyDept(),myHead=orgMyHead();
   h+='<div id="rq-dept-wrap" style="display:none;"><label class="flbl">المستلم</label><select class="finp" id="rq-dept" onchange="_reqRoutePreview()">'+
     (myHead?'<option value="'+REQ_MY+'">مديري المباشر ('+esc(myHead.name)+')</option>':'')+
-    (_reqIsAdmin()?'':'<option value="'+REQ_GM+'"'+(pre.toDept===REQ_GM?' selected':'')+'>المدير العام</option>')+
+    (_reqIsAdmin()?'':'<option value="'+REQ_GM+'"'+(pre.toDept===REQ_GM?' selected':'')+'>الرئيس التنفيذي</option>')+
     userTypes().filter(function(t){return !myHead||t.id!==myHead.dept;}).map(function(t){return '<option value="'+UI.attr(t.id)+'"'+(pre.toDept===t.id?' selected':'')+'>'+esc(t.name)+(t.id===myDp?' (قسمي)':'')+'</option>';}).join('')+'</select>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="rq-links" rows="2" dir="ltr" placeholder="https://..."></textarea>'+
     '<label class="flbl">'+ic('paperclip')+'ملفات (اختياري، حتى 3، كل ملف حتى '+RS_FILE_TXT+')</label><div class="mb-11"><div id="rq-files" class="d-flex fd-column gap-5 mb-6"></div>'+
@@ -623,7 +623,7 @@ async function _reqCreate(o){
   var t=o.t,levelId=_reqLevelForCost(t.level,o.cost||0);
   var rt=_reqBuildRoute(levelId,o.branchId||'',_reqMe());
   var dr=t.dept?_reqDeptRoute(o.toDept):null;
-  if(dr){o.cost=0;rt={level:{id:'dept',name:dr.toDept===REQ_GM?'طلب للمدير العام':o.toDept===REQ_MY?'طلب لمديري':'طلب لقسم'},chain:dr.chain,executor:dr.executor};}
+  if(dr){o.cost=0;rt={level:{id:'dept',name:dr.toDept===REQ_GM?'طلب للرئيس التنفيذي':o.toDept===REQ_MY?'طلب لمديري':'طلب لقسم'},chain:dr.chain,executor:dr.executor};}
   var br=_reqBranchInfo(o.branchId);
   var mx=_reqList.reduce(function(m,r){return Math.max(m,parseInt(r.no)||0);},_reqNo),no=await _reqTakeNo(mx),took=!!no;if(!took)no=mx+1;
   var now=new Date().toISOString(),c=_reqCertOf(o.lic);
@@ -876,7 +876,7 @@ async function certTaskSave(taskId){
     // 1) بيانات الموظف
     var cu={};cu[field]=d;if(no)cu[field==='healthEduExpiry'?'healthEduNo':'healthCertNo']=no;
     try{await fbUp('subEmployees',t.certSubId,cu);}catch(e){
-      if(curRole!=='super'&&e&&e.status===403){if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}alert('لم يتم الحفظ: هذا الموظف لم يعد ضمن فريقك. يُكمل المهمة المدير العام، ويرجى إبلاغه.');return;}
+      if(curRole!=='super'&&e&&e.status===403){if(btn){btn.disabled=false;btn.textContent='تأكيد ✓';}alert('لم يتم الحفظ: هذا الموظف لم يعد ضمن فريقك. يُكمل المهمة الرئيس التنفيذي، ويرجى إبلاغه.');return;}
       throw e;}
     var sb=(subs||[]).find(function(x){return x.id===t.certSubId;});if(sb)Object.assign(sb,cu);
     // 2) المهمة
@@ -1176,7 +1176,7 @@ function _reqActionsHtml(r,me,admin){
   if(r.status==='done'&&(_reqIsConfirmer(r,me)||admin)){
     b.push(_reqBtn(_reqIsMaint(r)?'👍 تم الإصلاح — إغلاق':'👍 تأكيد وإغلاق','reqAct(\'close\')','#16A34A'));
     b.push(_reqBtn(_reqIsMaint(r)?'↩️ لم يتم الإصلاح — إعادة فتح':'↩️ لم تُحل المشكلة — إعادة فتح','reqAct(\'reopen\')','#F2F2F7','#DC2626'));
-  } else if(r.status==='done'&&r.confirmBy)b.push('<div class="w-100p fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center">بانتظار تأكيد '+esc(r.confirmBy==='admin'?'المدير العام':_reqWhoName(r.confirmBy))+' بتمام الإصلاح</div>');
+  } else if(r.status==='done'&&r.confirmBy)b.push('<div class="w-100p fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center">بانتظار تأكيد '+esc(r.confirmBy==='admin'?'الرئيس التنفيذي':_reqWhoName(r.confirmBy))+' بتمام الإصلاح</div>');
   if((r.status==='pending'||r.status==='needs_info')&&(isReq||admin))b.push(_reqBtn('إلغاء الطلب','reqAct(\'cancel\')','#F2F2F7','#636366'));
   var h='';
   if(b.length)h+='<div class="d-flex wrap-wrap gap-7 mb-10">'+b.join('')+'</div>';
@@ -1219,7 +1219,7 @@ async function reqRoute(){
     '<label class="flbl" for="rr-w">تحويل الطلب إلى</label><select class="finp" id="rr-w"><option value="">اختيار</option>'+self+
       (team?'<optgroup label="فريقي">'+team+'</optgroup>':'')+
       (!gm&&!hd&&up?opt('head:'+up.dept,'مدير القسم ('+up.name+')'):'')+
-      (deps?'<optgroup label="قسم آخر">'+deps+'</optgroup>':'')+(!gm&&!hd&&up?'':opt('admin',gm?'استلام الطلب':'المدير العام'))+'</select>'+
+      (deps?'<optgroup label="قسم آخر">'+deps+'</optgroup>':'')+(!gm&&!hd&&up?'':opt('admin',gm?'استلام الطلب':'الرئيس التنفيذي'))+'</select>'+
     '<label class="flbl" for="rr-n">ملاحظة (اختياري)</label><textarea class="finp" id="rr-n" rows="3"></textarea>'+
     '<div class="ui-hint mb-11">يظهر لصاحب الطلب المسؤول الحالي عنه.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="openRequest(\''+r.id+'\')">رجوع</button><button class="fok" id="fok" onclick="reqRouteSave()">توجيه</button></div>');
@@ -1346,7 +1346,7 @@ async function reqActSave(act){
       if(!r.confirmBy){var cb2=_reqConfirmerFor(r);if(cb2)upd.confirmBy=cb2;}
       var conf=upd.confirmBy||r.confirmBy;
       next=conf&&conf!=='admin'?conf:conf==='admin'?'':r.requesterId;
-      msg=conf?'✓ تم الإصلاح — بانتظار تأكيد '+(conf==='admin'?'المدير العام':'مشرف الفرع'):'✓ تم التنفيذ — بانتظار تأكيد صاحب الطلب';
+      msg=conf?'✓ تم الإصلاح — بانتظار تأكيد '+(conf==='admin'?'الرئيس التنفيذي':'مشرف الفرع'):'✓ تم التنفيذ — بانتظار تأكيد صاحب الطلب';
     } else if(act==='close'){
       upd.status='closed';upd.closedAt=now;upd.log=_reqLog(r,'تأكيد وإغلاق',note);msg='✓ تم إغلاق الطلب';
     } else if(act==='reopen'){
@@ -1402,7 +1402,7 @@ async function reqChangeLevelSave(lid){
 function reqChangeExecutor(){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   var h='<div class="shtitle">'+ic('user')+'تغيير المنفّذ — #'+r.no+'</div><label class="flbl">يصل الطلب بعد الموافقات إلى</label><select class="finp" id="rq-ex">';
-  h+='<option value="admin">المدير العام</option>';
+  h+='<option value="admin">الرئيس التنفيذي</option>';
   (emps||[]).forEach(function(e){h+='<option value="'+e.id+'"'+(r.executor&&r.executor.who===e.id?' selected':'')+'>'+esc(e.name)+'</option>';});
   h+='</select><div class="fbrow"><button class="fcancel" onclick="openRequest(\''+r.id+'\')">رجوع</button><button class="fok" id="fok" onclick="reqChangeExecutorSave()">حفظ</button></div>';
   showM(h);
@@ -1459,7 +1459,7 @@ function _setReqsHtml(){
 }
 function _reqWhoOptions(sel,forExec){
   // أدوار فقط (بدون أسماء أشخاص) — تُحدَّد الشخص تلقائياً حسب الفرع
-  var o=[['admin','المدير العام'],['oversight','مدير التشغيل'],['owner','مشرف الفرع']];
+  var o=[['admin','الرئيس التنفيذي'],['oversight','مدير التشغيل'],['owner','مشرف الفرع']];
   if(forExec)o.push(['requester','صاحب الطلب نفسه']);
   return o.map(function(x){return '<option value="'+esc(x[0])+'"'+(x[0]===sel?' selected':'')+'>'+esc(x[1])+'</option>';}).join('');
 }
@@ -1590,7 +1590,7 @@ async function rqsSend(){
   try{
     var tk=await _reqTakeNo(0),ct=tk?null:await attDoc('reqConfig','counter').catch(function(){return null;}),no=tk||((ct&&+ct.n)||0)+1,now=new Date().toISOString(),sup=s.supervisorId||'';
     await fbAdd('requests',{no:no,typeId:'dept',typeName:'طلب لمديري',typeIcon:'📨',branchId:s.branchId||'',branchName:s.branchName||'',title:t,desc:d,priority:'normal',
-      levelId:'dept',levelName:'طلب لمديري',chain:[],step:0,executor:{who:sup||'admin',name:sup?'مديري المباشر':'المدير العام'},status:'in_progress',execAt:now,curWho:sup||'admin',
+      levelId:'dept',levelName:'طلب لمديري',chain:[],step:0,executor:{who:sup||'admin',name:sup?'مديري المباشر':'الرئيس التنفيذي'},status:'in_progress',execAt:now,curWho:sup||'admin',
       requesterId:s.subId,requesterName:s.name||'',staffReq:true,supId:sup,fromDept:'',toDept:sup?REQ_SUP:REQ_GM,links:[],photoCount:0,fileCount:0,
       createdAt:now,updatedAt:now,date:bizDate(),log:[{at:now,by:s.subId,byName:s.name||'',act:'إنشاء الطلب',note:''}]});
     if(ct)await fbUp('reqConfig','counter',{n:no}).catch(function(){});

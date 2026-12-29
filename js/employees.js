@@ -132,7 +132,7 @@ function empForm(e){
   h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يطلع على كل طلبات موظفي قسمه ومراسلاتهم)</label>';
   // الإضافة 3: المدير المباشر (يوصله تنبيه التصعيد). فاضي = مدير القسم للأقسام الإدارية، وإلا المدير العام
-  h+='<label class="flbl">المدير المباشر (يصله تنبيه التأخير ويطلع على البيانات)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو المدير العام)</option><option value="admin"'+(e&&e.managerId==='admin'?' selected':'')+'>المدير العام</option>'+
+  h+='<label class="flbl">المدير المباشر (يصله تنبيه التأخير ويطلع على البيانات)</label><select class="finp" id="m-mgr"><option value="">تلقائي (مدير القسم، أو الرئيس التنفيذي)</option><option value="admin"'+(e&&e.managerId==='admin'?' selected':'')+'>الرئيس التنفيذي</option>'+
     (emps||[]).filter(function(x){return !e||x.id!==e.id;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(e&&e.managerId===x.id?' selected':'')+'>'+esc(x.name||'')+'</option>';}).join('')+'</select>';
   h+='<div id="m-supmods">'+rlField(e);
   h+='<div class="sechd">الأقسام</div><div class="mtgrid" id="mt-grid">'+buildMT()+'</div>';

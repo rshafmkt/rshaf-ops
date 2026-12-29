@@ -85,7 +85,7 @@ function attCanLeave(x){
   if(st==='hr')return attAll()&&!acRo('att_all')?'final':'';
   return (s.emp?orgUnder(s.emp):orgUnderSub(s))?'head':'';
 }
-function attLvAt(x){return x.status==='hr'?'وافق المدير، والقرار النهائي لدى الموارد البشرية':_att.lvMode==='hr'?'لدى المدير المباشر، ثم الموارد البشرية':String(x.subId).indexOf('emp_')===0?'القرار لدى المدير العام':'القرار لدى المشرف أو المدير العام';}
+function attLvAt(x){return x.status==='hr'?'وافق المدير، والقرار النهائي لدى الموارد البشرية':_att.lvMode==='hr'?'لدى المدير المباشر، ثم الموارد البشرية':String(x.subId).indexOf('emp_')===0?'القرار لدى الرئيس التنفيذي':'القرار لدى المشرف أو الرئيس التنفيذي';}
 function attIsSelf(s){return !!(s&&s.emp&&curUser&&curRole!=='super'&&s.emp.id===curUser.id);}
 // day: اللي خرج نهائي بعد هذا اليوم يطلع في سجله (js/finalexit.js)
 function attScopeSubs(day){
@@ -202,11 +202,11 @@ function attCsv(){
 // ── الموظفين: إعدادات الحضور لكل موظف ──
 function attRenderStaff(){
   var el=document.getElementById('att-tab'),list=attScopeSubs();
-  var h='<div class="fs-12 c-text-2 lh-1_7 mb-10">'+(curRole==='super'||attAll()?'كل الموظفين.':'الموظفون التابعون لك فقط.')+(attAll()?' يُحدد هنا مكان الدوام والساعات وأيام الإجازة الأسبوعية. كلمة سر الموظف وربط جواله لدى مديره المباشر أو المدير العام.':_isAdmUser()?' يُحدد لكل موظف مكان الدوام ووقته وأيام إجازته الأسبوعية. تظهر طلبات الإجازة في تبويب «الإجازات». يضبط المدير العام دوامك. ولنقل موظف إلى مدير آخر: «ضبط».':' حسابات الأقسام والمشرفين: الحضور مفعّل من أول دخول، ويلزم تحديد المكان والوقت فقط. موظف الفرع: يلزم تفعيل الحضور وتحديد الفرع ووقت الدوام، ثم منحه كلمة سر لتسجيل الحضور ببصمة جواله.')+'</div>';
+  var h='<div class="fs-12 c-text-2 lh-1_7 mb-10">'+(curRole==='super'||attAll()?'كل الموظفين.':'الموظفون التابعون لك فقط.')+(attAll()?' يُحدد هنا مكان الدوام والساعات وأيام الإجازة الأسبوعية. كلمة سر الموظف وربط جواله لدى مديره المباشر أو الرئيس التنفيذي.':_isAdmUser()?' يُحدد لكل موظف مكان الدوام ووقته وأيام إجازته الأسبوعية. تظهر طلبات الإجازة في تبويب «الإجازات». يضبط الرئيس التنفيذي دوامك. ولنقل موظف إلى مدير آخر: «ضبط».':' حسابات الأقسام والمشرفين: الحضور مفعّل من أول دخول، ويلزم تحديد المكان والوقت فقط. موظف الفرع: يلزم تفعيل الحضور وتحديد الفرع ووقت الدوام، ثم منحه كلمة سر لتسجيل الحضور ببصمة جواله.')+'</div>';
   if(!list.length)h+='<div class="empty-st">لا يوجد موظفون</div>';
   list.forEach(function(s){var a=s.att||{},on=attOn(s);
     h+='<div class="mb-8 card rs-in list-row"><span class="list-ico" style="'+(on?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+(on?(s.emp&&!a.branchName?'بدون مكان دوام':esc(a.branchName||''))+' · '+(s.emp&&!a.start?'بدون وقت دوام':'<span class="dir-ltr">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>')+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
-      (attIsSelf(s)?'<span class="fs-11 c-text-3">يضبطه المدير العام</span>':acRo('att_all')&&!attDirect(s)?'':'<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" class="p-8-13 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">ضبط</button>')+'</div>';
+      (attIsSelf(s)?'<span class="fs-11 c-text-3">يضبطه الرئيس التنفيذي</span>':acRo('att_all')&&!attDirect(s)?'':'<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" class="p-8-13 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">ضبط</button>')+'</div>';
   });
   el.innerHTML=h;
 }
