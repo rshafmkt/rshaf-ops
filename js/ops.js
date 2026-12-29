@@ -80,11 +80,15 @@ function opsAppliesOn(s,bid,date){
 }
 function opsStatus(s,date,run,now){
   if(run&&run.status==='done')return 'done';
-  var st=opsMin(s.start),en=st+(parseInt(s.windowMin,10)||60);
-  if(date<now.date||(date===now.date&&now.min>en))return 'missed';
-  if(date>now.date||now.min<st)return 'next';
-  return 'open';
+  // دقائق من بداية يوم القائمة: بعد نص الليل تكمل فوق 1440، فالقائمة اللي تعدّي 12 تبقى على يومها
+  var st=opsMin(s.start),en=opsEnd(s),m=now.min+Math.round((Date.parse(now.date)-Date.parse(date))/864e5)*1440;
+  return m>en||m>=OPS_END_MAX?'missed':m<st?'next':'open';
 }
+// نهاية القائمة بالدقائق من بداية يومها. أكثر من 1440 = تعدّي 12 الليل (لين 4 الفجر، نفس قاعدة opsRuns)
+var OPS_END_MAX=1440+240;
+function opsEnd(s){return opsMin(s.start)+(parseInt(s.windowMin,10)||60);}
+function opsOver(s){return opsEnd(s)>1440;}
+function opsEndTxt(s){return opsHHMM(opsEnd(s));}
 // كل مهام يوم معيّن لفرع أو لكل الفروع
 function opsItemsFor(date,branches,runsById,now){
   var out=[];
@@ -365,7 +369,7 @@ function opsRenderScheds(){
     h+='<div class="mb-8 card rs-in"><div class="d-flex jc-space-between ai-center gap-8"><div class="list-row"><span class="list-ico">'+(window.rsIcon?rsIcon('calendar',20):'')+'</span><b class="fs-14">'+s.listName+'</b></div>'+
       '<button data-id="'+s.id+'" onclick="opsStopSched(this.getAttribute(\'data-id\'))" class="p-5-10 bg-bad-soft c-bad bd-none r-8 fs-11 fw-700 cur-pointer">إيقاف</button></div>'+
       '<div class="d-flex wrap-wrap gap-6 mt-10 fs-12 c-text-2">'+
-        '<span class="d-inline-flex ai-center gap-5 bg-surface-2 r-99 p-4-10">'+(window.rsIcon?rsIcon('clock',14):'')+'<span class="dir-ltr">'+s.start+' – '+opsHHMM(opsMin(s.start)+(parseInt(s.windowMin,10)||60))+'</span></span>'+
+        '<span class="d-inline-flex ai-center gap-5 bg-surface-2 r-99 p-4-10">'+(window.rsIcon?rsIcon('clock',14):'')+'<span class="dir-ltr">'+s.start+' – '+opsEndTxt(s)+'</span>'+(opsOver(s)?' (بعد 12 الليل)':'')+'</span>'+
         '<span class="d-inline-flex ai-center gap-5 bg-surface-2 r-99 p-4-10">'+(window.rsIcon?rsIcon('calendar',14):'')+days+'</span>'+
         '<span class="d-inline-flex ai-center gap-5 bg-warn-soft c-warn r-99 p-4-10">'+(window.rsIcon?rsIcon('clock',14):'')+(s.shiftId?'شفت '+esc(opsShiftName(s.shiftId)||s.shiftId):'كل الشفتات')+'</span>'+
         (s.branchIds||[]).map(function(b){return '<span class="d-inline-flex ai-center gap-5 bg-brand-soft c-brand r-99 p-4-10">'+(window.rsIcon?rsIcon('branch',14):'')+(bn[b]||b)+'</span>';}).join('')+'</div></div>';
@@ -378,6 +382,7 @@ function opsNewSched(){
   var h='<div class="shtitle">جدولة جديدة</div><label class="flbl">القائمة</label><select class="finp" id="os-list">'+lists.map(function(l){return '<option value="'+l.id+'">'+l.name+'</option>';}).join('')+'</select>'+
     '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">تبدأ الساعة</label><input class="finp" id="os-start" type="time" value="10:00"/></div>'+
     '<div><label class="flbl">مدة السماح (دقيقة)</label><input class="finp" id="os-win" type="number" min="5" max="1440" value="60"/></div></div>'+
+    '<div class="ui-hint mb-10">يمكن أن تمتد القائمة بعد 12 الليل حتى 4 فجراً، وتُحسب على اليوم الذي بدأت فيه.</div>'+
     '<label class="flbl">الشفت</label><select class="finp" id="os-shift"><option value="">كل الشفتات</option>'+opsShifts().map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>';}).join('')+'</select>'+
     '<label class="flbl">الأيام</label><div class="d-flex wrap-wrap gap-6 mb-10">'+OPS_DAYS.map(function(d,i){return '<label class="fs-12 bg-surface-2 p-6-10 r-8"><input type="checkbox" class="os-day" value="'+i+'" checked/> '+d+'</label>';}).join('')+'</div>'+
     '<label class="flbl">الفروع</label><label class="fs-12 d-block mb-6"><input type="checkbox" onchange="document.querySelectorAll(\'.os-br\').forEach(function(c){c.checked=this.checked;}.bind(this))"/> كل الفروع</label>'+
@@ -393,7 +398,7 @@ async function opsSaveSched(){
   if(!/^\d\d:\d\d$/.test(start)){alert('وقت البداية مطلوب');return;}
   if(!days.length){alert('يلزم اختيار يوم واحد على الأقل');return;}
   if(!brs.length){alert('يلزم اختيار فرع واحد على الأقل');return;}
-  if(opsMin(start)+win>1440){alert('يلزم إنجاز المهمة قبل نهاية اليوم');return;}
+  if(opsMin(start)+win>OPS_END_MAX){alert('آخر وقت لإنجاز القائمة هو الساعة 4 فجراً. يرجى تقليل المدة.');return;}
   document.getElementById('fok').disabled=true;
   var shEl=document.getElementById('os-shift'),shId=shEl?shEl.value:'';
   await fbAdd('opsSchedules',{listId:lid,listName:l.name,start:start,windowMin:win,days:days,branchIds:brs,shiftId:shId,from:opsNow().date,active:true,createdAt:new Date().toISOString()});
@@ -557,22 +562,28 @@ async function opsBranchInit(keep){
   try{
     if(!keep)await opsLoadDefs(true);
     var now=opsNow();
-    if(!keep)_ops.runs=opsIndex(await opsQuery('opsRuns',[['branchId','EQUAL',curBranch.id],['date','EQUAL',now.date]]));
+    // بعد 12 الليل: قوائم أمس اللي وقتها يعدّي 12 تبقى ظاهرة لين 4 الفجر
+    var me=[{id:curBranch.id,name:curBranch.name}],yd=opsAddDays(now.date,-1),late=now.min<240?opsItemsFor(yd,me,{},now).filter(function(x){return opsOver(x.s);}):[];
+    if(!keep){
+      var rq=[now.date].concat(late.length?[yd]:[]).map(function(d){return opsQuery('opsRuns',[['branchId','EQUAL',curBranch.id],['date','EQUAL',d]]);});
+      _ops.runs=opsIndex([].concat.apply([],await Promise.all(rq)));
+    }
     _ops.day=now.date;
-    var items=opsItemsFor(now.date,[{id:curBranch.id,name:curBranch.name}],_ops.runs,now);
+    var items=opsItemsFor(now.date,me,_ops.runs,now);
+    if(late.length){late=opsItemsFor(yd,me,_ops.runs,now).filter(function(x){return opsOver(x.s);});items=late.concat(items);}
     // يوزر الشفت يشوف مهام شفته والمهام اللي لكل الشفتات
     if(curBranch.shiftId)items=items.filter(function(x){return !x.s.shiftId||x.s.shiftId===curBranch.shiftId;});
     _ops.branchItems=items;
-    var bd=items.filter(function(x){return x.status==='done';}).length,bo=items.filter(function(x){return x.status==='open';}).length;
+    var td=items.filter(function(x){return x.date===now.date;}),bd=td.filter(function(x){return x.status==='done';}).length,bo=items.filter(function(x){return x.status==='open';}).length;
     var h='<div class="bg-surface r-14 sh-0-1-3-rgba-0-0-0-_06 p-13 mb-12 bsum"><div class="d-flex jc-space-between ai-center mb-8"><b class="fs-15">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' <span class="fw-500 c-text-2 fs-13">'+now.date+'</span></b>'+
-      '<span class="fs-13 fw-700 c-ok">'+L('اكتملت '+bd+' من '+items.length,'Done '+bd+' of '+items.length)+'</span></div>'+opsBar(bd,items.length)+
+      '<span class="fs-13 fw-700 c-ok">'+L('اكتملت '+bd+' من '+td.length,'Done '+bd+' of '+td.length)+'</span></div>'+opsBar(bd,td.length)+
       (bo?'<div class="fs-12 c-brand fw-700 mt-8">'+L('👇 لديك '+bo+' مهمة متاحة حالياً للبدء','👇 '+bo+' task'+(bo>1?'s':'')+' open now. Tap to start')+'</div>':'')+'</div>';
     if(!items.length)h+='<div class="empty-st">'+L('لا توجد مهام اليوم','No tasks today')+'</div>';
     items.forEach(function(i,k){
       var can=i.status==='open',nm=opsLName(opsListById(i.s.listId),i.s.listName);
       h+='<div class="card'+(can?' ops-open-pulse':'')+'" '+(can?'onclick="opsOpenRun('+k+')" style="cursor:pointer;':'style="')+'padding:13px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(can?'border:2px solid var(--brand);':'')+'">'+
-        '<div class="flex-none ta-center dir-ltr fs-12 c-text-2 lh-1_3">'+i.s.start+'<br>'+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
-        '<div class="flex-1"><b class="fs-14">'+nm+'</b>'+(i.run&&i.run.by?'<div class="fs-11 c-text-3">'+esc(i.run.by)+'</div>':'')+'</div>'+(can?'<span class="flex-none bg-navy c-fff fs-13 fw-700 p-9-14 r-10">'+L('بدء ←','Start →')+'</span>':opsChip(i.status))+'</div>';
+        '<div class="flex-none ta-center dir-ltr fs-12 c-text-2 lh-1_3">'+i.s.start+'<br>'+opsEndTxt(i.s)+'</div>'+
+        '<div class="flex-1"><b class="fs-14">'+nm+'</b>'+(i.date<now.date?'<div class="fs-11 c-warn fw-700">'+L('من يوم '+OPS_DAYS[opsDow(i.date)],'From '+OPS_DAYS_EN[opsDow(i.date)])+'</div>':'')+(i.run&&i.run.by?'<div class="fs-11 c-text-3">'+esc(i.run.by)+'</div>':'')+'</div>'+(can?'<span class="flex-none bg-navy c-fff fs-13 fw-700 p-9-14 r-10">'+L('بدء ←','Start →')+'</span>':opsChip(i.status))+'</div>';
     });
     if(window.incCloseForm)h+='<button class="inc-close-btn" onclick="incCloseForm()">'+(window.rsIcon?rsIcon('income',20):'🧾')+'<span>'+L('إقفال الشفت (الدخل)','Close shift (income)')+'</span></button>';
     if(window.calOpenBranch)h+='<button class="inc-close-btn cal-open-btn" onclick="calOpenBranch()">'+(window.rsIcon?rsIcon('calendar',20):'📅')+'<span>'+L('تقويم الشهر (الفعاليات والعروض)','Monthly calendar (events & offers)')+'</span></button>';
@@ -611,7 +622,7 @@ function opsOpenRun(k){
   window._opsCur={item:i,list:list,media:{},sw:{}};
   var names=_opsNames(),n=(list.steps||[]).length;
   window._opsStepN=0;
-  var h='<div class="run-head"><div class="mb-4 shtitle">'+opsLName(list)+'</div><div class="run-meta">'+L(n+' خطوة · حتى ',n+' step'+(n>1?'s':'')+' · until ')+opsHHMM(opsMin(i.s.start)+(parseInt(i.s.windowMin,10)||60))+'</div>'+
+  var h='<div class="run-head"><div class="mb-4 shtitle">'+opsLName(list)+'</div><div class="run-meta">'+L(n+' خطوة · حتى ',n+' step'+(n>1?'s':'')+' · until ')+opsEndTxt(i.s)+'</div>'+
     '<div class="pbar run-bar"><i id="run-bar" class="w-0p an-none"></i></div></div>'+(list.desc&&!rsEn()?'<div class="fs-12 c-text-2 mb-8">'+list.desc+'</div>':'')+
     '<label class="flbl">'+L('اسمك','Your name')+' <span class="c-bad">*</span></label><input class="finp" id="of-by" list="of-names" value="'+esc(names[0]||'')+'" autocomplete="off"/><datalist id="of-names">'+names.map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist>'+
     (list.steps||[]).map(opsField).join('')+

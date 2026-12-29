@@ -4,7 +4,7 @@ const src = f => fs.readFileSync(f, 'utf8');
 const app = names => {
   const el = {}, get = id => (el[id] = el[id] || { id, value: '', innerHTML: '', disabled: true, textContent: '' }), alerts = [], db = [];
   const c = vm.createContext({ console: { log() {}, error() {} }, alert: m => alerts.push(m), ic: () => '', document: { getElementById: get, querySelectorAll: () => [] }, esc: x => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
-    _monthName: m => 'شهر' + m, showM() { el.ov = 1; }, closeM() {}, _salesActual: [], _salesTargets: [], _isOvCopy: b => !!b.ov, ACH: 0, fbUp: async (_, id, r) => db.push(r), fbAdd: async (_, r) => { if (/تعطل/.test(r.branchName)) throw new Error('x'); db.push(r); return { name: 'a/' + db.length }; },
+    _monthName: m => 'شهر' + m, showM() { el.ov = 1; }, closeM() {}, _salesActual: [], _salesTargets: [], _isOvCopy: b => !!b.ov, loadSalesData: async () => { c.__fresh = (c.__fresh || 0) + 1; if (c.__other) { c._salesActual = c.__other; } if (c.__net) throw new Error('net'); }, ACH: 0, fbUp: async (_, id, r) => db.push(r), fbAdd: async (_, r) => { if (/تعطل/.test(r.branchName)) throw new Error('x'); db.push(r); return { name: 'a/' + db.length }; },
     supEmps: () => [{ id: 'S1', branches: names.map((n, i) => typeof n === 'string' ? { name: n, branchId: 'B' + i } : n) }], curUser: null, curRole: 'admin' });
   c.window = c; vm.runInContext(src('js/sales.js').replace(/\r/g, ''), c); vm.runInContext(src('js/licenses.js').split('function editParsedRow')[1].replace(/^/, 'function editParsedRow').split('function exportBonusExcel')[0], c);
   c.renderSalesResults = () => {};
@@ -42,4 +42,7 @@ same(app(['بريدة 1']).read([['بريدة 2', 5]]), {}); same(app(['بريد
   same(a.read([['سليم', '1 200.50'], ['ثاني', 0], ['ثاني', 9]]), { 'سليم': 1200.5, 'ثاني': 9 }); same(a.c._parsedMiss.miss, []); }
 // 8) اسم قريب مو نفسه: رسالة الحفظ تطلب التأكد
 { const a = app(['عنيزة']); a.read([['عنيزة - محطة الدريس', 900]]); assert(/اسم مختلف في الملف، يرجى التأكد: عنيزة من صف «عنيزة - محطة الدريس»/.test((await a.save()).msg)); }
+// 9) جهاز ثاني حفظ الشهر قبل دقيقة: نقرا القائمة من جديد قبل الحفظ، فما يتكرر. وبدون نت: ما ينحفظ شي، والزر يرجع
+{ const a = app(['سليم']), ups = []; a.read([['سليم', 7]]); a.c.__other = [{ _docId: 'z', year: 2026, month: 12, branchId: 'B0' }]; a.c.fbUp = async (c, id) => ups.push(id); a.c.fbAdd = async () => { throw new Error('سجل ثاني'); }; await a.save(); same(ups, ['z']); assert.equal(a.c.__fresh, 1);
+  a.c.__net = 1; ups.length = 0; const s = await a.save(); same(ups, []); assert(/لم يُحفظ شيء/.test(s.msg)); assert.equal(a.get('fok').disabled, false); assert(/async function saveTargets[\s\S]{0,900}loadSalesData\(true\)/.test(src('js/sales.js')), 'والمستهدفات كذلك'); }
 console.log('رفع المبيعات: تمام');
