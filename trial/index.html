@@ -5,7 +5,7 @@
 // تفتح شاشات النظام نفسها (من جذر المستودع) على بيانات وهمية من mock.js.
 (async function(){
   // ?next=1: النسخة الجاية من trial/next، و?lists=1: نسخة القوائم بعد 12 الليل من trial/lists (موجودة وقت التجربة بس)
-  var dir=/[?&]ceo=1/.test(location.search)?'ceo':/[?&]lists=1/.test(location.search)?'lists':/[?&]next=1/.test(location.search)?'next':'';
+  var dir=/[?&]lists=1/.test(location.search)?'lists':/[?&]next=1/.test(location.search)?'next':'';
   var nx=dir?await (await fetch(dir+'/files.json',{cache:'no-cache'})).json().catch(function(){return null;}):null;
   var h=await (await fetch(nx?dir+'/index.html':'../index.html',{cache:'no-cache'})).text();
   (nx||[]).forEach(function(f){h=h.split('"'+f+'"').join('"trial/'+dir+'/'+f+'?'+Date.now()+'"').split('"./'+f+'"').join('"trial/'+dir+'/'+f+'"');});

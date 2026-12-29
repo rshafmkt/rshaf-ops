@@ -96,7 +96,7 @@ async function orgInit(body){
   ORG.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
   try{var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('subEmployees',{fresh:true}),loadLists(),attLvLoad()]);emps=r[0];subs=r[1];}
   catch(e){ORG.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
-  orgRender();
+  await orgAccSync();orgRender();
 }
 function _orgRow(e,lvl){
   var kids=orgKids(e.id),sb=orgSubsOf(e.id),tag=e.deptHead===true?UI.chip('مدير قسم','ok'):(kids.length||sb.length||!isAdminKind(e))?UI.chip('مشرف','info'):UI.chip('موظف','neutral');
@@ -216,6 +216,20 @@ function orgDeptTree(L){
   L.forEach(function(d){if(!out.some(function(o){return o.d===d;}))out.push({d:d,l:1});});
   return out;
 }
+// قسم الحسابات: المسؤول الثابت عن تقرير المستودع (js/warehouse.js)
+// رقمه محفوظ في appLists/main.accDept مع قائمة الأقسام في نفس الكتابة، لأن قواعد الحماية تتأكد منه (accOn). الشاشة تقرا نفس الرقم، فما تفتح شي القواعد تمنعه
+function orgAccDept(){var id=_lists.accDept;return id&&_listAll('userTypes').find(function(x){return x.id===id;})||null;}
+// القسم المعتمد بعلامته، وإلا المحفوظ من قبل، وإلا اللي اسمه واضح. ولو انخفى قسمهم وما فيه غيره يبقى رقمه، لأن المخفي شاشات أهله تبقى كما هي
+function orgAccId(L){
+  L=L||[];var on=L.filter(function(x){return !x.deleted;}),tag=function(y){return y.tpl==='acc';},was=function(y){return y.id===_lists.accDept;},
+    x=on.find(tag)||on.find(was)||orgTplFind(on,ORG_TPL.find(function(y){return y.k==='acc';}))||L.find(tag)||L.find(was);
+  return x?x.id:'';
+}
+// أقسام انحفظت قبل وجود الرقم: ينكتب أول ما يفتح الرئيس التنفيذي «الهيكلة» أو «تقرير المستودع»
+async function orgAccSync(){
+  if(curRole!=='super'||orgAccId(_listAll('userTypes'))===(_lists.accDept||''))return;
+  try{_lists=(await attDoc('appLists','main'))||{};var id=orgAccId(_listAll('userTypes'));if(id===(_lists.accDept||''))return;await fbUp('appLists','main',{accDept:id});_lists.accDept=id;}catch(e){console.warn('accDept',e);}
+}
 function orgDeptPeople(id){return (emps||[]).filter(function(e){return !e.deleted&&userTypeOf(e).id===id;});}
 function orgDeptsHtml(){
   var L=userTypes(),gone=_listAll('userTypes').filter(function(x){return x.deleted;});
@@ -247,7 +261,7 @@ function _orgParentSel(d,id){
 async function _orgDeptWrite(fn){
   _lists=(await attDoc('appLists','main'))||{}; // لو ما انقرت القائمة نوقف هنا، عشان ما نكتب نسخة قديمة فوق تعديل جهاز ثاني
   var L=JSON.parse(JSON.stringify(_listAll('userTypes')));if(fn(L)===false)return false;
-  await fbUp('appLists','main',{userTypes:L});_lists.userTypes=L;return true;
+  var acc=orgAccId(L);await fbUp('appLists','main',{userTypes:L,accDept:acc});_lists.userTypes=L;_lists.accDept=acc;return true;
 }
 async function orgDeptSave(){
   if(curRole!=='super')return;
