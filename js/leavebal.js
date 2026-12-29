@@ -63,7 +63,7 @@ function lbMineHtml(s){
   if(s._lbErr)return t+'<div class="fs-13 c-text-2">'+L('تعذّر تحميل الرصيد. يرجى تحديث الصفحة والمحاولة مرة أخرى.','Could not load your balance. Refresh and try again.')+'</div></div>';
   var w='<span class="c-text-3">'+L('يُحسب بعد التاريخ','After the date is set')+'</span>';
   return t+lbRow(L('تاريخ المباشرة','Start date'),'<span class="c-warn">'+L('غير مسجل بعد','Not written yet')+'</span>',true).replace('bdt-1-solid-border ','')+lbRow(L('المستحق حتى اليوم','Earned so far'),w)+lbRow(L('المستخدم هذه السنة (المسجّل في النظام)','Used this year (recorded here)'),lbN(s._lbNo||0)+L(' يوم',' days'))+lbRow(L('المتبقي','Remaining'),w)+lbRow(L('المتاح لك حالياً','You can use now'),w)+
-    '<div class="fs-12 c-text-2 lh-1_7 mt-6">'+L('يسجل مديرك أو المدير العام تاريخ المباشرة، ويظهر الرصيد هنا تلقائياً بعد تسجيله.','Your manager writes your start date. Your balance shows here as soon as it is written.')+'</div></div>';
+    '<div class="fs-12 c-text-2 lh-1_7 mt-6">'+L('يسجل مديرك أو الرئيس التنفيذي تاريخ المباشرة، ويظهر الرصيد هنا تلقائياً بعد تسجيله.','Your manager writes your start date. Your balance shows here as soon as it is written.')+'</div></div>';
 }
 // ── المدير: تبويب «الأرصدة» في الحضور والإجازات ──
 // المدير العام يعدّل للكل، وكل مدير يشوف ويعدّل اللي تحته بس، وما يعدّل رصيده هو
@@ -119,7 +119,7 @@ function _lbS(id){return (LB.list||[]).find(function(s){return s.id===id;});}
 function lbShow(id){
   var s=_lbS(id);if(!s)return;var c=lbOf(s),lv=(LB.docs[id]||{}).lv||{},can=lbCan(s);LB.id=id;
   if(!c&&can)return lbEdit();
-  showM('<div class="shtitle">رصيد '+esc(s.name)+'</div>'+(c?lbHtml(c).replace('المتاح لك','يمكنه استخدام').replace('تجمّع لك','تجمّع له'):UI.empty('leaves',LB.no[id]?'الرصيد لدى مديره المباشر والمدير العام':'تاريخ المباشرة غير مسجل'))+
+  showM('<div class="shtitle">رصيد '+esc(s.name)+'</div>'+(c?lbHtml(c).replace('المتاح لك','يمكنه استخدام').replace('تجمّع لك','تجمّع له'):UI.empty('leaves',LB.no[id]?'الرصيد لدى مديره المباشر والرئيس التنفيذي':'تاريخ المباشرة غير مسجل'))+
     lbLogHtml(lv)+
     (laOn()&&laMine(s)?'<div class="mt-10">'+UI.btn({label:'إضافة إجازة أخذها',icon:'leaves',variant:'soft',block:true,onclick:'laForm(LB.id)'})+'</div>':'')+
     (can?'<div class="d-grid cols-1fr-1fr gap-8 mt-10">'+UI.btn({label:'زيادة أو خصم',icon:'plus',variant:'soft',onclick:'lbAdj()'})+UI.btn({label:'تعديل البيانات',icon:'edit',variant:'soft',onclick:'lbEdit()'})+'</div>':'')+
@@ -154,7 +154,7 @@ function lbParse(st,y,u,as){
 }
 // يقرا آخر نسخة من الخادم أول، عشان ما يضيع تعديل سواه جهاز ثاني
 function lbF(v){return [v.start||'',v.annual==null?null:+v.annual,+v.used0||0,v.asOf||''];}
-function lbStamp(x){var sup=curRole==='super';return Object.assign({id:_leNewId(),by:sup?'المدير العام':curUser.name||'',byId:sup?'admin':curUser.id,at:attNowIso(),day:opsNow().date},x);}
+function lbStamp(x){var sup=curRole==='super';return Object.assign({id:_leNewId(),by:sup?'الرئيس التنفيذي':curUser.name||'',byId:sup?'admin':curUser.id,at:attNowIso(),day:opsNow().date},x);}
 async function lbSave(s,what,fn){
   if(!lbCan(s))return;
   var d=await attDoc('empProfiles',s.id),old=(d&&d.lv)||{},lv=fn(Object.assign({used0:0,asOf:'',adj:[],hist:[]},old)),b=lbF(old),a=lbF(lv);
@@ -272,7 +272,7 @@ function laRead(){
     o.info.push(o.d+' يوم.'+(n<o.d?' '+(lv.asOf&&f<=lv.asOf?'الأيام حتى '+lv.asOf+' محسوبة سابقاً في الرصيد، ولا تُخصم مرة أخرى.':'ما قبل المباشرة لا يُحسب.'):'')+' المتبقي له '+lbN(b.left)+(n?'، وبعدها '+lbN(b.left-n):' ولا يتغير')+' يوم.');
   }
   var x={subId:s.id,status:'pending'},can=attCanLeave(x);
-  o.info.push(can==='final'?'تُعتمد وتُخصم فوراً، وتظهر في صفحة الموظف.':can==='head'?'تُحال إلى الموارد البشرية بموافقتك، وتُخصم عند اعتمادها.':'تُحال إلى المدير العام، وتُخصم عند اعتمادها.');
+  o.info.push(can==='final'?'تُعتمد وتُخصم فوراً، وتظهر في صفحة الموظف.':can==='head'?'تُحال إلى الموارد البشرية بموافقتك، وتُخصم عند اعتمادها.':'تُحال إلى الرئيس التنفيذي، وتُخصم عند اعتمادها.');
   return o;
 }
 async function laCheck(){
@@ -284,7 +284,7 @@ async function laCheck(){
 async function laSave(){
   if(LA.busy||!laOn())return;var o=laRead(),b=document.getElementById('fok');if(o.bad){alert(o.bad);return;}
   LA.busy=true;b.disabled=true;var s=o.s,sup=curRole==='super';
-  var x={subId:s.id,name:s.name||'',supervisorId:s.emp?'':s.supervisorId||'',branchName:s.emp?'':(s.att||{}).branchName||'',type:o.k,from:o.f,to:o.t,days:o.d,note:o.w,status:'pending',at:attNowIso(),addBy:sup?'admin':curUser.id,addByName:sup?'المدير العام':curUser.name||''};
+  var x={subId:s.id,name:s.name||'',supervisorId:s.emp?'':s.supervisorId||'',branchName:s.emp?'':(s.att||{}).branchName||'',type:o.k,from:o.f,to:o.t,days:o.d,note:o.w,status:'pending',at:attNowIso(),addBy:sup?'admin':curUser.id,addByName:sup?'الرئيس التنفيذي':curUser.name||''};
   try{
     var r=await fbAdd('attLeaves',x);x.id=r.name.split('/').pop();_att.leaves=[x].concat(_att.leaves||[]);
     var can=attCanLeave(x);if(can)try{await attDecideGo(x,'approved',can);}catch(e){alert('تمت الإضافة، وبانتظار الاعتماد في «الإجازات»: '+(e&&e.message||''));}

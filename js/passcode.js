@@ -80,7 +80,7 @@ var _pc=null;
 // id: 'me' المدير العام نفسه، 'emp_<رقم>' حساب قسم أو مشرف، 'acc_<حساب>' محاسب، وغيرها موظف فرع
 function pcOpen(id){
   var t={id:id},x=(PF.list||[]).find(function(p){return p.id===id;});
-  if(id==='me'){if(curRole!=='super')return;t.k='me';t.name='المدير العام';t.on=true;t.phones=[];}
+  if(id==='me'){if(curRole!=='super')return;t.k='me';t.name='الرئيس التنفيذي';t.on=true;t.phones=[];}
   else if(id==='self'){if(!pcMine())return;t.k='self';t.name=L('كلمة السر','Passcode');t.on=true;t.phones=[(curUser||{}).phone,(curStaff||{}).phone];}
   else if(id.indexOf('emp_')===0){t.k='emp';t.o=(x&&x.emp)||orgCard(id.slice(4));if(!pcCanEmp(t.o))return;t.name=t.o.name;t.on=!!t.o.authUid;t.phones=[t.o.phone];}
   else if(id.indexOf('acc_')===0){if(curRole!=='super')return;t.k='acc';t.uid=id.slice(4);t.name=((_appCfg&&_appCfg.accountants)||{})[t.uid];if(!t.name)return;t.on=true;t.phones=[];}

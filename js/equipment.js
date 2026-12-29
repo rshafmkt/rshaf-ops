@@ -10,7 +10,7 @@
 var EQ={list:[],br:'',busy:false,body:null};
 var EQ_ST={active:['نشط','ok'],repair:['في الصيانة','warn'],retired:['خارج الخدمة','neutral']};
 function eqMe(){return curRole==='super'?'admin':(curUser&&curUser.id)||'';}
-function eqMeName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
+function eqMeName(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 function eqCanEdit(e){return curRole==='super'||(!!curUser&&!isAdminKind(curUser)&&(!e||e.ownerId===curUser.id));}
 function eqBranches(){return curRole==='super'||(curUser&&(isAdminKind(curUser)||supType(curUser)==='quality'))?_reqAllBranches():_reqMyBranches();}
 function eqMoney(n){return (Math.round((+n||0)*100)/100).toLocaleString('en-US')+' ر.س';}

@@ -38,9 +38,9 @@ function tmForm(e){
     '<label class="flbl" for="tm-r">المسمى الوظيفي</label>'+tmTitleField('tm-r',e?e.role:'')+
     '<div class="flbl">الصلاحيات</div>'+
     (can.length?'<div class="ut-mods mb-11">'+can.map(function(m){return '<label class="ut-m"><input type="checkbox" class="tm-m" value="'+m.id+'"'+(have.indexOf(m.id)!==-1?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>':'')+
-    '<div class="ui-hint mb-11">'+(can.length?'يمكن منح الأقسام المتاحة لك فقط. ':'لا توجد أقسام متاحة لمنحها. ')+'تظهر الطلبات والتقويم للجميع. ما عداها من المدير العام.'+
-      (locked.length?' ممنوح من المدير العام: '+esc(locked.map(function(m){return m.n;}).join('، '))+'.':'')+'</div>'+
-    (e?(tmCanCode(e)?UI.row(UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('emp_"+e.id+"')"})):'<div class="ui-hint">يغيّر المدير العام كلمة السر، لأن لديه أقساماً خارج صلاحيتك.</div>'):
+    '<div class="ui-hint mb-11">'+(can.length?'يمكن منح الأقسام المتاحة لك فقط. ':'لا توجد أقسام متاحة لمنحها. ')+'تظهر الطلبات والتقويم للجميع. ما عداها من الرئيس التنفيذي.'+
+      (locked.length?' ممنوح من الرئيس التنفيذي: '+esc(locked.map(function(m){return m.n;}).join('، '))+'.':'')+'</div>'+
+    (e?(tmCanCode(e)?UI.row(UI.btn({label:'كلمة السر',icon:'lock',variant:'soft',small:true,onclick:"pcOpen('emp_"+e.id+"')"})):'<div class="ui-hint">يغيّر الرئيس التنفيذي كلمة السر، لأن لديه أقساماً خارج صلاحيتك.</div>'):
       pcField('tm-pin',{label:'كلمة السر'})+'<div class="ui-hint">بعد «إضافة» تظهر رسالة جاهزة للإرسال. ويكمل المستخدم بياناته عند أول دخول.</div>')+
     '<div id="tm-err" class="fs-12 c-bad mt-8" role="alert"></div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="tmSave()">'+(e?'حفظ':'إضافة')+'</button></div>');

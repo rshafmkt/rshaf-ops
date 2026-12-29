@@ -30,7 +30,7 @@ var LISTS={
     defaults:[{id:'product',name:'جودة المنتج'},{id:'service',name:'الخدمة والتعامل'},{id:'delay',name:'تأخير الطلب'},{id:'wrong',name:'طلب ناقص أو خاطئ'},{id:'clean',name:'النظافة'},{id:'price',name:'السعر أو الدفع'},{id:'other',name:'أخرى'}]},
   labProducts:{title:'منتجات المعمل',hint:'المنتجات المتاحة للفروع في يوم طلب الحلويات. «الوحدة» مثل: حبة، علبة، صينية.',en:true,
     extra:[{k:'unit',type:'text',label:'الوحدة'}],defaults:[]},
-  profileFields:{title:'بيانات الموظف الشخصية',hint:'الحقول المطلوبة من الموظف مرة واحدة قبل أول تسجيل حضور. تظهر له ولمديره المباشر والمدير العام فقط.',en:true,
+  profileFields:{title:'بيانات الموظف الشخصية',hint:'الحقول المطلوبة من الموظف مرة واحدة قبل أول تسجيل حضور. تظهر له ولمديره المباشر والرئيس التنفيذي فقط.',en:true,
     extra:[{k:'kind',type:'select',label:'نوع الحقل',opts:['نص','هوية أو جواز','جوال','تاريخ']},{k:'req',type:'check',label:'إجباري',def:true}],
     defaults:[{id:'fullName',name:'الاسم الكامل',nameEn:'Full name',kind:'نص',req:true},{id:'nation',name:'الجنسية',nameEn:'Nationality',kind:'نص',req:true},{id:'natId',name:'رقم الهوية أو جواز السفر',nameEn:'National ID or passport number',kind:'هوية أو جواز',req:true},{id:'address',name:'مكان الإقامة',nameEn:'Place of residence',kind:'نص',req:true},{id:'mobile',name:'رقم الجوال',nameEn:'Mobile number',kind:'جوال',req:true}]},
   calKinds:{title:'أنواع التقويم',hint:'أنواع المناسبات في تقويم الشهر، ولكل نوع لونه.',en:true,color:true,
@@ -186,7 +186,7 @@ function supEmps(){return emps.filter(function(e){return !isAdminKind(e);});}
 function userTypeOptions(e){
   var cur=e?userTypeOf(e):null,list=userTypes();
   if(cur&&!list.some(function(x){return x.id===cur.id;}))list=list.concat([cur]);
-  return list.map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(cur&&x.id===cur.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('');
+  return list.map(function(x){var k=USER_KINDS[x.kind];return '<option value="'+UI.attr(x.id)+'"'+(cur&&x.id===cur.id?' selected':'')+'>'+esc(x.name+(k&&x.kind!=='admin'&&k!==x.name?' ('+k+')':''))+'</option>';}).join('');
 }
 function _utModsPick(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;});}
 var _ut={gone:[]};
@@ -228,9 +228,13 @@ async function saveUserTypes(){
   document.querySelectorAll('#ut-rows .ut-row').forEach(function(r){var x=_utRead(r);if(!x.name)bad='كل نوع يحتاج اسم';else if(seen[x.name])bad='الاسم «'+x.name+'» مكرر';seen[x.name]=1;out.push(x);});
   if(!bad&&!out.length)bad='يلزم نوع واحد على الأقل';
   if(bad){alert(bad);return;}
-  out=out.concat(_ut.gone.map(function(x){return Object.assign({},x,{deleted:true});}));
   var b=document.getElementById('ut-save');b.disabled=true;
-  try{await fbUp('appLists','main',{userTypes:out});_lists.userTypes=out;closeM();if(window.renderSettings)renderSettings();}
+  try{
+    // نقرا القائمة من جديد ونوقف لو ما انقرت: الحقول اللي ما تظهر هنا (tpl و parent من «الهيكلة») تبقى، والقسم اللي انضاف من جهاز ثاني ما ينمسح
+    _lists=(await attDoc('appLists','main'))||{};var had={},ids={},now=_listAll('userTypes');now.forEach(function(x){had[x.id]=x;});
+    out=out.map(function(x){var o=Object.assign({},had[x.id]||{},x);delete o.deleted;return o;}).concat(_ut.gone.map(function(x){return Object.assign({},had[x.id]||{},x,{deleted:true});}));
+    out.forEach(function(x){ids[x.id]=1;});now.forEach(function(x){if(!ids[x.id])out.push(x);});
+    await fbUp('appLists','main',{userTypes:out});_lists.userTypes=out;closeM();if(window.renderSettings)renderSettings();}
   catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));b.disabled=false;}
 }
 

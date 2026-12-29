@@ -129,7 +129,7 @@ async function ciSave(){
   if(aud!=='all'&&!deptIds.length&&!branchIds.length){alert('يلزم تحديد المستهدفين');return;}
   var b=document.getElementById('ci-ok');b.disabled=true;
   var data={title:t,body:body,link:link,audAll:aud==='all',deptIds:deptIds,branchIds:branchIds,
-    publishedBy:_ciPubId(),publishedByName:curRole==='super'?'المدير العام':(curUser&&curUser.name)||'',at:new Date().toISOString(),archived:false};
+    publishedBy:_ciPubId(),publishedByName:curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'',at:new Date().toISOString(),archived:false};
   try{await fbAdd('circulars',data);}catch(e){alert('لم يتم الحفظ — '+(e.message||''));b.disabled=false;return;}
   closeM();if(window.fbToast){fbToast('✓ تم نشر التعميم','ok');setTimeout(function(){fbToast('');},2500);}ciInit(_ci.body);
 }
