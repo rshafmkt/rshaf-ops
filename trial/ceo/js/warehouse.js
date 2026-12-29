@@ -1,0 +1,193 @@
+// ── صفحة المستودع عند الإدارة ──
+async function initWarehousePage(){
+  var body=document.getElementById('warehouse-body');
+  if(!body)return;
+  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  var res=await Promise.all([fbGet('employees'),fbGet('warehouseEvals'),fbGet('warehouseSettings')]);
+  emps=res[0];
+  window._warehouseEvals=res[1];
+  var ws=res[2]||[];
+  window._warehouseSettings=ws.length?ws[0]:{supId:'',evalCount:1};
+  renderWarehouseAdminPage(body);
+}
+
+function renderWarehouseAdminPage(body){
+  var settings=window._warehouseSettings||{evalCount:1};
+  var sup=getWarehouseSup();
+  var now=new Date();
+  var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  var evals=(window._warehouseEvals||[]).filter(function(e){return (e.date||'').startsWith(monthKey);});
+  var done=evals.length;
+  var req=settings.evalCount||1;
+  var lc=done>=req?'#16A34A':done>0?'#D97706':'#C7C7CC';
+  var h='';
+
+  // Settings card
+  h+='<div class="bg-brand-soft r-12 p-13 mb-14">';
+  h+='<div class="fs-13 fw-700 c-brand mb-10">'+ic('settings')+'إعدادات المستودع</div>';
+  h+='<label class="c-brand flbl">المشرف المسؤول</label>';
+  h+='<div class="fs-14 fw-700 mb-10">الحسابات'+(sup?' · '+esc(sup.name):'')+'</div>'+
+    (sup?'':'<div class="ui-hint mb-10">'+(orgAccDept()?'لا يوجد أحد في قسم الحسابات بعد. يُضاف من «بيانات الموظفين».':'قسم الحسابات غير مضاف بعد. يُضاف من «الهيكلة».')+'</div>');
+  h+='<label class="c-brand flbl">عدد التقييمات المطلوبة شهرياً</label>';
+  h+='<div class="d-flex ai-center jc-center gap-12 p-8">'+
+    '<button onclick="adjWarehouseSetting(-1)" class="w-32 h-32 bg-navy c-fff bd-none r-50p fs-18 cur-pointer">−</button>'+
+    '<span id="wh-eval-cnt" class="fs-26 fw-800 c-brand minw-32 ta-center">'+req+'</span>'+
+    '<button onclick="adjWarehouseSetting(1)" class="w-32 h-32 bg-navy c-fff bd-none r-50p fs-18 cur-pointer">+</button>'+
+    '</div>';
+  h+='<button onclick="saveWarehouseSettings()" class="w-100p p-9 bg-navy c-fff bd-none r-8 fs-13 fw-600 cur-pointer">'+ic('save')+'حفظ الإعدادات</button>';
+  h+='</div>';
+
+  // Evals this month
+  h+='<div class="sechd">تقييمات المستودع هذا الشهر</div>';
+  h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=req?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
+  h+='<div class="d-flex ai-center jc-space-between mb-8">'+
+    '<div><div class="fs-14 fw-700">'+ic('warehouse')+'المستودع</div>'+
+    '<div class="fs-11 c-text-3">المسؤول: الحسابات'+(sup?' · '+esc(sup.name):'')+'</div></div>'+
+    '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div>'+
+    '<div style="font-size:10px;color:'+lc+';">'+(done>=req?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div></div>';
+  if(evals.length){
+    var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
+    var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
+    h+='<div class="d-flex ai-center gap-8 mb-4">'+
+      '<div class="flex-1 h-5 bg-border r-3 of-hidden">'+
+      '<div style="height:100%;width:'+last.pct+'%;background:'+pc+';border-radius:3px;"></div></div>'+
+      '<span style="font-size:11px;font-weight:700;color:'+pc+';">'+last.pct+'% ('+last.grade+')</span></div>';
+    h+='<div class="fs-10 c-text-3">آخر تقييم: '+last.date+' · '+last.supervisorName+'</div>';
+  }
+  h+='</div>';
+  body.innerHTML=h;
+}
+
+function adjWarehouseSetting(delta){
+  if(!window._warehouseSettings)window._warehouseSettings={evalCount:1};
+  window._warehouseSettings.evalCount=Math.max(1,Math.min(8,(window._warehouseSettings.evalCount||1)+delta));
+  var el=document.getElementById('wh-eval-cnt');
+  if(el)el.textContent=window._warehouseSettings.evalCount;
+}
+
+async function saveWarehouseSettings(){
+  await saveWarehouseSettingsToDb();
+  var body=document.getElementById('warehouse-body');
+  if(body)renderWarehouseAdminPage(body);
+}
+
+async function saveWarehouseSettingsToDb(){
+  var s=window._warehouseSettings||{evalCount:1};
+  var existing=await fbGet('warehouseSettings');
+  if(existing&&existing.length&&existing[0].id){
+    await fbUp('warehouseSettings',existing[0].id,s);
+  } else {
+    await fbAdd('warehouseSettings',s);
+  }
+}
+
+// ── صفحة المستودع للمشرف ──
+async function initSupWarehousePage(body){
+  if(!window._warehouseSettings)await loadWarehouseSettings();
+  var wSup=getWarehouseSup();
+  if(!wSup||!curUser||wSup.id!==curUser.id){
+    body.innerHTML='<div class="empty-st"><div class="fs-40">'+ic('warehouse',0,1)+'</div>'+
+      '<div class="fs-13 mt-10">تقرير المستودع لدى قسم الحسابات</div></div>';
+    return;
+  }
+  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  try{window._warehouseEvals=await fbGet('warehouseEvals');}
+  catch(e){body.innerHTML=UI.empty('alert',e&&e.status===403?'لا توجد صلاحية على تقرير المستودع':'تعذّر التحميل');return;}
+  renderSupWarehousePage(body);
+}
+
+function renderSupWarehousePage(body){
+  var settings=window._warehouseSettings||{evalCount:1};
+  var now=new Date();
+  var monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  var evals=(window._warehouseEvals||[]).filter(function(e){return (e.date||'').startsWith(monthKey);});
+  var req=settings.evalCount||1;
+  var done=evals.length;
+  var lc=done>=req?'#16A34A':done>0?'#D97706':'#C7C7CC';
+  var h='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=req?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
+  h+='<div class="d-flex ai-center jc-space-between mb-10">'+
+    '<div><div class="fs-15 fw-700">'+ic('warehouse')+'المستودع</div>'+
+    '<div class="fs-11 c-text-3">مطلوب '+req+' تقييم هذا الشهر</div></div>'+
+    '<div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div></div>';
+  if(evals.length){
+    var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
+    var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
+    h+='<div class="fs-11 c-text-3 mb-6">آخر تقييم: '+last.date+' — '+last.pct+'% ('+last.grade+')</div>';
+  }
+  h+='<button onclick="openWarehouseEval()" class="w-100p p-11 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('list')+'تقييم المستودع</button>';
+  h+='</div>';
+  body.innerHTML=h;
+}
+
+// نموذج تقييم المستودع
+function openWarehouseEval(){
+  var form=formSections('warehouse');
+  var total=form.reduce(function(s,sec){return s+sec.items.length;},0);
+  var today=bizDate();
+  var html='<div class="shtitle">تقييم المستودع</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+total+' بند</div>';
+  var itemIdx=0;
+  form.forEach(function(sec){
+    html+='<div class="bg-surface r-10 p-11 mb-10">';
+    html+='<div class="fs-12 fw-700 c-brand mb-8">'+sec.sec+'</div>';
+    sec.items.forEach(function(item){
+      var id='whi_'+itemIdx;
+      html+='<div class="d-flex ai-center jc-space-between p-7-0 bdb-1-solid-border">';
+      html+='<div class="fs-12 c-text flex-1 pl-8">'+item+'</div>';
+      html+='<div class="d-flex gap-8 shrink-0">';
+      html+='<label class="cur-pointer d-flex ai-center gap-3">'+
+        '<input type="radio" name="'+id+'" value="1" onchange="updateWarehouseTotal()"/>'+
+        '<span class="fs-12 c-ok fw-700">✓</span></label>';
+      html+='<label class="cur-pointer d-flex ai-center gap-3">'+
+        '<input type="radio" name="'+id+'" value="0" onchange="updateWarehouseTotal()"/>'+
+        '<span class="fs-12 c-bad fw-700">✗</span></label>';
+      html+='</div></div>';
+      itemIdx++;
+    });
+    html+='</div>';
+  });
+  html+='<div class="pos-sticky bot-0 bg-surface p-10-0 bdt-1-solid-border mt-10">';
+  html+='<div class="d-flex ai-center jc-space-between mb-8">';
+  html+='<span class="fs-13 fw-600">البنود المطابقة</span>';
+  html+='<span id="wh-total" class="fs-20 fw-800 c-brand">0/'+total+'</span></div>';
+  html+='<label class="flbl">ملاحظات</label>';
+  html+='<textarea class="rsz-none h-50 finp" id="wh-notes" rows="2" placeholder="أي ملاحظات..."></textarea>';
+  html+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>';
+  html+='<button class="fok" id="fok" onclick="saveWarehouseEval()">حفظ التقييم</button></div></div>';
+  window._whItemCount=itemIdx; window._whTotal=total;
+  showM(html);
+}
+
+function updateWarehouseTotal(){
+  var count=window._whItemCount||0,total=window._whTotal||1,yes=0;
+  for(var i=0;i<count;i++){var s=document.querySelector('input[name=whi_'+i+']:checked');if(s&&s.value==='1')yes++;}
+  var pct=Math.round(yes/total*100);
+  var c=pct>=90?'#16A34A':pct>=70?'#D97706':pct>=50?'#F97316':'#DC2626';
+  var el=document.getElementById('wh-total');
+  if(el){el.textContent=yes+'/'+total+' ('+pct+'%)';el.style.color=c;}
+}
+
+async function saveWarehouseEval(){
+  var count=window._whItemCount||0,total=window._whTotal||1;
+  var scores=[],missing=0;
+  for(var i=0;i<count;i++){var s=document.querySelector('input[name=whi_'+i+']:checked');if(!s){missing++;scores.push(0);}else scores.push(parseInt(s.value));}
+  if(missing>0&&!confirm(missing+' بند لم يُقيَّم. متابعة؟'))return;
+  var yes=scores.filter(function(v){return v===1;}).length;
+  var pct=Math.round(yes/total*100);
+  var grade=pct>=90?'ممتاز':pct>=70?'جيد جداً':pct>=50?'جيد':pct>=30?'متوسط':'ضعيف';
+  var notes=(document.getElementById('wh-notes').value||'').trim();
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var data={supervisorId:curUser?curUser.id:'',supervisorName:curUser?curUser.name:'',
+    date:bizDate(),savedAt:new Date().toISOString(),
+    scores:scores,yes:yes,total:total,pct:pct,grade:grade,notes:notes};
+  var res=await fbAdd('warehouseEvals',data);
+  if(!window._warehouseEvals)window._warehouseEvals=[];
+  window._warehouseEvals.push(Object.assign({id:res&&res.name?res.name.split('/').pop():''},data));
+  await savePDFRecord('warehouseEvalPDFs',buildWarehouseEvalPDF(data));
+  closeM();
+  var body=document.getElementById('sup-mod-body');
+  if(body)renderSupWarehousePage(body);
+  alert('✓ تم الحفظ: '+yes+'/'+total+' ('+grade+')');
+}
+
+// تقييم المستودع في التقييم الشهري
