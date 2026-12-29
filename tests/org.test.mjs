@@ -34,3 +34,17 @@ assert.equal(route('K', 'acc'), 'mkt acc head:mkt head:acc'); assert.equal(route
 assert.equal(route('H', 'acc'), 'mkt acc  head:acc', 'مدير القسم مباشرة'); assert.equal(route('H', 'mkt'), 'mkt mkt  dept:mkt'); assert.equal(route('G', 'acc'), 'mkt acc  head:acc', 'اللي تحت المدير العام مباشرة'); assert.equal(route('X', 'acc'), 'mkt acc head:mkt head:acc', 'من قسم ثاني ومديره H');
 c.curUser = emps.find(e => e.id === 'D'); assert(!c._reqIsMe('head:mkt') && c._reqIsMe('dept:mkt')); c.curUser = emps[0]; assert(c._reqIsMe('head:mkt') && !c._reqIsMe('head:acc'));
 console.log('org OK');
+// مطابقة الأقسام مع الهيكل المعتمد: تضيف الناقص وتغيّر الأسماء، وما تغيّر رقم ولا نوع ولا صلاحية ولا تمسح شي
+{
+  let seq = 0; c._leNewId = () => 'n' + (++seq);
+  const L0 = [{ id: 'branch', name: 'مشرف فروع', kind: 'branch', mods: ['a'] }, { id: 'branch_oversight', name: 'مشرف فروع + مدير تشغيل', kind: 'branch_oversight' }, { id: 'quality', name: 'مدير جودة', kind: 'quality' },
+    { id: 'm', name: 'تسويق', kind: 'admin', mods: ['team_tasks'] }, { id: 'hr', name: 'مسؤول موارد بشرية', kind: 'admin', mods: ['att_all'] }, { id: 'l', name: 'مسؤول المعمل', kind: 'admin' }, { id: 'old', name: 'المستودع', kind: 'admin', deleted: true }];
+  const J = x => JSON.stringify(x), b = J(L0), P = c.orgTplPlan(L0), by = n => P.out.find(x => x.name === n);
+  assert.equal(J(L0), b, 'العرض ما يغيّر القائمة'); assert.equal(P.todo, 10);
+  assert.deepEqual(['الفروع', 'جودة المشروبات', 'التسويق', 'المعمل', 'التشغيل والفروع والمعمل'].map(n => by(n).id), ['branch', 'quality', 'm', 'l', 'branch_oversight']);
+  for (const o of L0) { const x = P.out.find(y => y.id === o.id); assert.equal(x.kind, o.kind); assert.equal(J(x.mods), J(o.mods)); }
+  assert.equal(P.out.length, 7 + 5); assert.equal(by('المشتريات').parent, by('الحسابات').id); assert(P.out.filter(x => !L0.some(o => o.id === x.id)).every(x => !x.mods.length), 'القسم الجديد بدون أي صلاحية');
+  assert.deepEqual([...P.rest].map(x => x.id), ['hr']); assert.equal(c.orgTplPlan(P.out).todo, 0, 'المرة الثانية ما فيها شي');
+  assert.deepEqual([...c.orgDeptTree(P.out.filter(x => !x.deleted))].map(o => o.l), [0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0]);
+  const t = c.orgDeptTree([{ id: 'a', parent: 'b' }, { id: 'b', parent: 'a' }]); assert.equal(t.length, 2, 'تبعية دائرية ما تخفي قسم');
+}

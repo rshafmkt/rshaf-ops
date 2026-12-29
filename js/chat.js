@@ -5,7 +5,7 @@
 // chats/{id}/files/{fid} = ملف (js/files.js)
 // ما يقراها إلا أعضاء المحادثة (قاعدة chats في firestore.rules)، حتى المدير العام. الرسالة ما تتعدّل ولا تنحذف.
 var _ch={list:[],me:'',open:'',msgs:[],timer:null,poll:null,off:false,file:null,link:null,img:{},back:''};
-function _chName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
+function _chName(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 function _chMs(x){return Date.parse(x||'')||0;}
 function chGet(id){return _ch.list.find(function(c){return c.id===id;});}
 function chTitle(c){if(c.type==='group')return c.name||'مجموعة';var o=(c.members||[]).find(function(m){return m!==_ch.me;});return (c.names||{})[o]||'محادثة';}
@@ -13,7 +13,7 @@ function chUnread(c){return !!c.lastBy&&c.lastBy!==_ch.me&&_chMs(c.lastAt)>_chMs
 function _chPeople(){
   var L=curRole==='super'||!_isAdmUser()?(emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};}):((_brDir&&_brDir.people)||[]);
   L=L.filter(function(p){return p.id!==_ch.me&&p.name;}).sort(function(a,b){return a.name.localeCompare(b.name,'ar');});
-  return (_ch.me==='admin'?[]:[{id:'admin',name:'المدير العام',dept:''}]).concat(L);
+  return (_ch.me==='admin'?[]:[{id:'admin',name:'الرئيس التنفيذي',dept:''}]).concat(L);
 }
 function chStart(){
   var me=_nfMe();if(!me||_ch.off)return;
@@ -63,7 +63,7 @@ function _chSel(){return Array.prototype.map.call(document.querySelectorAll('#ch
 function chPicked(){var g=document.getElementById('ch-gn');if(g&&!_ch.edit)g.style.display=_chSel().length>1?'':'none';}
 function chNew(){
   _ch.edit='';
-  if(!_chPeople().length){alert('لم تصل قائمة الأسماء. يلزم دخول المدير العام إلى النظام مرة، ثم تسجيل الدخول من جديد.');return;}
+  if(!_chPeople().length){alert('لم تصل قائمة الأسماء. يلزم دخول الرئيس التنفيذي إلى النظام مرة، ثم تسجيل الدخول من جديد.');return;}
   showM('<div class="shtitle">محادثة جديدة</div><div class="ui-hint">شخص واحد لمحادثة فردية، أو أكثر لمجموعة.</div>'+_chPick()+
     '<div id="ch-gn" style="display:none"><label class="flbl">اسم المجموعة *</label><input class="finp" id="ch-name" maxlength="60"/></div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ch-ok" onclick="chCreate()">بدء</button></div>');

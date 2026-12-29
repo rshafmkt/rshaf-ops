@@ -8,7 +8,7 @@
 var LT_ON=true, LT_DAYS=3, LT_WEEK=7*864e5, LT_BACK=3*36e5;
 var LT={visits2:{d:1},dailyReports:{d:1},empEvals:{d:1},branchEvals:{d:1},housingEvals:{d:1},warehouseEvals:{d:1},customEvals:{d:1},
   opsLists:{pub:1},opsSchedules:{pub:1},tasks:{s:['updatedAt','createdAt','escalatedAt']},requests:{s:['updatedAt','createdAt','escalatedAt']}}; // escalatedAt: ختم سكربت التصعيد
-LT.teamTasks={s:['updatedAt','createdAt','escalatedAt']}; // للمدير العام. والقسم الإداري من ltOpen تحت
+LT.teamTasks={s:['updatedAt','createdAt','escalatedAt']}; // للرئيس التنفيذي. والقسم الإداري من ltOpen تحت
 function ltHas(col){return LT_ON&&!!LT[col];}
 // pub: نفس البيانات لكل الحسابات وما فيها شي خاص (قوائم المهام)، فتبقى بين يوزرات الشفتات على نفس الجوال
 function _ltKey(col){return 'lt1|'+FB+'|'+(LT[col].pub?'pub':_auth&&_auth.uid||'')+'|'+col;}

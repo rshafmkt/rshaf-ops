@@ -246,7 +246,7 @@ async function bxRenderWaste(keep){
         UI.row(bxPhotoBtn(x)+(x.status==='pending'?UI.btn({label:'تم التسجيل',icon:'check',small:true,onclick:"bxWasteRegForm('"+x.id+"')"})+
         UI.btn({label:'رفض',variant:'danger-soft',small:true,onclick:"bxWasteReject('"+x.id+"')"}):'')),{i:i});}).join(''):UI.empty('warehouse','لا توجد حالات في الفترة'));
 }
-function bxMe(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
+function bxMe(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 function bxWasteRegForm(id){
   var x=BX.list.find(function(w){return w.id===id;});if(!x)return;
   showM('<div class="shtitle">تسجيل الهدر على النظام</div><div class="ui-hint">'+esc(x.itemNameText)+' · '+esc(x.branchName)+'. يلزم تسجيله في فودكس أو رتم، ثم كتابة رقم المرجع.</div>'+

@@ -803,9 +803,11 @@ async function loadWarehouseSettings(){
   return window._warehouseSettings;
 }
 
+// المسؤول عن تقرير المستودع ثابت: قسم الحسابات (مديره، وإلا أول شخص فيه). ما ينختار من الشاشة
 function getWarehouseSup(){
-  var sid=window._warehouseSettings&&window._warehouseSettings.supId;
-  return emps.find(function(e){return e.id===sid;})||null;
+  var d=orgAccDept();if(!d)return null;
+  var P=(emps||[]).filter(function(e){return !e.deleted&&userTypeOf(e).id===d.id;});
+  return P.find(function(e){return e.deptHead===true;})||P[0]||null;
 }
 
 

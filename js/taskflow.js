@@ -25,14 +25,14 @@ function _taskOverdue(t){return !_taskClosed(t)&&t.status!=='pending_approval'&&
 function _tfGraceH(){try{return amt('escGraceH');}catch(e){return 24;}}
 function tfEscalated(t){return !!t.escalatedAt||(_taskOverdue(t)&&-_taskDue(t).left>_tfGraceH()*36e5);}
 function _tfMe(){return curRole==='super'?'admin':(curUser&&curUser.id)||'';}
-function _tfMeName(){return curRole==='super'?'المدير العام':(curUser&&curUser.name)||'';}
-function _tfWho(id){if(!id)return '';if(id==='admin')return 'المدير العام';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name:'';}
+function _tfMeName(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
+function _tfWho(id){if(!id)return '';if(id==='admin')return 'الرئيس التنفيذي';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name:'';}
 function _tfTime(iso){var d=new Date(iso);if(isNaN(d))return '';
   return d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'short',day:'numeric',month:'numeric',timeZone:'Asia/Riyadh'})+' '+d.toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Riyadh'});}
 function tfLogAdd(t,st,note){
   return (Array.isArray(t&&t.log)?t.log.slice():[]).concat([{st:st,at:new Date().toISOString(),by:_tfMe(),byName:_tfMeName(),note:note||''}]);
 }
-function _tfReviewerName(t){return t.reviewerId&&t.reviewerId!=='admin'?_tfWho(t.reviewerId)||'المراجع':'المدير العام';}
+function _tfReviewerName(t){return t.reviewerId&&t.reviewerId!=='admin'?_tfWho(t.reviewerId)||'المراجع':'الرئيس التنفيذي';}
 function _tfCanReview(t){
   if(t.status!=='pending_approval')return false;
   if(curRole==='super')return true;
@@ -95,7 +95,7 @@ async function tfSet(id,to,note,extra){
   if(to==='cancelled')upd.cancelReason=note||'';
   if(to==='done'){upd.completedAt=now;upd.approvedBy=_tfMe();}
   var ob=(to==='done'||to==='returned')?_tfOnBehalf(t):'';
-  if(ob){var obn=ob==='admin'?'المدير العام':(dgFromName(ob)||_tfWho(ob));upd.onBehalfOf=ob;upd.log[upd.log.length-1].note=((note||'')+' (نيابة عن '+obn+')').trim();}
+  if(ob){var obn=ob==='admin'?'الرئيس التنفيذي':(dgFromName(ob)||_tfWho(ob));upd.onBehalfOf=ob;upd.log[upd.log.length-1].note=((note||'')+' (نيابة عن '+obn+')').trim();}
   try{await fbUp('tasks',id,upd);}catch(e){alert('لم تُحفظ — '+(e.message||''));return false;}
   Object.assign(t,upd);if(to==='done')_avTaskDone(t);
   if(to==='pending_approval'&&typeof eqPrevDone==='function')eqPrevDone(t);
@@ -159,7 +159,7 @@ function tfDetails(id){
   if(t.source&&t.source.type==='visit')h+='<div class="mt-7 fs-11 c-text-2">من تقييم '+esc(t.branchName||'')+' — البند: '+esc(t.source.item||'')+'</div>';
   var log=(Array.isArray(t.log)?t.log:[]).slice().reverse();
   h+='<div class="sechd">سجل المهمة</div>';
-  if(t.createdAt)log.push({st:'pending',at:t.createdAt,byName:t.createdByName||(t.createdBy==='admin'?'المدير العام':t.createdBy==='recurring'?'شهرية ثابتة':''),note:'',first:1});
+  if(t.createdAt)log.push({st:'pending',at:t.createdAt,byName:t.createdByName||(t.createdBy==='admin'?'الرئيس التنفيذي':t.createdBy==='recurring'?'شهرية ثابتة':''),note:'',first:1});
   h+='<div class="tt-log">'+log.map(function(l){
     return '<div><b>'+(l.first?'تم فتح':((TASK_ST[l.st]||{}).n||esc(l.st)))+'</b>'+(l.byName?' — '+esc(l.byName):'')+'<small>'+_tfTime(l.at)+'</small>'+(l.note?'<div class="tt-note">'+esc(l.note)+'</div>':'')+'</div>';}).join('')+'</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button></div>';
