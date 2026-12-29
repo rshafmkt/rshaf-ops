@@ -86,6 +86,8 @@ service cloud.firestore {
     function keepMine(f) { return resource.data.get(f, '') == myEmp() && request.resource.data.get(f, '') == myEmp(); }
     // قسم المستخدم = نوعه (محاسب، تسويق...)، وللقدامى نوع الإشراف
     function myDept() { return myCard().get('userType', myCard().get('supType', 'branch')); }
+    // قسم التسويق: ملخص درجات الفروع (mktView، يكتبه الرئيس التنفيذي) وأهداف المبيعات ونتائجها، قراءة فقط ولمن معه الأيقونة في بطاقته
+    function mktSee(m) { return isAdmKind() && myDept() in ['marketing', 'imxos9ryz5'] && m in myCard().get('modules', []); }
     function isDeptHead() { return myCard().get('deptHead', false) == true; }
     function subDoc(id) { return get(/databases/$(database)/documents/subEmployees/$(id)).data; }
     // ── الهيكلة: مدير عام ← مدير قسم ← مشرف (أحياناً ما فيه) ← موظف. نفس تعريف js/org.js ──
@@ -331,7 +333,7 @@ service cloud.firestore {
       allow create: if (canA('emp_rating', 'c') || canA('lab', 'c') || (isQuality() && fsA('emp_rating', 'c'))) && newMine('supervisorId') && newOpen();
     }
     match /branchEvals/{docId} {
-      allow create: if (canA('branch_rate', 'c') || canA('lab', 'c') || (isQuality() && fsA('branch_rate', 'c'))) && newMine('supervisorId') && newOpen();
+      allow create: if isFieldSup() && (canA('branch_rate', 'c') || canA('lab', 'c') || (isQuality() && fsA('branch_rate', 'c'))) && newMine('supervisorId') && newOpen();
       // حذف زيارة فيها تقييم فرع: يحذف تقييمه هو بس
       allow delete: if isSupervisor() && noRo('branch_rate') && noRo('visits') && act('branch_rate', 'd') && resource.data.get('supervisorId', '') == myEmp() && oldOpen();
     }
@@ -1164,6 +1166,7 @@ service cloud.firestore {
         && (role() in ['super', 'integration'] || (isFieldSup() && !(collection in ['attPhotos', 'companyDocs', 'purchaseRequests', 'warehouseEvals', 'warehouseSettings', 'warehouseEvalPDFs']) && (collection != 'tasks' || !('acts' in myCard()))));
       allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
       allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
+      allow read: if (collection == 'mktView' && mktSee('branch_rate')) || (collection in ['salesTargets', 'salesActual'] && mktSee('sales_target'));
       allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
       allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'auditLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs']) && isSuper();
     }

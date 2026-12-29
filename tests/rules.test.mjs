@@ -1652,5 +1652,24 @@ await t('قراءة الكل: مدير التشغيل يقرا موظف غيره
   await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'employees/EW1'), { userType: 'acc', viewMods: ['warehouse'] })); await acc('acc'); await t('المستودع: اطلاع فقط يقرا', see(w1), true); await t('المستودع: اطلاع فقط ما يرفع', addDoc(collection(w1, 'warehouseEvals'), { supervisorId: 'EW1', date: '2026-12-29', pct: 1 }), false);
   await env.withSecurityRulesDisabled(c => deleteDoc(doc(c.firestore(), 'appLists/main'))); await t('المستودع: بدون قائمة أقسام يقفل', see(w1), false); await t('المستودع: الرئيس التنفيذي يقرا', see(sup), true);
 }
+// ══ قسم التسويق: ملخص درجات الفروع وأهداف المبيعات ونتائجها، قراءة فقط ولمن معه الأيقونة ══
+{
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S = (p, v) => _setDoc(doc(f, p), v);
+    await S('mktView/ev_2026-12', { m: '2026-12', rows: [] }); await S('salesTargets/MT', { year: 2026 }); await S('salesActual/MA', { year: 2026 });
+    for (const [id, dep, mods, kind] of [['MK1', 'marketing', ['branch_rate', 'sales_target'], 'admin'], ['MK2', 'marketing', ['branch_rate'], 'admin'], ['MK3', 'marketing', ['sales_target'], 'admin'], ['MK4', 'marketing', ['team_tasks'], 'admin'], ['MK5', 'hr', ['branch_rate', 'sales_target'], 'admin'], ['MK6', 'marketing', ['branch_rate', 'sales_target'], 'admin']]) {
+      await S('employees/' + id, { name: id, supType: kind, userType: dep, modules: mods, ...(id === 'MK6' ? { deptHead: true } : {}) }); await S('roles/U' + id, { role: 'supervisor', empId: id }); }
+  });
+  const mk = u => env.authenticatedContext(u).firestore();
+  for (const [id, ev, sl] of [['MK1', true, true], ['MK2', true, false], ['MK3', false, true], ['MK4', false, false], ['MK5', false, false], ['MK6', true, true]]) { const d = mk('U' + id), n = 'التسويق ' + id + ': ';
+    await t(n + 'الملخص', getDoc(doc(d, 'mktView/ev_2026-12')), ev); await t(n + 'شهر ما انكتب', getDoc(doc(d, 'mktView/ev_2026-01')), ev); await t(n + 'كل الأشهر', getDocs(collection(d, 'mktView')), ev);
+    for (const c of ['salesTargets', 'salesActual']) await t(n + c, getDocs(collection(d, c)), sl);
+    for (const c of ['branchEvals', 'empEvals', 'housingEvals', 'branchEvalPDFs', 'subEmployees', 'employees', 'dailyReports', 'bonusData', 'waRecords', 'incomeShifts', 'warehouseEvals']) await t(n + 'ما يقرا ' + c, getDocs(collection(d, c)), false);
+    for (const p of ['mktView/ev_2026-12', 'salesTargets/MT', 'salesActual/MA']) { await t(n + 'ما يعدّل ' + p, updateDoc(doc(d, p), { x: 1 }), false); await t(n + 'ما يمسح ' + p, deleteDoc(doc(d, p)), false); }
+    for (const c of ['mktView', 'salesTargets', 'salesActual', 'branchEvals']) await t(n + 'ما يضيف ' + c, addDoc(collection(d, c), { supervisorId: id, date: '2026-12-29' }), false);
+    if (id !== 'MK6') await t(n + 'ما يضيف الأيقونة لنفسه', updateDoc(doc(d, 'employees/' + id), { modules: ['branch_rate', 'sales_target', 'x'] }), false); }
+  await t('التسويق: قسم ثاني ما ينقل نفسه للتسويق', updateDoc(doc(mk('UMK5'), 'employees/MK5'), { userType: 'marketing' }), false);
+  await t('الملخص: موظف الفرع ما يقراه', getDoc(doc(mk('U_st'), 'mktView/ev_2026-12')), false); await t('الملخص: شفت الفرع ما يقراه', getDoc(doc(mk('U_br'), 'mktView/ev_2026-12')), false);
+  await t('الملخص: الرئيس التنفيذي يكتبه', setDoc(doc(sup, 'mktView/ev_2026-12'), { m: '2026-12', rows: [{ n: 'فرع', p: 90 }] }), true); await t('الملخص: المشرف ما يكتبه', setDoc(doc(a, 'mktView/ev_2026-12'), { rows: [] }), false);
+}
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

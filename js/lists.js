@@ -189,7 +189,7 @@ function userTypeOptions(e){
   return list.map(function(x){var k=USER_KINDS[x.kind];return '<option value="'+UI.attr(x.id)+'"'+(cur&&x.id===cur.id?' selected':'')+'>'+esc(x.name+(k&&x.kind!=='admin'&&k!==x.name?' ('+k+')':''))+'</option>';}).join('');
 }
 // أقسام بياناتها لمشرفي الفروع والجودة: لو تحددت لقسم إداري تطلع أيقونتها وما تفتح، فنذكرها عند الاختيار
-function fieldModsHint(){return 'تعمل زيارات الفروع والتقارير اليومية والتقييمات والسكن والتفاعل مع الواتساب ومشاكل الموظفين وهدف المبيعات والبونص لمشرفي الفروع والجودة فقط، ولا تفتح لموظفي الأقسام الإدارية.';}
+function fieldModsHint(){return 'تعمل زيارات الفروع والتقارير اليومية والتقييمات والتقييم الشهري والسكن والتفاعل مع الواتساب ومشاكل الموظفين وهدف المبيعات والبونص لمشرفي الفروع والجودة فقط، ولا تفتح لموظفي الأقسام الإدارية. ويُستثنى قسم التسويق في «تقييمات الفروع» و«هدف المبيعات»، للاطلاع فقط.';}
 function _utModsPick(){return MODS.filter(function(m){return !m.always&&!m.adminOnly;});}
 var _ut={gone:[]};
 function _utRow(x,isNew){
