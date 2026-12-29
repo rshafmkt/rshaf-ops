@@ -19,4 +19,8 @@ const cards = [{ pid: 'a', name: 'عامل', o: {} }, { pid: 'b', name: 'اسم 
 c.siMatch(rows, cards, { b: { vals: { natId: '2000000007' } } }); assert.equal(rows[0].card, null); assert.equal(rows[0].like[0].pid, 'a'); assert.equal(rows[1].card.pid, 'b');
 // المكتوب ما يتغير، والرصيد المسجّل ما تنزاد عليه إجازات تخصم منه
 const S = c.SI; S.asOf = r.asOf; S.docs = { a: { vals: { natId: '2000000008' }, lv: { start: '2025-01-01', used0: 0, asOf: '' } } }; const f = J(c.siFill(p1, { pid: 'a', o: {} })); assert.equal(f.any, false); assert.equal(f.note.length, 3);
+// رقم داخل الاسم يوقف وما ينعرض، والاسم المفرد ينسأل عنه، ورقم البطاقة ثابت وما فيه رقم الإقامة
+const q = J(c.siParse(sh([A, ['عامل 2000 000 009', 2000000009, '', '', '', '2025-01-01 00:00:00', '', '']]), T)).rows[0]; assert.ok(/رقم طويل/.test(q.bad[0])); assert.ok(!/2000/.test(q.name)); assert.equal(q.start, '2025-01-01');
+const one = [{ name: 'عامل', start: '2025-01-01', iq: '', lv: [], bad: [], warn: [] }]; c.siMatch(one, cards, {}); assert.equal(one[0].card, null); assert.equal(one[0].like[0].pid, 'a');
+assert.equal(c.siId({ name: 'أحمد علي', start: '2025-01-01', iq: '1' }), c.siId({ name: 'احمد  على', start: '2025-01-01', iq: '2' })); assert.notEqual(c.siId({ name: 'أحمد علي', start: '2025-01-01' }), c.siId({ name: 'أحمد علي', start: '2025-01-02' }));
 console.log('رفع ملف الموظفين: كل الفحوصات نجحت');

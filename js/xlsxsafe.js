@@ -58,7 +58,7 @@ async function _xsOpen(file,max){
   if(relT){var R=_xsAll(_xsXml(relT),'Relationship');for(var i=0;i<R.length;i++){var t=R[i].getAttribute('Target')||'';rel[R[i].getAttribute('Id')]=t[0]==='/'?t.slice(1):'xl/'+t;}}
   var sheets=[];for(var k=0;k<SH.length&&k<20;k++){
     var rid=SH[k].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||SH[k].getAttribute('r:id');
-    sheets.push({name:String(SH[k].getAttribute('name')||'').slice(0,60),path:rid&&rel[rid]||'xl/worksheets/sheet'+(k+1)+'.xml'});
+    sheets.push({name:String(SH[k].getAttribute('name')||'').slice(0,60),hid:/hidden/i.test(SH[k].getAttribute('state')||''),path:rid&&rel[rid]||'xl/worksheets/sheet'+(k+1)+'.xml'});
   }
   var ssT=await _xsText(z,'xl/sharedStrings.xml'),ss=[];
   if(ssT){var S=_xsAll(_xsXml(ssT),'si');for(var j=0;j<S.length;j++)ss.push(_xsRich(S[j]));}
@@ -80,7 +80,7 @@ async function _xsRows(w,path,maxRows,maxCols){
     if(!any)continue;
     if(idx>=maxRows+20||rows.length>=maxRows+20){cut=true;break;}
     for(var q=0;q<row.length;q++)if(row[q]===undefined)row[q]='';
-    row.n=idx+1;rows.push(row);
+    row.n=idx+1;if(/^(1|true)$/.test(RW[r].getAttribute('hidden')||''))row.hid=true;rows.push(row);
   }
   return {rows:rows,cut:cut};
 }
@@ -89,14 +89,14 @@ async function xsRead(file){var w=await _xsOpen(file,XS.MAX),x=await _xsRows(w,w
 // كل الأوراق (ملف الموظفين): {sheets:[{name,rows,cut}], d1904}
 async function xsReadAll(file,cols){
   var w=await _xsOpen(file,3*XS.MAX),out=[];
-  for(var i=0;i<w.sheets.length;i++){if(!w.z.files[w.sheets[i].path])continue;var x=await _xsRows(w,w.sheets[i].path,XS.ROWS,cols||XS.COLS);x.name=w.sheets[i].name;out.push(x);}
+  for(var i=0;i<w.sheets.length;i++){if(!w.z.files[w.sheets[i].path])continue;var x=await _xsRows(w,w.sheets[i].path,XS.ROWS,cols||XS.COLS);x.name=w.sheets[i].name;x.hid=w.sheets[i].hid;out.push(x);}
   return {sheets:out,d1904:w.d1904};
 }
 // تاريخ من خلية: رقم Excel، أو 2026-12-27، أو 27/12/2026 (اليوم أول). غير كذا = null
 function xsDate(v,d1904){
   var y,m,d;
   if(typeof v==='number'){if(v<1||v>80000)return null;var t=new Date(Date.UTC(1899,11,30)+(Math.floor(v)+(d1904?1462:0))*864e5);return t.toISOString().slice(0,10);}
-  var s=String(v).replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);}).trim(),a=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s),b=/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/.exec(s);
+  var s=String(v).replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);}).trim().replace(/[ T]0?0:00(:00(\.0+)?)?$/,''),a=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s),b=/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/.exec(s);
   if(a){y=+a[1];m=+a[2];d=+a[3];}else if(b){y=+b[3];m=+b[2];d=+b[1];}else return null;
   var x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d?x.toISOString().slice(0,10):null;
 }
