@@ -331,7 +331,11 @@ service cloud.firestore {
       allow create: if canMod('housing') && newMine('supervisorId') && newOpen();
     }
     match /warehouseEvals/{docId} {
+      allow read: if canMod('warehouse');
       allow create: if canMod('warehouse') && newMine('supervisorId') && newOpen();
+    }
+    match /warehouseSettings/{docId} {
+      allow read: if canMod('warehouse');
     }
     // النماذج الإضافية اللي يعبّيها المشرف
     match /customEvals/{docId} {

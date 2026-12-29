@@ -1532,5 +1532,17 @@ await t('خروج: مدير التشغيل يطلب', addDoc(collection(o, 'leav
   await t('تشديد: كلمة سر موظف عادي', mk('NHC1', 'HC'), true); await dg('HC'); await t('تشديد: كلمة سر بديل المدير العام', mk('NHC2', 'HC'), false); await t('تشديد: ولا يوقفها', deleteDoc(D(hb, 'roles/U_HCx')), false); await t('تشديد: وموظف ثاني ماشي', mk('NHD', 'HD'), true);
   await env.withSecurityRulesDisabled(c => _setDoc(doc(c.firestore(), 'delegations/admin'), { fromId: 'admin', toId: 'HC', startMs: 1, endMs: Date.now() - 1000 })); await t('تشديد: بعد ما انتهى التفويض', mk('NHC3', 'HC'), true); await env.withSecurityRulesDisabled(c => deleteDoc(doc(c.firestore(), 'delegations/admin')));
 }
+// ── تقرير المستودع عند قسم الحسابات: صاحب الأيقونة يقرا ويضيف باسمه، وغيره لا ──
+{ const W = { UW1: ['EW1', ['warehouse'], 'admin', 'acc'], UW2: ['EW2', ['income'], 'admin', 'acc'], UW3: ['EW3', ['warehouse'], 'admin', 'mkt'], UW4: ['EW4', ['warehouse'], 'admin', 'acc', true] };
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(), S3 = (x, v) => _setDoc(doc(f, x), v); await S3('warehouseEvals/WE', { supervisorId: 'EW9', date: '2026-12-01', pct: 90 }); await S3('warehouseSettings/WS', { evalCount: 2 });
+    for (const u in W) { await S3('roles/' + u, { role: 'supervisor', empId: W[u][0], inc: '' }); await S3('employees/' + W[u][0], { name: u, modules: W[u][1], supType: W[u][2], userType: W[u][3], ...(W[u][4] ? { deleted: true } : {}) }); } });
+  for (const [u, ok, n] of [['UW1', true, 'محاسب معه الأيقونة'], ['UW2', false, 'محاسب بدونها'], ['UW3', true, 'قسم ثاني معه الأيقونة'], [null, false, 'بدون دخول']]) {
+    const d = u ? env.authenticatedContext(u).firestore() : env.unauthenticatedContext().firestore(), me = u ? W[u][0] : 'EW1', d9 = { supervisorId: me, date: '2026-12-29', pct: 80 };
+    await t('المستودع: ' + n + ' يقرا التقييمات', getDocs(collection(d, 'warehouseEvals')), ok); await t('المستودع: ' + n + ' يقرا الإعداد', getDocs(collection(d, 'warehouseSettings')), ok);
+    await t('المستودع: ' + n + ' يضيف باسمه', addDoc(collection(d, 'warehouseEvals'), d9), ok); await t('المستودع: ' + n + ' يضيف باسم غيره', addDoc(collection(d, 'warehouseEvals'), { ...d9, supervisorId: 'EW9' }), false);
+    await t('المستودع: ' + n + ' يعدّل تقييم', updateDoc(doc(d, 'warehouseEvals/WE'), { pct: 100 }), false); await t('المستودع: ' + n + ' يمسح تقييم', deleteDoc(doc(d, 'warehouseEvals/WE')), false);
+    await t('المستودع: ' + n + ' يغيّر الإعداد', updateDoc(doc(d, 'warehouseSettings/WS'), { evalCount: 1 }), false); await t('المستودع: ' + n + ' يقرا إعداد المعمل', getDoc(doc(d, 'labSettings/X')), false);
+  }
+}
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);
