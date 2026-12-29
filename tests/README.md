@@ -115,3 +115,8 @@ node tests/finalexit.test.mjs
 ```
 node tests/sheet.test.mjs
 ```
+
+## اختبار بنود نماذج التقييم
+```
+node tests/evalforms.test.mjs
+```
