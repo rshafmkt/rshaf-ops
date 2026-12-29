@@ -239,6 +239,8 @@ async function _fbFetch(url,opts){
 function _fbDoc(doc){
   var o=Object.assign({id:doc.name.split('/').pop()},parseDoc(doc));
   // وقت إنشاء المستند من خادم Firebase (لا يتأثر بساعة الجوال) — غير قابل للعدّ حتى لا يُحفظ مع البيانات
+  // رقم السجل باسمه الثاني: المبيعات والمستهدفات ومشاكل الموظفين والواتساب تدوّر السجل فيه عشان تعدّله أو تحذفه
+  Object.defineProperty(o,'_docId',{value:o.id,enumerable:false,writable:true,configurable:true});
   Object.defineProperty(o,'_createTime',{value:doc.createTime||'',enumerable:false,writable:true});
   return o;
 }
