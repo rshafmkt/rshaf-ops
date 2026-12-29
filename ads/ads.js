@@ -63,9 +63,9 @@
   function P(t) { return el('p', { textContent: t }); }
   function field(text, props, hint) { var i = el('input', props); return { i: i, l: el('label', {}, [text].concat(hint ? [el('small', { textContent: hint })] : [], [i])) }; }
 
-  function branchPick() {
+  function branchPick(first) {
     // «المدينة - الموقع» تتجمع تحت مدينتها، والمدينة اللي لها فرع واحد تطلع لحالها
-    var groups = {}, branch = el('select', {}, [el('option', { value: '', textContent: 'اختر الفرع' })]);
+    var groups = {}, branch = el('select', {}, [el('option', { value: '', textContent: first || 'اختر الفرع' })]);
     info.branches.forEach(function (b) {
       var c = b.split(' - '), box = branch;
       if (c.length > 1) { box = groups[c[0]]; if (!box) { box = groups[c[0]] = el('optgroup', { label: c[0] }); branch.append(box); } }
@@ -113,8 +113,19 @@
   function loginForm() {
     cur = null;
     var phone = field('رقم الجوال', { type: 'tel', dir: 'ltr', autocomplete: 'tel' }), handle = field('يوزر تيك توك', { dir: 'ltr', autocapitalize: 'none', spellcheck: false });
+    // الفرع هنا يطلع مع السكربت الجديد بس (info.move)
+    var branch = info.move && info.branches.length ? branchPick('بدون تغيير') : null;
     show(0, [back(first), H('ادخل على طلبك'), P('اكتب نفس الرقم واليوزر اللي سجلت فيهم معنا، في هذه الحملة أو حملة قبلها.'), phone.l, handle.l,
-      button('دخول', 'جاري الدخول...', async function () { var me = { phone: phone.i.value, handle: handle.i.value }, r = await api('login', me); if (r.known) againForm(me); else { typed = {}; enter(r); } }),
+      branch ? el('label', {}, ['الفرع اللي بتزوره', el('small', { textContent: 'لو تبي فرع غير فرعك السابق اختره، والفريق يعتمده' }), branch]) : '',
+      button('دخول', 'جاري الدخول...', async function () {
+        var me = { phone: phone.i.value, handle: handle.i.value }, to = branch ? branch.value : '', r = await api('login', me);
+        if (r.known && !to) { againForm(me); return; }
+        if (r.known) r = await api('register', { again: true, phone: me.phone, handle: me.handle, branch: to });
+        typed = {}; token = r.token; store(token);
+        if (!to || to === r.view.branch || /^(rejected|blocked)$/.test(r.view.step)) { render(r.view); return; }
+        if (info.camp && r.view.camp !== info.camp && /^(code|late|review)$/.test(r.view.step)) { var here = info.name; render(r.view); app.querySelector('h1').after(note('باقي عليك فيديو «' + r.view.campName + '». خلّصه، وبعدها سجّل في «' + here + '».')); return; }
+        await move(r.view, to);
+      }),
       info.open ? button('تسجيل جديد', 'تسجيل جديد', async function () { registerForm(); }, true) : '']);
   }
   // سجل في حملة سابقة: بياناته محفوظة، ويختار الفرع بس
@@ -124,6 +135,17 @@
       button('أرسل الطلب', 'جاري الإرسال...', async function () { enter(await api('register', { again: true, phone: me.phone, handle: me.handle, branch: branch.value })); }),
       button('تغيرت بياناتي، أسجل من جديد', '...', async function () { registerForm(); }, true)]);
   }
+  // يختار فرع ثاني: قبل الاعتماد يتغيّر على طلبه، وبعده ينتظر موافقة الفريق
+  async function move(v, to) {
+    var at = cur;
+    try { v = await api('move', { branch: to }); if (cur !== at) return; render(v); } catch (e) {
+      if (cur !== at) return; // طلع له الكود أو انتقل وهو ينتظر، فما نرجّعه لشاشة قديمة
+      if (e.message === 'LOGIN') throw e;
+      render(v); app.querySelector('h1').after(el('p', { className: 'err', role: 'alert' }, [icon('alert', 20), el('span', { textContent: e.message })])); return;
+    }
+    if (v.step === 'pending') app.querySelector('h1').after(note('اخترت ' + v.branch + '، ووصل طلبك للفريق عشان يعتمده.'));
+  }
+  function note(t) { return el('p', { className: 'note', textContent: t }); }
   function enter(r) { token = r.token; store(token); render(r.view); }
   function refresh() { return button('تحديث الحالة', 'جاري التحديث...', async function () { render(await api('status')); }, true); }
 
@@ -147,7 +169,7 @@
   var AT = { arrive: 1, code: 2, late: 2, review: 3, done: 3 };
   function peek(v, k) {
     var go = button('كمّل من مكانك', '...', async function () { render(v); });
-    if (k === 0) show(0, [state('check', 'good'), H('تسجيلك معتمد'), lines([['user', v.name], ['pin', v.branch]]), P('لو تبي تغيّر الفرع أو بياناتك كلّم فريق ' + B.name + '.'), go, button('تسجيل برقم ثاني', '...', async function () { home(); }, true)]);
+    if (k === 0) show(0, [state('check', 'good'), H('تسجيلك معتمد'), lines([['user', v.name], ['pin', v.branch]]), P(info.move && v.step === 'arrive' ? 'لو تبي فرع ثاني، كمّل من مكانك واختره من آخر الصفحة.' : 'لو تبي تغيّر الفرع أو بياناتك كلّم فريق ' + B.name + '.'), go, button('تسجيل برقم ثاني', '...', async function () { home(); }, true)]);
     else if (k === 1) show(1, [state('check', 'good'), H('أكّدنا وصولك'), P(v.branch + '. ما تحتاج تصوّر الفرع مرة ثانية.'), go]);
     else show(2, [H('هذا كودك'), P('هو نفسه، يشتغل مرة وحدة.'), ticket(v), go]);
     if (k) app.prepend(back(function () { peek(v, k - 1); }));
@@ -169,6 +191,12 @@
   function arrive(v) {
     // التعهد انحذف 23/12. يبقى يظهر بس مع سكربت قديم يرفض بدونه
     var ok = el('input', { type: 'checkbox' });
+    var ask = [], pick = info.move && !v.want ? branchPick() : null;
+    if (v.want) ask = [el('h2', { textContent: 'طلبك تغيّر الفرع' }), P('وصل الفريق طلبك تزور ' + v.want + '، وننتظر موافقتهم. لين يوافقون فرعك ' + v.branch + '.'),
+      button('خلّني على ' + v.branch, 'جاري الحفظ...', async function () { await move(v, v.branch); }, true)];
+    else if (pick) ask = [el('h2', { textContent: 'بتزور فرع ثاني؟' }), P((v.refused ? 'الفريق ما وافق على تغيير فرعك إلى ' + v.refused + '. لو تبي فرع غيره، ' : '') + 'اختره وأرسل طلبك، ولما يوافق الفريق يتغيّر فرعك هنا. لك كود واحد في الحملة.'), el('label', {}, ['الفرع الثاني', pick]),
+      button('أرسل الطلب للفريق', 'جاري الإرسال...', async function () { if (!pick.value) throw new Error('اختر الفرع'); if (pick.value === v.branch) throw new Error('هذا فرعك الحالي. اختر فرع غيره.'); await move(v, pick.value); }, true)];
+    else ask = [el('h2', { textContent: 'بتزور فرع ثاني؟' }), P('الفرع ما يتغيّر من هنا بعد الاعتماد. كلّم فريق ' + B.name + ' قبل ما تروح، ويغيّرونه لك.')];
     show(1, [H('وصلت ' + v.branch + '؟'), P('بعد ما نتأكد من وصولك يطلع لك كود الرصيد على طول.'),
       el('ul', { className: 'needs' }, [['pin', 'كن داخل الفرع، والموقع (GPS) شغال'], ['camera', 'صوّر ' + B.proof + ' مباشرة من الكاميرا'], ['clock', 'نزّل الفيديو خلال ' + info.hours + ' ساعة من استلام الكود']].map(function (n) { return el('li', {}, [icon(n[0]), n[1]]); })),
       el('p', { className: 'note', textContent: 'اللي ما ينزّل الفيديو قبل المهلة ما يشارك في الحملات الجاية. نحفظ موقعك وصورة الوصول لين نعتمد الفيديو.' }),
@@ -181,8 +209,8 @@
         if (!photo) return;
         var sim = DEMO ? document.getElementById('sim').value : '';
         render(await api('claim', { pledge: ok.checked, lat: pos.latitude, lng: pos.longitude, acc: pos.accuracy, photo: photo, sim: sim }));
-      }), el('h2', { textContent: 'بتزور فرع ثاني؟' }), P('الفرع ما يتغيّر من هنا بعد الاعتماد. كلّم فريق ' + B.name + ' قبل ما تروح، ويغيّرونه لك.')],
-      info.wa ? wa('', 'اطلب تغيير الفرع على واتساب', ['السلام عليكم، أبي أغيّر فرعي في ' + info.name, 'الاسم: ' + v.name, 'فرعي الحالي: ' + v.branch, 'الفرع اللي أبيه: ']).slice(1) : [], [refresh()]));
+      })], ask,
+      info.wa ? wa('', v.want ? 'بلّغ الفريق على واتساب' : 'اطلب تغيير الفرع على واتساب', ['السلام عليكم، أبي أغيّر فرعي في ' + info.name, 'الاسم: ' + v.name, 'فرعي الحالي: ' + v.branch, 'الفرع اللي أبيه: ' + (v.want || '')]).slice(1) : [], [refresh()]));
   }
   function ticket(v) {
     return el('div', { className: 'ticket' }, [el('span', { textContent: 'كود رصيد ' + B.name + '، لك أنت بس ويشتغل مرة وحدة' }), el('div', { className: 'code', textContent: v.code }),
@@ -244,7 +272,8 @@
     var act = function (a) { return async function () { render(await api(a)); }; };
     if (cur && cur.step === 'pending') kids.push(button('مكان الفريق: اعتمد المعلن', '...', act('approve'), true));
     if (cur && cur.step === 'review') kids.push(button('مكان الفريق: اعتمد الفيديو', '...', act('accept'), true));
-    if (cur && cur.step === 'arrive') kids.push(button('مكان الفريق: غيّر فرعه', '...', act('branch'), true));
+    if (cur && cur.step === 'arrive' && !cur.want) kids.push(button('مكان الفريق: غيّر فرعه', '...', act('branch'), true));
+    if (cur && cur.want) kids.push(button('مكان الفريق: وافق على الفرع', '...', act('move_ok'), true), button('مكان الفريق: ارفض الفرع', '...', act('move_no'), true));
     if (cur && cur.step === 'arrive') kids.push(el('label', {}, ['جرّب حالة', el('select', { id: 'sim' }, [['', 'كل شي صحيح'], ['photo', 'الصورة مو من الفرع'], ['away', 'برا الفرع'], ['empty', 'الأكواد خلصت']].map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }))]));
     demoBox.replaceChildren.apply(demoBox, kids); demoBox.hidden = false;
   }
@@ -275,7 +304,7 @@
       var typing = typingNow();
       if (m && +m[1] > +now && !typing && sessionStorage.getItem('ads_v') !== m[1]) { sessionStorage.setItem('ads_v', m[1]); location.reload(); return; }
     } catch (e) {}
-    if (cur && (cur.step === 'pending' || cur.step === 'arrive') && token) { try { var was = cur, v = await api('status'); if (cur === was && (v.step !== was.step || v.branch !== was.branch) && !typingNow()) render(v); } catch (e) {} }
+    if (cur && (cur.step === 'pending' || cur.step === 'arrive') && token) { try { var was = cur, v = await api('status'); if (cur === was && (v.step !== was.step || v.branch !== was.branch || (v.want || '') !== (was.want || '') || (v.refused || '') !== (was.refused || '')) && !typingNow()) render(v); } catch (e) {} }
   }
   document.addEventListener('visibilitychange', fresh);
   window.addEventListener('pageshow', function (e) { if (e.persisted) fresh(); });
