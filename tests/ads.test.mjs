@@ -287,4 +287,21 @@ t('انتهت الحملة وفيديوه تحت المراجعة: يشوف طل
   bad(w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/2' }), /تعذّر استلام الرابط/); bad(w.call('edit', { token: k, name: 'اسم ثاني' }), /تمت مراجعة طلبك/); bad(w.call('move', { token: k, branch: 'بريدة' }), /صدر كودك/);
   bad(w.call('status', { token: k2 }), /LOGIN/); bad(w.call('claim', { token: k2, ...here }), /LOGIN/); bad(w.call('login', { phone: '0501234568', handle: 'bb' }), /لا توجد حملة نشطة/);
   w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '', '', '', '']); assert.deepEqual(w.call('login', me).data, { known: true }); });
+t('فيديو وصل في وقته وانرفض بعد المهلة: 24 ساعة يرسل غيره مرة وحدة، من النظام أو من الشيت', () => {
+  const a = { idToken: jwt('super000001'), phone: '0501234567' };
+  // من نظام التشغيل: المهلة تتجدد لحظتها
+  let w = world(), k = w.join('0501234567', 'aa'); w.docs = { 'roles/super000001': { role: S('super') } };
+  w.call('claim', { token: k, ...here }); w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); w.tick(50);
+  assert.equal(w.call('team_set', { ...a, what: 'video_no' }).data.step, 'code'); assert.equal(w.get(P, 1, 'مهلة الفيديو'), '2026-12-26 14:00'); assert.match(w.get(P, 1, 'ملاحظات'), /مهلة إضافية بعد رفض الفيديو/);
+  w.hourly(); assert.equal(w.sheets['المقيدين'].length, 1); const v = w.call('status', { token: k }).data; assert.equal(v.step, 'code'); assert.equal(v.videoRejected, true);
+  assert.equal(w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/2' }).data.step, 'review'); w.tick(30);
+  assert.equal(w.call('team_set', { ...a, what: 'video_no' }).data.step, 'late'); w.hourly(); assert.equal(w.sheets['المقيدين'].length, 2);
+  // الفريق رفض من الشيت: المراجعة كل ساعة تعطيه المهلة بدل ما تقيده
+  w = world(); k = w.join('0501234567', 'aa'); w.call('claim', { token: k, ...here }); w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); w.tick(50);
+  w.set(P, 1, 'اعتماد الفيديو', 'مرفوض'); w.hourly(); assert.equal(w.sheets['المقيدين'].length, 1); assert.equal(w.call('status', { token: k }).data.step, 'code');
+  w.tick(25); w.hourly(); assert.equal(w.sheets['المقيدين'].length, 2); assert.equal(w.call('status', { token: k }).data.step, 'blocked');
+  // الرفض قبل المهلة ما يغيّرها، واللي ما أرسل فيديو أصلاً يتقيد مثل قبل
+  w = world(); k = w.join('0501234567', 'aa'); w.call('claim', { token: k, ...here }); w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); w.tick(10);
+  w.set(P, 1, 'اعتماد الفيديو', 'مرفوض'); w.hourly(); assert.equal(w.get(P, 1, 'مهلة الفيديو'), '2026-12-25 12:00');
+  w = world(); k = w.join('0501234567', 'aa'); w.call('claim', { token: k, ...here }); w.tick(50); w.hourly(); assert.equal(w.sheets['المقيدين'].length, 2); });
 console.log(n + ' اختبار نجح');
