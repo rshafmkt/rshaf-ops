@@ -198,10 +198,10 @@ function own_(p) {
   v.refused = a && a.no && v.step === 'arrive' && a.to !== p['الفرع'] ? a.to : '';
   return v;
 }
-// صاحب المفتاح في حملة شغالة، أو في حملة انتهت وباقي عليه فيديو
+// صاحب المفتاح في حملة شغالة، أو أخذ كود في حملة انتهت: يرسل فيديوه ويتابع مراجعته. كل طلب يتأكد من خطوته بنفسه، فالمنتهية ما تفتح تسجيل ولا كود
 function mine_(token) {
   var p = /^[\w-]{30,}$/.test(String(token || '')) && rows_('people').filter(function (x) { return x['المفتاح'] === token; })[0], c = p && campOf_(p);
-  if (!c || !(running_(c) || view_(p).step === 'code')) throw new Error('LOGIN');
+  if (!c || !(running_(c) || p['الكود'])) throw new Error('LOGIN');
   return { c: c, p: p };
 }
 // عمود «طلب تغيير الفرع»: «القديم ← الجديد | الوقت» طلب ينتظر الفريق، و«اختاره: الجديد | الوقت» غيّره وطلبه أصلاً بانتظار، و«مرفوض: الفرع | الوقت» ما وافق عليه الفريق
@@ -287,6 +287,8 @@ function login_(d) {
   var p = mine.filter(function (x) { return c && x['رقم الحملة'] === c['رقم الحملة']; })[0] || mine.filter(function (x) { return view_(x).step === 'code'; })[0];
   // دخل من الرابط القديم وطلبه في حملة ثانية شغالة
   if (!p && !d.camp) { rows_('camp').forEach(function (x) { if (running_(x)) camps[x['رقم الحملة']] = 1; }); p = mine.filter(function (x) { return camps[x['رقم الحملة']]; })[0]; }
+  // ما فيه حملة شغالة: آخر طلب أخذ فيه كود، عشان يتابع مراجعة فيديوه
+  if (!p && !c) p = mine.filter(function (x) { return x['الكود']; }).pop();
   if (p) return { token: p['المفتاح'], view: own_(p) };
   if (!mine.length) throw new Error('لا يوجد تسجيل بهذا الرقم والحساب. الرجاء التحقق منهما أو التسجيل من جديد.');
   needCampaign_(d.camp);
