@@ -47,7 +47,7 @@ await env.withSecurityRulesDisabled(async c => {
   await S('attDevices/U_st', { cred: 'x' });
   await S('attDevices/U_stB', { cred: 'x' });
   await S('leaveRequests/LR1', { subId: 'S1', requestedBy: 'O', status: 'pending' });
-  await S('appConfig/main', { x: 1 });
+  await S('appConfig/main', { x: 1, shiftPin10: { U_br: true, U_brP: true, U_br2: true, U_OR: true, P_b: true, U_zAM: true, U_zAL: true } }); // حسابات الشفتات بالكلمة الحالية (10 أرقام)
   await S('badgeSeen/BA', { userId: 'A', section: 'tasks' });
   await S('requests/R1', { status: 'in_progress', requesterId: 'A', branchId: 'BR1', executor: { who: 'B' }, chain: [], step: 0 });
   await S('roles/U_m', { role: 'supervisor', empId: 'M' });
@@ -1354,7 +1354,7 @@ const seedSelf = () => env.withSecurityRulesDisabled(async c => { const d = c.fi
   for (const x of ['nS', 'nS2', 'nE', 'nA']) { await deleteDoc(doc(d, 'roles/' + x)); await deleteDoc(doc(d, 'attDevices/' + x)); }
   await S('roles/P_st', { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); await S('subEmployees/PS', { name: 'هند', supervisorId: 'A', att: { enabled: true, branchId: 'b', uid: 'P_st' } }); await S('attDevices/P_st', { cred: 'c' });
   await S('roles/P_e', { role: 'supervisor', empId: 'PE', inc: '' }); await S('employees/PE', { name: 'e', modules: [], authUid: 'P_e' });
-  await S('roles/P_a', { role: 'accountant', name: 'م' }); await S('appConfig/main', { accountants: { P_a: 'م', Z: 'ثاني' }, x: 1 }); await S('roles/P_b', { role: 'branch', branchId: 'BR1' }); });
+  await S('roles/P_a', { role: 'accountant', name: 'م' }); await S('appConfig/main', { accountants: { P_a: 'م', Z: 'ثاني' }, x: 1, shiftPin10: { U_br: true, U_brP: true, U_br2: true, U_OR: true, P_b: true, U_zAM: true, U_zAL: true } }); await S('roles/P_b', { role: 'branch', branchId: 'BR1' }); });
 const swapS = (d, o = {}) => { const b = writeBatch(d), n = o.n || 'nS'; b.set(D(d, 'roles/' + n), o.role || { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); if (!o.keep) b.delete(D(d, 'roles/P_st')); if (!o.noPtr) b.update(D(d, 'subEmployees/PS'), { 'att.uid': n, ...(o.att || {}) });
   if (!o.noDev) { b.set(D(d, 'attDevices/' + n), o.dev || { cred: 'c' }); b.delete(D(d, 'attDevices/P_st')); } if (o.two) b.set(D(d, 'roles/nS2'), { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A' }); return b.commit(); };
 for (const [n, o, ago] of [['صلاحية أعلى', { role: { role: 'super' } }], ['فرع ثاني', { role: { role: 'staff', subId: 'S2', name: 'هند', supervisorId: 'A' } }], ['القديمة تبقى', { keep: 1 }], ['بدون البطاقة', { noPtr: 1 }], ['بدون نقل الجوال', { noDev: 1 }], ['جوال ثاني', { dev: { cred: 'z' } }], ['حسابين', { two: 1 }], ['يغيّر مكان دوامه معها', { att: { 'att.branchId': 'q' } }], ['دخول قديم', {}, 900]]) { await seedSelf(); await t('كلمتي: ' + n + ' يرفض', swapS(ctx('P_st', ago), o), false); }
@@ -1670,6 +1670,33 @@ await t('قراءة الكل: مدير التشغيل يقرا موظف غيره
   await t('التسويق: قسم ثاني ما ينقل نفسه للتسويق', updateDoc(doc(mk('UMK5'), 'employees/MK5'), { userType: 'marketing' }), false);
   await t('الملخص: موظف الفرع ما يقراه', getDoc(doc(mk('U_st'), 'mktView/ev_2026-12')), false); await t('الملخص: شفت الفرع ما يقراه', getDoc(doc(mk('U_br'), 'mktView/ev_2026-12')), false);
   await t('الملخص: الرئيس التنفيذي يكتبه', setDoc(doc(sup, 'mktView/ev_2026-12'), { m: '2026-12', rows: [{ n: 'فرع', p: 90 }] }), true); await t('الملخص: المشرف ما يكتبه', setDoc(doc(a, 'mktView/ev_2026-12'), { rows: [] }), false);
+}
+// ── المجموعات المعروفة بالاسم، وحساب الربط على قدر حاجته، وحسابات الشفتات القديمة ──
+{
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+    for (const p of ['newCol/X', 'attPhotos/X', 'attDevices/X', 'branchPhotos/X', 'opsLists/L9', 'employees/A']) await setDoc(doc(f, p), { name: 'x', branchId: 'BR1' }, { merge: true });
+    await setDoc(doc(f, 'roles/U_brOld'), { role: 'branch', branchId: 'BR1' }); // صلاحيته موجودة، وكلمته ما انكتبت بالطريقة الحالية
+  });
+  const old = db('U_brOld');
+  for (const [n, x] of [['الرئيس التنفيذي', sup], ['حساب الربط', integ], ['مشرف الفروع', a], ['الجودة', q], ['الشفت', br]]) {
+    await t('مجموعة جديدة: ' + n + ' ما يقراها', getDoc(D(x, 'newCol/X')), false);
+    await t('مجموعة جديدة: ' + n + ' ما يقرا كلها', getDocs(collection(x, 'newCol')), false);
+  }
+  await t('مجموعة جديدة: الرئيس التنفيذي ما يكتب فيها', setDoc(D(sup, 'newCol/Y'), { x: 1 }), false);
+  await t('مجموعة جديدة: الرئيس التنفيذي ما يمسح منها', deleteDoc(D(sup, 'newCol/X')), false);
+  await t('المعروفة: الرئيس التنفيذي يقرا ويكتب مثل قبل', Promise.all([getDoc(D(sup, 'attPhotos/X')), getDocs(collection(sup, 'branchPhotos')), setDoc(D(sup, 'bonusData/X'), { x: 1 })]), true);
+  await t('المعروفة: مشرف الفروع يقرا الموظفين مثل قبل', getDoc(D(a, 'employees/A')), true);
+  for (const c of ['attPhotos', 'attDevices', 'branchPhotos']) await t('حساب الربط ما يقرا ' + c + ' (برا النسخة)', getDocs(collection(integ, c)), false);
+  await t('حساب الربط يقرا الموظفين (النسخة)', getDocs(collection(integ, 'employees')), true);
+  await t('الشفت بالكلمة الحالية يقرا قوائمه', getDoc(D(br, 'opsLists/L9')), true);
+  await t('الشفت بكلمة قديمة ما يقرا قوائمه', getDoc(D(old, 'opsLists/L9')), false);
+  const TD = ruh(0).slice(0, 10);
+  await t('الشفت بكلمة قديمة ما يسجّل مهمة', setDoc(D(old, 'opsRuns/zo_BR1_' + TD), { branchId: 'BR1', date: TD, status: 'done' }), false);
+  await t('الشفت بالكلمة الحالية يسجّل نفس المهمة', setDoc(D(br, 'opsRuns/zo_BR1_' + TD), { branchId: 'BR1', date: TD, status: 'done' }), true);
+  await t('الشفت بكلمة قديمة يقرا صلاحيته بس (عشان الرسالة)', getDoc(D(old, 'roles/U_brOld')), true);
+  await t('الشفت ما يكتب كلمته في الإعدادات بنفسه', updateDoc(D(old, 'appConfig/main'), { 'shiftPin10.U_brOld': true }), false);
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'appConfig/main'), { 'shiftPin10.U_brOld': true }));
+  await t('بعد ما يكتب المدير كلمته الجديدة يشتغل', getDoc(D(old, 'opsLists/L9')), true);
 }
 console.log(R.join('\n')); console.log(`\n${pass} ناجح، ${fail} فاشل`);
 await env.cleanup(); process.exit(fail ? 1 : 0);

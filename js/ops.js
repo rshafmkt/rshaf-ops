@@ -419,8 +419,9 @@ function opsRenderLogins(){
     '<button onclick="opsEditShifts()" class="p-7-12 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">تعديل</button></div>'+
     '<div class="d-flex wrap-wrap gap-6 mt-9">'+shifts.map(function(x){return '<span class="shift-tag">'+esc(x.name)+(x.nameEn?' · <span dir="ltr">'+esc(x.nameEn)+'</span>':'')+'</span>';}).join('')+'</div></div>';
   var pz=(_appCfg&&_appCfg.opsPaused)||{},p10=(_appCfg&&_appCfg.shiftPin10)||{},nOld=0;
-  opsAllBranches().forEach(function(b){var m=sa[b.id]||{};shifts.forEach(function(x){if(m[x.id]&&!p10[m[x.id]])nOld++;});});
-  if(nOld)h+=UI.note('عدد الشفتات بكلمة سر قديمة: '+nOld+'. قد تكون كلمتها 5 أرقام وسهلة التخمين. يجب توليد 10 أرقام من «تغيير» وتسليمها للشفت قبل دوامه، لأن القديمة تتوقف مباشرة.','warn','alert');
+  opsAllBranches().forEach(function(b){var m=sa[b.id]||{};shifts.forEach(function(x){if(m[x.id]&&!p10[m[x.id]])nOld++;});if(auth[b.id]&&!p10[auth[b.id]])nOld++;});
+  // قواعد الأمان ما تفتح شاشة الفرع إلا للحساب اللي كلمته في shiftPin10 (isBranch في firestore.rules)
+  if(nOld)h+=UI.note('عدد حسابات الفروع بكلمة سر قديمة: '+nOld+'. الكلمة القديمة لا تفتح شاشة الفرع. يجب توليد كلمة من 10 أرقام من «تغيير» وتسليمها للشفت قبل دوامه.','warn','alert');
   opsAllBranches().forEach(function(b){
     var m=sa[b.id]||{},on=shifts.filter(function(x){return m[x.id];}).length,pb=pz[b.id]||{};
     var nPz=shifts.filter(function(x){return m[x.id]&&pb[x.id];}).length;
@@ -537,14 +538,16 @@ async function opsSaveBranchPin(){
     if(b.shift){role.shiftId=b.shift;role.shiftName=shObj.name||'';role.shiftNameEn=shObj.nameEn||'';}
     if(b.shift&&(((_appCfg&&_appCfg.opsPaused)||{})[b.id]||{})[b.shift])role.paused='yes'; // تغيير الكلمة ما يشغّل الشفت الموقوف
     await fbUp('roles',uid,role);
+    var p10=Object.assign({},(_appCfg&&_appCfg.shiftPin10)||{});
     if(b.shift){
       var sa=JSON.parse(JSON.stringify((_appCfg&&_appCfg.shiftAuth)||{})),m=sa[b.id]=sa[b.id]||{};old=m[b.shift]||'';
       m[b.shift]=uid;
-      var p10=Object.assign({},(_appCfg&&_appCfg.shiftPin10)||{});if(old)delete p10[old];p10[uid]=true;
+      if(old)delete p10[old];p10[uid]=true;
       await fbUp('appConfig','main',{shiftAuth:sa,shiftPin10:p10});_appCfg.shiftAuth=sa;_appCfg.shiftPin10=p10;
     }else{
       var auth=Object.assign({},(_appCfg&&_appCfg.branchAuth)||{});old=auth[b.id]||'';
-      auth[b.id]=uid;await fbUp('appConfig','main',{branchAuth:auth});_appCfg.branchAuth=auth;
+      auth[b.id]=uid;if(old)delete p10[old];p10[uid]=true; // قواعد الأمان تفتح شاشة الفرع للي في shiftPin10 بس
+      await fbUp('appConfig','main',{branchAuth:auth,shiftPin10:p10});_appCfg.branchAuth=auth;_appCfg.shiftPin10=p10;
     }
     pcUsed(uid);if(old)await pcKill([old]);
     closeM();renderOpsAdmin();

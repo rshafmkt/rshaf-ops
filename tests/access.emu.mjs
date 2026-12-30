@@ -12,6 +12,6 @@ const run=async file=>{await setR(fs.readFileSync(file,'utf8'));const o={};
   await f(U+'/'+c+'/mx','owner','PATCH',{fields:F({empId:'E5',subId:'S9',name:'x',items:[]})});
   o[u+' '+c]=[await f(U+'/'+c+'?pageSize=5',t),await f(U+'/'+c+'/mx',t),await f(U+'/'+c+'?documentId=n'+Math.random().toString(36).slice(2),t,'POST',{fields:F({name:'z'})}),await f(U+'/'+c+'/mx?updateMask.fieldPaths=zz',t,'PATCH',{fields:F({zz:'1'})}),await f(U+'/'+c+'/mx',t,'DELETE')].map(x=>x===200?'✓':'·').join('');}}
  return o;};
-for(const u in R)await f(U+'/roles/'+u,'owner','PATCH',{fields:F(R[u])});for(const e in E)await f(U+'/employees/'+e,'owner','PATCH',{fields:F(E[e])});await f(U+'/subEmployees/S1','owner','PATCH',{fields:F({name:'س',supervisorId:'E1'})});
+for(const u in R)await f(U+'/roles/'+u,'owner','PATCH',{fields:F(R[u])});for(const e in E)await f(U+'/employees/'+e,'owner','PATCH',{fields:F(E[e])});await f(U+'/subEmployees/S1','owner','PATCH',{fields:F({name:'س',supervisorId:'E1'})});await f(U+'/appConfig/main','owner','PATCH',{fields:F({shiftPin10:{br:true,off:true}})});
 const A=await run(process.argv[2]),B=await run(process.argv[3]);console.log('خانات مفحوصة',Object.keys(A).length*5,'مجموعات',cols.length);
 for(const k in A)if(A[k]!==B[k])console.log('فرق',k,'(قائمة قراءة إضافة تعديل حذف)',A[k],'→',B[k]);

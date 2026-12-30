@@ -108,6 +108,9 @@ async function doLogin(how){
     }
     if(r&&r.role==='branch'&&r.paused==='yes'){authSignOut();_loginErr(L('دخول هذا الشفت موقوف مؤقتاً — الرجاء مراجعة المدير','This shift login is paused — contact your manager'));return;}
     if(r&&r.role==='branch'&&r.branchId){
+      // الحساب بكلمة سر قديمة: قواعد الأمان ما تفتح له شاشة الفرع، فنوضّح السبب بدل شاشة فاضية
+      try{await attRaw('opsLists','_');}
+      catch(e){if(e&&e.status===403){authSignOut();_loginErr(L('كلمة سر هذا الشفت قديمة ومتوقفة. الرجاء طلب كلمة جديدة من المدير','This shift passcode is old and no longer works. Ask your manager for a new one'));return;}}
       curRole='branch';curUser=null;curBranch={id:r.branchId,name:r.branchName||'',shiftId:r.shiftId||'',shiftName:r.shiftName||'',shiftNameEn:r.shiftNameEn||''};
       await loadLists();go('pg-branch');opsBranchInit();return;
     }
