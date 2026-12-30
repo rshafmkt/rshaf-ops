@@ -147,3 +147,19 @@ node tests/shell.test.mjs
 node tests/access.emu.mjs <old.rules> firestore.rules
 node tests/restore.emu.mjs .
 ```
+
+## أسماء المجموعات في قواعد الأمان
+
+يتأكد أن كل مجموعة يستخدمها النظام أو السكربت مذكورة بالاسم في `firestore.rules` (`known` و`integCol`)، وأن المجموعة غير المذكورة مقفلة. بدون محاكي:
+
+```bash
+node tests/rulescols.test.mjs
+```
+
+## حسابات الفروع وكلمة السر الحالية
+
+يتأكد أن كلمة الشفت الجديدة (والدخول العام للفرع) تُكتب في `shiftPin10`، وأن الحساب بكلمة قديمة تظهر له رسالة واضحة عند الدخول:
+
+```bash
+node tests/shiftpin.test.mjs
+```

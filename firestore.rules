@@ -23,7 +23,10 @@ service cloud.firestore {
     function isSupervisor() { return hasRole() && role() == 'supervisor'; }
     function myEmp() { return get(roleDoc()).data.empId; }
     // يوزر الشفت الموقوف مؤقتاً (roles.paused = 'yes') ما يقرا ولا يكتب
-    function isBranch() { return hasRole() && role() == 'branch' && get(roleDoc()).data.get('paused', '') != 'yes'; }
+    // وحساب الفرع يشتغل بس إذا انكتبت كلمته من شاشة «دخول الفروع» بالطريقة الحالية (appConfig/main.shiftPin10)،
+    // فحسابات الكلمات القديمة تتوقف كلها، حتى لو كانت لها صلاحية في roles (js/ops.js ← opsSaveBranchPin)
+    function isBranch() { return hasRole() && role() == 'branch' && get(roleDoc()).data.get('paused', '') != 'yes' && brPin10(); }
+    function brPin10() { return get(/databases/$(database)/documents/appConfig/main).data.get('shiftPin10', {}).get(request.auth.uid, false) == true; }
     function myBranch() { return get(roleDoc()).data.branchId; }
     function isEmp() { return hasRole() && role() == 'staff'; }
     function mySub() { return get(roleDoc()).data.subId; }
@@ -1161,14 +1164,37 @@ service cloud.firestore {
     // الباقي: القراءة للمدير العام وحساب الربط ومشرفين الفروع. الكتابة للمدير العام بس. الدخل للمدير العام والمحاسب بس.
     // القسم الإداري (تسويق، محاسب...) ما يقرا بيانات الفروع والموظفين والمبيعات: يقرا الإعدادات والطلبات والتقويم بس.
     // مهام الفريق وملفاتها: المدير العام وحساب الربط هنا، والباقي من قاعدتها فوق.
+    // المجموعات المعروفة بالاسم بس: أي مجموعة جديدة ما تنفتح لأحد من هذه القاعدة لين تنضاف للقائمة (أو تكون لها قاعدة خاصة فوق).
+    // الاختبار tests/rulescols.test.mjs يتأكد إن كل مجموعة يستخدمها النظام أو السكربت مذكورة هنا.
+    function known(c) { return c in [
+      'adminVisitPhotos', 'adminVisits', 'appConfig', 'appLists', 'appStock', 'attDevices', 'attGeo', 'attLeaves', 'attLogs', 'attPhotos',
+      'auditLog', 'badgeSeen', 'bonusData', 'bonusSettings', 'branchEvalPDFs', 'branchEvals', 'branchLicenses', 'branchPhotos', 'branchTransferLog',
+      'budgetLog', 'budgets', 'calPhotos', 'chats', 'circulars', 'companyDocs', 'complaints', 'customEvals', 'dailyReports', 'delegations',
+      'deliveryProofs', 'empEvalPDFs', 'empEvals', 'empIssues', 'empProfiles', 'employees', 'equipment', 'exemptRequests', 'faultReports',
+      'formDefs', 'housingEvalPDFs', 'housingEvals', 'imports', 'incomeCfg', 'incomePhotos', 'incomeShifts', 'invReports', 'labSettings',
+      'leaveRequests', 'lvBak', 'mktDaily', 'mktSales', 'mktView', 'notifications', 'opsAlerts', 'opsCalendar', 'opsLists', 'opsPhotos', 'opsRefs',
+      'opsRuns', 'opsSchedules', 'policies', 'policyArchive', 'policyQuestions', 'purchaseFiles', 'purchaseRequests', 'pushSubs', 'recurringTasks',
+      'reqConfig', 'requestPhotos', 'requests', 'roles', 'salesActual', 'salesTargets', 'sections', 'staffDocs', 'subEmployees', 'subTransferLog',
+      'suppliers', 'sweetsOrders', 'taskFiles', 'tasks', 'teamTaskFiles', 'teamTasks', 'visitExemptions', 'visits2', 'waGroups', 'waRecords',
+      'warehouseEvalPDFs', 'warehouseEvals', 'warehouseSettings', 'waste']; }
+    // حساب الربط (السكربت) يقرا من هذه القاعدة بس اللي يحتاجه: مجموعات النسخة الاحتياطية (OPS.COLLECTIONS في RshafOpsSync.gs) واللي يقراها السكربت نفسه.
+    function integCol(c) { return c in [
+      'adminVisits', 'appConfig', 'appLists', 'appStock', 'attGeo', 'attLeaves', 'attLogs', 'auditLog', 'badgeSeen', 'bonusData', 'bonusSettings',
+      'branchEvals', 'branchLicenses', 'branchTransferLog', 'budgetLog', 'budgets', 'calPhotos', 'circulars', 'companyDocs', 'complaints',
+      'customEvals', 'dailyReports', 'delegations', 'deliveryProofs', 'empEvals', 'empIssues', 'employees', 'equipment', 'exemptRequests',
+      'faultReports', 'formDefs', 'housingEvals', 'incomeCfg', 'incomePhotos', 'incomeShifts', 'invReports', 'labSettings', 'leaveRequests', 'lvBak',
+      'mktDaily', 'mktSales', 'notifications', 'opsAlerts', 'opsCalendar', 'opsLists', 'opsPhotos', 'opsRefs', 'opsRuns', 'opsSchedules',
+      'purchaseRequests', 'pushSubs', 'recurringTasks', 'reqConfig', 'requestPhotos', 'requests', 'roles', 'salesActual', 'salesTargets', 'sections',
+      'staffDocs', 'subEmployees', 'subTransferLog', 'suppliers', 'sweetsOrders', 'taskFiles', 'tasks', 'teamTasks', 'visitExemptions', 'visits2',
+      'waGroups', 'waRecords', 'warehouseEvals', 'warehouseSettings', 'waste']; }
     match /{collection}/{docId=**} {
-      allow read: if !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs', 'sections', 'empProfiles', 'lvBak', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
-        && (role() in ['super', 'integration'] || (isFieldSup() && !(collection in ['attPhotos', 'companyDocs', 'purchaseRequests', 'warehouseEvals', 'warehouseSettings', 'warehouseEvalPDFs']) && (collection != 'tasks' || !('acts' in myCard()))));
-      allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && role() in ['super', 'integration'];
+      allow read: if known(collection) && !(collection in ['roles', 'imports', 'incomeShifts', 'incomePhotos', 'incomeCfg', 'teamTasks', 'teamTaskFiles', 'budgets', 'budgetLog', 'auditLog', 'notifications', 'circulars', 'complaints', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs', 'sections', 'empProfiles', 'lvBak', 'policies', 'policyArchive', 'policyQuestions']) && hasRole()
+        && (role() == 'super' || (role() == 'integration' && integCol(collection)) || (isFieldSup() && !(collection in ['attPhotos', 'companyDocs', 'purchaseRequests', 'warehouseEvals', 'warehouseSettings', 'warehouseEvalPDFs']) && (collection != 'tasks' || !('acts' in myCard()))));
+      allow read: if collection in ['teamTasks', 'teamTaskFiles'] && hasRole() && (role() == 'super' || (role() == 'integration' && integCol(collection)));
       allow read: if collection in ['appConfig', 'reqConfig', 'opsCalendar'] && isAdmKind();
       allow read: if (collection == 'mktView' && mktSee('branch_rate')) || (collection in ['salesTargets', 'salesActual'] && mktSee('sales_target'));
-      allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && role() in ['super', 'integration'];
-      allow write: if !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'auditLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs']) && isSuper();
+      allow read: if collection in ['incomeShifts', 'incomePhotos', 'incomeCfg'] && hasRole() && (role() == 'super' || (role() == 'integration' && integCol(collection)));
+      allow write: if known(collection) && !(collection in ['roles', 'imports', 'appLists', 'budgetLog', 'auditLog', 'mktDaily', 'mktSales', 'invReports', 'chats', 'pushSubs', 'staffDocs']) && isSuper();
     }
   }
 }
