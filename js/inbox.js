@@ -222,7 +222,7 @@ function ibUnread(i){if(i.nf)return true;var s=_ib.seen;return !!s&&(i.at||'')>s
 // ── العرض ──
 function _ibBadge(cls,n){document.querySelectorAll('.'+cls+' .ib-n').forEach(function(b){b.textContent=n>9?'9+':n;b.style.display=n?'':'none';});
   document.querySelectorAll('.'+cls).forEach(function(b){b.setAttribute('aria-label',b.title+(n?' ('+n+' جديد)':''));});}
-function ibPaint(){_ibBadge('ib-bell',ibItems().filter(ibUnread).length);ibHomeCard();if(document.getElementById('ib-list'))ibListPaint();}
+function ibPaint(){_ibBadge('ib-bell',ibItems().filter(ibUnread).length);ibHomeCard();if(window.hkPaint)hkPaint();if(document.getElementById('ib-list'))ibListPaint();}
 function _ibWhen(at){return at?_tfTime(at):'';}
 function _ibRow(i,un){return '<button type="button" class="ib-row'+(un?' un':'')+'" data-k="'+UI.attr(i.k)+'" onclick="ibOpen(this.getAttribute(\'data-k\'))"><i class="ib-dot ui-'+i.tone+'-t"></i><span><b>'+esc(i.title)+'</b><small>'+esc(i.text)+'</small><em>'+_ibWhen(i.at)+'</em></span></button>';}
 function ibShow(){
@@ -250,6 +250,7 @@ async function ibAllRead(b){
 // بطاقة الرئيسية: المتأخر أول، وبعده اللي ينتظرك
 function ibHomeCard(){
   var host=curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');if(!host||!host.parentNode)return;
+  if(window.hkPaint){var o=document.getElementById('ib-home');if(o)o.remove();return;} // نفس العناصر صارت في ملخص كل مجموعة (js/homekpi.js)
   var L=ibItems(),late=L.filter(function(i){return i.home==='late';}),wait=L.filter(function(i){return i.home==='wait';}),el=document.getElementById('ib-home');
   if(!late.length&&!wait.length){if(el)el.remove();return;}
   if(!el){el=document.createElement('section');el.id='ib-home';host.parentNode.insertBefore(el,host);}

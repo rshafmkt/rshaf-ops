@@ -252,8 +252,9 @@ async function nfHomeAlert(){
   var old=document.getElementById('nf-alert');
   if(!_nf.length){if(old)old.remove();return;}
   var el=old||document.createElement('div');el.id='nf-alert';el.className='alert-red';el.setAttribute('role','alert');
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+_nf.length+' تنبيه — للاطلاع</div>'+
-    _nf.slice(0,4).map(function(n){return '<div class="ar-i" data-id="'+UI.attr(n.id)+'" onclick="nfOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(n.title||'تنبيه')+'</b><small>'+esc(n.text||'')+'</small></div></div>';}).join('')+
+  var sec=function(n){return window.hkSecChip?hkSecChip(hkNfMod(n)):'';}; // اسم القسم على كل تنبيه (js/homekpi.js)
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+_nf.length+' تنبيه — للاطلاع</div>'+(window.HK_HINT?'<div class="hk-hint">'+HK_HINT.nf+'</div>':'')+
+    _nf.slice(0,4).map(function(n){return '<div class="ar-i" data-id="'+UI.attr(n.id)+'" onclick="nfOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(n.title||'تنبيه')+'</b><small>'+sec(n)+esc(n.text||'')+'</small></div></div>';}).join('')+
     (_nf.length>4?'<div class="ar-i" onclick="nfAll()"><span class="bg-transparent ar-dot"></span><b>عرض الكل ('+_nf.length+')</b></div>':'');
   el.style.display='';
   if(!old)host.parentNode.insertBefore(el,host);

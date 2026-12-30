@@ -415,3 +415,33 @@
 .body .bg-ink:not([style*="background"]),.sheet .bg-ink:not([style*="background"]){background:linear-gradient(160deg,#0E2A4A,#002A52)!important;}
 .body .bg-black:not([style*="background"]),.sheet button.bg-black:not([style*="background"]){background:#002A52!important;}
 @media (hover:hover){.card.cur-pointer:hover{transform:translateY(-1px);box-shadow:var(--sh-2);border-color:color-mix(in srgb,var(--brand) 25%,var(--border));}}
+
+/* ملخص الرئيسية لكل مجموعة (js/homekpi.js): مؤشرات صغيرة بجنب بعض، وتحتها أهم العناصر */
+.hk-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px 6px;margin:0 0 12px;box-shadow:var(--sh-1);}
+.hk-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:14px;}
+.hk-all{background:none;border:0;padding:6px 2px;color:var(--brand);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
+.hk-ts{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-bottom:6px;}
+.hk-t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:9px 10px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface-2);color:var(--text);font:inherit;text-align:start;cursor:pointer;}
+.hk-t b{font-size:20px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;} .hk-t span{font-size:11.5px;color:var(--text-2);line-height:1.4;}
+.hk-t.hk-bad{background:var(--bad-soft);border-color:transparent;} .hk-t.hk-bad b{color:var(--bad);}
+.hk-t.hk-warn{background:var(--warn-soft);border-color:transparent;} .hk-t.hk-warn b{color:var(--warn);}
+.hk-t.hk-ok{background:var(--ok-soft);border-color:transparent;} .hk-t.hk-ok b{color:var(--ok);}
+.hk-t.hk-info{background:var(--brand-tint);} .hk-t.hk-info b{color:var(--brand);}
+.hk-sec{display:inline-block;margin-inline-end:6px;padding:1px 7px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-size:10.5px;font-weight:700;vertical-align:1px;}
+.alert-red .hk-sec{background:#fff;color:var(--bad);} .attn-h .hk-sec{margin-inline-start:4px;}
+.hk-hint{font-size:11.5px;line-height:1.6;opacity:.85;margin:-2px 0 6px;}
+.hk-sl{border-top:1px solid var(--border);padding:10px 0 6px;margin-top:4px;}
+.hk-sh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13.5px;} .hk-sh small{font-size:11.5px;color:var(--text-3);}
+.hk-bs{display:flex;gap:6px;overflow-x:auto;margin-bottom:6px;} .hk-bs button{flex:none;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+.hk-bs button.on{background:var(--brand);border-color:var(--brand);color:#fff;}
+html[data-theme="dark"] .hk-bs button.on{color:#0B1524;}
+.hk-sr{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--border);font-size:13px;}
+.hk-sn small{display:block;font-size:11px;color:var(--text-3);} .hk-sv{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;}
+.hk-sc small{display:block;font-size:10.5px;color:var(--text-3);margin-bottom:2px;}
+.hk-na{font-style:normal;font-size:11px;color:var(--text-3);}
+.hk-src{font-size:11px;color:var(--text-3);line-height:1.6;margin:6px 0 0;}
+@media (max-width:420px){.hk-sr{grid-template-columns:1fr 1fr;} .hk-sn{grid-column:1/-1;}}
+.hk-set-r{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border);font-size:13px;}
+.hk-set-r label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-2);} .hk-set-r select{max-width:160px;}
+.hk-set-r:has(select){grid-template-columns:1fr auto;}
+#hk-sup{margin-bottom:6px;}
