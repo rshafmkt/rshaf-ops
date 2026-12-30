@@ -279,4 +279,12 @@ t('حملتين شغالة سوا: التنبيه للتسجيل الأحدث ب
   for (const camp of ['C1', 'C2']) w.call('register', { name: 'سارة', phone: '0501234567', handle: 'aa', branch: 'بريدة', camp }); const l = w.call('team_alerts', a).data.news; assert.deepEqual(l.map(x => x.camp), ['C2']);
   const k = w.join('0501234568', 'bb'); w.call('move', { token: k, branch: 'الرس' }); w.set('الفروع', 1, 'مشارك', 'لا'); assert.equal(w.call('move', { token: k, branch: 'بريدة' }).data.want, ''); w.set('الفروع', 1, 'مشارك', 'نعم'); w.set(P, 3, 'ملاحظات', 'كلام الفريق'); assert.equal(w.call('claim', { token: k, ...here }).ok, true); assert.equal(w.get(P, 3, 'ملاحظات'), 'كلام الفريق');
   for (let i = 0; i < 9; i++) w.call('login', { phone: '0501112223', handle: 'zz' }); bad(w.call('login', { phone: '0501112223', handle: 'zz' }), /محاولات كثيرة/); w.tick(1); bad(w.call('login', { phone: '0501112223', handle: 'zz' }), /^لا يوجد تسجيل بهذا الرقم والحساب\. الرجاء التحقق منهما أو التسجيل من جديد\.$/); });
+t('انتهت الحملة وفيديوه تحت المراجعة: يشوف طلبه ويدخل له، واللي ما أخذ كود تبقى صفحته مقفلة', () => {
+  const w = world(), me = { phone: '0501234567', handle: 'aa' }, k = w.join(me.phone, me.handle), k2 = w.join('0501234568', 'bb');
+  w.call('claim', { token: k, ...here }); w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/1' }); w.tick(24 * 9);
+  assert.equal(w.call('status', { token: k }).data.step, 'review'); assert.equal(w.call('login', me).data.token, k);
+  w.set(P, 1, 'اعتماد الفيديو', 'معتمد'); assert.equal(w.call('status', { token: k }).data.step, 'done');
+  bad(w.call('video', { token: k, url: 'https://www.tiktok.com/@aa/video/2' }), /تعذّر استلام الرابط/); bad(w.call('edit', { token: k, name: 'اسم ثاني' }), /تمت مراجعة طلبك/); bad(w.call('move', { token: k, branch: 'بريدة' }), /صدر كودك/);
+  bad(w.call('status', { token: k2 }), /LOGIN/); bad(w.call('claim', { token: k2, ...here }), /LOGIN/); bad(w.call('login', { phone: '0501234568', handle: 'bb' }), /لا توجد حملة نشطة/);
+  w.sheets['الحملات'].push(['C2', 'ثانية', 'شغالة', '', '', '', '', '', '', '']); assert.deepEqual(w.call('login', me).data, { known: true }); });
 console.log(n + ' اختبار نجح');
