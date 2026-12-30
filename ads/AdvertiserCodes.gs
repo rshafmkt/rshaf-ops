@@ -535,6 +535,13 @@ function teamPerson_(d) {
   return p;
 }
 var STALE = 'تغيّرت الحالة، الرجاء تحديث القائمة';
+// فيديوه وصل قبل المهلة وانرفض بعدها: 24 ساعة يرسل غيره، مرة وحدة في الحملة. الرفض قبل المهلة ما يغيّرها
+var RETRY = 'مهلة إضافية بعد رفض الفيديو', RETRY_HOURS = 24;
+function retry_(p) {
+  var due = p['مهلة الفيديو'] || '', notes = p['ملاحظات'] || '';
+  if (p['اعتماد الفيديو'] !== ST.NO || !p['رابط الفيديو'] || !p['الكود'] || !due || due >= now_() || (p['وقت الفيديو'] && p['وقت الفيديو'] > due) || notes.indexOf(RETRY) >= 0) return null;
+  return { 'مهلة الفيديو': now_(RETRY_HOURS), 'ملاحظات': [notes, RETRY].filter(String).join(' · ') };
+}
 function teamSet_(d) {
   team_(d);
   return locked_(function () {
@@ -553,7 +560,7 @@ function teamSet_(d) {
     else if (d.what === 'accept' && (step === 'pending' || step === 'rejected')) set = { 'الاعتماد': ST.OK };
     else if (d.what === 'reject' && step === 'pending') set = { 'الاعتماد': ST.NO };
     else if (d.what === 'video_ok' && step === 'review') set = { 'اعتماد الفيديو': ST.OK };
-    else if (d.what === 'video_no' && step === 'review') set = { 'اعتماد الفيديو': ST.NO };
+    else if (d.what === 'video_no' && step === 'review') { set = { 'اعتماد الفيديو': ST.NO }; Object.assign(set, retry_(Object.assign({}, p, set)) || {}); }
     else if (d.what === 'skip_photo' && step === 'arrive') set = { 'تجاوز فحص الصورة': 'نعم' };
     // قبل ما ياخذ الكود بس. ونمسح آخر تبليغ عشان توصله رسالة بالفرع الجديد
     else if (d.what === 'branch' && (step === 'pending' || step === 'arrive')) {
@@ -674,6 +681,8 @@ function hourly() {
       if (p['اعتماد الفيديو'] === ST.OK && p['صورة الوصول']) {
         try { DriveApp.getFileById(p['صورة الوصول']).setTrashed(true); put_('people', p._row, { 'صورة الوصول': '' }); } catch (e) {}
       }
+      var more = retry_(p); // انرفض من الشيت بيد الفريق: المهلة الإضافية بدل التقييد
+      if (more) { put_('people', p._row, more); Object.assign(p, more); }
       var noVideo = !p['رابط الفيديو'] || p['اعتماد الفيديو'] === ST.NO;
       if (p['الكود'] && noVideo && p['اعتماد الفيديو'] !== ST.OK && p['مهلة الفيديو'] && p['مهلة الفيديو'] < t && p['ملاحظات'].indexOf('فاتت المهلة') < 0) {
         if (!isBanned_(p['الجوال'], p['اليوزر'])) add_('banned', { 'الجوال': p['الجوال'], 'اليوزر': p['اليوزر'], 'السبب': LATE + ' — ' + p['رقم الحملة'], 'التاريخ': t });
