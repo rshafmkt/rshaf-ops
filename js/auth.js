@@ -83,7 +83,7 @@ async function authAccountFor(pin){
 async function authRoleOf(uid){
   var r=await fetch(FB+'/roles/'+encodeURIComponent(uid)+'?key='+KEY,{headers:await authHeaders()});
   if(r.status===404)return null;
-  if(!r.ok){var e=new Error('تعذّر قراءة الصلاحية ('+r.status+')');e.status=r.status;throw e;}
+  if(!r.ok){var e=new Error('تعذّرت قراءة الصلاحية ('+r.status+')');e.status=r.status;throw e;}
   var d=await r.json(),f=d.fields||{};
   var o={role:'',empId:'',branchId:'',branchName:'',shiftId:'',shiftName:'',shiftNameEn:''};
   Object.keys(f).forEach(function(k){if(f[k]&&'stringValue' in f[k])o[k]=f[k].stringValue;});

@@ -49,7 +49,7 @@ async function saveEmpPoints(empId){
     var el=document.getElementById('pt-'+id);
     pts[id]=(ck&&ck.checked)?(parseInt(el?el.value:0)||0):0;
   });
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   await fbUp('employees',empId,{points:pts});
   var i=emps.findIndex(function(e){return e.id===empId;});
   if(i!==-1)emps[i].points=pts;

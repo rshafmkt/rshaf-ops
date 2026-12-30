@@ -57,11 +57,11 @@ function renderVisits(){
     '<div><div class="fs-13 fw-600">'+(P.key===curP.key?'هذا الأسبوع':'أسبوع سابق')+'</div>'+
     '<div class="fs-11 c-text-3">'+periodLabel(P)+'</div></div>'+
     '<div class="ta-center"><div style="font-size:22px;font-weight:700;color:'+pctColor+';">'+effectiveDone+'/'+(weekTarget_calc||effectiveTarget)+'</div>'+
-    '<div class="fs-10 c-text-3">'+(exemptCredit?done+' زيارة + '+exemptCredit+' إعفاء':'زيارة')+'</div></div></div>'+
+    '<div class="fs-10 c-text-3">'+(exemptCredit?arC(done,'زيارة')+' + '+exemptCredit+' إعفاء':'زيارة')+'</div></div></div>'+
     '<div class="h-7 bg-surface-2 r-4 of-hidden">'+
     '<div style="height:100%;width:'+pct+'%;background:'+pctColor+';border-radius:4px;"></div></div>'+
     '<div class="d-flex jc-space-between mt-5">'+
-    '<span class="fs-10 c-text-3">'+pct+'%'+(exemptDaysArr.length?' · ⚡ '+exemptDaysArr.length+' يوم معفى':'')+'</span>'+
+    '<span class="fs-10 c-text-3">'+pct+'%'+(exemptDaysArr.length?' · ⚡ '+'أيام الإعفاء: '+exemptDaysArr.length:'')+'</span>'+
     '<div class="d-flex gap-6">'+'<button onclick="openAdminExemption(this)" data-empid="'+empId+'" data-wk="'+week+'" class="fs-10 c-warn bg-warn-soft bd-none r-6 p-3-8 cur-pointer">'+ic('zap')+'إعفاء</button>'+'<button onclick="openVisitSettings(\''+empId+'\')" class="fs-10 c-brand bg-none bd-none cur-pointer">'+ic('settings')+'إعداد</button>'+'</div>'+
     '</div></div>';
   if(!branches.length&&!getOversightBranches(emp,wkSat,wkFri).length){
@@ -193,7 +193,7 @@ function _secDetailsHtml(sec,emp,year,month){
     h+='<div class="fs-10 c-text-2">مرفوع: <b style="color:'+sc+';">'+lr.done+'</b> من <b>'+lr.required+'</b></div>';
   } else if(sec.label==='تقارير السكن'){
     var hr=evalHousingRating(emp,year,month);
-    h+='<div class="fs-10 c-text-2">مرفوع: <b style="color:'+sc+';">'+hr.done+'</b> من <b>'+hr.required+'</b> فرع</div>';
+    h+='<div class="fs-10 c-text-2">مرفوع: <b style="color:'+sc+';">'+hr.done+'</b> من <b>'+arC(hr.required,'فرع',1)+'</b></div>';
   } else if(sec.label==='تقرير المستودع'){
     var wr=evalWarehouseRating(emp,year,month);
     h+='<div class="fs-10 c-text-2">مرفوع: <b style="color:'+sc+';">'+wr.done+'</b> من <b>'+wr.required+'</b></div>';
@@ -244,7 +244,7 @@ function renderReview(){
     // ملخص النقاط
     if(totalPts>0){
       h+='<div class="d-flex ai-center jc-space-between bg-surface r-9 p-8-12 mb-10">';
-      h+='<span class="fs-12 c-text-2">'+finalPts.toFixed(1)+' / '+totalPts+' نقطة</span>';
+      h+='<span class="fs-12 c-text-2">'+'النقاط: '+finalPts.toFixed(1)+' / '+totalPts+'</span>';
       h+='<span style="font-size:12px;font-weight:700;color:'+fc+';">'+grade+'</span>';
       if(deductions>0)h+='<span class="fs-11 c-bad">−'+deductions.toFixed(1)+' خصم</span>';
       h+='</div>';
@@ -385,7 +385,7 @@ async function saveAdminVisitCounts(empId,idx){
   var tEve=parseInt(window._eveCount)||0;
   var note=(document.getElementById('vn').value||'').trim();
   var fok=document.getElementById('fok');
-  if(fok){fok.disabled=true;fok.textContent='جاري الحفظ...';}
+  if(fok){fok.disabled=true;fok.textContent='جارٍ الحفظ...';}
   var brId=window._vBrId||'';
   try{await vSaveDay({empId:empId,brId:brId,idx:idx,date:date,m:tMorn,e:tEve,note:note,base:window._vBase||{m:0,e:0}});}
   catch(e){vSaveErr(e,fok,updateAdminVisitDate);return;}
@@ -405,7 +405,7 @@ function initVisitsPage(){
 
 function initDailyPage(){
   var body=document.getElementById('daily-body');if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   fbGet('dailyReports').then(function(dr){
     dailyReports={};
     dr.forEach(function(d){dailyReports[d.empId+'_'+d.date+'_'+(d.isReport?'rpt':(d.branchIdx!==undefined?d.branchIdx:'x'))]=d;});
@@ -533,7 +533,7 @@ function ovBranchesSectionHtml(emp,wkSat,wkFri,isAdmin){
     if(!n)_not.push(b.name);else if(t&&c<t)_part.push(b.name+' ('+c+'/'+t+')');else _vis.push(b.name+(n>1?' ('+n+')':''));
   });
   var _nm=function(L){return L.map(esc).join('، ');};
-  var h='<div class="ui-card"><b class="fs-13">زار '+(ov.length-_not.length)+' من '+ov.length+' فرع '+(s===_fmt(periodOf(bizDate()).start)?'هذا الأسبوع':'في هذه الفترة')+'</b>'+
+  var h='<div class="ui-card"><b class="fs-13">زار '+(ov.length-_not.length)+' من '+arC(ov.length,'فرع',1)+' '+(s===_fmt(periodOf(bizDate()).start)?'هذا الأسبوع':'في هذه الفترة')+'</b>'+
     (_not.length?UI.note('لم يزرها ('+_not.length+'): '+_nm(_not),'bad','x'):UI.note('زار كل الفروع','ok','check'))+
     (_part.length?UI.note('زيارات ناقصة ('+_part.length+'): '+_nm(_part),'warn','clock'):'')+
     (_vis.length?UI.note('مكتملة ('+_vis.length+'): '+_nm(_vis),'ok','check'):'')+'</div>';
@@ -652,7 +652,7 @@ function renderSupVisitsPage(body, selectedWeek){
   h+='<div class="bg-surface r-13 bd-1-solid-border p-15 mb-14">'+
     '<div class="d-flex ai-center jc-space-between mb-9">'+
     '<div><div class="fs-12 fw-600">'+(P.key===curP.key?'هذا الأسبوع':'الأسبوع المحدد')+'</div><div class="fs-11 c-text-3">'+periodLabel(P)+'</div></div>'+
-    '<div class="ta-center"><div style="font-size:22px;font-weight:700;color:'+pctColor+';">'+effectiveDoneSup+'/'+effectiveTarget+'</div><div class="fs-10 c-text-3">'+(supExemptCredit?done+' زيارة + '+supExemptCredit+' إعفاء':'زيارة')+'</div></div></div>'+
+    '<div class="ta-center"><div style="font-size:22px;font-weight:700;color:'+pctColor+';">'+effectiveDoneSup+'/'+effectiveTarget+'</div><div class="fs-10 c-text-3">'+(supExemptCredit?arC(done,'زيارة')+' + '+supExemptCredit+' إعفاء':'زيارة')+'</div></div></div>'+
     '<div class="h-7 bg-surface-2 r-4 of-hidden"><div style="height:100%;width:'+pct+'%;background:'+pctColor+';border-radius:4px;"></div></div></div>';
   h+='<div class="mt-8 mb-12">'+((window._exemptRequests||[]).find(function(r){return r.empId===emp.id&&r.weekKey===week&&r.status==="pending";})?'<div class="bg-warn-soft r-7 p-6-10 fs-11 c-warn">'+ic('hourglass')+'طلب قيد المراجعة</div>':((window._exemptRequests||[]).find(function(r){return r.empId===emp.id&&r.weekKey===week&&r.status==="approved";})?'<div class="bg-ok-soft r-7 p-6-10 fs-11 c-ok fw-600">✓ موافق على الإعفاء</div>':'<button onclick="openExemptRequestFn()" class="w-100p p-7 bg-surface c-text-2 bd-1-dashed-border-2 r-7 fs-11 cur-pointer">'+ic('zap')+'طلب إعفاء من زيارة</button>'))+'</div>';
   if(!branches.length&&!getOversightBranches(emp,wkSat,wkFri).length){h+='<div class="empty-st"><div class="fs-36">'+ic('visits',0,1)+'</div><div class="fs-13 mt-10">لا توجد فروع</div></div>';body.innerHTML=h;return;}
@@ -746,7 +746,7 @@ async function saveSupVisitCounts(idx){
   var dateEl=document.getElementById('svdate');
   var date=dateEl?dateEl.value:bizDate();if(!date){alert('التاريخ مطلوب');return;}
   var tMorn=parseInt(window._mornCount)||0,tEve=parseInt(window._eveCount)||0;
-  var fok=document.getElementById('fok');if(fok){fok.disabled=true;fok.textContent='جاري...';}
+  var fok=document.getElementById('fok');if(fok){fok.disabled=true;fok.textContent='جارٍ...';}
   var brId=window._svBrId||'';
   try{await vSaveDay({empId:curUser.id,brId:brId,idx:idx,date:date,m:tMorn,e:tEve,note:note,base:window._vBase||{m:0,e:0}});}
   catch(e){vSaveErr(e,fok,updateSupVisitDate);return;}
@@ -921,7 +921,7 @@ async function doTransferBranch(fromEmpId,branchIdx){
   var toEmpId=document.getElementById('tbto').value;if(!toEmpId){alert('الرجاء اختيار مشرف');return;}
   var fromEmp=emps.find(function(e){return e.id===fromEmpId;});
   var toEmp=emps.find(function(e){return e.id===toEmpId;});if(!fromEmp||!toEmp)return;
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري النقل...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ النقل...';}
   var fromBranches=[].concat(fromEmp.branches||[]);
   var branch=fromBranches[branchIdx];
   if(!branch){alert('الفرع غير موجود');if(btn){btn.disabled=false;btn.textContent='نقل';}return;}

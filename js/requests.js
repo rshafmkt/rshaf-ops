@@ -5,12 +5,12 @@
 // ══════════════════════════════════════════════════════════════
 var REQ_ST={
   pending:    {n:'بانتظار الموافقة', c:'#D97706', bg:'#FFFBEB', open:1},
-  needs_info: {n:'يحتاج توضيح',      c:'#7C3AED', bg:'#F5F3FF', open:1},
+  needs_info: {n:'يحتاج إلى توضيح',      c:'#7C3AED', bg:'#F5F3FF', open:1},
   in_progress:{n:'قيد التنفيذ',       c:'#2563EB', bg:'#EFF6FF', open:1},
   done:       {n:'تم التنفيذ — بانتظار التأكيد', c:'#0D9488', bg:'#F0FDFA', open:0},
   closed:     {n:'مغلق',              c:'#16A34A', bg:'#F0FDF4', open:0},
   rejected:   {n:'مرفوض',             c:'#DC2626', bg:'#FEF2F2', open:0},
-  cancelled:  {n:'ملغي',              c:'#8E8E93', bg:'#F2F2F7', open:0}
+  cancelled:  {n:'ملغى',              c:'#8E8E93', bg:'#F2F2F7', open:0}
 };
 var REQ_PRI={
   urgent:{n:'🔴 عاجل',  d:'يوقف البيع أو يشكل خطراً'},
@@ -150,12 +150,12 @@ function _reqFlowHtml(approvers,execName,requester,extra){
 }
 function _reqLevelFlow(l){
   if(!l)return '';
-  return _reqFlowHtml((l.steps||[]).map(_reqWhoName),_reqWhoName(l.executor),'',(l.steps||[]).length?'':'مباشرة')+(l.maxCost>0?'<div class="fs-10 c-text-3 mt-4">حتى '+_fmtNum(l.maxCost)+' ريال</div>':'');
+  return _reqFlowHtml((l.steps||[]).map(_reqWhoName),_reqWhoName(l.executor),'',(l.steps||[]).length?'':'مباشرة')+(l.maxCost>0?'<div class="fs-10 c-text-3 mt-4">حتى '+_fmtNum(l.maxCost)+' ر.س</div>':'');
 }
 function _reqLevelDesc(l){
   if(!l)return '';
   var s=(l.steps||[]).length?('موافقة: '+l.steps.map(_reqWhoName).join(' ← ')+' ← ثم يصل إلى '):'يصل مباشرة إلى ';
-  return s+_reqWhoName(l.executor)+(l.maxCost>0?' · حتى '+_fmtNum(l.maxCost)+' ريال':'');
+  return s+_reqWhoName(l.executor)+(l.maxCost>0?' · حتى '+_fmtNum(l.maxCost)+' ر.س':'');
 }
 
 // ── الفروع ──
@@ -275,8 +275,8 @@ function _reqVisible(r){
 function _reqAgeTxt(r){
   var h=_reqAgeH(r);
   if(h<1)return 'الآن';
-  if(h<24)return 'قبل '+Math.floor(h)+' ساعة';
-  return 'قبل '+Math.floor(h/24)+' يوم';
+  if(h<24)return 'قبل '+arC(Math.floor(h),'ساعة',1);
+  return 'قبل '+arC(Math.floor(h/24),'يوم',1);
 }
 function _reqFmtDT(iso){
   if(!iso)return '';
@@ -313,7 +313,7 @@ function _reqBody(){
 async function renderRequests(body){
   if(typeof dgLoad==='function')await dgLoad();
   body=body||_reqBody();if(!body)return;
-  if(!_reqList.length||!_reqCfg)body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  if(!_reqList.length||!_reqCfg)body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{await _reqLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   var me=_reqMe(),admin=_reqIsAdmin();
   var list=_reqList.filter(_reqVisible);
@@ -422,7 +422,7 @@ function _reqCostSummary(list){
 function _reqCompress(file){
   return new Promise(function(res,rej){
     var fr=new FileReader();
-    fr.onerror=function(){rej(new Error('تعذّر قراءة الصورة'));};
+    fr.onerror=function(){rej(new Error('تعذّرت قراءة الصورة'));};
     fr.onload=function(){
       var img=new Image();
       img.onerror=function(){rej(new Error('صيغة الصورة غير مدعومة'));};
@@ -542,7 +542,7 @@ function openNewRequest(pre){
   if(_cs.length){
     h+='<optgroup label="الشهادات الصحية">';
     _cs.forEach(function(sb){REQ_CERTS.forEach(function(c){var v=c.code+':'+sb.id,dl=certDaysLeft(sb[c.field]);
-      h+='<option value="'+esc(v)+'"'+(pre.cert===v?' selected':'')+'>'+c.label+' — '+esc(sb.name)+(dl!==null&&dl<=30?(dl<0?' (منتهية)':' ('+dl+' يوم)'):'')+'</option>';});});
+      h+='<option value="'+esc(v)+'"'+(pre.cert===v?' selected':'')+'>'+c.label+' — '+esc(sb.name)+(dl!==null&&dl<=30?(dl<0?' (منتهية)':' ('+arC(dl,'يوم')+')'):'')+'</option>';});});
     h+='</optgroup>';
   }
   h+='<option value="'+REQ_LIC_OTHER+'">وثيقة أخرى</option></select></div>';
@@ -664,12 +664,12 @@ async function submitRequest(){
   if(t&&t.dept&&!toDept){alert('الرجاء اختيار المستلم');return;}
   if(!t){alert('الرجاء اختيار نوع الطلب');return;}
   if(!title){alert('عنوان الطلب مطلوب');return;}
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الإرسال...';
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جارٍ الإرسال...';
   try{
     var files=t.dept?_reqNewFiles:[];
     var x=await _reqCreate({t:t,title:title,desc:desc,branchId:branchId,pri:pri,cost:cost,need:need,lic:lic,photos:_reqNewPhotos,toDept:toDept,links:links,files:files});
-    if(x.r.id&&_reqNewPhotos.length){btn.textContent='جاري رفع الصور...';await _reqSavePhotos(x.r.id,_reqNewPhotos,'before');}
-    if(x.r.id&&files.length){btn.textContent='جاري رفع الملفات...';await _reqSaveFiles(x.r.id,files);}
+    if(x.r.id&&_reqNewPhotos.length){btn.textContent='جارٍ رفع الصور...';await _reqSavePhotos(x.r.id,_reqNewPhotos,'before');}
+    if(x.r.id&&files.length){btn.textContent='جارٍ رفع الملفات...';await _reqSaveFiles(x.r.id,files);}
     closeM();
     _reqAfterChange();
     _reqOfferWA(x.r,x.next,'✓ تم إرسال الطلب #'+x.r.no);
@@ -721,7 +721,7 @@ async function renderSupExpiring(){
       h+='<div class="d-flex ai-center gap-8 bg-surface r-10 p-9-10 mb-6">'+
         '<span class="fs-18">'+(it.kind==='lic'?'📄':'🩺')+'</span>'+
         '<div class="flex-1 minw-0"><div class="fs-12 fw-700">'+esc(it.label)+' — '+esc(it.who)+'</div>'+
-        '<div class="fs-10 c-bad fw-600">'+(it.days<0?'منتهية منذ '+(-it.days)+' يوم':it.days===0?'تنتهي اليوم':'تنتهي خلال '+it.days+' يوم')+' · '+esc(it.date||'')+'</div></div>'+
+        '<div class="fs-10 c-bad fw-600">'+(it.days<0?'منتهية منذ '+arC(-it.days,'يوم',1):it.days===0?'تنتهي اليوم':'تنتهي خلال '+arC(it.days,'يوم',1))+' · '+esc(it.date||'')+'</div></div>'+
         (open?'<button onclick="openRequest(\''+open.id+'\')" style="padding:6px 10px;background:'+(st.bg||'#F2F2F7')+';color:'+(st.c||'#636366')+';border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">#'+open.no+' '+(st.n||'')+'</button>'
           :'<button data-i="'+i+'" onclick="supRaiseExpiring(this)" class="p-7-14 bg-dc2626 c-fff bd-none r-8 fs-12 fw-800 cur-pointer">رفع</button>')+
         '</div>';
@@ -733,7 +733,7 @@ async function renderSupExpiring(){
 async function supRaiseExpiring(el){
   var it=(window._supExpItems||[])[parseInt(el.getAttribute('data-i'))];if(!it)return;
   var t=_reqLicType()||(_reqCfg&&_reqCfg.types[0]);if(!t){alert('لا يوجد نوع طلب للأوراق الحكومية — يُضاف من الإعدادات');return;}
-  el.disabled=true;el.textContent='جاري...';
+  el.disabled=true;el.textContent='جارٍ...';
   var x=await _reqCreate({t:t,title:it.title,desc:'رُفع تلقائياً: '+it.label+' — '+it.who+' (تاريخ الانتهاء '+(it.date||'')+')',branchId:it.branchId,
     pri:it.days<0?'urgent':'high',need:it.date&&it.days>=0?it.date:'',lic:it.key,quick:true});
   loadReqBadge();renderSupExpiring();
@@ -797,7 +797,7 @@ async function _certPickFile(input){
     if(/^image\//.test(type)){data=await _reqCompress(f);type='image/jpeg';}
     else if(type==='application/pdf'||/\.pdf$/i.test(f.name)){
       if(f.size>RS_FILE_MAX)throw new Error('ملف PDF أكبر من '+RS_FILE_TXT+' — يجب تصغيره أو إرسال صورة بدلاً منه');
-      data=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsDataURL(f);});
+      data=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّرت قراءة الملف'));};fr.readAsDataURL(f);});
       type='application/pdf';
     } else throw new Error('يجب أن يكون الملف صورة أو PDF');
     _certUpFile={name:f.name,type:type,data:data};
@@ -808,7 +808,7 @@ async function reqCertUploadedSave(){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   var note=((document.getElementById('cu-note')||{}).value||'').trim();
   if(!note&&!_certUpFile){alert('يجب إرفاق المستند أو كتابة رقم الطلب');return;}
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري...';
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جارٍ...';
   try{
     await _reqLoad(true);
     var fresh=_reqList.find(function(x){return x.id===r.id;});
@@ -869,8 +869,8 @@ async function certTaskSave(taskId){
   var note=(document.getElementById('ct-note').value||'').trim();
   if(!d){alert('تاريخ انتهاء الشهادة الجديدة مطلوب');return;}
   var left=certDaysLeft(d);
-  if(left!==null&&left<=30&&!confirm('التاريخ المدخل ينتهي خلال '+left+' يوم — تأكيد؟'))return;
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  if(left!==null&&left<=30&&!confirm('التاريخ المدخل ينتهي خلال '+arC(left,'يوم',1)+' — تأكيد؟'))return;
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   try{
     var field=t.certField||'healthCertExpiry',now=new Date().toISOString();
     // 1) بيانات الموظف
@@ -1066,7 +1066,7 @@ function renderCmtBanner(){
       grid.parentNode.insertBefore(box,grid);
     }
     var h='<div class="bg-dc2626 c-fff r-14 p-12-13 mb-14 sh-0-3-10-rgba-220-38-38-_35">';
-    h+='<div class="fs-14 fw-800 mb-8">'+ic('message')+'لديك '+(list.length===1?'تعليق جديد':list.length+' تعليقات جديدة')+' على الطلبات</div>';
+    h+='<div class="fs-14 fw-800 mb-8">'+ic('message')+'لديك '+(list.length===1?'تعليق جديد':'تعليقات جديدة ('+list.length+')')+' على الطلبات</div>';
     list.slice(0,4).forEach(function(r){
       var c=(r.comments||[]).slice(-1)[0]||{};
       h+='<div onclick="_reqOpenFromBanner(\''+r.id+'\')" class="bg-surface c-text r-10 p-9-11 mt-6 cur-pointer">'+
@@ -1114,7 +1114,7 @@ async function openRequest(id){
   h+='<div class="d-flex gap-8 ai-center fs-12 p-7-10 bg-surface r-9">'+exIc+' <span class="flex-1">التنفيذ: <b>'+esc(r.executor&&r.executor.name||'')+'</b></span><span class="fs-10 c-text-3">'+_reqFmtDT(r.doneAt)+'</span></div>';
   h+='</div>';
   // الصور
-  h+='<div id="rq-photos" class="mb-10">'+(r.photoCount||r.afterPhotoCount||r.fileCount?'<div class="fs-11 c-text-3">جاري تحميل الصور...</div>':'')+'</div>';
+  h+='<div id="rq-photos" class="mb-10">'+(r.photoCount||r.afterPhotoCount||r.fileCount?'<div class="fs-11 c-text-3">جارٍ تحميل الصور...</div>':'')+'</div>';
   // الإجراءات
   h+=_reqActionsHtml(r,me,admin);
   h+=_reqCommentsHtml(r,me);
@@ -1164,11 +1164,11 @@ function _reqActionsHtml(r,me,admin){
   }
   if(r.status==='needs_info'&&(isReq||admin))b.push(_reqBtn('📝 إرسال التوضيح','reqAct(\'reply\')','#003B72'));
   if(r.status==='in_progress'&&(isCur||admin)){
-    // مراحل المنفّذ بالترتيب: تم الاطلاع ← جاري التنفيذ ← تم التنفيذ
+    // مراحل المنفّذ بالترتيب: تم الاطلاع ← جارٍ التنفيذ ← تم التنفيذ
     if(r.certSubId&&r.taskId)b.push('<div class="w-100p fs-12 fw-700 c-0f766e bg-f0fdfa r-10 p-10 ta-center">'+ic('upload')+'تم رفع الطلب — بانتظار المشرف لإتمام مهمة «تجديد شهادة صحية»</div>');
     else if(r.certSubId)b.push(_reqBtn('📤 تم رفع الطلب'+onBehalf,'reqCertUploaded()','#0D9488'));
     else if(!r.seenAt)b.push(_reqBtn('👁️ تم الاطلاع'+onBehalf,'reqStage(\'seen\')','#2563EB'));
-    else if(!r.workAt)b.push(_reqBtn('🔨 جاري التنفيذ'+onBehalf,'reqStage(\'work\')','#D97706'));
+    else if(!r.workAt)b.push(_reqBtn('🔨 جارٍ التنفيذ'+onBehalf,'reqStage(\'work\')','#D97706'));
     else b.push(_reqBtn('✅ تم التنفيذ'+onBehalf,'reqAct(\'done\')','#0D9488'));
     b.push(_reqBtn('❓ طلب توضيح','reqAct(\'info\')','#7C3AED'));
   }
@@ -1249,7 +1249,7 @@ async function reqStage(stage){
   var now=new Date().toISOString(),upd={updatedAt:now};
   var behalf=_reqIsAdmin()&&_reqCurrentWho(f)!==_reqMe()?' (بالنيابة)':'';
   if(stage==='seen'){if(f.seenAt)return openRequest(f.id);upd.seenAt=now;if(!f.execAt)upd.execAt=_reqExecAt(f);upd.log=_reqLog(f,'تم الاطلاع'+behalf,'');}
-  else{if(!f.seenAt)upd.seenAt=now;upd.workAt=now;upd.log=_reqLog(f,'جاري التنفيذ'+behalf,'');}
+  else{if(!f.seenAt)upd.seenAt=now;upd.workAt=now;upd.log=_reqLog(f,'جارٍ التنفيذ'+behalf,'');}
   await _reqUp(f,upd);Object.assign(f,upd);
   _reqAfterChange();openRequest(f.id);
 }
@@ -1270,7 +1270,7 @@ function _reqTimelineHtml(r){
   if(['rejected','cancelled'].indexOf(r.status)!==-1)return '';
   var st=[{n:'الإنشاء',t:r.createdAt}];
   if((r.chain||[]).length)st.push({n:'وصل للمنفّذ',t:(r.status==='pending'||r.status==='needs_info')&&!r.execAt?'':_reqExecAt(r)});
-  st.push({n:'تم الاطلاع',t:r.seenAt||''},{n:'جاري التنفيذ',t:r.workAt||''},{n:'تم التنفيذ',t:r.doneAt||''});
+  st.push({n:'تم الاطلاع',t:r.seenAt||''},{n:'جارٍ التنفيذ',t:r.workAt||''},{n:'تم التنفيذ',t:r.doneAt||''});
   var h='<div class="d-flex wrap-wrap ai-center gap-4 bg-surface r-11 p-10 mb-10 fs-11">';
   st.forEach(function(x,i){
     if(i){var prev=st[i-1];h+='<span class="c-text-3 fs-10 ws-nowrap">'+(prev.t&&x.t?'◀ '+_reqDur(prev.t,x.t)+' ◀':'◀')+'</span>';}
@@ -1307,7 +1307,7 @@ async function reqActSave(act){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   var note=((document.getElementById('ra-note')||{}).value||'').trim();
   if({reject:1,info:1,reply:1,reopen:1}[act]&&!note){alert('الملاحظة مطلوبة');return;}
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري...';
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جارٍ...';
   try{
     // تأكد أن الطلب ما تغيّر من شخص آخر
     await _reqLoad(true);
@@ -1425,7 +1425,7 @@ async function reqDelete(){
 
 // ══ إعدادات الطلبات (تبويب في الإعدادات) ══
 function _setReqsHtml(){
-  if(!_reqCfg){_reqLoadCfg().then(function(){renderSettings();});return '<div class="load-st">جاري التحميل...</div>';}
+  if(!_reqCfg){_reqLoadCfg().then(function(){renderSettings();});return '<div class="load-st">جارٍ التحميل...</div>';}
   setTimeout(function(){var bt=Array.prototype.find.call(document.querySelectorAll('#set-body button'),function(x){return /الطلبات/.test(x.textContent);});if(bt&&bt.scrollIntoView)bt.scrollIntoView({block:'nearest',inline:'nearest'});},30);
   var h='<div class="fs-12 c-text-2 bg-brand-tint r-10 p-10-12 mb-12 lh-1_7">'+
     'كل <b>نوع طلب</b> يتبع <b>مستوى</b>. المستوى يحدد: هل يصل الطلب <b>مباشرة</b> للمنفّذ، أو يمر على <b>موافقات</b> بالترتيب أولاً. '+
@@ -1575,7 +1575,7 @@ function _rqsState(r){
   var at=(r.executor&&r.executor.name)||'',w=at?L('عند: ','With: ')+at:'';
   return r.status==='in_progress'?[r.workAt?L('قيد التنفيذ','In progress'):r.seenAt?L('تم الاطلاع','Seen'):L('وصل','Sent'),w,'#2563EB']
     :r.status==='needs_info'?[L('يحتاج ردك','Needs your reply'),w,'#7C3AED']:r.status==='done'?[L('اكتمل، تأكيد','Done, please confirm'),w,'#0D9488']
-    :r.status==='closed'?[L('مغلق','Closed'),'','#16A34A']:r.status==='rejected'?[L('مرفوض','Rejected'),'','#DC2626']:[L('ملغي','Cancelled'),'','#636366'];
+    :r.status==='closed'?[L('مغلق','Closed'),'','#16A34A']:r.status==='rejected'?[L('مرفوض','Rejected'),'','#DC2626']:[L('ملغى','Cancelled'),'','#636366'];
 }
 function rqsForm(){
   showM('<div class="shtitle">'+L('طلب لمديري','Request to my manager')+'</div>'+

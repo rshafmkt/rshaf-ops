@@ -19,12 +19,12 @@ var LISTS={
     extra:[{k:'group',type:'select',label:'المجموعة',opts:['الفروع','المعمل','الإشراف والتشغيل','الإدارة']},{k:'desc',type:'text',label:'الوصف'},{k:'file',type:'text',label:'رابط الوصف الوظيفي'}],defaults:[]},
   inventoryItems:{title:'مواد المخزون (للمشتريات)',hint:'المواد الظاهرة في طلب الشراء. تُعبأ يدوياً حتى ربط مخزون فودكس، ثم تُسحب تلقائياً.',
     extra:[{k:'unit',type:'text',label:'الوحدة'},{k:'sku',type:'text',label:'SKU'},{k:'category',type:'text',label:'التصنيف'},{k:'cost',type:'num',label:'تكلفة الوحدة (ر.س)'}],defaults:[]},
-  equipmentTypes:{title:'أنواع المعدات',hint:'أنواع أجهزة الفروع. «العمر الافتراضي» بالسنوات للإهلاك، و«الصيانة الوقائية كل» بالأيام (فارغ = بدون صيانة وقائية). القيمة الفارغة تظهر «غير متوفر».',
+  equipmentTypes:{title:'أنواع المعدات',hint:'أنواع أجهزة الفروع. «العمر الافتراضي» بالسنوات للإهلاك، و«الصيانة الوقائية كل» بالأيام (فارغ = بدون صيانة وقائية). القيمة الفارغة تظهر بعبارة «غير متوفر».',
     extra:[{k:'lifeYears',type:'num',label:'العمر الافتراضي (سنة)'},{k:'everyDays',type:'num',label:'الصيانة الوقائية كل (يوم)'}],
     defaults:['ماكينة قهوة','مطحنة','ثلاجة','فريزر','فرن','جهاز كاشير','مكيّف'].map(function(n){return {id:n,name:n};})},
   deliveryPlatforms:{title:'منصات التوصيل',hint:'المنصات المتاحة في «إثبات طلب توصيل» من شاشة الفرع.',en:true,
     defaults:[{id:'keeta',name:'كيتا',nameEn:'Keeta'},{id:'ninja',name:'نينجا',nameEn:'Ninja'},{id:'jahez',name:'جاهز',nameEn:'Jahez'},{id:'hunger',name:'هنقرستيشن',nameEn:'HungerStation'}]},
-  wasteReasons:{title:'أسباب المنتهي والتالف',hint:'الأسباب المتاحة عند رفع منتج منتهي أو تالف.',en:true,
+  wasteReasons:{title:'أسباب المنتهي والتالف',hint:'الأسباب المتاحة عند رفع منتج منتهٍ أو تالف.',en:true,
     defaults:[{id:'expired',name:'منتهي الصلاحية',nameEn:'Expired'},{id:'damaged',name:'تالف',nameEn:'Damaged'},{id:'spoiled',name:'فاسد / تغيّر طعمه',nameEn:'Spoiled'},{id:'dropped',name:'سقط / انكسر',nameEn:'Dropped / broken'},{id:'other',name:'أخرى',nameEn:'Other'}]},
   complaintTypes:{title:'أنواع الشكاوى',hint:'أنواع شكاوى العملاء المتاحة عند تسجيل شكوى.',
     defaults:[{id:'product',name:'جودة المنتج'},{id:'service',name:'الخدمة والتعامل'},{id:'delay',name:'تأخير الطلب'},{id:'wrong',name:'طلب ناقص أو خاطئ'},{id:'clean',name:'النظافة'},{id:'price',name:'السعر أو الدفع'},{id:'other',name:'أخرى'}]},
@@ -154,7 +154,7 @@ function openAmountsEditor(){
 async function saveAmounts(){
   var v={},bad='';
   Object.keys(AMOUNTS).forEach(function(k){var a=AMOUNTS[k],raw=document.getElementById('am-'+k).value.trim(),n=Number(raw);
-    if(raw===''||!isFinite(n)||n<a.min||n>a.max||(a.int&&n!==Math.round(n)))bad=bad||('«'+a.label+'» يجب أن يكون رقماً'+(a.int?' صحيح':'')+' بين '+a.min+' و'+a.max);
+    if(raw===''||!isFinite(n)||n<a.min||n>a.max||(a.int&&n!==Math.round(n)))bad=bad||('«'+a.label+'» يجب أن يكون رقماً'+(a.int?' صحيحاً':'')+' بين '+a.min+' و'+a.max);
     v[k]=n;});
   if(bad){alert(bad);return;}
   var now=_amtNowYM(),log=_amtLog().filter(function(e){return e.from!==now;});
@@ -207,7 +207,7 @@ function _utMove(btn,d){var r=btn.closest('.ut-row'),o=d<0?r.previousElementSibl
 function _utGoneHtml(){return _ut.gone.map(function(x,i){return '<div class="inc-gone"><span>'+esc(x.name)+' · محذوف</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:'_utRestore('+i+')'})+'</div>';}).join('');}
 function openUserTypeEditor(){
   var all=_listAll('userTypes');_ut={gone:all.filter(function(x){return x.deleted;})};
-  showM('<div class="shtitle">أنواع المستخدمين</div><div class="ui-hint">لكل نوع: اسمه، وطريقة عمله (مشرف فروع، مدير جودة، أو قسم إداري)، وأقسامه التلقائية في «إضافة مستخدم». ممكن تعديل أقسام كل شخص لاحقاً، وحذف النوع لا يغيّر مستخدميه. '+fieldModsHint()+'</div>'+
+  showM('<div class="shtitle">أنواع المستخدمين</div><div class="ui-hint">لكل نوع: اسمه، وطريقة عمله (مشرف فروع، مدير جودة، أو قسم إداري)، وأقسامه التلقائية في «إضافة مستخدم». يمكن تعديل أقسام كل شخص لاحقاً، وحذف النوع لا يغيّر مستخدميه. '+fieldModsHint()+'</div>'+
     '<div id="ut-rows">'+all.filter(function(x){return !x.deleted;}).map(function(x){return _utRow(x);}).join('')+'</div>'+
     UI.btn({label:'إضافة نوع',icon:'plus',variant:'soft',block:true,onclick:'_utAdd()'})+'<div id="ut-gone">'+_utGoneHtml()+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ut-save" onclick="saveUserTypes()">حفظ</button></div>');
@@ -219,7 +219,7 @@ function _utDel(btn){
   var r=btn.closest('.ut-row'),x=_utRead(r);
   if(!r.dataset.new){
     var n=emps.filter(function(e){return userTypeOf(e).id===x.id;}).length;
-    if(!confirm('حذف «'+x.name+'»؟'+(n?' عليه '+n+' مستخدم ويبقون عليه.':'')+' ينطبق بعد «حفظ».'))return;
+    if(!confirm('حذف «'+x.name+'»؟'+(n?' عدد مستخدميه: '+n+'، ويبقون عليه.':'')+' ينطبق بعد «حفظ».'))return;
     x.deleted=true;_ut.gone.push(x);document.getElementById('ut-gone').innerHTML=_utGoneHtml();
   }
   r.remove();
@@ -267,7 +267,7 @@ async function jtRenamed(before,after){
 async function jtImportCurrent(){
   var c=jtCounts(),names=Object.keys(c).filter(function(n){return !listItems('jobTitles').some(function(x){return x.name===n;});});
   if(!names.length){alert('كل المسميات المكتوبة موجودة في القائمة');return;}
-  if(!confirm('إضافة '+names.length+' مسمى من المكتوب حالياً في بطاقات الموظفين؟\n'+names.join('، ')))return;
+  if(!confirm('إضافة المسميات المكتوبة حالياً ('+names.length+') في بطاقات الموظفين؟\n'+names.join('، ')))return;
   var out=_listAll('jobTitles').concat(names.map(function(n){return {id:_leNewId(),name:n,group:/مشرف|مدير تشغيل/.test(n)?'الإشراف والتشغيل':/معمل/.test(n)?'المعمل':'الفروع',desc:'',file:''};}));
   try{await fbUp('appLists','main',{jobTitles:out});_lists.jobTitles=out;if(window.renderSettings)renderSettings();}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
 }
@@ -275,7 +275,7 @@ function _setJobTitlesCard(i){
   var c=jtCounts(),items=listItems('jobTitles'),groups={};
   items.forEach(function(x){(groups[x.group||'بدون مجموعة']=groups[x.group||'بدون مجموعة']||[]).push(x);});
   var body=items.length?Object.keys(groups).map(function(g){return '<div class="fs-12 fw-700 mt-8 mb-4">'+esc(g)+'</div>'+groups[g].map(function(x){
-      return '<div class="d-flex jc-space-between gap-8 fs-13 mb-4"><span>'+esc(x.name)+(x.desc?' <span class="c-text-3 fs-12">· '+esc(x.desc)+'</span>':'')+(x.file?' <a href="'+UI.attr(x.file)+'" target="_blank" rel="noopener" class="fs-12">الوصف الوظيفي</a>':'')+'</span><b>'+(c[x.name]||0)+' موظف</b></div>';}).join('');}).join('')
+      return '<div class="d-flex jc-space-between gap-8 fs-13 mb-4"><span>'+esc(x.name)+(x.desc?' <span class="c-text-3 fs-12">· '+esc(x.desc)+'</span>':'')+(x.file?' <a href="'+UI.attr(x.file)+'" target="_blank" rel="noopener" class="fs-12">الوصف الوظيفي</a>':'')+'</span><b>'+arC(c[x.name]||0,'موظف')+'</b></div>';}).join('');}).join('')
     :'<div class="fs-13 c-text-3">القائمة فارغة. يمكن البدء من المسميات المسجلة حالياً.</div>';
   var unl=Object.keys(c).filter(function(n){return items.length&&!items.some(function(x){return x.name===n;});});
   return UI.card(UI.head('المسميات الوظيفية وعدد الموظفين','',UI.btn({label:'تعديل',icon:'edit',variant:'soft',small:true,onclick:"openListEditor('jobTitles')"}))+body+
@@ -289,7 +289,7 @@ function _invRows(file){return new Promise(function(res,rej){var fr=new FileRead
   fr.onload=function(){try{var wb;if(/\.csv$/i.test(file.name)){var t=new TextDecoder('utf-8').decode(new Uint8Array(fr.result)).replace(/^\ufeff/,'');wb=XLSX.read(t,{type:'string'});}
     else wb=XLSX.read(new Uint8Array(fr.result),{type:'array'});
     res(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false}));}catch(e){rej(e);}};
-  fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsArrayBuffer(file);});}
+  fr.onerror=function(){rej(new Error('تعذّرت قراءة الملف'));};fr.readAsArrayBuffer(file);});}
 function invParse(rows){
   var norm=function(v){return String(v==null?'':v).trim();},hi=-1,c={};
   for(var i=0;i<Math.min(rows.length,30)&&hi<0;i++){var r=rows[i].map(norm),n=-1,s=-1;
@@ -321,15 +321,15 @@ function invMerge(cur,items){
 async function invImport(input){
   var f=input.files&&input.files[0],msg=document.getElementById('inv-imp');if(!f)return;
   if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. الرجاء تحديث الصفحة والمحاولة مرة أخرى.');return;}
-  msg.textContent='جاري قراءة الملف...';
+  msg.textContent='جارٍ قراءة الملف...';
   try{
     var items=invParse(await _invRows(f));
     if(!items){msg.textContent='';alert('عمودا «الاسم» و«SKU» غير موجودين في الملف. يجب تصدير تقرير «حركة المخزون» من فودكس.');input.value='';return;}
     if(!items.length){msg.textContent='لا توجد مواد في الملف.';input.value='';return;}
     var m=invMerge(_listAll('inventoryItems'),items);
-    if(!confirm('في الملف '+items.length+' مادة: '+m.add+' جديدة و'+m.upd+' تتحدّث. لا يُحذف شيء. تأكيد الحفظ؟')){msg.textContent='';input.value='';return;}
+    if(!confirm('في الملف '+arC(items.length,'مادة')+'، الجديد منها: '+m.add+'، والمحدَّث: '+m.upd+'. لا يُحذف شيء. تأكيد الحفظ؟')){msg.textContent='';input.value='';return;}
     await fbUp('appLists','main',{inventoryItems:m.out});_lists.inventoryItems=m.out;
-    closeM();if(window.renderSettings)renderSettings();if(window.fbToast)fbToast('تمت إضافة '+m.add+' مادة وتحدّثت '+m.upd);
+    closeM();if(window.renderSettings)renderSettings();if(window.fbToast)fbToast('تمت إضافة '+arC(m.add,'مادة',1)+' وتحديث '+arC(m.upd,'مادة',1));
   }catch(e){msg.textContent='';alert('تعذّر الاستيراد: '+(e&&e.message||''));}
   input.value='';
 }

@@ -6,7 +6,7 @@
 // الاعتماد للمدير العام بس. قائمة المواد = «مواد المخزون» في الإعدادات ← القوائم (تتعبّى يدوي لين ما يتربط مخزون فودكس).
 // ملفات العروض في purchaseFiles/{id} = {reqId, name, type, data(base64), at, by}
 var PUR={tab:'mine',list:[],items:[],busy:false,body:null};
-var PUR_ST={new:['جديد','info'],quoted:['توجد عروض أسعار','warn'],approved:['معتمد','ok'],rejected:['مرفوض','bad'],ordered:['تم الطلب من المورد','info'],received:['وصل','ok'],cancelled:['ملغي','neutral']};
+var PUR_ST={new:['جديد','info'],quoted:['توجد عروض أسعار','warn'],approved:['معتمد','ok'],rejected:['مرفوض','bad'],ordered:['تم الطلب من المورد','info'],received:['وصل','ok'],cancelled:['ملغى','neutral']};
 function purIsMgr(){return curRole==='super'||(!!curUser&&(curUser.modules||[]).indexOf('purchasing_mgr')>=0);}
 // الإضافة 12: بديل المدير العام (تفويض) يعتمد ويرفض طلبات الشراء نيابة عنه
 function purCanApprove(){return curRole==='super'||(typeof dgIsFor==='function'&&dgIsFor('admin'));}
@@ -22,7 +22,7 @@ async function purInit(body){
   await purLoad();
 }
 async function purLoad(){
-  PUR.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  PUR.body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     PUR.list=(purIsMgr()&&PUR.tab!=='mine')||PUR.tab==='approve'?await fbGet('purchaseRequests',{fresh:true}):await opsQuery('purchaseRequests',[['byId','EQUAL',purMe()]]);
   }catch(e){PUR.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
@@ -41,12 +41,12 @@ function purRender(){
   if(PUR.tab==='approve'){PUR.list=PUR.list.filter(function(r){return ['new','quoted'].indexOf(r.status)>=0;});}
   h+=UI.btn({label:'+ طلب شراء جديد',block:true,onclick:'purForm()'});
   var L=PUR.list,cnt=function(s){return L.filter(function(x){return s.indexOf(x.status)>=0;}).length;};
-  if(L.length)h+=UI.stats([{value:cnt(['new','quoted']),label:'قيد الإجراء',tone:'warn'},{value:cnt(['approved','ordered']),label:'معتمد / تم الطلب',tone:'brand'},{value:cnt(['received']),label:'وصل',tone:'ok'},{value:cnt(['rejected','cancelled']),label:'مرفوض / ملغي',tone:'bad'}]);
+  if(L.length)h+=UI.stats([{value:cnt(['new','quoted']),label:'قيد الإجراء',tone:'warn'},{value:cnt(['approved','ordered']),label:'معتمد / تم الطلب',tone:'brand'},{value:cnt(['received']),label:'وصل',tone:'ok'},{value:cnt(['rejected','cancelled']),label:'مرفوض / ملغى',tone:'bad'}]);
   if(!L.length)h+=UI.empty('list','لا توجد طلبات شراء');
   L.forEach(function(r,i){var st=PUR_ST[r.status]||[r.status,'neutral'];
     h+=UI.card(UI.head('طلب #'+esc(r.no||r.id.slice(0,5))+' · '+esc(r.byName||''),esc(r.date||'')+(r.deptName?' · '+esc(r.deptName):''),UI.chip(st[0],st[1]))+
       UI.meta((r.items||[]).map(function(x){return esc(x.name)+' × '+esc(x.qty)+(x.unit?' '+esc(x.unit):'');}).join('، '),'list')+
-      ((r.quotes||[]).length?UI.meta((r.quotes||[]).length+' عرض سعر · أقل عرض '+purMoney(Math.min.apply(null,r.quotes.map(function(q){return +q.total||0;}))),'coins'):'')+
+      ((r.quotes||[]).length?UI.meta('عروض الأسعار: '+(r.quotes||[]).length+' · أقل عرض '+purMoney(Math.min.apply(null,r.quotes.map(function(q){return +q.total||0;}))),'coins'):'')+
       UI.row(UI.btn({label:'فتح',variant:'soft',small:true,onclick:"purOpen('"+r.id+"')"})),{i:i});
   });
   PUR.body.innerHTML=h;
@@ -77,7 +77,7 @@ async function purSave(){
     items.push({itemId:id,name:x.name||id,unit:x.unit||'',qty:q});});
   if(bad){alert('المطلوب في كل سطر مادة وكمية أكبر من صفر');return;}
   if(!items.length){alert('يجب إضافة مادة واحدة على الأقل');return;}
-  var b=document.getElementById('pur-ok');b.disabled=true;b.textContent='جاري...';
+  var b=document.getElementById('pur-ok');b.disabled=true;b.textContent='جارٍ...';
   var t=opsNow(),ut=(curRole!=='super'&&curUser&&typeof userTypeOf==='function')?userTypeOf(curUser):null;
   var data={no:t.date.replace(/-/g,'').slice(2)+'-'+Math.floor(Math.random()*900+100),byId:purMe(),byName:purMeName(),dept:ut?ut.id:'admin',deptName:ut?ut.name:'الإدارة',
     note:(document.getElementById('pur-note').value||'').trim(),items:items,quotes:[],status:'new',date:t.date,createdAt:new Date().toISOString(),
@@ -127,7 +127,7 @@ async function purRecvForm(id){
   showM('<div class="shtitle">استلام طلب #'+esc(r.no||'')+'</div>'+
     '<label class="flbl">المورد المنفّذ</label><select class="finp" id="pr-s"><option value="">— غير مسجّل في دليل الموردين —</option>'+opts.map(function(s){return '<option value="'+UI.attr(s.id)+'"'+(s.id===def.supplierId?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select>'+
     '<div class="fs-11 c-text-3 mb-8">'+(def.supplier?'أقل عرض: '+esc(def.supplier):'')+'</div>'+
-    '<div class="d-flex gap-8">'+UI.btn({label:'وصل في موعده',grow:true,onclick:"purRecv('"+id+"',true)"})+UI.btn({label:'وصل متأخر',variant:'soft',grow:true,onclick:"purRecv('"+id+"',false)"})+'</div>'+
+    '<div class="d-flex gap-8">'+UI.btn({label:'وصل في موعده',grow:true,onclick:"purRecv('"+id+"',true)"})+UI.btn({label:'وصل متأخراً',variant:'soft',grow:true,onclick:"purRecv('"+id+"',false)"})+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="purOpen(\''+id+'\')">رجوع</button></div>');
 }
 function purRecv(id,onTime){
@@ -150,7 +150,7 @@ async function purQuoteSave(id){
   var s=sid?suplName(sid):(document.getElementById('pq-s').value||'').trim(),t=parseFloat(document.getElementById('pq-t').value),f=(document.getElementById('pq-f').files||[])[0];
   if(!s){alert('اسم المورد مطلوب');return;}if(!(t>=0)){alert('الإجمالي مطلوب');return;}
   if(f&&f.size>RS_FILE_MAX){alert('الملف أكبر من '+RS_FILE_TXT);return;}
-  var b=document.getElementById('pq-ok');b.disabled=true;b.textContent='جاري...';
+  var b=document.getElementById('pq-ok');b.disabled=true;b.textContent='جارٍ...';
   try{
     var fileId='';
     if(f){var data=await _fileToDataUrl(f);fileId=(await fileAdd('purchaseFiles',{reqId:id,name:f.name,type:f.type,at:new Date().toISOString(),by:purMe()},data,{by:purMe()})).id;}
@@ -161,7 +161,7 @@ async function purQuoteSave(id){
   }catch(e){alert('تعذّر الحفظ: '+(e.message||''));b.disabled=false;b.textContent='حفظ';}
 }
 async function purFile(fid){
-  showM('<div class="load-st">جاري التحميل...</div>');
+  showM('<div class="load-st">جارٍ التحميل...</div>');
   try{var d=await attDoc('purchaseFiles',fid);if(!d||!(d.data||d.parts)){showM(UI.empty('file','الملف غير متوفر'));return;}d.data=await fileData('purchaseFiles',d);
     if(/^data:image/.test(d.data))showM('<img src="'+d.data+'" alt="" style="width:100%;border-radius:12px"/><div class="fbrow"><button class="fok" onclick="closeM()">إغلاق</button></div>');
     else showM('<div class="shtitle">'+esc(d.name||'ملف العرض')+'</div><div class="fbrow"><button class="fcancel" onclick="closeM()">إغلاق</button><a class="fok ta-center td-none" target="_blank" rel="noopener" href="'+URL.createObjectURL(fileBlob(d.data))+'">فتح الملف</a></div>');

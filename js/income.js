@@ -59,7 +59,7 @@ function incState(sh){if(sh.status==='approved'||sh.status==='needs_fix')return 
 // ══ يوزر الشفت: إقفال الشفت ══
 async function incCloseForm(){
   if(!curBranch)return;
-  showM('<div class="shtitle">'+L('إقفال الشفت','Close shift')+'</div><div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>');
+  showM('<div class="shtitle">'+L('إقفال الشفت','Close shift')+'</div><div class="load-st">'+L('جارٍ التحميل...','Loading...')+'</div>');
   await incLoadCfg();
   var now=opsNow();window._incCur={photos:{foodics:[],cash:[],network:[]}};
   // شفت المساء يقفل بعد نص الليل: تاريخه يوم أمس (لين 11 الصبح)
@@ -72,7 +72,7 @@ async function incCloseForm(){
     '</div><div class="inc-total">'+L('الإجمالي','Total')+': <b id="ic-total">0</b> '+L('ر.س','SAR')+'</div>'+
     INC_CATS.map(function(c){return '<div class="run-step"><div class="run-step-h"><span class="run-name">'+L(c[1],c[2])+'</span></div><div class="inc-shots" id="ic-sh-'+c[0]+'"></div>'+
       '<button type="button" class="cam-btn" onclick="incShot(\''+c[0]+'\')">'+(window.rsIcon?rsIcon('camera',19):'📷')+'<span>'+L('تصوير الآن','Take photo')+'</span></button></div>';}).join('')+
-    '<div class="mb-10 cam-note">'+L('التصوير مباشر من الكاميرا فقط، بدون رفع من الاستديو','Live camera only. Gallery uploads are not allowed')+'</div>'+
+    '<div class="mb-10 cam-note">'+L('التصوير مباشر من الكاميرا فقط، بدون رفع من الاستوديو','Live camera only. Gallery uploads are not allowed')+'</div>'+
     '<label class="flbl">'+L('ملاحظات (اختياري)','Notes (optional)')+'</label><textarea class="finp" id="ic-notes" rows="2" maxlength="500"></textarea>'+
     '<div class="fbrow run-foot"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="incSubmit()">'+L('إرسال الإقفال','Submit')+'</button></div>';
   showM(h);var sh=document.querySelector('#ov .sheet');if(sh)sh.classList.add('run-sheet');
@@ -112,7 +112,7 @@ async function incSubmit(){
     else{var rep=confirm(L('يوجد إقفال لليوم والشفت نفسيهما. موافق = استبدال القديم، إلغاء = إرساله كجرد مفاجئ','A report for this day and shift exists. OK = replace it, Cancel = send as a surprise audit'));if(!rep)isSurprise=true;}
     if(isSurprise)id=base+'_s'+Date.now().toString(36);
   }
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent=L('جاري الحفظ...','Saving...');
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent=L('جارٍ الحفظ...','Saving...');
   try{
     var ids={foodics:[],cash:[],network:[]};
     for(var k in c.photos){for(var i=0;i<c.photos[k].length;i++){
@@ -127,7 +127,7 @@ async function incSubmit(){
 
 // ══ المحاسب والمدير ══
 async function incInit(){
-  var body=document.getElementById('income-body');body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  var body=document.getElementById('income-body');body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var now=opsNow();_inc.from=_inc.from||opsAddDays(now.date,-6);_inc.to=_inc.to||now.date;
   await incLoadCfg();
   if(curRole==='super'&&!emps.length){try{await loadEmpsOnly();}catch(e){}}
@@ -149,7 +149,7 @@ function incFilters(onchange){
   return '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">من</label><input type="date" class="finp" value="'+_inc.from+'" onchange="_inc.from=this.value;'+onchange+'()"/></div><div><label class="flbl">إلى</label><input type="date" class="finp" value="'+_inc.to+'" onchange="_inc.to=this.value;'+onchange+'()"/></div></div>';
 }
 async function incRenderList(){
-  var el=document.getElementById('inc-tab');el.innerHTML=incFilters('incRenderList')+'<div id="inc-list"><div class="load-st">جاري التحميل...</div></div>';
+  var el=document.getElementById('inc-tab');el.innerHTML=incFilters('incRenderList')+'<div id="inc-list"><div class="load-st">جارٍ التحميل...</div></div>';
   var list;try{list=await incFetch();}catch(e){document.getElementById('inc-list').innerHTML='<div class="empty-st">تعذّر التحميل</div>';return;}
   var t={new:0,read:0,diff:0,approved:0,needs_fix:0};list.forEach(function(s){t[incState(s)]++;});
   var f=_inc.status,show=f?list.filter(function(s){return incState(s)===f;}):list;
@@ -165,7 +165,7 @@ async function incRenderList(){
 }
 async function incOpen(id){
   var s=(_inc.list||[]).find(function(x){return x.id===id;});if(!s)return;
-  showM('<div class="shtitle">'+esc(s.branchName)+'</div><div class="load-st">جاري التحميل...</div>');
+  showM('<div class="shtitle">'+esc(s.branchName)+'</div><div class="load-st">جارٍ التحميل...</div>');
   var ph=[];try{ph=await opsQuery('incomePhotos',[['shiftDoc','EQUAL',id]]);}catch(e){}
   var cmp=incCompare(s),ai=s.ai,p=s.review&&s.review.payments||s.payments||{};
   var cell=function(v,d){return '<td style="text-align:center;padding:6px 4px;'+(d!=null&&Math.abs(d)>=amt('incTol')?'color:#DC2626;font-weight:700;':'')+'">'+incFmt(v)+'</td>';};
@@ -197,7 +197,7 @@ async function incDecide(id,st){
 async function incApproveMatched(btn){
   var ok=(_inc.list||[]).filter(function(s){return incState(s)==='read';});
   if(!ok.length)return;
-  if(!confirm('اعتماد '+ok.length+' إقفال مطابق لفودكس والصور بدون أي فرق؟'))return;
+  if(!confirm('اعتماد الإقفالات المطابقة لفودكس والصور بدون أي فرق؟ العدد: '+ok.length))return;
   if(btn)btn.disabled=true;
   var who=curRole==='super'?'المدير':(curAcc&&curAcc.name)||(curUser&&curUser.name)||'المحاسب',n=0;
   for(var i=0;i<ok.length;i++){var s=ok[i],p=s.review&&s.review.payments||s.payments||{},pay={};
@@ -209,7 +209,7 @@ async function incApproveMatched(btn){
 }
 // ── التقرير ──
 async function incRenderReport(){
-  var el=document.getElementById('inc-tab');el.innerHTML=incFilters('incRenderReport')+'<button onclick="incXlsx()" class="w-100p p-10 bg-navy c-fff bd-none r-10 fw-700 cur-pointer mb-6">تنزيل Excel (نموذج تقرير الدخل)</button><button onclick="incCsv()" class="w-100p p-8 bg-brand-soft c-brand bd-none r-10 fs-12 fw-700 cur-pointer mb-10">تنزيل كل البيانات (CSV)</button><div id="inc-rep"><div class="load-st">جاري التحميل...</div></div>';
+  var el=document.getElementById('inc-tab');el.innerHTML=incFilters('incRenderReport')+'<button onclick="incXlsx()" class="w-100p p-10 bg-navy c-fff bd-none r-10 fw-700 cur-pointer mb-6">تنزيل Excel (نموذج تقرير الدخل)</button><button onclick="incCsv()" class="w-100p p-8 bg-brand-soft c-brand bd-none r-10 fs-12 fw-700 cur-pointer mb-10">تنزيل كل البيانات (CSV)</button><div id="inc-rep"><div class="load-st">جارٍ التحميل...</div></div>';
   var list;try{list=await incFetch();}catch(e){return;}
   var ms=incReportMethods(list),byB={},tot={};
   list.filter(function(s){return !s.isSurprise;}).forEach(function(s){var p=s.review&&s.review.payments||s.payments||{},b=byB[s.branchId]=byB[s.branchId]||{n:s.branchName,p:{},t:0,c:0};b.c++;
@@ -217,7 +217,7 @@ async function incRenderReport(){
   var keys=Object.keys(byB);if(!keys.length){document.getElementById('inc-rep').innerHTML='<div class="empty-st">لا توجد إقفالات</div>';return;}
   var used=ms.filter(function(m){return tot[m.id];});
   document.getElementById('inc-rep').innerHTML='<div class="p-4-8 ofx-auto card"><table class="inc-tbl"><tr><th class="ta-right">الفرع</th>'+used.map(function(m){return '<th>'+esc(m.nameAr)+'</th>';}).join('')+'<th>الإجمالي</th></tr>'+
-    keys.map(function(k){var b=byB[k];return '<tr><td>'+esc(b.n)+'<div class="fs-10 c-text-3">'+b.c+' إقفال</div></td>'+used.map(function(m){return '<td class="ta-center">'+incFmt(b.p[m.id]||0)+'</td>';}).join('')+'<td class="ta-center fw-700">'+incFmt(b.t)+'</td></tr>';}).join('')+
+    keys.map(function(k){var b=byB[k];return '<tr><td>'+esc(b.n)+'<div class="fs-10 c-text-3">الإقفالات: '+b.c+'</div></td>'+used.map(function(m){return '<td class="ta-center">'+incFmt(b.p[m.id]||0)+'</td>';}).join('')+'<td class="ta-center fw-700">'+incFmt(b.t)+'</td></tr>';}).join('')+
     '<tr class="fw-800"><td>الكل</td>'+used.map(function(m){return '<td class="ta-center">'+incFmt(tot[m.id])+'</td>';}).join('')+'<td class="ta-center">'+incFmt(incSum(tot))+'</td></tr></table></div><div class="fs-11 c-text-3 mt-6">لا يُحتسب الجرد المفاجئ في الدخل. الأرقام بعد تعديل المحاسب إن وُجد.</div>';
 }
 // ── Excel بنموذج الإدارة (تقرير_الدخل): ورقة لكل يوم + «تفاصيل الشفتات» ──
@@ -287,7 +287,7 @@ function incRenderSettings(){
     UI.btn({label:'طريقة دفع',icon:'plus',variant:'soft',block:true,onclick:'incMAdd()'})+
     UI.btn({id:'inc-msave',label:'حفظ طرق الدفع',icon:'save',block:true,onclick:'incSaveMethods()'})+
     '<div id="inc-gone">'+gone.map(incMGone).join('')+'</div>';
-  if(curRole==='super')h+='<div class="sechd">حسابات المحاسبين</div><div class="fs-12 c-text-2 mb-8">دخول المحاسب بكلمة سر من 10 أرقام، ولصفحة الدخل فقط.</div><div id="inc-accs"><div class="load-st">جاري التحميل...</div></div>'+
+  if(curRole==='super')h+='<div class="sechd">حسابات المحاسبين</div><div class="fs-12 c-text-2 mb-8">دخول المحاسب بكلمة سر من 10 أرقام، ولصفحة الدخل فقط.</div><div id="inc-accs"><div class="load-st">جارٍ التحميل...</div></div>'+
     '<button onclick="incAddAcc()" class="w-100p p-10 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">+ حساب محاسب</button>';
   el.innerHTML=h;if(curRole==='super')incLoadAccs();
 }

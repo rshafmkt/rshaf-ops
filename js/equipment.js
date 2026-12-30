@@ -17,7 +17,7 @@ function eqMoney(n){return (Math.round((+n||0)*100)/100).toLocaleString('en-US')
 function eqToday(){return typeof bizDate==='function'?bizDate():new Date().toISOString().slice(0,10);}
 async function eqInit(body){
   EQ.body=body||document.getElementById('eq-body');
-  EQ.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  EQ.body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await loadLists();
   try{if(!emps.length&&curRole==='super')emps=await fbGet('employees');}catch(e){}
   try{EQ.list=await fbGet('equipment',{fresh:true});}catch(e){EQ.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
@@ -54,7 +54,7 @@ function eqRender(){
   act.forEach(function(e){tv+=+e.estValue||0;var d=eqDep(e);if(d)tb+=d.book;else nb++;});
   if(L.length)h+=UI.stats([{value:act.length,label:'جهاز في الخدمة',tone:'brand'},{value:eqMoney(tv),label:'القيمة التقديرية',tone:'info'},
     {value:eqMoney(tb)+(nb?'*':''),label:'القيمة الدفترية الحالية',tone:'ok'},{value:L.filter(function(e){return e.status==='repair';}).length,label:'في الصيانة',tone:'warn'}]);
-  if(nb)h+=UI.note('* '+nb+' جهاز بدون إهلاك محسوب: ينقصه تاريخ الشراء أو القيمة أو العمر الافتراضي (غير متوفر).','warn','info');
+  if(nb)h+=UI.note('* أجهزة بدون إهلاك محسوب: '+nb+'. ينقصها تاريخ الشراء أو القيمة أو العمر الافتراضي (غير متوفر).','warn','info');
   // إجمالي كل فرع
   if(!EQ.br&&L.length){var per={};act.forEach(function(e){var p=per[e.branchId]=per[e.branchId]||{name:e.branchName,n:0,v:0,b:0};p.n++;p.v+=+e.estValue||0;var d=eqDep(e);p.b+=d?d.book:0;});
     h+='<div class="sechd">قيمة معدات كل فرع</div><table class="w-100p fs-12"><tr><th class="ta-right">الفرع</th><th>الأجهزة</th><th>القيمة</th><th>الدفترية</th></tr>'+
@@ -63,7 +63,7 @@ function eqRender(){
   var today=eqToday();
   L.forEach(function(e,i){var st=EQ_ST[e.status]||[e.status,'neutral'],d=eqDep(e),np=eqNextPrev(e);
     h+=UI.card(UI.head(esc(e.name||'')+' · '+esc(e.typeName||''),esc(e.branchName||'')+(e.serial?' · '+esc(e.serial):''),UI.chip(st[0],st[1]))+
-      UI.meta('القيمة '+(e.estValue!=null&&e.estValue!==''?eqMoney(e.estValue):'غير متوفر')+' · '+(d?'الإهلاك '+Math.round(d.pct*100)+'% · الدفترية '+eqMoney(d.book):'الإهلاك غير متوفر'),'coins')+
+      UI.meta('القيمة '+(e.estValue!=null&&e.estValue!==''?eqMoney(e.estValue):'غير متوفرة')+' · '+(d?'الإهلاك '+Math.round(d.pct*100)+'% · الدفترية '+eqMoney(d.book):'الإهلاك غير متوفر'),'coins')+
       (np?UI.meta('الصيانة الوقائية القادمة: '+np+(np<=today?' '+UI.chip('حان موعدها','warn'):''),'calendar'):'')+
       UI.row(UI.btn({label:'فتح',variant:'soft',small:true,onclick:"eqOpen('"+e.id+"')"})),{i:i});
   });
@@ -75,8 +75,8 @@ function eqOpen(id){
   var h='<div class="shtitle">'+esc(e.name||'')+'</div><div class="mb-8">'+UI.chip(st[0],st[1])+' <span class="fs-11 c-text-3">'+esc(e.typeName||'')+' · '+esc(e.branchName||'')+'</span></div>';
   h+='<table class="w-100p fs-12">'+
     [['الرقم التسلسلي',e.serial||'—'],['تاريخ الشراء',e.purchaseDate||'غير متوفر'],['القيمة التقديرية',e.estValue!=null&&e.estValue!==''?eqMoney(e.estValue):'غير متوفر'],
-     ['العمر الافتراضي',e.lifeYears?e.lifeYears+' سنة':'غير متوفر'],['الإهلاك السنوي',d?eqMoney(d.annual):'غير متوفر'],
-     ['الإهلاك المتراكم',d?Math.round(d.pct*100)+'% ('+d.months+' شهر)':'غير متوفر'],['القيمة الدفترية الحالية',d?eqMoney(d.book):'غير متوفر'],
+     ['العمر الافتراضي',e.lifeYears?(e.lifeYears==1?'سنة واحدة':e.lifeYears==2?'سنتان':e.lifeYears+(e.lifeYears%100>=3&&e.lifeYears%100<=10?' سنوات':' سنة')):'غير متوفر'],['الإهلاك السنوي',d?eqMoney(d.annual):'غير متوفر'],
+     ['الإهلاك المتراكم',d?Math.round(d.pct*100)+'% ('+arC(d.months,'شهر')+')':'غير متوفر'],['القيمة الدفترية الحالية',d?eqMoney(d.book):'غير متوفرة'],
      ['الصيانة الوقائية القادمة',np||'—']].map(function(r){return '<tr><td class="c-text-3">'+r[0]+'</td><td>'+esc(String(r[1]))+'</td></tr>';}).join('')+'</table>';
   var mt=(e.maint||[]).slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'');}),tc=0;mt.forEach(function(m){tc+=+m.cost||0;});
   h+='<div class="sechd">سجل الصيانة ('+mt.length+(mt.length?' · '+eqMoney(tc):'')+')</div>'+(mt.length?mt.map(function(m){
@@ -110,7 +110,7 @@ function eqTypePick(keep){
   var t=eqType((document.getElementById('eq-t')||{}).value),l=document.getElementById('eq-l'),hint=document.getElementById('eq-lh');if(!l)return;
   var def=t&&+t.lifeYears||0;
   if(!keep&&def)l.value=def;
-  if(hint)hint.textContent=def?'الافتراضي لهذا النوع '+def+' سنة (يمكن تغييره لهذا الجهاز).':'لا يوجد عمر افتراضي لهذا النوع في الإعدادات. ممكن كتابته هنا أو تركه فارغاً (الإهلاك غير متوفر).';
+  if(hint)hint.textContent=def?'الافتراضي لهذا النوع (بالسنوات): '+def+' (يمكن تغييره لهذا الجهاز).':'لا يوجد عمر افتراضي لهذا النوع في الإعدادات. ممكن كتابته هنا أو تركه فارغاً (الإهلاك غير متوفر).';
 }
 async function eqSave(id){
   var g=function(k){return (document.getElementById(k)||{}).value||'';};
@@ -118,7 +118,7 @@ async function eqSave(id){
   var v=g('eq-v'),l=g('eq-l');
   var data={typeId:tid,typeName:listName('equipmentTypes',tid),name:name,serial:g('eq-s').trim(),purchaseDate:g('eq-d'),
     estValue:v===''?null:Math.max(0,+v),lifeYears:l===''?null:Math.max(0,+l),status:g('eq-st')||'active',updatedAt:new Date().toISOString()};
-  var b=document.getElementById('eq-ok');b.disabled=true;b.textContent='جاري...';
+  var b=document.getElementById('eq-ok');b.disabled=true;b.textContent='جارٍ...';
   try{
     if(!id){
       var br=_reqBranchInfo(g('eq-br'));if(!br){alert('الرجاء اختيار الفرع');b.disabled=false;b.textContent='حفظ';return;}
@@ -184,7 +184,7 @@ var KPI={month:''};
 function kpiMonthNav(d){var m=KPI.month,y=+m.slice(0,4),mo=+m.slice(5,7)+d;if(mo<1){mo=12;y--;}if(mo>12){mo=1;y++;}KPI.month=y+'-'+String(mo).padStart(2,'0');kpiInit(KPI.body);}
 async function kpiInit(body){
   KPI.body=body||document.getElementById('kpi-body');if(!KPI.month)KPI.month=eqToday().slice(0,7);
-  KPI.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  KPI.body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await loadLists();
   var m=KPI.month,rg=[m+'-01',m+'-31'],res;
   try{res=await Promise.all([opsQuery('waste',[['date','GREATER_THAN_OR_EQUAL',rg[0]],['date','LESS_THAN_OR_EQUAL',rg[1]]]),fbGet('requests',{fresh:true}),fbGet('equipment',{fresh:true})]);}
@@ -233,7 +233,7 @@ function eqxTemplate(){
   var brs=eqxBranches(),ty=listItems('equipmentTypes'),st=Object.keys(EQ_ST).map(function(k){return EQ_ST[k][0];}),wb=XLSX.utils.book_new();
   var ws=XLSX.utils.aoa_to_sheet([EQX.cols.map(function(c){return c[1]+(c[2]?' *':'');})]);ws['!cols']=EQX.cols.map(function(){return {wch:22};});ws['!views']=[{RTL:true}];
   var L=[['الفروع','الأنواع','الحالات']];for(var i=0;i<Math.max(brs.length,ty.length,st.length);i++)L.push([brs[i]?brs[i].name:'',ty[i]?ty[i].name:'',st[i]||'']);
-  L.push([],['نسخ اسم الفرع والنوع كما هو هنا. التاريخ مثل 2026-01-31. القيم غير المعروفة تبقى فارغة.']);
+  L.push([],['نسخ اسم الفرع والنوع كما هما هنا. التاريخ مثل 2026-01-31. القيم غير المعروفة تبقى فارغة.']);
   var w2=XLSX.utils.aoa_to_sheet(L);w2['!cols']=[{wch:30},{wch:22},{wch:16}];w2['!views']=[{RTL:true}];
   XLSX.utils.book_append_sheet(wb,ws,'المعدات');XLSX.utils.book_append_sheet(wb,w2,'القوائم');XLSX.writeFile(wb,'نموذج_المعدات.xlsx');
 }
@@ -267,24 +267,24 @@ function eqxParse(x,brs,types,have,today){
 }
 async function eqxPick(inp){
   var f=inp.files&&inp.files[0],o=document.getElementById('eqx-out'),ok=document.getElementById('eqx-ok');inp.value='';if(!f)return;
-  EQX.ok=[];ok.style.display='none';o.innerHTML='<div class="load-st">جاري قراءة الملف...</div>';
+  EQX.ok=[];ok.style.display='none';o.innerHTML='<div class="load-st">جارٍ قراءة الملف...</div>';
   try{
     EQ.list=await fbGet('equipment',{fresh:true});
     var x=await xsRead(f),r=eqxParse(x,eqxBranches(),listItems('equipmentTypes'),EQ.list,eqToday());
     if(x.cut||r.ok.length>EQX.MAX)throw _xsErr('يحتوي الملف على أكثر من '+EQX.MAX+' جهاز. يجب تقسيمه على أكثر من ملف');
     EQX.ok=r.ok;
     o.innerHTML=UI.stats([{value:r.ok.length,label:'جاهز للحفظ',tone:'ok'},{value:r.dup,label:'موجود من قبل',tone:'info'},{value:r.bad.length,label:'يوجد خطأ',tone:r.bad.length?'bad':'ok'}])+
-      (r.bad.length?UI.note('لا تُحفظ هذه الصفوف. يجب تصحيحها في الملف ورفعه مرة أخرى، ولا يتكرر المحفوظ.','warn')+'<div class="card p-10 mb-10 fs-12 lh-1_7">'+r.bad.slice(0,50).map(function(b){return '<div>صف '+b.n+': '+esc(b.why)+'</div>';}).join('')+(r.bad.length>50?'<div>و'+(r.bad.length-50)+' صف غيرها</div>':'')+'</div>':'')+
-      (r.ok.length?'<table class="w-100p fs-12"><tr><th class="ta-right">الجهاز</th><th>الفرع</th><th>الشراء</th><th>القيمة</th></tr>'+r.ok.slice(0,50).map(function(e){return '<tr><td>'+esc(e.name)+'</td><td class="ta-center">'+esc(e.branchName)+'</td><td class="ta-center">'+esc(e.purchaseDate||'-')+'</td><td class="ta-center">'+(e.estValue==null?'-':eqMoney(e.estValue))+'</td></tr>';}).join('')+'</table>'+(r.ok.length>50?'<div class="fs-12 c-text-2">و'+(r.ok.length-50)+' جهاز غيرها</div>':''):'');
-    if(r.ok.length){ok.style.display='';ok.disabled=false;ok.textContent='حفظ '+r.ok.length+' جهاز';}
+      (r.bad.length?UI.note('لا تُحفظ هذه الصفوف. يجب تصحيحها في الملف ورفعه مرة أخرى، ولا يتكرر المحفوظ.','warn')+'<div class="card p-10 mb-10 fs-12 lh-1_7">'+r.bad.slice(0,50).map(function(b){return '<div>صف '+b.n+': '+esc(b.why)+'</div>';}).join('')+(r.bad.length>50?'<div>و'+arC(r.bad.length-50,'صف')+' غيرها</div>':'')+'</div>':'')+
+      (r.ok.length?'<table class="w-100p fs-12"><tr><th class="ta-right">الجهاز</th><th>الفرع</th><th>الشراء</th><th>القيمة</th></tr>'+r.ok.slice(0,50).map(function(e){return '<tr><td>'+esc(e.name)+'</td><td class="ta-center">'+esc(e.branchName)+'</td><td class="ta-center">'+esc(e.purchaseDate||'-')+'</td><td class="ta-center">'+(e.estValue==null?'-':eqMoney(e.estValue))+'</td></tr>';}).join('')+'</table>'+(r.ok.length>50?'<div class="fs-12 c-text-2">و'+arC(r.ok.length-50,'جهاز')+' غيرها</div>':''):'');
+    if(r.ok.length){ok.style.display='';ok.disabled=false;ok.textContent='حفظ '+arC(r.ok.length,'جهاز',1);}
   }catch(e){o.innerHTML=UI.note(esc(e.xs?e.message:'تعذّرت قراءة الملف: '+(e.message||'')),'bad');}
 }
 async function eqxSave(){
   var L=EQX.ok,b=document.getElementById('eqx-ok'),n=0;if(!L.length||b.disabled)return;b.disabled=true;
   try{
-    for(;n<L.length;n++){b.textContent='جاري حفظ '+(n+1)+' من '+L.length;
+    for(;n<L.length;n++){b.textContent='جارٍ حفظ '+(n+1)+' من '+L.length;
       var now=new Date().toISOString(),d=Object.assign({},L[n],{moves:[],maint:[],createdAt:now,updatedAt:now,createdBy:eqMe(),via:'excel'}),r=await fbAdd('equipment',d);
       d.id=r&&r.name?r.name.split('/').pop():'';if(!eqGet(d.id))EQ.list.push(d);}
-    EQX.ok=[];closeM();eqRender();fbToast('تم الحفظ '+n+' جهاز','ok');
+    EQX.ok=[];closeM();eqRender();fbToast('تم الحفظ، عدد الأجهزة: '+n,'ok');
   }catch(e){eqRender();EQX.ok=[];alert('تم الحفظ '+n+' من '+L.length+' ووقف: '+(e.message||'')+'. يمكن رفع الملف نفسه مرة أخرى لإكمال الباقي بدون تكرار.');b.style.display='none';}
 }

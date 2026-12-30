@@ -130,13 +130,13 @@ function tfProofForm(id){
 }
 async function tfProofPick(input){
   var f=input.files&&input.files[0];if(!f)return;
-  try{_tfProof=await _reqCompress(f);}catch(e){alert(e.message||'تعذّر قراءة الصورة');return;}
+  try{_tfProof=await _reqCompress(f);}catch(e){alert(e.message||'تعذّرت قراءة الصورة');return;}
   var th=document.getElementById('tf-proof-th');if(th)th.innerHTML='<img src="'+_tfProof+'" alt="" class="w-78 h-78 fit-cover r-9 bd-1-solid-border"/>';
 }
 async function tfProofSave(id){
   var t=_tfFind(id);if(!t)return;
   if(!_tfProof){alert('يجب التصوير بعد التصحيح أولاً');return;}
-  var b=document.getElementById('tf-ok');b.disabled=true;b.textContent='جاري الرفع...';
+  var b=document.getElementById('tf-ok');b.disabled=true;b.textContent='جارٍ الرفع...';
   var fid='proof_'+id+'_'+Date.now(),note=(document.getElementById('tf-pn').value||'').trim();
   try{await fbUp('taskFiles',fid,{taskId:id,kind:'proof',name:'إثبات.jpg',type:'image/jpeg',data:_tfProof,at:new Date().toISOString(),by:_tfMe()});}
   catch(e){alert('تعذّر رفع الصورة — '+(e.message||''));b.disabled=false;b.textContent='إرسال للاعتماد';return;}
@@ -156,7 +156,7 @@ function tfDetails(id){
   }
   h+='<div class="mb-8"><span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;background:'+((TASK_ST[t.status]||{}).bg||'#F2F2F7')+';color:'+((TASK_ST[t.status]||{}).c||'#636366')+';">'+((TASK_ST[t.status]||{}).n||t.status)+'</span></div>';
   h+=tfReasonHtml(t);
-  if(tfEscalated(t))h+='<div class="mt-7 r-8 p-7-10 fs-11 bg-bad-soft c-bad"><b>تم تصعيدها تلقائياً</b> — تجاوزت موعدها بأكثر من '+_tfGraceH()+' ساعة'+(t.escalatedTo?'، ووصل تنبيه لـ'+esc(_tfWho(t.escalatedTo)||'المدير'):'، ويصل التنبيه إلى مدير المسؤول')+'.</div>';
+  if(tfEscalated(t))h+='<div class="mt-7 r-8 p-7-10 fs-11 bg-bad-soft c-bad"><b>تم تصعيدها تلقائياً</b> — تجاوزت موعدها بأكثر من '+arC(_tfGraceH(),'ساعة',1)+(t.escalatedTo?'، ووصل تنبيه لـ'+esc(_tfWho(t.escalatedTo)||'المدير'):'، ويصل التنبيه إلى مدير المسؤول')+'.</div>';
   if(t.source&&t.source.type==='visit')h+='<div class="mt-7 fs-11 c-text-2">من تقييم '+esc(t.branchName||'')+' — البند: '+esc(t.source.item||'')+'</div>';
   var log=(Array.isArray(t.log)?t.log:[]).slice().reverse();
   h+='<div class="sechd">سجل المهمة</div>';
@@ -253,7 +253,7 @@ async function nfHomeAlert(){
   if(!_nf.length){if(old)old.remove();return;}
   var el=old||document.createElement('div');el.id='nf-alert';el.className='alert-red';el.setAttribute('role','alert');
   var sec=function(n){return window.hkSecChip?hkSecChip(hkNfMod(n)):'';}; // اسم القسم على كل تنبيه (js/homekpi.js)
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+_nf.length+' تنبيه — للاطلاع</div>'+(window.HK_HINT?'<div class="hk-hint">'+HK_HINT.nf+'</div>':'')+
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'')+arC(_nf.length,'تنبيه')+' — للاطلاع</div>'+(window.HK_HINT?'<div class="hk-hint">'+HK_HINT.nf+'</div>':'')+
     _nf.slice(0,4).map(function(n){return '<div class="ar-i" data-id="'+UI.attr(n.id)+'" onclick="nfOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(n.title||'تنبيه')+'</b><small>'+sec(n)+esc(n.text||'')+'</small></div></div>';}).join('')+
     (_nf.length>4?'<div class="ar-i" onclick="nfAll()"><span class="bg-transparent ar-dot"></span><b>عرض الكل ('+_nf.length+')</b></div>':'');
   el.style.display='';

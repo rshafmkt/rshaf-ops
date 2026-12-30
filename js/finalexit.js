@@ -91,13 +91,13 @@ function omList(){
 function omAll(body){
   if(!body||!omSee())return;
   // القسم الإداري: البطاقات ما تتحمل عنده من البداية
-  if(_isAdmUser()&&!FX.full){body.innerHTML='<div class="load-st">جاري التحميل...</div>';Promise.all([fbGet('employees'),fbGet('subEmployees')]).then(function(r){emps=r[0];subs=r[1];FX.full=true;omAll(body);},function(){body.innerHTML='<div class="empty-st">تعذّر التحميل</div>';});return;}
+  if(_isAdmUser()&&!FX.full){body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';Promise.all([fbGet('employees'),fbGet('subEmployees')]).then(function(r){emps=r[0];subs=r[1];FX.full=true;omAll(body);},function(){body.innerHTML='<div class="empty-st">تعذّر التحميل</div>';});return;}
   var all=subs.filter(function(s){return !s.isLabEmp&&!s.deleted;}),L=omList(),B={};all.forEach(function(s){var b=bzOf(s);if(b.name)B[b.bid||b.name]=b.bid===BZ_DRV?'السائقين':b.name;});
   var sel=function(k,lbl,first,o){return '<select class="m-0 flex-1 finp" aria-label="'+lbl+'" onchange="omSet(\''+k+'\',this.value)"><option value="">'+first+'</option>'+o.map(function(x){return '<option value="'+UI.attr(x[0])+'"'+(FX[k]===x[0]?' selected':'')+'>'+esc(x[1])+'</option>';}).join('')+'</select>';};
   body.innerHTML=omTabs(true)+bzTools()+bzBanner(all,"omSet('b','__miss')")+
     '<div class="d-flex gap-6 mb-8">'+sel('f','المشرف','كل المشرفين',(emps||[]).filter(function(e){return all.some(function(s){return s.supervisorId===e.id;});}).map(function(e){return [e.id,e.name];}))+
     sel('b','الفرع','كل الفروع',Object.keys(B).sort(function(a,b){return B[a].localeCompare(B[b],'ar');}).map(function(k){return [k,B[k]];}).concat([['__miss','الفرع أو الشفت مطلوب']]))+'</div>'+
-    '<input class="finp" aria-label="بحث بالاسم" placeholder="بحث بالاسم" value="'+UI.attr(FX.q)+'" onchange="omSet(\'q\',this.value)"/><div class="fs-11 c-text-3 mb-8">'+L.length+' من '+all.length+' موظف</div>'+
+    '<input class="finp" aria-label="بحث بالاسم" placeholder="بحث بالاسم" value="'+UI.attr(FX.q)+'" onchange="omSet(\'q\',this.value)"/><div class="fs-11 c-text-3 mb-8">'+L.length+' من '+arC(all.length,'موظف',1)+'</div>'+
     (L.length?L.map(function(s){return '<div class="card"'+(bzMiss(s)?' style="'+RED_BOX+'"':'')+'><div class="crow"><div class="fs-18 av a1">'+ic('user',0,1)+'</div><div class="ci"><div class="cn">'+esc(s.name)+(isOnLeave(s)?' <span class="leavebadge">'+ic('leaves',0,1)+'</span>':'')+'</div><div class="cs">'+esc(s.role||'موظف فرع')+' · المشرف: '+esc(s.supervisorId?_empName(s.supervisorId):'غير محدد')+'</div>'+bzLine(s)+fxTag(s)+'</div>'+
       (omCanMove()?'<div class="sbbtns"><button class="c-brand bg-brand-soft sbbtn" data-id="'+UI.attr(s.id)+'" onclick="omMove(this.getAttribute(\'data-id\'))">نقل</button></div>':'')+'</div></div>';}).join(''):UI.empty('employees','لا يوجد موظفون بهذا الاختيار'));
 }

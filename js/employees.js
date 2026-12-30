@@ -59,7 +59,7 @@ function renderEmps(){
     var s=score(e);
     return '<div class="card" onclick="openDet(\''+e.id+'\')"><div class="crow">'+
       '<div class="av '+avs()[i%5]+'">'+(e.name||'؟')[0]+'</div>'+
-      '<div class="ci"><div class="cn">'+e.name+'</div><div class="cs">'+(e.role||'موظف')+' · '+(e.modules||[]).length+' قسم</div></div>'+
+      '<div class="ci"><div class="cn">'+e.name+'</div><div class="cs">'+(e.role||'موظف')+' · '+arC((e.modules||[]).length,'قسم')+'</div></div>'+
       '<div class="csc '+scls(s)+'">'+s+'</div><div class="arr">›</div></div></div>';
   }).join('');
 }
@@ -74,7 +74,7 @@ function openDet(id){
   var mh=mods.map(function(mid){
     var m=MODS.find(function(x){return x.id===mid;});if(!m)return'';
     return '<div class="prow"><span class="fs-15">'+m.i+'</span><span class="fs-12 flex-1">'+m.n+'</span>'+
-      (m.pts?'<span class="fs-13 fw-700 c-brand">'+(pts[mid]||0)+'</span><span class="fs-11 c-text-3"> نقطة</span>':'<span class="fs-11 c-text-3">بدون نقاط</span>')+
+      (m.pts?'<span class="fs-13 fw-700 c-brand">'+arC(pts[mid]||0,'نقطة'):'<span class="fs-11 c-text-3">بدون نقاط</span>')+
       '</div>';
   }).join('');
   var ih='';
@@ -100,7 +100,7 @@ function openDet(id){
     '<div class="fs-17 fw-700">'+e.name+'</div>'+
     '<div class="fs-12 c-text-3">'+(e.role||'موظف')+'</div>'+
     (e.authUid?'<div class="fs-10 bg-ok-soft c-ok r-5 p-2-10 d-inline-block mt-7">'+ic('lock')+'الدخول مفعّل</div>':'<div class="fs-10 bg-warn-soft c-warn r-5 p-2-10 d-inline-block mt-7">بدون كلمة سر</div>')+
-    '<div class="mt-12 fs-26 fw-800 '+scls(s)+'">'+s+' نقطة</div>'+
+    '<div class="mt-12 fs-26 fw-800 '+scls(s)+'">'+arC(s,'نقطة')+'</div>'+
     (onLeaveCnt?'<div class="fs-11 c-warn mt-5">'+ic('leaves')+onLeaveCnt+' بإجازة</div>':'')+
     '</div>'+
     '<div class="sechd">الأقسام</div>'+(mh||'<div class="c-text-3 fs-12">لا توجد أقسام</div>')+
@@ -109,7 +109,7 @@ function openDet(id){
     '<button class="dbtn" onclick="delEmp(\''+e.id+'\',\''+e.name+'\')">حذف '+e.name+'</button>';
   go('pg-emp-det');
 }
-function expBadge(ds){if(!ds)return'';var d=new Date(ds),n=new Date();n.setHours(0,0,0,0);var df=Math.ceil((d-n)/864e5);var c=df<0?'#DC2626':df<=30?'#D97706':'#16A34A';var bg=df<0?'#FEF2F2':df<=30?'#FFFBEB':'#ECFDF5';var t=df<0?'منتهية':df===0?'اليوم':df<=30?df+' يوم':'سارية';return'<span class="expbadge" style="color:'+c+';background:'+bg+';">'+t+'</span>';}
+function expBadge(ds){if(!ds)return'';var d=new Date(ds),n=new Date();n.setHours(0,0,0,0);var df=Math.ceil((d-n)/864e5);var c=df<0?'#DC2626':df<=30?'#D97706':'#16A34A';var bg=df<0?'#FEF2F2':df<=30?'#FFFBEB':'#ECFDF5';var t=df<0?'منتهية':df===0?'اليوم':df<=30?arC(df,'يوم'):'سارية';return'<span class="expbadge" style="color:'+c+';background:'+bg+';">'+t+'</span>';}
 async function delEmp(id,name){if(!confirm('حذف '+name+'؟'))return;var de=emps.find(function(x){return x.id===id;});if(de&&de.authUid){try{await fbDel('roles',de.authUid);}catch(e){}}await fbDel('employees',id);emps=emps.filter(function(x){return x.id!==id;});renderEmps();openSettings('sups');}
 
 // ── ADD/EDIT EMP ──
@@ -378,7 +378,7 @@ function renderSupHome(){
   if(emp.modSet)extraIds=[]; // مربوط بدور: أقسامه المكتوبة بس
   extraIds.forEach(function(eid){if(!uxHidden(eid)&&!showMods.find(function(m){return m.id===eid;})){var m=MODS.find(function(x){return x.id===eid;});if(m)showMods.unshift(m);}});
   var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div>'+
-    '<div class="gsub">'+mySubs.length+' موظف فرعي'+(onLeaveCnt?' · '+onLeaveCnt+' بإجازة':'')+'</div></div>';
+    '<div class="gsub">'+'الموظفون الفرعيون: '+mySubs.length+(onLeaveCnt?' · '+onLeaveCnt+' بإجازة':'')+'</div></div>';
   h+='<div class="mgrid">'+attMineCard();
   showMods.forEach(function(m){
     h+='<div class="mcard"'+(m.id==="tasks"||m.id==="whatsapp"||m.id==="issues"||m.id==="licenses"||m.id==="requests"?' data-sec="'+m.id+'"':'')+' onclick="supModById(\''+m.id+'\')">'+
@@ -450,7 +450,7 @@ function prevPeriod(p){var d=new Date(p.start);d.setDate(d.getDate()-1);return p
 function nextPeriod(p){var d=new Date(p.end);d.setDate(d.getDate()+1);return periodOf(_fmt(d));}
 function periodLabel(p){
   var o={day:'numeric',month:'short'};
-  return p.start.toLocaleDateString('ar',o)+' ← '+p.end.toLocaleDateString('ar',o)+(p.days<7?' ('+p.days+' أيام)':'');
+  return p.start.toLocaleDateString('ar',o)+' ← '+p.end.toLocaleDateString('ar',o)+(p.days<7?' ('+arC(p.days,'يوم')+')':'');
 }
 function periodSelectorHtml(curKey,changeFn,shiftFn,selId){
   var cur=periodOf(bizDate()),p=cur,opts='',found=false;

@@ -2,7 +2,7 @@
 async function initSalesAdminPage(){
   var body=document.getElementById('sales-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await loadSalesData();
   if(!emps.length){emps=await fbGet('employees');}
   renderSalesAdminPage(body);
@@ -107,7 +107,7 @@ function renderSalesResults(){
     if(!hasTarget){
       h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
     } else if(!hasActual){
-      h+='<span class="fs-11 c-warn fw-600">'+ic('hourglass')+'لم ترفع النتائج</span>';
+      h+='<span class="fs-11 c-warn fw-600">'+ic('hourglass')+'لم تُرفع النتائج</span>';
     } else {
       h+='<div class="fs-18">'+(overall?'✅':'❌')+'</div>';
     }
@@ -149,7 +149,7 @@ function renderSalesResults(){
     var sc=pct>=80?'#16A34A':pct>=50?'#D97706':'#DC2626';
     h='<div class="bg-surface r-12 bd-1-solid-border p-12 mb-12 d-flex ai-center jc-space-between">'+
       '<div><div class="fs-13 fw-700">'+_monthName(month)+' '+year+'</div>'+
-      '<div class="fs-11 c-text-3">'+achieved+' من '+total+' فرع حقق الهدف</div></div>'+
+      '<div class="fs-11 c-text-3">'+'فروع حققت الهدف: '+achieved+' من '+total+'</div></div>'+
       '<div style="font-size:24px;font-weight:900;color:'+sc+';">'+pct+'%</div>'+
       '</div>'+h;
   }
@@ -224,7 +224,7 @@ async function saveTargets(){
   var year=parseInt((document.getElementById('tq-y')||{value:new Date().getFullYear()}).value);
   var months=window._tqMonths||_quarterMonths(q);
   var branches=window._tqBranches||[];
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
 
   try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، الرجاء المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ الأهداف';}return;}
   for(var bi=0;bi<branches.length;bi++){
@@ -302,7 +302,7 @@ function _uaMatch(rows,branches){
   left.forEach(function(r,i){
     var c=cand[i],one=c.length===1&&cand.filter(function(x){return x.indexOf(c[0])>-1;}).length===1;
     if(one){used[_uaKey(c[0])]=1;ok.push({b:c[0],r:r,near:1});}
-    else if(r.sales||r.bad)miss.push({name:r.name,why:c.length?'الاسم لا يطابق فرعًا واحدًا بوضوح':'لا يوجد فرع بهذا الاسم'});
+    else if(r.sales||r.bad)miss.push({name:r.name,why:c.length?'الاسم لا يطابق فرعاً واحداً بوضوح':'لا يوجد فرع بهذا الاسم'});
   });
   return {ok:ok,miss:miss};
 }
@@ -343,7 +343,7 @@ async function _saveBranchMap(kind,pairs){
 async function importSalesFromSystem(){
   var month=parseInt(document.getElementById('ua-month').value),year=parseInt(document.getElementById('ua-year').value);
   var preview=document.getElementById('ua-preview');
-  preview.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  preview.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await loadAppCfg(true);
   var imp=await _loadImport('sales',year,month);
   if(!imp||!imp.rows||!imp.rows.length){
@@ -488,7 +488,7 @@ function parseAsText(text){
 function parseExcelRows(rows){
   var preview=document.getElementById('ua-preview');
   if(!rows||rows.length<2){
-    if(preview)preview.innerHTML='<div class="c-bad fs-12">لم يُقرأ أي بيانات</div>';
+    if(preview)preview.innerHTML='<div class="c-bad fs-12">لم تُقرأ أي بيانات</div>';
     return;
   }
 
@@ -556,7 +556,7 @@ function renderParsedPreview(){
   var preview=document.getElementById('ua-preview');
   var parsed=window._parsedActual||[];
   if(!preview||!parsed.length)return;
-  var h='<div class="fs-11 fw-700 c-brand mb-6">✓ '+parsed.length+' فرع — ✏️ لتعديل أي قراءة</div>';
+  var h='<div class="fs-11 fw-700 c-brand mb-6">✓ '+arC(parsed.length,'فرع')+' — ✏️ لتعديل أي قراءة</div>';
   h+=_uaMissLines(1).map(function(x){return '<div class="c-warn fs-11 mb-6">'+ic('alert')+esc(x)+'</div>';}).join('');
   var near=(window._parsedMiss||{}).near||[];
   parsed.forEach(function(r,idx){
@@ -577,7 +577,7 @@ async function saveActualData(){
   var year=parseInt((document.getElementById('ua-year')||{value:new Date().getFullYear()}).value);
   var data=window._parsedActual;
   if(!data||!data.length){alert('لا توجد بيانات');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
 
   try{await loadSalesData(true);}catch(e){alert('تعذّر الاتصال. لم يُحفظ شيء، الرجاء المحاولة مرة أخرى');if(btn){btn.disabled=false;btn.textContent='حفظ النتائج';}return;} // جهاز ثانٍ قد يكون حفظ الشهر نفسه قبل قليل
   var saved=0, bad=[];
@@ -601,12 +601,12 @@ async function saveActualData(){
   }
   closeM();
   renderSalesResults();
-  alert([(saved?'✓ ':'')+'تم حفظ '+saved+' فرع'].concat(bad.length?['تعذّر حفظ: '+bad.join('، ')+'. الرجاء رفع الملف مرة أخرى']:[],_uaMissLines()).join('\n'));
+  alert([(saved?'✓ ':'')+'تم حفظ '+arC(saved,'فرع',1)].concat(bad.length?['تعذّر حفظ: '+bad.join('، ')+'. الرجاء رفع الملف مرة أخرى']:[],_uaMissLines()).join('\n'));
 }
 
 // ══ صفحة المبيعات عند المشرف ══
 async function initSupSalesPage(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   if(!curUser)return;
   await Promise.all([loadSalesData(),_isAdmUser()&&!_brDir?brDirLoad():null]);
   if(_isAdmUser()&&window._supModId!=='sales_target')return;
@@ -814,7 +814,7 @@ function renderSupSalesResults(){
     if(!hasTarget){
       h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
     } else if(!hasActual){
-      h+='<span class="fs-12 c-warn fw-600">'+ic('hourglass')+'لم ترفع النتائج</span>';
+      h+='<span class="fs-12 c-warn fw-600">'+ic('hourglass')+'لم تُرفع النتائج</span>';
     } else {
       h+='<div class="ta-center"><div class="fs-28">'+(overall?'✅':'❌')+'</div>';
       h+='<div style="font-size:10px;font-weight:700;color:'+(overall?'#16A34A':'#DC2626')+'">'+(overall?'حققت الهدف':'لم تحقق')+'</div></div>';
@@ -857,7 +857,7 @@ function renderSupSalesResults(){
     var spc=sp>=80?'#16A34A':sp>=50?'#D97706':'#DC2626';
     h='<div class="bg-surface r-12 bd-1-solid-border p-11 mb-12 d-flex ai-center jc-space-between">'+
       '<div><div class="fs-13 fw-700">'+_monthName(month)+' '+year+'</div>'+
-      '<div class="fs-11 c-text-3">'+achieved+'/'+tot+' فرع حقق الهدف</div></div>'+
+      '<div class="fs-11 c-text-3">فروع حققت الهدف: '+achieved+'/'+tot+'</div></div>'+
       '<div style="font-size:22px;font-weight:900;color:'+spc+';">'+sp+'%</div>'+
       '</div>'+h;
   }

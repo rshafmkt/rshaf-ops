@@ -40,7 +40,7 @@ async function loadBadges(){
 function _paintReqCard(){
   var n=window._reqUnseenCnt||0;
   document.querySelectorAll('.mcard[data-sec="requests"]').forEach(function(card){
-    card.title=n?n+' طلب لم يُكتب عليه «تم الاطلاع»':'';
+    card.title=n?'طلبات لم يُكتب عليها «تم الاطلاع»: '+n:'';
   });
 }
 function renderBadges(){

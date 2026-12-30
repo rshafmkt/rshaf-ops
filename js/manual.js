@@ -59,7 +59,7 @@ async function mnInit(body){
   if(_mn.body&&_mn.body!==body)_mn.body.innerHTML='';
   _mn.body=body;_mn.docs=[];_mn.qs=[];
   if(!mnCan()){body.innerHTML=UI.empty('lock','دليل التشغيل للإدارة فقط');return;}
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     var sup=curRole==='super',d=_mnDept();
     var r=await Promise.all([sup?fbGet('policies',{fresh:true}):Promise.all(['all'].concat(d?[d]:[]).map(function(id){return attDoc('policies',id);})),
@@ -159,8 +159,8 @@ function mnPreview(){
   if(size>850000){pv.innerHTML=UI.note('النص أكبر من الحد لنسخة واحدة. يجب تقسيمه على الأقسام.','bad','alert');return;}
   var seen={},dup=[],mt=secs.filter(function(s){return !s.x;}).length;secs.forEach(function(s){if(s.n){if(seen[s.n])dup.push(s.n);seen[s.n]=1;}});
   _mn.draft={id:id,sections:secs};
-  pv.innerHTML='<div class="sechd">'+secs.length+' بند</div>'+(dup.length?UI.note('أرقام مكررة: <bdi>'+esc(dup.join('، '))+'</bdi>','warn','alert'):'')+(mt?UI.note(mt+' بند بدون نص (قد تكون عناوين فصول)','warn','alert'):'')+
-    '<div class="card mb-12" style="max-height:44vh;overflow-y:auto">'+secs.map(function(s){return '<div class="ops-row"><span class="flex-1">'+(s.n?'<bdi>'+esc(s.n)+'</bdi> · ':'')+esc(s.t)+'</span><small class="c-text-3">'+s.x.length+' حرف</small></div>';}).join('')+'</div>'+
+  pv.innerHTML='<div class="sechd">'+arC(secs.length,'بند')+'</div>'+(dup.length?UI.note('أرقام مكررة: <bdi>'+esc(dup.join('، '))+'</bdi>','warn','alert'):'')+(mt?UI.note(arC(mt,'بند')+' بدون نص (قد تكون عناوين فصول)','warn','alert'):'')+
+    '<div class="card mb-12" style="max-height:44vh;overflow-y:auto">'+secs.map(function(s){return '<div class="ops-row"><span class="flex-1">'+(s.n?'<bdi>'+esc(s.n)+'</bdi> · ':'')+esc(s.t)+'</span><small class="c-text-3">'+'عدد الحروف: '+s.x.length+'</small></div>';}).join('')+'</div>'+
     UI.btn({label:'اعتماد النسخة ونشرها للإدارة',icon:'check',variant:'ok',block:true,id:'mn-ok',onclick:'mnSave()'});
 }
 async function mnSave(){
@@ -168,7 +168,7 @@ async function mnSave(){
   // تغيّر النص بعد المراجعة: يراجع مرة ثانية
   if(document.getElementById('mn-d').value!==f.id||JSON.stringify(mnParse(document.getElementById('mn-t').value))!==JSON.stringify(f.sections)){alert('تغيّر النص بعد المراجعة. يجب مراجعة البنود مرة أخرى.');mnPreview();return;}
   var old=_mn.docs.find(function(x){return x.id===f.id;});
-  if(!confirm('نشر '+f.sections.length+' بند في «'+_mnDeptName(f.id)+'»؟'+(old?' النسخة الحالية تنتقل للأرشيف.':'')))return;
+  if(!confirm('نشر '+arC(f.sections.length,'بند',1)+' في «'+_mnDeptName(f.id)+'»؟'+(old?' النسخة الحالية تنتقل للأرشيف.':'')))return;
   document.getElementById('mn-ok').disabled=true;
   try{
     if(old)await fbUp('policyArchive',f.id+'_v'+(old.version||1),{dept:f.id,version:old.version||1,at:old.at||'',sections:old.sections});

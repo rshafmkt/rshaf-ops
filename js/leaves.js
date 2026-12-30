@@ -8,7 +8,7 @@ function _isOpsMgr(e){
 }
 function _opsMgrName(){var o=emps.find(_isOpsMgr);return o?o.name:'مدير التشغيل';}
 function _lvDays(s,e){return Math.round((_ymd(e)-_ymd(s))/864e5)+1;}
-function _lvRange(s,e){return '<span dir="ltr">'+s+'</span> ← <span dir="ltr">'+e+'</span> · '+_lvDays(s,e)+' يوم';}
+function _lvRange(s,e){return '<span dir="ltr">'+s+'</span> ← <span dir="ltr">'+e+'</span> · '+arC(_lvDays(s,e),'يوم');}
 function _lvSubName(id){var s=subs.find(function(x){return x.id===id;});return s?s.name:'';}
 // الإجازات المعتمدة/المسجلة لكل الموظفين التي تتداخل مع الفترة (عدا الموظف نفسه)
 function _lvConflicts(subId,s,e){
@@ -63,8 +63,8 @@ async function _lvLoad(){
 // ── شاشة مدير التشغيل ──
 async function renderLvOps(body){
   body=body||document.getElementById('sup-mod-body');
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
-  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذر التحميل — '+esc(e.message||'')+'</div>';return;}
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
+  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   var mine=_lvReqs.filter(function(r){return r.requestedBy===curUser.id;});
   var h='<div class="greet"><div class="gname">إجازات الموظفين</div><div class="gsub">رفع طلب لأي موظف في كل الفروع، وتعتمده الإدارة</div></div>'+
     UI.btn({label:'طلب إجازة لموظف',icon:'plus',block:true,onclick:'openLvForm()'})+'<div class="mt-8 mb-8">'+UI.btn({label:'خروج نهائي لموظف',icon:'logout',variant:'danger-soft',block:true,onclick:'fxForm()'})+'</div>'+
@@ -100,7 +100,7 @@ function _lvCheck(){
     else{var po=_lvPendingOverlaps('',s,e).filter(function(r){return r.subId!==sid;});if(po.length)warn='يوجد طلب آخر بانتظار الاعتماد في نفس الفترة ('+po.map(function(r){return esc(r.subName);}).join('، ')+')، المعتمد أولاً يحجز الفترة';}
     if(!bad&&sid&&_lvReqs.some(function(r){return r.subId===sid&&r.status==='pending'&&!fxIs(r)&&r.start<=e&&r.end>=s;}))bad='يوجد طلب لنفس الموظف بانتظار الاعتماد في هذه الفترة';
   }
-  m.innerHTML=bad?UI.note(bad,'bad','ban'):warn?UI.note(warn,'warn','alert'):(s&&e?UI.note('الفترة متاحة · '+_lvDays(s,e)+' يوم','ok','check'):'');
+  m.innerHTML=bad?UI.note(bad,'bad','ban'):warn?UI.note(warn,'warn','alert'):(s&&e?UI.note('الفترة متاحة · '+arC(_lvDays(s,e),'يوم'),'ok','check'):'');
   if(ok)ok.disabled=!!bad;
   return !bad;
 }
@@ -114,13 +114,13 @@ async function saveLvReq(){
   var ok=document.getElementById('fok');ok.disabled=true;
   var r={subId:sid,subName:sub.name||'',supId:sub.supervisorId||'',supName:_empName(sub.supervisorId),start:s,end:e,days:_lvDays(s,e),note:note,
     status:'pending',requestedBy:curUser?curUser.id:'admin',requestedByName:curUser?curUser.name:'الإدارة',createdAt:new Date().toISOString()};
-  try{await fbAdd('leaveRequests',r);}catch(err){alert('تعذر الإرسال: '+(err.message||''));ok.disabled=false;return;}
+  try{await fbAdd('leaveRequests',r);}catch(err){alert('تعذّر الإرسال: '+(err.message||''));ok.disabled=false;return;}
   closeM();alert('✓ تم إرسال طلب الإجازة للاعتماد');
   renderLvOps();
 }
 async function lvCancelReq(id){
   if(!confirm('سحب طلب الإجازة؟'))return;
-  try{await fbDel('leaveRequests',id);}catch(e){alert('تعذر: '+(e.message||''));return;}
+  try{await fbDel('leaveRequests',id);}catch(e){alert('تعذّر: '+(e.message||''));return;}
   renderLvOps();
 }
 
@@ -128,8 +128,8 @@ async function lvCancelReq(id){
 async function initLeavesAdmin(){
   go('pg-leaves');
   var body=document.getElementById('leaves-body');
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
-  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذر التحميل — '+esc(e.message||'')+'</div>';return;}
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
+  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   renderLeavesAdmin();
 }
 function lvSetTab(t){_lvTab=t;renderLeavesAdmin();}
@@ -156,14 +156,14 @@ async function lvApprove(id){
     await _saveSubLeave(r.subId,r.start,r.end);
     var upd={status:'approved',decidedAt:new Date().toISOString()};
     await fbUp('leaveRequests',id,upd);Object.assign(r,upd);
-  }catch(e){alert('تعذر الاعتماد: '+(e.message||''));return;}
+  }catch(e){alert('تعذّر الاعتماد: '+(e.message||''));return;}
   _lvAdminBadge(true);renderLeavesAdmin();
 }
 async function lvReject(id){
   var r=_lvReqs.find(function(x){return x.id===id;});if(!r)return;
   var why=prompt('سبب الرفض (اختياري):','');if(why===null)return;
   var upd={status:'rejected',decisionNote:(why||'').trim(),decidedAt:new Date().toISOString()};
-  try{await fbUp('leaveRequests',id,upd);Object.assign(r,upd);}catch(e){alert('تعذر: '+(e.message||''));return;}
+  try{await fbUp('leaveRequests',id,upd);Object.assign(r,upd);}catch(e){alert('تعذّر: '+(e.message||''));return;}
   _lvAdminBadge(true);renderLeavesAdmin();
 }
 // تنبيه: للإدارة عدد الطلبات المعلقة، ولمدير التشغيل القرارات الجديدة على طلباته

@@ -8,7 +8,7 @@ function _avDed(){var m=_avMonth();return amt('noteDeduct',m.y,m.m);}
 function _avYM(){var m=_avMonth();return m.y+'-'+String(m.m).padStart(2,'0');}
 async function initSupNotesPage(){
   var body=document.getElementById('supnotes-body');if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     var res=await Promise.all([fbGet('adminVisits'),loadBonusData(),emps.length?emps:fbGet('employees')]);
     _avList=res[0]||[];if(!emps.length)emps=res[2];
@@ -28,11 +28,11 @@ function renderSupNotes(){
   window._avR=_avReps(_avList);
   var list=_avOfMonth(),ded=list.filter(function(v){return v.deduct;});
   var h=UI.btn({label:'زيارة جديدة',icon:'plus',block:true,onclick:'openAdminVisitForm()'})+_avMonthNav()+
-    UI.stats([{value:list.length,label:'زيارة'},{value:ded.length,label:'خصم (−'+_avDed()+' ريال)',tone:ded.length?'bad':'ok'}]);
+    UI.stats([{value:list.length,label:'زيارة'},{value:ded.length,label:'خصم (−'+_avDed()+' ر.س)',tone:ded.length?'bad':'ok'}]);
   // ملخص الخصومات لكل مشرف
   var bySup={};ded.forEach(function(v){bySup[v.supId]=bySup[v.supId]||{name:v.supName,n:0};bySup[v.supId].n++;});
   var ks=Object.keys(bySup);
-  if(ks.length)h+=UI.note(ks.map(function(k){return esc(bySup[k].name||'')+': '+bySup[k].n+' × '+_avDed()+' = −'+(bySup[k].n*_avDed())+' ريال';}).join('\n'),'bad','alert');
+  if(ks.length)h+=UI.note(ks.map(function(k){return esc(bySup[k].name||'')+': '+bySup[k].n+' × '+_avDed()+' = −'+(bySup[k].n*_avDed())+' ر.س';}).join('\n'),'bad','alert');
   h+=list.length?list.map(function(v,i){return _avCard(v,false,i);}).join(''):UI.empty('visit_notes','لا توجد زيارات هذا الشهر');
   body.innerHTML=h;
 }
@@ -41,15 +41,15 @@ function _avCard(v,ro,i){
   var h=UI.head(esc(v.branchName||''),'المشرف: '+esc(v.supName||'—')+' · '+esc(v.date||'')+_avShiftTxt(v),ratio==null?'':UI.chip(v.score+'/'+v.total,ratio>=0.9?'ok':ratio>=0.7?'warn':'bad'));
   h+=_avPointsHtml(v,ro); // كل سطر ملاحظة وكل بند ✗ نقطة لحالها
   h+='<div id="avph-'+v.id+'" class="ui-thumbs">'+(v.photoCount?UI.btn({label:'عرض الصور ('+v.photoCount+')',icon:'image',variant:'soft',small:true,onclick:"_avShowPhotos('"+v.id+"')"}):'')+'</div>';
-  if(ro)h+=UI.note(v.deduct?'خصم −'+_avDed()+' ريال من البونص':'بدون خصم',v.deduct?'bad':'ok',v.deduct?'alert':'check');
+  if(ro)h+=UI.note(v.deduct?'خصم −'+_avDed()+' ر.س من البونص':'بدون خصم',v.deduct?'bad':'ok',v.deduct?'alert':'check');
   else h+=UI.row(
-    UI.btn({label:v.deduct?'الخصم مطبّق (−'+_avDed()+' ريال) — إلغاء':'تطبيق الخصم (−'+_avDed()+' ريال)',variant:v.deduct?'danger':'ghost',small:true,grow:true,onclick:"_avToggleDeduct('"+v.id+"')"})+
+    UI.btn({label:v.deduct?'الخصم مطبّق (−'+_avDed()+' ر.س) — إلغاء':'تطبيق الخصم (−'+_avDed()+' ر.س)',variant:v.deduct?'danger':'ghost',small:true,grow:true,onclick:"_avToggleDeduct('"+v.id+"')"})+
     UI.btn({icon:'trash',variant:'danger-soft',small:true,title:'حذف الزيارة',onclick:"_avDelete('"+v.id+"')"}));
   return UI.card(h,{i:i||0,tone:v.deduct?'bad':''});
 }
 async function _avShowPhotos(id){
   var box=document.getElementById('avph-'+id);if(!box)return;
-  box.innerHTML='<span class="ui-hint">جاري التحميل...</span>';
+  box.innerHTML='<span class="ui-hint">جارٍ التحميل...</span>';
   try{
     if(!_avPhotoCache[id]){
       var body={structuredQuery:{from:[{collectionId:'adminVisitPhotos'}],where:{fieldFilter:{field:{fieldPath:'visitId'},op:'EQUAL',value:{stringValue:id}}}}};
@@ -64,7 +64,7 @@ function _avViewImg(src){showM('<img src="'+src+'" class="w-100p r-10"/><button 
 // ── عرض المشرف: زيارات فروعه فقط (قراءة فقط) ──
 async function initSupVisitNotes(body){
   body=body||document.getElementById('sup-mod-body');if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{_avList=await fbGet('adminVisits',{fresh:true})||[];}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   renderSupVisitNotes();
   _avSweep(_avList).then(function(n){if(n)renderSupVisitNotes();});
@@ -74,11 +74,11 @@ function renderSupVisitNotes(){
   window._avR=_avReps(_avList);
   var list=_avOfMonth(function(v){return v.supId===curUser.id;}),ded=list.filter(function(v){return v.deduct;}).length;
   var h=_avMonthNav()+UI.stats([{value:list.length,label:'زيارة'},
-    {value:ded?'−'+(ded*_avDed())+' ريال':'0',label:'خصم من البونص'+(ded?' ('+ded+' ملاحظة)':''),tone:ded?'bad':'ok'}]);
+    {value:ded?'−'+(ded*_avDed())+' ر.س':'0',label:'خصم من البونص'+(ded?' ('+arC(ded,'ملاحظة')+')':''),tone:ded?'bad':'ok'}]);
   var pend=_avList.reduce(function(a,v){return a+(v.supId===curUser.id?_avPending(v):0);},0);
   var rep=list.reduce(function(a,v){return a+_avPoints(v).filter(function(f){return _avRepOf(v,f)>1&&(!f.fx||f.fx.status!=='done');}).length;},0);
-  if(pend)h+=UI.note('لديك '+pend+(pend>2&&pend<11?' نقاط':' نقطة')+' بانتظار ردك: «تمت المعالجة» أو «لم تتم». بدون رد خلال '+AV_TASK_AFTER_DAYS+' أيام تتحول إلى مهمة بخصم '+AV_TASK_DEDUCT+' نقاط.','bad','alert');
-  if(rep)h+=UI.note(rep===1?'ملاحظة تكررت في زيارة أخرى للفرع نفسه':rep+(rep<11?' ملاحظات تكررت':' ملاحظة تكررت')+' في أكثر من زيارة لنفس الفرع','warn','refresh');
+  if(pend)h+=UI.note('لديك '+arC(pend,'نقطة')+' بانتظار ردك: «تمت المعالجة» أو «لم تتم». بدون رد خلال '+AV_TASK_AFTER_DAYS+' أيام تتحول إلى مهمة بخصم '+AV_TASK_DEDUCT+' نقاط.','bad','alert');
+  if(rep)h+=UI.note(rep===1?'ملاحظة تكررت في زيارة أخرى للفرع نفسه':(rep===2?'ملاحظتان تكررتا':arC(rep,'ملاحظة')+' تكررت')+' في أكثر من زيارة لنفس الفرع','warn','refresh');
   if(pend||rep)h+='<div class="mb-10"></div>';
   h+=list.length?list.map(function(v,i){return _avCard(v,true,i);}).join(''):UI.empty('visit_notes','لا توجد زيارات على فروعك هذا الشهر');
   body.innerHTML=h;
@@ -98,7 +98,7 @@ function openAdminVisitForm(){
     '<div id="av-ck" hidden></div>'+
     _reqPhotoInput('_avPhotos','av-thumbs',AV_MAX_PHOTOS)+
     '<label class="flbl">ملاحظات المشرف</label><textarea class="finp" id="av-note" rows="3" placeholder="كل سطر نقطة مستقلة. مثال:&#10;تنظيف الزجاج&#10;إضاءة المدخل لا تعمل"></textarea><div class="ui-hint mb-10">يظهر كل سطر كنقطة مستقلة عند المشرف</div>'+
-    '<label class="ui-check ui-bad"><span>تطبيق الخصم على المشرف (−'+_avDed()+' ريال من البونص)</span><input type="checkbox" id="av-deduct"/></label>'+
+    '<label class="ui-check ui-bad"><span>تطبيق الخصم على المشرف (−'+_avDed()+' ر.س من البونص)</span><input type="checkbox" id="av-deduct"/></label>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="saveAdminVisit()">حفظ الزيارة</button></div>';
   showM(h);
   window._avBranches=brs;window._avItems=[];_avShiftLbl();
@@ -141,7 +141,7 @@ async function saveAdminVisit(){
     (window._avItems||[]).forEach(function(it,i){var s=document.querySelector('input[name=avi_'+i+']:checked');if(s){checklist.push({cat:it.cat,item:it.item,ok:s.value==='1'});total++;if(s.value==='1')score++;}});
   }
   if(!checklist.length&&!_avPhotos.length&&!note){alert('يجب إضافة قائمة تقييم أو صور أو ملاحظات (واحد منها على الأقل)');return;}
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الحفظ...';
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جارٍ الحفظ...';
   try{
     var v={date:date,time:vtime,shift:_avShiftOf(vtime),branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
       checklist:checklist,score:score,total:total,note:note,deduct:deduct,photoCount:_avPhotos.length,createdAt:new Date().toISOString()};
@@ -158,7 +158,7 @@ async function saveAdminVisit(){
 async function _avToggleDeduct(id){
   var v=_avList.find(function(x){return x.id===id;});if(!v)return;
   var nv=!v.deduct;
-  if(!confirm(nv?'تطبيق خصم '+_avDed()+' ريال على '+(v.supName||'المشرف')+'؟':'إلغاء خصم '+_avDed()+' ريال عن '+(v.supName||'المشرف')+'؟'))return;
+  if(!confirm(nv?'تطبيق خصم '+_avDed()+' ر.س على '+(v.supName||'المشرف')+'؟':'إلغاء خصم '+_avDed()+' ر.س عن '+(v.supName||'المشرف')+'؟'))return;
   await fbUp('adminVisits',id,{deduct:nv});v.deduct=nv;
   await _avSyncSupNotes(v.supId,v.supName,v.date);
   renderSupNotes();

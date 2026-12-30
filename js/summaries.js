@@ -102,13 +102,13 @@ function calcEvalSummary(){
   window._evalSummaryRanked=ranked;
 
   var medals=['🥇','🥈','🥉'];
-  var h='<div class="fs-11 c-brand fw-700 mb-8">'+periodLabel+' · '+ranked.length+' موظف</div>';
+  var h='<div class="fs-11 c-brand fw-700 mb-8">'+periodLabel+' · '+arC(ranked.length,'موظف')+'</div>';
   ranked.forEach(function(r,idx){
     var medal=idx<3?medals[idx]:'<span class="fs-12 c-text-3 fw-700">'+(idx+1)+'.</span>';
     h+='<div style="display:flex;align-items:center;gap:10px;padding:9px 10px;background:'+(idx%2===0?'#F9F9FB':'#fff')+';border-radius:9px;margin-bottom:5px;">';
     h+='<div class="fs-20 minw-26 ta-center">'+medal+'</div>';
     h+='<div class="flex-1"><div class="fs-13 fw-700">'+r.name+'</div>';
-    h+='<div class="fs-10 c-text-3">'+r.count+' تقييم'+(r.count>1?' · متوسط':'')+'</div></div>';
+    h+='<div class="fs-10 c-text-3">'+arC(r.count,'تقييم')+(r.count>1?' · متوسط':'')+'</div></div>';
     h+='<div class="ta-left">';
     h+='<div style="font-size:15px;font-weight:900;color:'+r.color+';">'+r.totalPts+'/'+r.totalMax+'</div>';
     h+='<div style="font-size:12px;font-weight:700;color:'+r.color+';">'+r.avgPct+'%</div>';
@@ -179,7 +179,7 @@ async function saveNewSub(){
   var role=(document.getElementById('as-role')||{value:'موظف فرعي'}).value.trim()||'موظف فرعي';
   var count=parseInt((document.getElementById('as-count')||{value:2}).value)||2;
   if(!name){alert('الاسم مطلوب');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={name:name,role:role,supervisorId:supId,evalCount:count,evalForm:'branch',isLabEmp:false};
   var res=await fbAdd('subEmployees',data);
   data.id=res&&res.name?res.name.split('/').pop():'';
@@ -187,7 +187,7 @@ async function saveNewSub(){
   closeM();
   var body=document.getElementById('emp-rating-body');
   if(body)renderAdminEmpRating(body);
-  alert('تم إضافة '+name);
+  alert('تمت إضافة '+name);
 }
 function adminTransferSub(){
   if(!subs.length){alert('لا يوجد موظفون');return;}
@@ -203,7 +203,7 @@ async function saveTransferSub(){
   var subId=(document.getElementById('tr-sub')||{value:''}).value;
   var supId=(document.getElementById('tr-sup')||{value:''}).value;
   if(!subId||!supId){alert('الرجاء اختيار الموظف والمشرف');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   await fbUp('subEmployees',subId,{supervisorId:supId});
   var sub=subs.find(function(s){return s.id===subId;});if(sub)sub.supervisorId=supId;
   closeM();
@@ -233,7 +233,7 @@ async function saveEvalSettings(sid){
   var supId=(document.getElementById('aes-sup')||{value:''}).value;
   var count=parseInt((document.getElementById('aes-count')||{value:2}).value)||0;
   if(!name){alert('الاسم مطلوب');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={name:name,role:role,supervisorId:supId,evalCount:count};
   await fbUp('subEmployees',sid,data);
   var sub=subs.find(function(s){return s.id===sid;});
@@ -340,13 +340,13 @@ function calcBranchEvalSummary(){
   window._branchSummaryRanked=ranked;
 
   var medals=['🥇','🥈','🥉'];
-  var h='<div class="fs-11 c-brand fw-700 mb-8">'+periodLabel+' · '+ranked.length+' فرع</div>';
+  var h='<div class="fs-11 c-brand fw-700 mb-8">'+periodLabel+' · '+arC(ranked.length,'فرع')+'</div>';
   ranked.forEach(function(r,idx){
     var medal=idx<3?medals[idx]:'<span class="fs-12 c-text-3 fw-700">'+(idx+1)+'.</span>';
     h+='<div style="display:flex;align-items:center;gap:10px;padding:9px 10px;background:'+(idx%2===0?'#F9F9FB':'#fff')+';border-radius:9px;margin-bottom:5px;">';
     h+='<div class="fs-20 minw-26 ta-center">'+medal+'</div>';
     h+='<div class="flex-1"><div class="fs-13 fw-700">'+r.name+'</div>';
-    h+='<div class="fs-10 c-text-3">'+r.sup+' · '+r.count+' تقييم</div></div>';
+    h+='<div class="fs-10 c-text-3">'+r.sup+' · '+arC(r.count,'تقييم')+'</div></div>';
     h+='<div class="ta-left">';
     h+='<div style="font-size:18px;font-weight:900;color:'+r.color+';">'+r.avgPct+'%</div>';
     h+='<div style="font-size:10px;font-weight:700;color:'+r.color+';">'+r.grade+'</div>';
@@ -416,7 +416,7 @@ async function saveNewBranch(){
   var te=parseInt((document.getElementById('ab-te')||{value:2}).value)||0;
   var req=parseInt((document.getElementById('ab-req')||{value:4}).value)||0;
   if(!name){alert('اسم الفرع مطلوب');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var emp=emps.find(function(e){return e.id===supId;});
   if(!emp){alert('المشرف غير موجود');if(btn){btn.disabled=false;btn.textContent='حفظ';}return;}
   var branchId='br_'+Date.now();
@@ -427,7 +427,7 @@ async function saveNewBranch(){
   closeM();
   var body=document.getElementById('branch-eval-body');
   if(body)renderAdminBranchEvals(body);
-  alert('✓ تم إضافة فرع: '+name);
+  alert('✓ تمت إضافة فرع: '+name);
 }
 
 // ── إدارة الفروع (صالح) ──
@@ -455,7 +455,7 @@ async function saveTransferBranch(){
   if(!val||!newSupId){alert('الرجاء اختيار الفرع والمشرف');return;}
   var parts=val.split('|');
   var bid=parts[0], oldEmpId=parts[1];
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var oldEmp=emps.find(function(e){return e.id===oldEmpId;});
   var newEmp=emps.find(function(e){return e.id===newSupId;});
   if(!oldEmp||!newEmp){alert('مشرف غير موجود');return;}
@@ -502,7 +502,7 @@ async function saveBranchEvalTarget(){
   var emp=emps.find(function(e){return e.id===empId;});if(!emp)return;
   var name=(document.getElementById('bet-name')||{value:''}).value.trim();
   if(!name){alert('الاسم مطلوب');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var hiddenVal=document.getElementById('bet-hidden')&&document.getElementById('bet-hidden').checked;
   var branches=(emp.branches||[]).map(function(b,i){
     if(i!==bidx)return b;

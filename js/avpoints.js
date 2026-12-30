@@ -49,7 +49,7 @@ function _avPointsHtml(v,ro){
   var live=_avLive(v),pend=_avPending(v),reps=L.filter(function(f){return _avRepOf(v,f)>1;}).length;
   var h='<div class="ui-group mt-8"><b class="d-flex jc-space-between ai-center gap-8"><span>'+(live?'نقاط تحتاج معالجة':'ملاحظات الزيارة')+' ('+L.length+')</span>'+
     (live?UI.chip(pend?'بانتظار الرد: '+pend:'تم الرد على الكل',pend?'bad':'ok'):'')+'</b>'+
-    (reps?UI.note(reps===1?'نقطة تكررت من زيارة سابقة لنفس الفرع':reps+' نقاط تكررت من زيارات سابقة لنفس الفرع','bad','refresh'):'');
+    (reps?UI.note(reps===1?'نقطة تكررت من زيارة سابقة لنفس الفرع':(reps===2?'نقطتان تكررتا':arC(reps,'نقطة')+' تكررت')+' من زيارات سابقة لنفس الفرع','bad','refresh'):'');
   L.forEach(function(f){
     var st=f.fx&&f.fx.status,rep=_avRepOf(v,f);
     h+='<div class="av-pt'+(rep>1?' av-rep':'')+'"><div class="d-flex gap-7 ai-flex-start"><span class="flex-1 fs-13 fw-600 lh-1_7">'+esc(f.item)+'</span>'+(rep>1?UI.chip('تكررت، المرة '+_avOrd(rep),'bad'):'')+'</div>';
@@ -81,7 +81,7 @@ async function _avFixSave(){
   var a=_avFix;if(!a)return;var v=_avList.find(function(x){return x.id===a.id;});if(!v)return;
   var note=(document.getElementById('av-fx-note').value||'').trim().slice(0,500);
   if(!note){alert('الملاحظة مطلوبة');return;}
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الحفظ...';
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جارٍ الحفظ...';
   var now=new Date().toISOString(),one={};one[a.k]={status:a.status,note:note,at:now,by:_tfMeName()};
   try{await _avCommit([_avWrite(v.id,{fixes:one,fixKey:a.k,fixUpdatedAt:now},['fixes.'+a.k,'fixKey','fixUpdatedAt'])]);}
   catch(e){btn.disabled=false;btn.textContent='حفظ';alert('تعذّر الحفظ. '+(e.message||''));return;}
@@ -144,11 +144,11 @@ function _avMarkPrev(){
   (window._avItems||[]).forEach(function(it,i){
     var row=document.getElementById('avrow_'+i);if(!row)return;
     var f=by[_avNorm(it.item)];row.classList.toggle('av-prev',!!f);
-    row.querySelector('small').innerHTML=f?'ملاحظة الزيارة السابقة'+(_avRepOf(last,f)>1?' (تكررت '+_avRepOf(last,f)+' مرات)':'')+(_avFxTxt(last,f)?' · '+_avFxTxt(last,f):''):'';
+    row.querySelector('small').innerHTML=f?'ملاحظة الزيارة السابقة'+(_avRepOf(last,f)>1?' (تكررت '+arC(_avRepOf(last,f),'مرة',1)+')':'')+(_avFxTxt(last,f)?' · '+_avFxTxt(last,f):''):'';
   });
   if(!last){pv.innerHTML='';return;}
   if(!P.length){pv.innerHTML=UI.note('آخر زيارة لهذا الفرع ('+esc(last.date||'')+') بدون ملاحظات','ok','check')+'<div class="mb-10"></div>';return;}
   pv.innerHTML='<div class="ui-group av-last"><b>ملاحظات آخر زيارة ('+esc(last.date||'')+')، الرجاء التركيز عليها</b>'+P.map(function(f){
     var r=_avRepOf(last,f),t=_avFxTxt(last,f);
-    return '<div class="av-pt"><span class="fs-13 fw-700 c-bad">'+esc(f.item)+'</span> '+(r>1?UI.chip('تكررت '+r+' مرات','bad'):'')+(t?'<div class="fs-12 c-text-2 mt-4">'+t+'</div>':'')+'</div>';}).join('')+'</div>';
+    return '<div class="av-pt"><span class="fs-13 fw-700 c-bad">'+esc(f.item)+'</span> '+(r>1?UI.chip('تكررت '+arC(r,'مرة',1),'bad'):'')+(t?'<div class="fs-12 c-text-2 mt-4">'+t+'</div>':'')+'</div>';}).join('')+'</div>';
 }

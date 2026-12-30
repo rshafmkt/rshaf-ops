@@ -9,9 +9,9 @@ function _taskDue(t){
 }
 function _taskLeftTxt(ms){
   var late=ms<0,a=Math.ceil(Math.abs(ms)/6e4)*6e4,d=Math.floor(a/864e5),h=Math.floor((a%864e5)/36e5),m=Math.max(1,Math.floor((a%36e5)/6e4));
-  var hs=function(x){return x===1?'ساعة':x===2?'ساعتين':x+' ساعة';};
-  var t=d?(d===1?'يوم':d===2?'يومين':d+' أيام')+(h?' و'+hs(h):''):h?hs(h):m+' دقيقة';
-  return late?'متأخر '+t:'متبقي '+t;
+  var hs=function(x){return arC(x,'ساعة',late);};
+  var t=d?arC(d,'يوم',late)+(h?' و'+hs(h):''):h?hs(h):arC(m,'دقيقة',late);
+  return late?'متأخر '+t:'متبقٍّ '+t;
 }
 function _taskDueTxt(due){
   var d=new Date(due);
@@ -32,7 +32,7 @@ function autoUpdateTaskStatus(tasks){
 async function initTasksAdminPage(){
   var body=document.getElementById('tasks-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await Promise.all([loadTasks(), (emps.length?Promise.resolve():fbGet('employees').then(function(r){emps=r;}))]);
   // fill emp selector
   var sel=document.getElementById('tasks-emp-sel');
@@ -76,7 +76,7 @@ function renderTasksAdmin(body){
     h+=_taskStatBox(late,'⚠ متأخر','#DC2626');
     h+=_taskStatBox(pending,'⏳ مفتوحة','#D97706');
     h+='</div>';
-    if(waitAp)h+='<div class="fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center mb-12">'+ic('hourglass')+(waitMe?waitMe+' مهمة بانتظار اعتمادك':'')+(waitMe&&waitAp>waitMe?'، و':'')+(waitAp>waitMe?(waitAp-waitMe)+' مهمة بانتظار اعتماد غيرك':'')+'</div>';
+    if(waitAp)h+='<div class="fs-12 fw-700 c-0d9488 bg-f0fdfa r-10 p-10 ta-center mb-12">'+ic('hourglass')+(waitMe?arC(waitMe,'مهمة')+' بانتظار اعتمادك':'')+(waitMe&&waitAp>waitMe?'، و':'')+(waitAp>waitMe?arC(waitAp-waitMe,'مهمة')+' بانتظار اعتماد غيرك':'')+'</div>';
   }
 
   // ── قائمة المهام حسب المشرف ──
@@ -112,13 +112,13 @@ function _taskStatBox(n,label,color){
 function _renderTaskCard(t,isAdmin){
   var statusColors={},statusLabels={};Object.keys(TASK_ST).forEach(function(k){statusColors[k]=TASK_ST[k].c;statusLabels[k]=TASK_ST[k].n;});
   var imp=taskCut(t);
-  var importanceLabel=imp>0?'−'+imp+' نقطة':'بدون خصم';
+  var importanceLabel=imp>0?'خصم '+arC(imp,'نقطة',1):'بدون خصم';
   var importanceColor=imp>=10?'#DC2626':imp>=5?'#D97706':'#8E8E93';
   var sc=statusColors[t.status]||'#D97706';
   var sl=statusLabels[t.status]||'معلق';
   var _td=_taskDue(t);
   var daysLeft=_td.left<0?-1:_td.left<864e5?0:1;
-  var daysLeftLabel=t.status==='done'?'منجزة':t.status==='not_done'?'لم ينفذ':_taskLeftTxt(_td.left)+' · ينتهي '+_taskDueTxt(_td.due);
+  var daysLeftLabel=t.status==='done'?'منجزة':t.status==='not_done'?'لم تُنفّذ':_taskLeftTxt(_td.left)+' · ينتهي '+_taskDueTxt(_td.due);
 
   var h='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(t.status==='late'?'#FEE2E2':t.status==='done'?'#DCFCE7':'#E5E5EA')+';padding:12px;margin-bottom:9px;">';
   h+='<div class="d-flex ai-flex-start jc-space-between gap-8">';
@@ -127,7 +127,7 @@ function _renderTaskCard(t,isAdmin){
   if(t.description)h+='<div class="fs-11 c-text-2 mb-4">'+t.description+'</div>';
   h+='<div class="d-flex gap-5 wrap-wrap mt-4">';
   h+='<span style="font-size:10px;background:#FEF3C7;color:'+importanceColor+';padding:2px 7px;border-radius:5px;font-weight:700;">'+importanceLabel+'</span>';
-  h+='<span class="fs-10 bg-surface-2 c-text-2 p-2-7 r-5">'+t.deadlineDays+' يوم</span>';
+  h+='<span class="fs-10 bg-surface-2 c-text-2 p-2-7 r-5">'+arC(t.deadlineDays,'يوم')+'</span>';
   h+='<span style="font-size:10px;background:'+(daysLeft<0&&t.status==='pending'?'#FEE2E2':'#F2F2F7')+';color:'+(daysLeft<0&&t.status==='pending'?'#DC2626':'#636366')+';padding:2px 7px;border-radius:5px;">'+daysLeftLabel+'</span>';
   h+='</div>';
   if(t.hasFile)h+='<button onclick="openTaskFile(\''+t.id+'\')" class="mt-7 p-6-11 bg-brand-tint c-2563eb bd-none r-7 fs-11 fw-700 cur-pointer">'+ic('paperclip')+'فتح المستند'+(t.fileName?' — '+esc(t.fileName):'')+'</button>';
@@ -176,7 +176,7 @@ function _taskAttListRender(){
       '<span>'+esc(f.name)+'</span>'+UI.btn({icon:'x',variant:'danger-soft',small:true,title:'إزالة',onclick:'_tAtt.splice('+i+',1);_taskAttListRender()'})+'</div>';
   }).join('');
 }
-function _fileToDataUrl(f){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّر قراءة الملف'));};fr.readAsDataURL(f);});}
+function _fileToDataUrl(f){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){rej(new Error('تعذّرت قراءة الملف'));};fr.readAsDataURL(f);});}
 async function _taskPickFiles(input){
   var files=[].slice.call(input.files||[]);
   for(var i=0;i<files.length;i++){
@@ -233,7 +233,7 @@ async function saveTaskAttach(){
   var t=_tasks.find(function(x){return x.id===window._tAttTask;});if(!t)return;
   var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
   if(!_tAtt.length&&!links.length){alert('يجب إضافة ملف أو رابط');return;}
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جاري الرفع...';
+  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جارٍ الرفع...';
   try{
     var att=await _taskUploadAtt(t.id);
     var upd={attachments:(Array.isArray(t.attachments)?t.attachments:[]).concat(att),links:(Array.isArray(t.links)?t.links:[]).concat(links)};
@@ -269,7 +269,7 @@ async function saveNewTask(){
   if(!acGrant('tasks','c'))return;if(!empId){alert(curRole==='super'?'الرجاء اختيار مدير القسم':'الرجاء اختيار المسؤول');return;}
   if(!title){alert('العنوان مطلوب');return;}
   var links=_taskParseLinks((document.getElementById('t-links')||{}).value);
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={
     empId:empId,title:title,description:desc,links:links,
     deadlineDays:days,importance:importance,
@@ -283,7 +283,7 @@ async function saveNewTask(){
   data.id=newId;
   _tasks.push(data);
   if(_tAtt.length&&res&&res.name){
-    if(btn)btn.textContent='جاري رفع المرفقات...';
+    if(btn)btn.textContent='جارٍ رفع المرفقات...';
     try{var att=await _taskUploadAtt(newId);if(att.length){await fbUp('tasks',newId,{attachments:att});data.attachments=att;}}
     catch(e){alert('تمت إضافة المهمة لكن تعذّر رفع بعض المرفقات — '+(e.message||'')+'\nيمكن إضافتها من زر 📎 في المهمة');}
   }
@@ -304,7 +304,7 @@ async function changeTaskStatus(taskId,newStatus){
 // ══ صفحة المهام عند المشرف ومدير القسم ══
 // القراءة من tkFetch (js/tasks8.js): الكل أو اللي تخصه، حسب صلاحيته
 async function initSupTasksPage(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   _tasks=await tkFetch();
   _tasksLoaded=true;
   renderSupTasksPage(body);
@@ -361,7 +361,7 @@ function supConfirmTask(taskId){
 async function supSaveTaskDone(taskId){
   var note=(document.getElementById('task-note').value||'').trim();
   if(!note){alert('الملاحظة إجبارية — يجب توضيح ما تم تنفيذه');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var t=_tasks.find(function(x){return x.id===taskId;});
   // الإضافة 4: تأكيد المشرف يرسلها «بانتظار الاعتماد»، والمدير يعتمدها أو يرجّعها
   var now=new Date().toISOString();
@@ -461,7 +461,7 @@ function renderTasksMonthlySummary(){
     h+='<div class="bg-surface r-11 p-12 mb-10">';
     h+='<div class="d-flex ai-center jc-space-between mb-8">';
     h+='<div class="fs-13 fw-700">'+g.emp.name+'</div>';
-    h+='<div style="font-size:12px;font-weight:800;color:'+(deductions>0?'#DC2626':'#16A34A')+';">'+(deductions>0?'خصم −'+deductions+' نقطة':'بدون خصم')+'</div>';
+    h+='<div style="font-size:12px;font-weight:800;color:'+(deductions>0?'#DC2626':'#16A34A')+';">'+(deductions>0?'خصم '+arC(deductions,'نقطة',1):'بدون خصم')+'</div>';
     h+='</div>';
     // Stats row
     h+='<div class="d-grid cols-repeat-4-1fr gap-6 mb-8">';
@@ -566,11 +566,11 @@ async function recGenerate(){
     }
   }catch(e){console.warn('recGenerate',e);}
   finally{_rec.busy=false;}
-  if(made&&window.fbToast)fbToast('تم فتح '+made+' مهمة شهرية ثابتة');
+  if(made&&window.fbToast)fbToast('المهام الشهرية الثابتة التي فُتحت: '+made);
   return made;
 }
 async function recOpen(){
-  showM('<div class="shtitle">المهام الشهرية الثابتة</div><div id="rec-body"><div class="load-st">جاري التحميل...</div></div>');
+  showM('<div class="shtitle">المهام الشهرية الثابتة</div><div id="rec-body"><div class="load-st">جارٍ التحميل...</div></div>');
   if(!emps.length){try{emps=await fbGet('employees');}catch(e){}}
   await _recLoad(true);_recRender();
 }
@@ -582,7 +582,7 @@ function _recRender(){
   _rec.list.slice().sort(function(a,b){return (+a.day||0)-(+b.day||0);}).forEach(function(t){
     var e=emps.find(function(x){return x.id===t.empId;});
     h+='<div class="ui-card mt-8" style="padding:10px 12px"><div class="d-flex jc-between ai-center gap-8"><div><div class="fw-700 fs-13">'+esc(t.title)+'</div>'+
-      '<div class="fs-11 c-muted">'+esc(e?e.name:'مشرف غير موجود')+' · يوم '+(+t.day||1)+' كل شهر · مدة '+(+t.days||7)+' أيام'+(t.lastYm?' · آخر فتح '+esc(t.lastYm):'')+'</div></div>'+
+      '<div class="fs-11 c-muted">'+esc(e?e.name:'مشرف غير موجود')+' · يوم '+(+t.day||1)+' كل شهر · مدة '+arC(+t.days||7,'يوم',1)+(t.lastYm?' · آخر فتح '+esc(t.lastYm):'')+'</div></div>'+
       UI.chip(t.active===false?'موقوف':'نشط',t.active===false?'neutral':'ok')+'</div>'+
       '<div class="d-flex gap-6 mt-8">'+UI.btn({label:'تعديل',variant:'soft',onclick:"recForm('"+t.id+"')"})+
       UI.btn({label:t.active===false?'تشغيل':'إيقاف',variant:'soft',onclick:"recToggle('"+t.id+"')"})+
@@ -609,7 +609,7 @@ async function recSave(id){
   if(!empId){alert('الرجاء اختيار مدير القسم');return;}if(!title){alert('العنوان مطلوب');return;}
   var data={empId:empId,title:title,description:v('rc-desc'),day:Math.min(28,Math.max(1,parseInt(v('rc-day'))||1)),
     days:Math.max(1,parseInt(v('rc-days'))||7),importance:Math.max(0,parseInt(v('rc-imp'))||0),updatedAt:new Date().toISOString()};
-  var b=document.getElementById('rc-ok');if(b){b.disabled=true;b.textContent='جاري...';}
+  var b=document.getElementById('rc-ok');if(b){b.disabled=true;b.textContent='جارٍ...';}
   try{
     if(id){await fbUp('recurringTasks',id,data);}
     else{data.active=true;data.createdAt=data.updatedAt;await fbAdd('recurringTasks',data);}

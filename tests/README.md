@@ -132,6 +132,11 @@ node tests/evalforms.test.mjs
 ```
 node tests/homekpi.test.mjs
 ```
+## اختبار تمييز العدد (arC في js/ui.js)
+كتابة العدد مع المعدود: يوم واحد، يومان أو يومين، 5 أيام، 12 يوماً، 100 يوم. وكل كلمة مستخدمة مع arC في الكود موجودة في القائمة.
+```
+node tests/arcount.test.mjs
+```
 ## اختبار قائمة ملفات التطبيق (index.html و sw.js)
 ```
 node tests/shell.test.mjs

@@ -15,12 +15,12 @@ function _ivToday(){return _ivNow().toISOString().slice(0,10);}
 function _ivDays(a,b){return Math.round((Date.parse(b.slice(0,10))-Date.parse(a.slice(0,10)))/864e5);}
 function _ivD(s){return /^\d{4}-\d\d-\d\d/.test(s||'')?'<bdi>'+(+s.slice(8,10))+'/'+(+s.slice(5,7))+'/'+s.slice(0,4)+'</bdi>':'<i class="iv-na">غير متوفر</i>';}
 function _ivN(n,one,two,few,many){return n===1?one:n===2?two:'<bdi>'+n+'</bdi> '+(n%100>=3&&n%100<=10?few:many);}
-function _ivDayTxt(n){return n<=0?'اليوم':_ivN(n,'يوم واحد','يومين','أيام','يوم');}
-function _ivItems(n){return typeof n==='number'?_ivN(n,'مادة واحدة','مادتين','مواد','مادة'):'<i class="iv-na">غير متوفر</i>';}
+function _ivDayTxt(n,g){return n<=0?'اليوم':arC(n,'يوم',g);}
+function _ivItems(n,g){return typeof n==='number'?arC(n,'مادة',g):'<i class="iv-na">غير متوفر</i>';}
 function _ivMonthName(ym){return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(ym+'-15T00:00:00Z'));}
 
 async function ivInit(body){
-  IV.body=body;body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  IV.body=body;body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     IV.at=Date.now();
     var r=await _mkDoc('invReports','current');
@@ -67,7 +67,7 @@ function _ivTr(){
   h+='<h3 class="mk-h">معلّقة: أُرسلت ولم يُسجل استلامها</h3>'+(main.length?_ivTable(H,_ivPendRows(main)):UI.empty('check','كل التحويلات مستلمة'));
   if(f.length)h+='<p class="mk-sub">لا يعرض فودكس الفرع المستلم قبل الاستلام، لذلك خانة «إلى» مستنتجة من مواد التحويل.</p>';
   if(!on&&r.length){
-    h+='<h3 class="mk-h">فروع رتم: بالطريق <bdi>'+r.length+'</bdi></h3>'+UI.note('لم يتسجل أي استلام في رتم، فلا يمكن تحديد ما وصل. مع بدء التسجيل تظهر التحويلات في المعلّقة بالأعلى.','info','info')+'<details><summary>عرض التحويلات</summary>'+_ivTable(H.slice(0,4).concat('المدة منذ الإرسال'),_ivPendRows(r).map(function(x){x[4]=x[4].replace(/ui-(bad|warn)/,'ui-neutral');return x;}))+'</details>';
+    h+='<h3 class="mk-h">فروع رتم: بالطريق <bdi>'+r.length+'</bdi></h3>'+UI.note('لم يُسجَّل أي استلام في رتم، فلا يمكن تحديد ما وصل. مع بدء التسجيل تظهر التحويلات في المعلّقة بالأعلى.','info','info')+'<details><summary>عرض التحويلات</summary>'+_ivTable(H.slice(0,4).concat('المدة منذ الإرسال'),_ivPendRows(r).map(function(x){x[4]=x[4].replace(/ui-(bad|warn)/,'ui-neutral');return x;}))+'</details>';
   }
   h+='<h3 class="mk-h">حركة الشهر</h3>'+_ivNav();
   if(!m)return h+UI.empty('chart','لا توجد تحويلات في هذا الشهر');
@@ -75,7 +75,7 @@ function _ivTr(){
   var L=_ivInMonth(d.issues,'sent');
   if(L.length)h+='<p class="mk-sub">المتأخر: استُلم بعد اليوم التالي للإرسال.</p><details'+(L.length>10?'':' open')+'><summary>المتأخر وفرق الكمية: <bdi>'+L.length+'</bdi></summary>'+_ivTable(['رقم التحويل','من','إلى','تم الإرسال','تم الاستلام','الملاحظة'],L.map(function(x){
     var n=_ivDays(x.sent,x.recv);
-    return ['<bdi>'+esc(x.no)+'</bdi>',esc(x.from),esc(x.to),_ivD(x.sent),_ivD(x.recv),(n>1?UI.chip('بعد '+_ivDayTxt(n),'warn')+' ':'')+(x.diff?UI.chip('فرق في '+_ivItems(x.diff),'bad'):'')];}))+'</details>';
+    return ['<bdi>'+esc(x.no)+'</bdi>',esc(x.from),esc(x.to),_ivD(x.sent),_ivD(x.recv),(n>1?UI.chip('بعد '+_ivDayTxt(n,1),'warn')+' ':'')+(x.diff?UI.chip('فرق في '+_ivItems(x.diff,1),'bad'):'')];}))+'</details>';
   return h;
 }
 
@@ -85,7 +85,7 @@ function _ivAdj(){
   if(!L.length)return h+UI.empty('check','لا توجد تعديلات كمية في هذا الشهر');
   var by={},T=['lab','store','branch'];
   L.forEach(function(x){var k=x.reason||'بدون سبب',o=by[k]=by[k]||{n:0,lab:0,store:0,branch:0};o.n++;o[x.type]++;});
-  h+='<h3 class="mk-h">حسب السبب: '+_ivN(L.length,'عملية واحدة','عمليتين','عمليات','عملية')+'</h3>'+
+  h+='<h3 class="mk-h">حسب السبب: '+_ivN(L.length,'عملية واحدة','عمليتان','عمليات','عملية')+'</h3>'+
     _ivTable(['السبب','المجموع'].concat(T.map(function(t){return IV_TYPE[t];})),Object.keys(by).sort(function(a,b){return by[b].n-by[a].n;}).map(function(k){
       return [esc(k),'<b>'+by[k].n+'</b>'].concat(T.map(function(t){return String(by[k][t]);}));}));
   if(by['مبيعات'])h+=UI.note('«مبيعات»: خروج مواد باسم مبيعات، وغير محسوبة ضمن مبيعات الفروع. لا توجد لها طلبات في فودكس لشهر ديسمبر.','info','info');
@@ -110,7 +110,7 @@ function ivDue(p,today){
 function _ivCnt(){
   var t=_ivToday(),ord={late:0,today:1,wait:2,ok:3},P=(IV.d.places||[]).map(function(p){return {p:p,s:ivDue(p,t)};}).sort(function(a,b){return ord[a.s.k]-ord[b.s.k]||((a.p.last||'')<(b.p.last||'')?-1:1);}),
     late=P.filter(function(x){return x.s.k==='late';}).length,old=P.filter(function(x){return ivOld(x.p,t);}).length,chip={late:['تجاوز موعده','bad'],today:['موعده اليوم','warn'],wait:['الموعد القادم','neutral'],ok:['تم','ok']};
-  var h=UI.stats([{value:old,label:'مكان بدون جرد كامل من أكثر من '+IV_DUE.old+' يوم',tone:old?'bad':'ok'},{value:late,label:'مكان تجاوز موعده الشهري',tone:late?'bad':'neutral'},{value:P.length,label:'مكان عليه جرد شهري'}])+
+  var h=UI.stats([{value:old,label:'مكان بدون جرد كامل من أكثر من '+IV_DUE.old+' يوماً',tone:old?'bad':'ok'},{value:late,label:'مكان تجاوز موعده الشهري',tone:late?'bad':'neutral'},{value:P.length,label:'مكان عليه جرد شهري'}])+
     '<p class="mk-sub">تُحسب المواعيد الشهرية من '+_ivD(IV_DUE.from)+'، والجرد الناقص قبلها يظهر في الخانة الأولى فقط.</p>'+'<h3 class="mk-h">آخر جرد لكل مكان</h3>'+
     _ivTable(['المكان','آخر جرد','المدة','المواد','الموعد'],P.map(function(x){var p=x.p,c=chip[x.s.k];
       return [esc(p.name),p.last?_ivD(p.last):'<i class="iv-na">لا يوجد جرد في '+_ivToday().slice(0,4)+'</i>',p.last?(ivOld(p,t)?UI.chip(_ivDayTxt(_ivDays(p.last,t)),'bad'):_ivDayTxt(_ivDays(p.last,t))):'—',p.last?_ivItems(p.n)+(p.n<IV_DUE.min?' '+UI.chip('جرد جزئي','warn'):''):'—',UI.chip(c[0],c[1])+' '+_ivD(x.s.due)];}));

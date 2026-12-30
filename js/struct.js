@@ -182,7 +182,7 @@ function uxPage(el){UX.cur=UX.next||'';UX.next='';UX.pg=el.id;uxBar();acPage();}
 // أيقونة جديدة أضافها المدير
 function uxExtraPage(id,body){
   var m=MODS.find(function(x){return x.id===id;});if(!m)return;
-  if(secOn(id)){body.innerHTML='<div class="load-st">جاري التحميل...</div>';secLoad(id).then(function(){secPage(id,body);},function(){body.innerHTML='<div class="empty-st">تعذّر تحميل القسم، الرجاء المحاولة مرة أخرى</div>';});return;}
+  if(secOn(id)){body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';secLoad(id).then(function(){secPage(id,body);},function(){body.innerHTML='<div class="empty-st">تعذّر تحميل القسم، الرجاء المحاولة مرة أخرى</div>';});return;}
   body.innerHTML=(uxItemsHtml(id)||UI.empty('folder','لا يوجد محتوى بعد'))+(curRole==='super'?UI.btn({label:'تعديل الأيقونة',icon:'edit',variant:'soft',block:true,onclick:"uxEdit('"+id+"')"}):'');
 }
 // قسم أساسي بمحتواه (js/userroles.js): اللي له «اطلاع وتعديل» يضيف ويعدّل من نفس الصفحة

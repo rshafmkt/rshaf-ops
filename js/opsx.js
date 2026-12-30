@@ -24,7 +24,7 @@ function _dgDayMs(d,end){return Date.parse(d+(end?'T23:59:59+03:00':'T00:00:00+0
 function dgCardHtml(){
   var d=DG.mine,on=d&&Date.now()<=+d.endMs;
   var h='<div class="sechd">تفويض الاعتماد</div>';
-  if(on)h+=UI.card(UI.head('اعتماداتك مفوّضة لـ '+esc(d.toName||''),'من '+esc(d.startDate)+' إلى '+esc(d.endDate)+(_dgActive(d)?'':' (لم يبدأ بعد)'),UI.chip(_dgActive(d)?'ساري':'مجدول',_dgActive(d)?'ok':'info'))+
+  if(on)h+=UI.card(UI.head('اعتماداتك مفوّضة لـ'+esc(d.toName||''),'من '+esc(d.startDate)+' إلى '+esc(d.endDate)+(_dgActive(d)?'':' (لم يبدأ بعد)'),UI.chip(_dgActive(d)?'سارٍ':'مجدول',_dgActive(d)?'ok':'info'))+
     (d.note?UI.meta(esc(d.note)):'')+UI.row(UI.btn({label:'إلغاء التفويض',variant:'danger-soft',small:true,onclick:'dgCancel()'})));
   else h+=UI.btn({label:'تفويض اعتماداتي لبديل',variant:'soft',block:true,onclick:'dgForm()'});
   var fm=DG.forMe.filter(function(x){return _dgActive(x)&&x.fromId.indexOf('head:')!==0;});
@@ -63,7 +63,7 @@ async function dgCancel(){
 var EB={who:'',month:'',body:null,people:[]};
 async function ebInit(body){
   EB.body=body||document.getElementById('eb-body');if(!EB.month)EB.month=(typeof bizDate==='function'?bizDate():new Date().toISOString()).slice(0,7);
-  EB.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  EB.body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await dgLoad(true);
   var me=_dgMe(),ppl=[];
   if(curRole==='super'){try{if(!emps.length)emps=await fbGet('employees');}catch(e){}ppl=(emps||[]).filter(function(e){return !e.deleted;});}
@@ -99,13 +99,13 @@ async function ebRender(){
   h+='<div class="sechd">لوحة الأداء</div>';
   if(EB.people.length>1)h+='<select class="finp mb-10" onchange="ebPick(this.value)">'+EB.people.map(function(p){return '<option value="'+UI.attr(p.id)+'"'+(p.id===EB.who?' selected':'')+'>'+esc(p.name)+(p.id===_dgMe()?' (أنا)':'')+'</option>';}).join('')+'</select>';
   var lbl=new Date(EB.month+'-15').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{month:'long',year:'numeric'});
-  h+=UI.monthNav(lbl,'ebMonth')+'<div id="eb-st"><div class="load-st">جاري التحميل...</div></div>';
+  h+=UI.monthNav(lbl,'ebMonth')+'<div id="eb-st"><div class="load-st">جارٍ التحميل...</div></div>';
   EB.body.innerHTML=h;
   var who=EB.who,res=await Promise.all([opsQuery('tasks',[['empId','EQUAL',who]]).catch(function(){return null;}),opsQuery('teamTasks',[['assigneeId','EQUAL',who]]).catch(function(){return null;})]);
   if(who!==EB.who)return;
   var el=document.getElementById('eb-st');if(!el)return;
   var s=ebStats(res[0]||[],res[1]||[],EB.month);
-  var avg=s.avgH===null?'غير متوفر':(s.avgH<48?Math.round(s.avgH)+' ساعة':(s.avgH/24).toFixed(1)+' يوم');
+  var avg=s.avgH===null?'غير متوفر':(s.avgH<48?arC(Math.round(s.avgH),'ساعة'):arC((s.avgH/24).toFixed(1),'يوم'));
   el.innerHTML=UI.stats([{value:s.open,label:'مفتوحة حالياً',tone:'info'},{value:s.late,label:'متأخرة',tone:'bad'},{value:s.done,label:'منجزة في الشهر',tone:'ok'},{value:avg,label:'متوسط وقت الإنجاز',tone:'brand'}])+
     ((res[0]===null||res[1]===null)?UI.note('تعذّرت قراءة جزء من المهام (صلاحية القراءة). الأرقام غير مكتملة.','warn','info'):'')+
     '<div class="fs-11 c-text-3">من المهام ومهام الفريق. المتوسط = من إنشاء المهمة إلى اعتمادها، للمكتملة في الشهر.</div>';
@@ -135,7 +135,7 @@ function cmMe(){return _dgMe();}
 function cmMeName(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 async function cmInit(body){
   CM.body=body||document.getElementById('cm-body');if(!CM.month)CM.month=(typeof bizDate==='function'?bizDate():new Date().toISOString()).slice(0,7);
-  CM.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  CM.body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{if(!emps.length&&curRole==='super')emps=await fbGet('employees');}catch(e){}
   await loadLists();
   try{CM.list=cmIsMgr()?await cmFetch():await opsQuery('complaints',[['assigneeId','EQUAL',cmMe()]]);}
@@ -236,7 +236,7 @@ function cmReportHtml(){
   var L=CM.list.filter(function(c){return (c.createdAt||'').slice(0,7)===m;}),per={};
   L.forEach(function(c){var p=per[c.branchId]=per[c.branchId]||{name:c.branchName,n:0,open:0,sum:0,k:0};p.n++;
     if(c.status!=='resolved')p.open++;else{var a=Date.parse(c.createdAt),b=Date.parse(c.resolvedAt);if(!isNaN(a)&&!isNaN(b)&&b>=a){p.sum+=b-a;p.k++;}}});
-  var fmt=function(p){if(!p.k)return 'غير متوفر';var hrs=p.sum/p.k/36e5;return hrs<48?Math.round(hrs)+' ساعة':(hrs/24).toFixed(1)+' يوم';};
+  var fmt=function(p){if(!p.k)return 'غير متوفر';var hrs=p.sum/p.k/36e5;return hrs<48?arC(Math.round(hrs),'ساعة'):arC((hrs/24).toFixed(1),'يوم');};
   var keys=Object.keys(per).sort(function(a,b){return per[b].n-per[a].n;});
   var h=UI.monthNav(lbl,'cmMonth');
   if(!keys.length)return h+UI.empty('chart','لا توجد شكاوى في هذا الشهر');
@@ -257,7 +257,7 @@ async function cmHomeAlert(){
   if(!L.length){if(old)old.remove();return;}
   var el=old||document.createElement('div');el.id='cm-alert';el.className='cal-alert';el.setAttribute('role','button');
   el.onclick=function(){supModById('complaints');};
-  el.innerHTML='<b>'+(window.rsIcon?rsIcon('alert',18):'')+'شكاوى عملاء مسندة لك</b><div>'+L.length+' شكوى لم تُحل بعد'+(L.some(function(c){return c.urg==='urgent';})?' (فيها عاجلة)':'')+'</div>';
+  el.innerHTML='<b>'+(window.rsIcon?rsIcon('alert',18):'')+'شكاوى عملاء مسندة لك</b><div>لم تُحل بعد: '+L.length+''+(L.some(function(c){return c.urg==='urgent';})?' (فيها عاجلة)':'')+'</div>';
   if(!old)host.parentNode.insertBefore(el,host);
 }
 
@@ -278,7 +278,7 @@ function suplStats(id,reqs){
   return {prices:prices,del:del,ok:ok};
 }
 async function suplRender(el){
-  el.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await suplLoad(true);
   var reqs=PUR.list||[],h=UI.btn({label:'+ إضافة مورد',block:true,onclick:"suplForm('')"});
   if(!SUPL.list.length){el.innerHTML=h+UI.empty('list','لا يوجد موردون');return;}
@@ -286,8 +286,8 @@ async function suplRender(el){
     var st=suplStats(s.id,reqs);
     h+=UI.card(UI.head(esc(s.name),esc(s.phone||''),s.active===false?UI.chip('موقوف','neutral'):UI.chip('نشط','ok'))+
       ((s.items||[]).length?UI.meta((s.items||[]).map(function(x){return esc(listName('inventoryItems',x));}).join('، '),'list'):'')+
-      UI.meta(st.del?('الالتزام بالموعد: '+st.ok+' من '+st.del+' توريد ('+Math.round(st.ok/st.del*100)+'%)'):'لا توجد توريدات مسجّلة','truck')+
-      UI.meta(st.prices.length?st.prices.length+' عرض سعر · آخر واحد '+purMoney(st.prices[0].total)+' ('+esc(st.prices[0].date||'')+')':'لا توجد عروض أسعار','coins')+
+      UI.meta(st.del?('التوريدات في الموعد: '+st.ok+' من '+st.del+' ('+Math.round(st.ok/st.del*100)+'%)'):'لا توجد توريدات مسجّلة','truck')+
+      UI.meta(st.prices.length?'عروض الأسعار: '+st.prices.length+' · آخرها '+purMoney(st.prices[0].total)+' ('+esc(st.prices[0].date||'')+')':'لا توجد عروض أسعار','coins')+
       UI.row(UI.btn({label:'فتح',variant:'soft',small:true,onclick:"suplOpen('"+s.id+"')"})),{i:i});
   });
   el.innerHTML=h+UI.note('الأسعار من عروض الأسعار المرفقة في طلبات الشراء. تقرير المشتريات الأسبوعي: غير متوفر حتى ربط مخزون فودكس.','info','info');

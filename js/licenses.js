@@ -16,7 +16,7 @@ async function initLicensesAdmin(){
   return _initLicBranches(body,tabs);
 }
 async function _initLicBranches(body,tabs){
-  body.innerHTML=tabs+'<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML=tabs+'<div class="load-st">جارٍ التحميل...</div>';
   var docs=await fbGet('branchLicenses');
   try{await _reqLoad();}catch(e){}
   var licMap={};(docs||[]).forEach(function(d){licMap[d.branchId]=d;});
@@ -30,7 +30,7 @@ async function _initLicBranches(body,tabs){
 }
 
 async function initSupLicenses(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var docs=await fbGet('branchLicenses');
   try{await _reqLoad();}catch(e){}
   var licMap={};(docs||[]).forEach(function(d){licMap[d.branchId]=d;});
@@ -55,8 +55,8 @@ function buildLicenseCard(b,lic,supName){
     if(val){
       var exp=new Date(val+'T00:00:00');
       var diff=Math.ceil((exp-today)/(1000*60*60*24));
-      if(diff<0){statusColor='#DC2626';statusText='⚠️ منتهي منذ '+Math.abs(diff)+' يوم';bgColor='#FECACA';}
-      else if(diff<=30){statusColor='#DC2626';statusText='⏰ ينتهي خلال '+diff+' يوم';bgColor='#FECACA';}
+      if(diff<0){statusColor='#DC2626';statusText='⚠️ منتهٍ منذ '+arC(Math.abs(diff),'يوم',1);bgColor='#FECACA';}
+      else if(diff<=30){statusColor='#DC2626';statusText='⏰ ينتهي خلال '+arC(diff,'يوم',1);bgColor='#FECACA';}
       else{statusColor='#16A34A';statusText='✓ ينتهي '+exp.toLocaleDateString('ar-SA',{day:'numeric',month:'long',year:'numeric'});bgColor='#F0FDF4';}
     }
     h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:'+bgColor+';border-radius:9px;margin-bottom:6px;">';
@@ -104,10 +104,10 @@ function updateLicPreview(val){
   var exp=new Date(val+'T00:00:00');
   var diff=Math.ceil((exp-today)/(1000*60*60*24));
   var color,text,bg;
-  if(diff<0){color='#DC2626';text='⚠️ منتهي منذ '+Math.abs(diff)+' يوم';bg='#FEF2F2';}
+  if(diff<0){color='#DC2626';text='⚠️ منتهٍ منذ '+arC(Math.abs(diff),'يوم',1);bg='#FEF2F2';}
   else if(diff===0){color='#DC2626';text='⚠️ ينتهي اليوم';bg='#FEF2F2';}
-  else if(diff<=30){color='#D97706';text='⏰ ينتهي خلال '+diff+' يوم';bg='#FFFBEB';}
-  else{color='#16A34A';text='✓ متبقي '+diff+' يوم';bg='#F0FDF4';}
+  else if(diff<=30){color='#D97706';text='⏰ ينتهي خلال '+arC(diff,'يوم',1);bg='#FFFBEB';}
+  else{color='#16A34A';text='✓ متبقٍّ '+arC(diff,'يوم');bg='#F0FDF4';}
   div.style.cssText='background:'+bg+';color:'+color+';border-radius:9px;padding:10px;';
   div.textContent=text;
 }
@@ -116,7 +116,7 @@ async function saveLicense(){
   var branchId=window._licBranchId,field=window._licField;
   var val=(document.getElementById('lic-date')||{value:''}).value;
   if(!val){alert('التاريخ مطلوب');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var docs=await fbGet('branchLicenses');
   var existing=(docs||[]).find(function(d){return d.branchId===branchId;});
   var upd={};upd[field]=val;
@@ -242,12 +242,12 @@ function exportBonusExcel(month,year){
 // ══ وثائق الشركة (السجلات التجارية، شهادة الضريبة، العنوان الوطني...) ══
 // companyDocs/{id} = {brandId, name, number, expiry 'YYYY-MM-DD', link, note}
 function licDaysLeft(d){if(!d)return null;var n=new Date(bizDate()+'T12:00:00Z'),x=new Date(d+'T12:00:00Z');return Math.round((x-n)/864e5);}
-function licStateChip(d){var l=licDaysLeft(d);if(l==null)return UI.chip('بدون تاريخ','neutral');if(l<0)return UI.chip('منتهية','bad');if(l<=30)return UI.chip('تنتهي خلال '+l+' يوم','warn');return UI.chip('سارية · '+l+' يوم','ok');}
+function licStateChip(d){var l=licDaysLeft(d);if(l==null)return UI.chip('بدون تاريخ','neutral');if(l<0)return UI.chip('منتهية','bad');if(l<=30)return UI.chip('تنتهي خلال '+arC(l,'يوم',1),'warn');return UI.chip('سارية · '+arC(l,'يوم'),'ok');}
 function licStats(dates){var v=0,s=0,e=0;dates.forEach(function(d){var l=licDaysLeft(d);if(l==null)return;if(l<0)e++;else if(l<=30)s++;else v++;});
-  return UI.stats([{label:'سارية',value:v,tone:'ok'},{label:'تنتهي خلال 30 يوم',value:s,tone:'warn'},{label:'منتهية',value:e,tone:'bad'}]);}
+  return UI.stats([{label:'سارية',value:v,tone:'ok'},{label:'تنتهي خلال 30 يوماً',value:s,tone:'warn'},{label:'منتهية',value:e,tone:'bad'}]);}
 var _licCo=[];
 async function licRenderCompany(){
-  var el=document.getElementById('lic-tab');el.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  var el=document.getElementById('lic-tab');el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{_licCo=await fbGet('companyDocs',{fresh:true});}catch(e){el.innerHTML=UI.empty('licenses','تعذّر التحميل');return;}
   var list=_licCo.slice().sort(function(a,b){return (a.expiry||'9').localeCompare(b.expiry||'9');});
   el.innerHTML=licStats(list.map(function(x){return x.expiry;}))+
@@ -284,7 +284,7 @@ function licRenderStaff(){
   var soon=rows.filter(function(r){var l=licDaysLeft(r.d);return l!=null&&l<=30;});
   el.innerHTML=licStats(rows.map(function(r){return r.d;}))+
     (soon.length?soon.map(function(r,i){return UI.card(UI.head(esc(r.name),esc(r.label)+(r.sup?' · المشرف: '+esc(r.sup):''),licStateChip(r.d))+UI.meta('تنتهي: <span class="dir-ltr">'+esc(r.d)+'</span>'),{i:i});}).join(''):UI.empty('licenses','لا توجد شهادات منتهية أو تنتهي خلال 30 يوماً'))+
-    UI.note('يتم التجديد من «الطلبات» بنوع «رخص ووثائق»، ويتحدّث تاريخ الشهادة عند اكتمال الطلب.','info');
+    UI.note('يتم التجديد من «الطلبات» بنوع «رخص ووثائق»، ويُحدَّث تاريخ الشهادة عند اكتمال الطلب.','info');
 }
 
 // ══ الإقامات وعقود العمل: تاريخ الانتهاء بس ══
@@ -299,15 +299,15 @@ function sdCan(){return curRole==='super'||attAll();}
 // أيام الحقل: رقم، أو null لو ما ينحسب
 function sdMin(d){var m=null;SD_F.forEach(function(f){var l=licDaysLeft(_sdDate(d&&d[f.k]));if(l!=null&&(m==null||l<m))m=l;});return m;}
 function _sdDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:'';}
-function _sdDays(n){return n===1?'يوم واحد':n===2?'يومين':n+(n%100>=3&&n%100<=10?' أيام':' يوم');}
+function _sdDays(n,g){return arC(n,'يوم',g);}
 function _sdMiss(d){return SD_F.some(function(f){return !(d&&d[f.k]);});}
 function _sdChip(f,v){
   if(v==='na')return UI.chip(f.na,'neutral');
   if(!v)return UI.chip(f.n+': غير مسجل','neutral');
-  var l=licDaysLeft(v);return UI.chip(f.n+': '+(l<0?'منتهية من '+_sdDays(-l):l===0?'آخر يوم اليوم':'باقي '+_sdDays(l)),l<0?'bad':l<=30?'warn':'ok');
+  var l=licDaysLeft(v);return UI.chip(f.n+': '+(l<0?'منتهية من '+_sdDays(-l,1):l===0?'آخر يوم اليوم':'باقٍ '+_sdDays(l)),l<0?'bad':l<=30?'warn':'ok');
 }
 async function sdRender(el){
-  if(!sdCan())return;SD.el=el;el.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  if(!sdCan())return;SD.el=el;el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     var r=await Promise.all([fbGet('staffDocs',{fresh:true}),emps&&emps.length&&curRole==='super'?null:fbGet('employees'),subs&&subs.length?null:fbGet('subEmployees')]);
     if(r[1])emps=r[1];if(r[2])subs=r[2];
@@ -320,7 +320,7 @@ function sdPaint(){
   var el=SD.el;if(!el||!el.isConnected)return;
   var all=attScopeSubs().map(function(s){var d=SD.docs[s.id]||null;return {s:s,d:d,m:sdMin(d),miss:_sdMiss(d)};});
   var n={bad:0,warn:0,miss:0};all.forEach(function(x){if(x.m!=null&&x.m<0)n.bad++;else if(x.m!=null&&x.m<=30)n.warn++;if(x.miss)n.miss++;});
-  el.innerHTML=UI.stats([{label:'منتهية',value:n.bad,tone:'bad'},{label:'خلال 30 يوم',value:n.warn,tone:'warn'},{label:'تاريخها غير مسجل',value:n.miss,tone:'info'}])+
+  el.innerHTML=UI.stats([{label:'منتهية',value:n.bad,tone:'bad'},{label:'خلال 30 يوماً',value:n.warn,tone:'warn'},{label:'تاريخها غير مسجل',value:n.miss,tone:'info'}])+
     UI.note('تاريخ الانتهاء فقط، بدون رقم أو صورة. الصفحة للرئيس التنفيذي والموارد البشرية فقط، والتنبيه قبل 30 يوماً، ثم 7، ثم عند الانتهاء.','info')+
     '<div class="d-grid cols-1fr-1fr gap-8"><input class="finp" type="search" aria-label="بحث بالاسم" placeholder="بحث بالاسم" value="'+UI.attr(SD.q)+'" oninput="SD.q=this.value;sdList()"/>'+
     '<select class="finp" aria-label="عرض" onchange="SD.flt=this.value;sdList()">'+[['all','كل الموظفين'],['soon','منتهية أو قريبة'],['miss','تاريخها غير مسجل']].map(function(o){return '<option value="'+o[0]+'"'+(SD.flt===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div><div id="sd-list"></div>';
@@ -339,7 +339,7 @@ function sdForm(id){
   showM('<div class="shtitle">'+esc(s.name)+'</div>'+SD_F.map(function(f){var na=d[f.k]==='na';
       return '<label class="flbl" for="sd-'+f.k+'">تاريخ انتهاء '+f.n+'</label><input class="finp mb-4" type="date" id="sd-'+f.k+'" value="'+_sdDate(d[f.k])+'"'+(na?' disabled':'')+'/>'+
         '<label class="d-flex ai-center gap-8 fs-13 mb-14"><input type="checkbox" class="w-20 h-20" id="sd-'+f.k+'-na"'+(na?' checked':'')+' onchange="var i=document.getElementById(\'sd-'+f.k+'\');i.disabled=this.checked;if(this.checked)i.value=\'\'"/> '+f.na+'</label>';}).join('')+
-    '<div class="fs-12 c-text-2 mb-10">التاريخ ميلادي. يُمنع كتابة رقم الإقامة أو العقد هنا.</div>'+
+    '<div class="fs-12 c-text-2 mb-10">التاريخ ميلادي. تُمنع كتابة رقم الإقامة أو العقد هنا.</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" data-id="'+UI.attr(id)+'" onclick="sdSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
 }
 async function sdSave(id){
@@ -351,7 +351,7 @@ async function sdSave(id){
   if(!d.iqama&&!d.contract&&!SD.docs[id]){alert('يجب إدخال تاريخ واحد على الأقل');return;}
   if(old.length&&!confirm('التاريخ المكتوب انتهى في: '+old.join('، ')+'. تأكيد؟'))return;
   d.by=curRole==='super'?'admin':curUser.id;d.byName=curRole==='super'?'الرئيس التنفيذي':String(curUser.name||'').slice(0,80);d.at=new Date().toISOString();
-  b.disabled=true;b.textContent='جاري...';
+  b.disabled=true;b.textContent='جارٍ...';
   try{await fbUp('staffDocs',id,d);SD.docs[id]=Object.assign({id:id},d);closeM();sdPaint();if(window.ibRefresh)ibRefresh('doc');}
   catch(e){b.disabled=false;b.textContent='حفظ';alert('تعذّر الحفظ: '+(e&&e.message||''));}
 }
@@ -362,7 +362,7 @@ async function sdSave(id){
 function docAlert(kind,id,date,title,text,open){
   var l=licDaysLeft(date);if(l==null||l>30)return null;
   var st=l<0?'x':l<=7?'7':'30',at=Date.parse(date+'T00:00:00+03:00')+(st==='x'?864e5:-(+st)*864e5);
-  return {k:'doc:'+kind+':'+id+':'+date+':'+st,at:new Date(at).toISOString(),title:title+(l<0?' انتهت من '+_sdDays(-l):l===0?' آخر يوم لها اليوم':' تنتهي خلال '+_sdDays(l)),text:text+' · '+date,
+  return {k:'doc:'+kind+':'+id+':'+date+':'+st,at:new Date(at).toISOString(),title:title+(l<0?' انتهت من '+_sdDays(-l,1):l===0?' آخر يوم لها اليوم':' تنتهي خلال '+_sdDays(l,1)),text:text+' · '+date,
     tone:l<=7?'bad':'warn',home:l<0?'late':kind==='co'||l<=7?'wait':'',open:open};
 }
 async function docAlerts(){

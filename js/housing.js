@@ -2,7 +2,7 @@
 async function initHousingPage(){
   var body=document.getElementById('housing-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var res=await Promise.all([fbGet('employees'),fbGet('housingEvals')]);
   emps=res[0];
   window._housingEvals=res[1]||[];

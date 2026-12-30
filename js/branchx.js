@@ -47,7 +47,7 @@ function bxBranchButtons(){
   var btn=function(fn,ico,ar,en){return '<button class="inc-close-btn" onclick="'+fn+'()">'+(window.rsIcon&&RS_ICONS[ico]?rsIcon(ico,20):'')+'<span>'+L(ar,en)+'</span></button>';};
   if(bxIsSweetsDay(curBranch.id,n.date)&&listItems('labProducts').length)h+=btn('bxSweetsForm','lab','طلب الحلويات من المعمل (اليوم يوم طلبك)','Order sweets from the lab (today is your order day)');
   h+=btn('bxDeliveryForm','requests','إثبات طلب توصيل','Delivery order proof');
-  h+=btn('bxWasteForm','warehouse','منتهي / تالف','Expired / damaged');
+  h+=btn('bxWasteForm','warehouse','منتهٍ / تالف','Expired / damaged');
   h+=btn('bxFaultForm','requests','الإبلاغ عن عطل','Report a fault');
   return h;
 }
@@ -80,7 +80,7 @@ function bxDeliveryForm(){
   window._bxPhoto=null;
   var pl=listItems('deliveryPlatforms');
   showM('<div class="shtitle">'+L('إثبات طلب توصيل','Delivery order proof')+'</div>'+
-    '<div class="ui-hint">'+L('يُصوَّر الطلب قبل تسليمه للمندوب، ويرجع إليه المحاسب عند فرض المنصة تعويضاً.','Photograph the order before it leaves with the driver. Accounting uses it if the platform charges a compensation.')+'</div>'+
+    '<div class="ui-hint">'+L('يُصوَّر الطلب قبل تسليمه للمندوب، ويرجع إليه المحاسب عند فرض المنصة تعويضاً.','Photograph the order before it leaves with the driver. Accounting uses it if the platform charges compensation.')+'</div>'+
     bxNameField()+
     '<label class="flbl">'+L('المنصة','Platform')+' *</label><select id="bx-pl" class="finp">'+pl.map(function(p){return '<option value="'+UI.attr(p.id)+'">'+esc(rsEn()&&p.nameEn?p.nameEn:p.name)+'</option>';}).join('')+'</select>'+
     '<label class="flbl">'+L('آخر 4 أرقام من رقم الطلب','Last 4 digits of the order number')+' *</label><input id="bx-l4" class="finp dir-ltr" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234"/>'+
@@ -106,7 +106,7 @@ async function bxDeliverySave(btn){
 function bxWasteForm(){
   window._bxPhoto=null;
   var rs=listItems('wasteReasons');
-  showM('<div class="shtitle">'+L('منتهي / تالف','Expired / damaged')+'</div>'+
+  showM('<div class="shtitle">'+L('منتهٍ / تالف','Expired / damaged')+'</div>'+
     '<div class="ui-hint">'+L('يصل إلى المشرف، ويسجّله في النظام.','It goes to your supervisor, who records it in the POS system.')+'</div>'+
     bxNameField()+
     '<label class="flbl">'+L('اسم المنتج','Product name')+' *</label><input id="bx-item" class="finp"/>'+
@@ -190,7 +190,7 @@ async function bxFetch(col){
 function bxWhen(x){return esc(x.date)+' · '+esc(attRiyadhHM(x.at))+(x.shiftName?' · '+esc(x.shiftName):'');}
 async function bxShowPhoto(id){
   if(!id){alert('لا توجد صورة');return;}
-  showM('<div class="load-st">جاري تحميل الصورة...</div>');
+  showM('<div class="load-st">جارٍ تحميل الصورة...</div>');
   try{var p=await attDoc('branchPhotos',id);showM(p&&p.data?'<img src="'+p.data+'" alt="" style="width:100%;border-radius:12px"/>':'<div class="empty-st">الصورة غير متوفرة</div>');}
   catch(e){showM('<div class="empty-st">تعذّر تحميل الصورة</div>');}
 }
@@ -201,7 +201,7 @@ function bxPhotoBtn(x){return x.photoId?UI.btn({label:'الصورة',icon:'camer
 function bxMine(x){return curRole==='super'||!!(curUser&&curUser.opsMgr)||((curUser&&curUser.branches)||[]).some(function(b){return b&&b.branchId&&b.branchId===x.branchId;});}
 async function bxRenderFault(keep){
   var el=document.getElementById('bx-tab');
-  if(!keep){el.innerHTML='<div class="load-st">جاري التحميل...</div>';try{BX.list=await bxFetch('faultReports');}catch(e){el.innerHTML=UI.empty('requests','تعذّر التحميل');return;}}
+  if(!keep){el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';try{BX.list=await bxFetch('faultReports');}catch(e){el.innerHTML=UI.empty('requests','تعذّر التحميل');return;}}
   var all=BX.list,list=all.filter(function(x){return !BX.br||x.branchId===BX.br;});
   var st={new:['جديد','warn'],converted:['تحول إلى طلب صيانة','ok'],closed:['مقفل','neutral']};
   el.innerHTML=bxRange('bxRenderFault')+bxBranchSel(all,'bxRenderFault')+
@@ -232,7 +232,7 @@ async function bxFaultClose(id){
 // ── الإكسبير والتالف + تقرير الهدر الشهري ──
 async function bxRenderWaste(keep){
   var el=document.getElementById('bx-tab');
-  if(!keep){el.innerHTML='<div class="load-st">جاري التحميل...</div>';try{BX.list=await bxFetch('waste');}catch(e){el.innerHTML=UI.empty('warehouse','تعذّر التحميل');return;}}
+  if(!keep){el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';try{BX.list=await bxFetch('waste');}catch(e){el.innerHTML=UI.empty('warehouse','تعذّر التحميل');return;}}
   var all=BX.list,list=all.filter(function(x){return !BX.br||x.branchId===BX.br;});
   var st={pending:['بانتظار التسجيل','warn'],registered:['تم التسجيل','ok'],rejected:['مرفوض','bad']};
   el.innerHTML=bxRange('bxRenderWaste')+bxBranchSel(all,'bxRenderWaste')+
@@ -272,7 +272,7 @@ async function bxWasteReject(id){
 }
 function bxMonthRange(m){var y=+m.slice(0,4),mo=+m.slice(5,7),last=new Date(Date.UTC(y,mo,0)).getUTCDate();return [m+'-01',m+'-'+String(last).padStart(2,'0')];}
 async function bxWasteReport(){
-  showM('<div class="shtitle">تقرير الهدر الشهري</div><label class="flbl">الشهر</label><input type="month" data-view class="finp" value="'+BX.month+'" onchange="BX.month=this.value;bxWasteReport()"/><div id="bx-wr"><div class="load-st">جاري التحميل...</div></div>');
+  showM('<div class="shtitle">تقرير الهدر الشهري</div><label class="flbl">الشهر</label><input type="month" data-view class="finp" value="'+BX.month+'" onchange="BX.month=this.value;bxWasteReport()"/><div id="bx-wr"><div class="load-st">جارٍ التحميل...</div></div>');
   var rg=bxMonthRange(BX.month),rows;
   try{rows=await opsQuery('waste',[['date','GREATER_THAN_OR_EQUAL',rg[0]],['date','LESS_THAN_OR_EQUAL',rg[1]]]);}catch(e){document.getElementById('bx-wr').innerHTML=UI.empty('chart','تعذّر التحميل');return;}
   rows=rows.filter(function(x){return x.status!=='rejected'&&(!BX.br||x.branchId===BX.br);});BX.wasteRows=rows;
@@ -294,7 +294,7 @@ function bxWasteXlsx(){
 // ── طلبات الحلويات (شاشة مشرف المعمل) ──
 async function bxRenderSweets(){
   var el=document.getElementById('bx-tab'),d=BX.sweetsDate;
-  el.innerHTML='<label class="flbl">يوم الطلب</label><input type="date" class="finp" value="'+d+'" onchange="BX.sweetsDate=this.value;bxRenderSweets()"/><div id="bx-sw"><div class="load-st">جاري التحميل...</div></div>';
+  el.innerHTML='<label class="flbl">يوم الطلب</label><input type="date" class="finp" value="'+d+'" onchange="BX.sweetsDate=this.value;bxRenderSweets()"/><div id="bx-sw"><div class="load-st">جارٍ التحميل...</div></div>';
   var list;try{list=await opsQuery('sweetsOrders',[['date','EQUAL',d]]);}catch(e){document.getElementById('bx-sw').innerHTML=UI.empty('lab','تعذّر التحميل');return;}
   BX.sweets=list;
   var tot={};list.forEach(function(o){(o.items||[]).forEach(function(i){var k=i.productId||i.name;(tot[k]=tot[k]||{name:i.name,unit:i.unit,qty:0}).qty+=Number(i.qty)||0;});});
@@ -317,7 +317,7 @@ async function bxSweetsSt(id,s){await fbUp('sweetsOrders',id,{status:s});bxRende
 // ── إثبات التوصيل (المحاسب والمدير والمشرف): بحث بآخر 4 أرقام + المنصة + التاريخ + الفرع ──
 async function bxRenderDelivery(keep,target){
   var el=target||document.getElementById('bx-tab');BX.delEl=el;
-  if(!keep){el.innerHTML='<div class="load-st">جاري التحميل...</div>';try{BX.dlist=await bxFetch('deliveryProofs');}catch(e){el.innerHTML=UI.empty('requests','تعذّر التحميل');return;}}
+  if(!keep){el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';try{BX.dlist=await bxFetch('deliveryProofs');}catch(e){el.innerHTML=UI.empty('requests','تعذّر التحميل');return;}}
   var all=BX.dlist||[],q=BX.q||{};
   var list=all.filter(function(x){return (!BX.br||x.branchId===BX.br)&&(!q.pl||x.platformId===q.pl)&&(!q.l4||String(x.orderLast4||'').indexOf(q.l4)===0);});
   var pls=listItemsFor('deliveryPlatforms',function(p){return all.some(function(x){return x.platformId===p.id;});});
@@ -325,7 +325,7 @@ async function bxRenderDelivery(keep,target){
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">المنصة</label><select class="finp" onchange="BX.q=Object.assign(BX.q||{},{pl:this.value});bxRenderDeliveryK()"><option value="">الكل</option>'+
       pls.map(function(p){return '<option value="'+UI.attr(p.id)+'"'+(q.pl===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></div>'+
     '<div><label class="flbl">آخر 4 أرقام</label><input class="finp dir-ltr" inputmode="numeric" maxlength="4" value="'+UI.attr(q.l4||'')+'" onchange="BX.q=Object.assign(BX.q||{},{l4:this.value.trim()});bxRenderDeliveryK()"/></div></div>'+
-    UI.meta(list.length+' إثبات')+
+    UI.meta('العدد: '+list.length)+
     (list.length?list.map(function(x,i){
       return UI.card(UI.head(esc(x.platformName)+' · <span class="dir-ltr">'+esc(x.orderLast4)+'</span>',esc(x.branchName)+' · '+bxWhen(x))+UI.meta('رفعه: '+esc(x.by||'—'))+UI.row(bxPhotoBtn(x)),{i:i});}).join(''):UI.empty('requests','لا يوجد إثبات مطابق للبحث'));
 }

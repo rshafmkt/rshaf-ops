@@ -86,7 +86,7 @@ if(typeof IB_SRC!=='undefined'){
     br.filter(function(b){return b&&b.name&&!_isLabBr(b)&&!b.hiddenFromLic;}).forEach(function(b){
       var id=b.branchId||b.name;if(seen[id])return;seen[id]=1;var lic=map[id]||{};
       licFields().forEach(function(f){var d=lic[f.key],l=licDaysLeft(d);if(l==null||l>30||(curRole==='super'&&l>=0&&ntBranchOwned(id)))return;
-        out.push({k:'lic:'+id+':'+f.key+':'+d,at:new Date(Date.parse(d+'T00:00:00+03:00')-30*864e5).toISOString(),title:f.label+(l<0?' منتهٍ':l===0?' ينتهي اليوم':' ينتهي خلال '+l+' يوماً'),
+        out.push({k:'lic:'+id+':'+f.key+':'+d,at:new Date(Date.parse(d+'T00:00:00+03:00')-30*864e5).toISOString(),title:(l<0?'انتهت صلاحية ':'تنتهي صلاحية ')+f.label+(l<0?'':l===0?' اليوم':' خلال '+arC(l,'يوم',1)),
           text:b.name+' · '+d,tone:l<=7?'bad':'warn',home:l<0?'late':'wait',open:function(){if(curRole==='super')modClick('licenses','تراخيص الفروع','');else supModById('licenses');}});});
     });
     return out;
@@ -100,7 +100,7 @@ if(typeof IB_SRC!=='undefined'){
       out.push({k:'inv:cnt:'+p.name+':'+ivDue(p,t).due,at:ivDue(p,t).due+'T09:00:00+03:00',title:'جرد متأخر عن موعده',text:p.name+(p.last?' · آخر جرد '+p.last:''),tone:'bad',home:'late',open:open});});
     var P=(d.pending||[]).filter(function(x){return d.retmFirst||x.sys==='foodics';}).filter(function(x){return _ivDays(x.sent,t)>=7;});
     if(P.length){var o=P.reduce(function(a,x){return !a||x.sent<a.sent?x:a;},null);
-      out.push({k:'inv:tr:'+P.length+':'+o.sent,at:o.sent,title:P.length===1?'تحويل مخزون معلّق من أسبوع أو أكثر':P.length+' تحويلات مخزون معلّقة من أسبوع أو أكثر',text:(o.from||'')+' ← '+(o.to||''),tone:'warn',home:'wait',open:open});}
+      out.push({k:'inv:tr:'+P.length+':'+o.sent,at:o.sent,title:P.length===1?'تحويل مخزون معلّق من أسبوع أو أكثر':'تحويلات مخزون معلّقة من أسبوع أو أكثر: '+P.length,text:(o.from||'')+' ← '+(o.to||''),tone:'warn',home:'wait',open:open});}
     return out;
   };
 }
@@ -135,7 +135,7 @@ function hkOpsTile(){
   if(HK.sup&&HK.sup.err&&hkAud()!=='super')return {mod:'ops_tasks',v:'—',l:HK.sup.err,tone:'neutral'};
   if(!t||!t.tot)return null;
   var pct=Math.round(t.done*100/t.tot);
-  return {mod:'ops_tasks',v:'<bdi>'+pct+'%</bdi>',l:'التزام الفروع اليوم'+(t.missed?' · '+t.missed+' فائتة':''),tone:pct>=90?'ok':pct>=70?'warn':'bad'};
+  return {mod:'ops_tasks',v:'<bdi>'+pct+'%</bdi>',l:'التزام الفروع اليوم'+(t.missed?' · الفائتة: '+t.missed:''),tone:pct>=90?'ok':pct>=70?'warn':'bad'};
 }
 function hkOpsMissedShow(){
   var L=(HK.sup&&HK.sup.missed)||[];
@@ -272,7 +272,7 @@ function hkDelta(cur,base){
 function hkDayTxt(d){try{return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00Z'));}catch(e){return d;}}
 function hkSalesBrand(b){HK.brand=b;var el=document.getElementById('hk-sales');if(el)el.innerHTML=hkSalesHtml();}
 function hkSalesHtml(){
-  if(!HK.sales)return '<div class="hk-sl"><div class="hk-sh"><b>المبيعات</b></div>'+(HK.salesErr?UI.note(esc(HK.salesErr),'warn','alert'):'<div class="load-st">جاري التحميل...</div>')+'</div>';
+  if(!HK.sales)return '<div class="hk-sl"><div class="hk-sh"><b>المبيعات</b></div>'+(HK.salesErr?UI.note(esc(HK.salesErr),'warn','alert'):'<div class="load-st">جارٍ التحميل...</div>')+'</div>';
   var by=HK.sales.by,y=HK.sales.y,b=HK.brand,P=hkPeriods(y),S=function(f,t){return hkSum(by,f,t,b);};
   var row=function(label,sub,v,lm,ly){return '<div class="hk-sr"><div class="hk-sn"><b>'+label+'</b><small>'+sub+'</small></div><div class="hk-sv">'+hkMoney(v)+'</div>'+
     '<div class="hk-sc"><small>عن الشهر الماضي</small>'+hkDelta(v,lm)+'</div><div class="hk-sc"><small>عن العام الماضي</small>'+hkDelta(v,ly)+'</div></div>';};
@@ -296,9 +296,9 @@ function _hkSel(id,val,opts,on){return '<select class="finp mb-0" id="'+id+'"'+(
 function hkSetRender(){
   var e=HK.edit,o=e.ops,people=_ntLive().filter(function(x){return !o.users[x.id];}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ar');});
   var tiles=HK_TILES.map(function(m){return '<div class="hk-set-r"><span>'+esc(hkName(m))+'</span>'+
-    '<label><input type="checkbox" data-hk="off" data-m="'+m+'"'+(e.off[m]?'':' checked')+'/> رئيستي</label>'+
+    '<label><input type="checkbox" data-hk="off" data-m="'+m+'"'+(e.off[m]?'':' checked')+'/> رئيسيتي</label>'+
     (m==='sales'?'<span></span>':'<label><input type="checkbox" data-hk="staffOff" data-m="'+m+'"'+(e.staffOff[m]?'':' checked')+'/> الموظفون</label>')+'</div>';}).join('');
-  var aud=[['super','المدير العام'],['supervisor','مشرفو الفروع'],['staff','بقية الموظفين']].map(function(a){
+  var aud=[['super','الرئيس التنفيذي'],['supervisor','مشرفو الفروع'],['staff','بقية الموظفين']].map(function(a){
     return '<label class="flbl" for="hk-ops-'+a[0]+'">'+a[1]+'</label>'+_hkSel('hk-ops-'+a[0],o[a[0]]||HK_OPS_DEF[a[0]],HK_OPS_MODES);}).join('');
   var users=Object.keys(o.users).map(function(id){var p=(emps||[]).find(function(x){return x.id===id;});
     return '<div class="org-row"><span class="flex-1 minw-0 fs-13">'+esc(p?p.name:'موظف محذوف')+' · '+esc((HK_OPS_MODES.find(function(x){return x[0]===o.users[id];})||['',''])[1])+'</span>'+
@@ -306,8 +306,8 @@ function hkSetRender(){
   var B=opsAllBranches(),brands=B.map(function(b){var v=e.brands[b.id]||'';return '<div class="hk-set-r"><span>'+esc(b.name)+'</span>'+
     _hkSel('',v,[['','تلقائي ('+HK_BRANDS.find(function(x){return x[0]===hkBrandOf('',b.name);})[1]+')']].concat(HK_BRANDS)).replace('<select','<select data-hk-br="'+UI.attr(b.id)+'"')+'</div>';}).join('');
   showM('<div class="shtitle">تخصيص الملخص</div>'+
-    '<div class="ui-group"><b>المؤشرات</b><div class="ui-hint">«رئيستي» لشاشتك، و«الموظفون» لشاشات المشرفين والموظفين. كل واحد يرى ما يخص فروعه وقسمه فقط.</div>'+tiles+'</div>'+
-    '<div class="ui-group mt-10"><b>مهام الفروع اليومية</b><div class="ui-hint">المهام الفائتة تظهر لمن تختارين له ذلك فقط، ونسبة الالتزام تكفي للباقي.</div>'+aud+
+    '<div class="ui-group"><b>المؤشرات</b><div class="ui-hint">«رئيسيتي» لشاشتك، و«الموظفون» لشاشات المشرفين والموظفين. كل واحد يرى ما يخص فروعه وقسمه فقط.</div>'+tiles+'</div>'+
+    '<div class="ui-group mt-10"><b>مهام الفروع اليومية</b><div class="ui-hint">المهام الفائتة تظهر لمن يُحدد له ذلك فقط، ونسبة الالتزام تكفي للباقي.</div>'+aud+
       '<div class="mt-10 fs-13 fw-700">اختيار خاص لموظف</div>'+users+
       '<div class="d-grid cols-1fr-1fr gap-8 mt-6">'+_hkSel('hk-u',people[0]?people[0].id:'',people.map(function(p){return [p.id,p.name];}))+_hkSel('hk-um','missed',HK_OPS_MODES)+'</div>'+
       UI.btn({label:'إضافة',icon:'plus',variant:'ghost',small:true,block:true,onclick:'hkUserAdd()'})+'</div>'+
