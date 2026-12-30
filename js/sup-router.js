@@ -8,7 +8,7 @@ function onSupModClick(id,name,ico){
   if(id==='q_emp'){renderQEmpPage(body);}
   else if(id==='q_branch'){renderQBranchPage(body);}
   else if(id==='forms'){renderFormsPage(body);}
-  else if(id==='visits'){body.innerHTML='<div class="load-st">جاري التحميل...</div>';initSupVisits(body);}
+  else if(id==='visits'){body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';initSupVisits(body);}
   else if(id==='daily'){initSupDailyMod(body);}
   else if(id==='leaves'){if(_isOpsMgr(curUser))renderLvOps(body);else renderSupLeavesList(body);}
   else if(id==='attendance'||id==='att_all'){attInit(body);}
@@ -63,7 +63,7 @@ function supShut(e){
   return true;
 }
 function initSupDailyMod(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   fbGet('dailyReports').then(function(dr){
     dailyReports={};
     dr.forEach(function(d){dailyReports[d.empId+'_'+d.date+'_'+(d.isReport?'rpt':(d.branchIdx!==undefined?d.branchIdx:'x'))]=d;});
@@ -122,7 +122,7 @@ function openExistingSupReportMod(date){
   body.innerHTML=
     '<button onclick="renderSupDailyMod(document.getElementById(\'sup-mod-body\'))" class="bg-none bd-none c-brand fs-13 cur-pointer mb-10">← رجوع</button>'+
     '<label class="flbl">اليوم</label><input class="finp" type="date" id="sdr-date" value="'+date+'"/>'+
-    '<div id="sdr-content"><div class="load-st">جاري التحميل...</div></div>';
+    '<div id="sdr-content"><div class="load-st">جارٍ التحميل...</div></div>';
   setTimeout(function(){loadSupDailyContent();},100);
 }
 
@@ -159,7 +159,7 @@ async function cancelLeaveAndRefresh(id){
 function renderSupEmployees(body){
   if(!curUser)return;var om=omSee();if(om&&window._omAll)return omAll(body);
   var mySubs=subs.filter(function(s){return s.supervisorId===curUser.id;});
-  var h=(om?omTabs(false):'')+'<div class="greet"><div class="gname">الموظفون الفرعيون</div><div class="gsub">'+mySubs.length+' موظف</div></div>'+bzBanner(mySubs);
+  var h=(om?omTabs(false):'')+'<div class="greet"><div class="gname">الموظفون الفرعيون</div><div class="gsub">'+arC(mySubs.length,'موظف')+'</div></div>'+bzBanner(mySubs);
   if(!mySubs.length){h+='<div class="empty-st"><div class="fs-40">'+ic('user',0,1)+'</div><div class="fs-13 mt-10">لا يوجد موظفون فرعيون</div></div>';body.innerHTML=h;return;}
   h+=mySubs.map(function(s){
     var onLeave=isOnLeave(s);

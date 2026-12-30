@@ -97,7 +97,7 @@ function attScopeSubs(day){
 async function attInit(body){
   window._attBody=body||document.getElementById('att-body');
   _att.date=_att.date||opsNow().date;_att.month=_att.month||_att.date.slice(0,7);
-  _attBodyEl().innerHTML='<div class="load-st">جاري التحميل...</div>';
+  _attBodyEl().innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     // القسم الإداري يدخل وعنده بطاقات قسمه بس، فاللي معه «دوام كل الموظفين» يحمّل الكل
     if(attAll())emps=await fbGet('employees',{fresh:true});
@@ -141,10 +141,10 @@ async function attLogsOf(list,days){
 }
 async function attRenderToday(){
   var el=document.getElementById('att-tab');
-  el.innerHTML='<input type="date" class="finp" value="'+_att.date+'" onchange="_att.date=this.value;attRenderToday();"/><div id="att-day"><div class="load-st">جاري التحميل...</div></div>';
+  el.innerHTML='<input type="date" class="finp" value="'+_att.date+'" onchange="_att.date=this.value;attRenderToday();"/><div id="att-day"><div class="load-st">جارٍ التحميل...</div></div>';
   var list=attScopeSubs(_att.date<opsNow().date?_att.date:'').filter(attOn);
   var day=document.getElementById('att-day');
-  if(!list.length){day.innerHTML='<div class="empty-st">لا يوجد موظفون بحضور مفعّل. التفعيل من تبويب «الموظفين».</div>';return;}
+  if(!list.length){day.innerHTML='<div class="empty-st">لا يوجد موظفون بحضور مفعّل. التفعيل من تبويب «الموظفون».</div>';return;}
   var logs=[];try{logs=await attLogsOf(list,[_att.date]);}catch(e){day.innerHTML='<div class="empty-st">تعذّر تحميل الحضور، الرجاء المحاولة مرة أخرى</div>';return;}
   var byS={};logs.forEach(function(l){byS[l.subId]=l;});_att.logs=byS;
   var now=opsNow(),t={on:0,late:0,out:0,absent:0,wait:0,off:0,leave:0};
@@ -173,7 +173,7 @@ function attShowLog(subId){
 // ── الشهر ──
 async function attRenderMonth(){
   var el=document.getElementById('att-tab');
-  el.innerHTML='<div class="d-flex gap-8"><input type="month" class="flex-1 finp" id="att-m" value="'+_att.month+'" onchange="_att.month=this.value;attRenderMonth();"/><button onclick="attCsv()" class="flex-none p-0-14 mb-11 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">تنزيل CSV</button></div><div id="att-mo"><div class="load-st">جاري التحميل...</div></div>';
+  el.innerHTML='<div class="d-flex gap-8"><input type="month" class="flex-1 finp" id="att-m" value="'+_att.month+'" onchange="_att.month=this.value;attRenderMonth();"/><button onclick="attCsv()" class="flex-none p-0-14 mb-11 bg-brand-soft c-brand bd-none r-10 fw-700 cur-pointer">تنزيل CSV</button></div><div id="att-mo"><div class="load-st">جارٍ التحميل...</div></div>';
   var m=_att.month,from=m+'-01',to=opsAddDays(opsAddDays(from,32).slice(0,7)+'-01',-1),now=opsNow();if(to>now.date)to=now.date;
   var list=attScopeSubs(from).filter(attOn),days=[],logs=[];for(var x=from;x<=to;x=opsAddDays(x,1))days.push(x);
   try{if(days.length)logs=await attLogsOf(list,days);}catch(e){document.getElementById('att-mo').innerHTML='<div class="empty-st">تعذّر تحميل الحضور، الرجاء المحاولة مرة أخرى</div>';return;}
@@ -219,7 +219,7 @@ function attEditStaff(id){
     '<label class="flbl">'+(s.emp?'مكان الدوام':'الفرع')+'</label><select class="finp" id="at-br"><option value="">— اختيار —</option>'+br.map(function(b){return '<option value="'+esc(b.id)+'"'+(a.branchId===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>'+
     '<div class="d-grid cols-1fr-1fr gap-8"><div><label class="flbl">بداية الدوام</label><input type="time" class="finp" id="at-st" value="'+esc(a.start||(s.emp?'':'08:00'))+'"/></div><div><label class="flbl">نهاية الدوام</label><input type="time" class="finp" id="at-en" value="'+esc(a.end||(s.emp?'':'16:00'))+'"/></div></div>'+
     '<label class="flbl">أيام الإجازة الأسبوعية</label><div class="d-flex wrap-wrap gap-6 mb-12">'+OPS_DAYS.map(function(d,i){return '<label class="fs-12 bg-surface-2 p-6-10 r-8"><input type="checkbox" class="at-off" value="'+i+'"'+((a.off||[]).map(Number).indexOf(i)>-1?' checked':'')+'/> '+d+'</label>';}).join('')+'</div>'+
-    (s.emp?'<div class="fs-12 c-text-2 mb-12">بدون وقت دوام: يتسجل الحضور فقط بدون تأخير أو غياب. بدون مكان: لا تنحسب المسافة. التسجيل من «حضوري» في الرئيسية، ويرتبط الجوال والبصمة مع أول تسجيل.</div>':!dir?'':
+    (s.emp?'<div class="fs-12 c-text-2 mb-12">بدون وقت دوام: يُسجَّل الحضور فقط بدون تأخير أو غياب. بدون مكان: لا تُحسب المسافة. التسجيل من «حضوري» في الرئيسية، ويرتبط الجوال والبصمة مع أول تسجيل.</div>':!dir?'':
     '<div class="sechd">الدخول من جوال الموظف</div>'+
     '<div class="fs-12 c-text-2 mb-8">'+(a.uid?'الدخول مفعّل. يمكن تغيير كلمة السر أو فك ربط الجوال عند استبداله.':'يجب إدخال كلمة سر له. يرتبط الجوال والبصمة عند أول تسجيل حضور.')+'</div>'+
     pcField('at-pin',{label:a.uid?'كلمة سر جديدة (اختياري)':'كلمة السر',ph:a.uid?'فارغة = تبقى الحالية':'',phones:[s.phone]}))+
@@ -395,7 +395,7 @@ async function attMeInit(){
   var s=curStaff,body=document.getElementById('att-me-body');
   document.getElementById('att-me-title').textContent=s.name||'';
   document.getElementById('att-me-back').style.display=curUser?'':'none';
-  body.innerHTML='<div class="load-st">'+L('جاري التحميل...','Loading...')+'</div>';
+  body.innerHTML='<div class="load-st">'+L('جارٍ التحميل...','Loading...')+'</div>';
   try{
     var now=opsNow(),y=opsAddDays(now.date,-1);
     var r=await Promise.all([attDoc('attLogs',s.subId+'_'+now.date),attDoc('attLogs',s.subId+'_'+y)]);
@@ -464,7 +464,7 @@ async function attPunch(){
     var open=attOpenLog(),kind=open?'out':'in';
     attMsg(L('👆 البصمة أو رمز قفل الجوال...','👆 Touch the fingerprint sensor, or enter your phone passcode...'));
     try{await attBio();}catch(e){if(e&&e.name==='NotAllowedError')throw new Error(L('أُلغيت البصمة أو لم تتطابق. يجب استخدام الجوال المرتبط بالحساب.','Fingerprint was cancelled or did not match. This must be your registered phone.'));if(e&&e.name==='SecurityError')throw new Error(L('البصمة تحتاج فتح البرنامج من رابطه الرسمي (https)','Fingerprint needs the app opened from its official https link'));if(e&&e.name==='InvalidStateError')throw new Error(L('هذا الجوال مرتبط مسبقاً. يمكن فك الربط عن طريق المدير.','This phone is already registered. Ask your manager to reset it.'));throw e;}
-    attMsg(L('📍 جاري التأكد من موقعك...','📍 Checking your location...'));
+    attMsg(L('📍 جارٍ التأكد من موقعك...','📍 Checking your location...'));
     var c=await attPos();
     for(var tr=0;;tr++){try{
     var geo=s.branchId?await attDoc('attGeo',s.branchId):null,cfg=Object.assign({},ATT_DEF,(await attDoc('attGeo','_cfg'))||{});
@@ -473,7 +473,7 @@ async function attPunch(){
       dist=attDist(c.latitude,c.longitude,geo.lat,geo.lng);
       if(dist>cfg.radius+Math.min(c.accuracy||0,100))throw Object.assign(new Error(L('المسافة عن مكان الدوام بعيدة ('+dist+' م). يجب الوجود داخله.','You are '+dist+' m away from the branch. You must be inside the branch.')),{far:1});
     }
-    attMsg(L('جاري الحفظ...','Saving...'));
+    attMsg(L('جارٍ الحفظ...','Saving...'));
     var now=opsNow(),at=attNowIso(),date=kind==='in'?now.date:open.date;
     var rec={at:at,hm:opsHHMM(now.min),dist:dist,acc:Math.round(c.accuracy||0),bio:true};
     if(kind==='in'){var late=s.start?now.min-opsMin(s.start)-cfg.grace:0;rec.lateMin=late>0?late+cfg.grace:0;
@@ -504,7 +504,7 @@ function attRenderLeaves(){
   var op=function(x){return x.status==='pending'||x.status==='hr';},pend=L2.filter(op),done=L2.filter(function(x){return !op(x);}).slice(0,30);pend.sort(function(a,b){return (attCanLeave(a)?0:1)-(attCanLeave(b)?0:1);});
   var row=function(x){var st=x.status==='approved'?['موافق عليها','#16A34A','#ECFDF5']:x.status==='rejected'?['مرفوضة','#DC2626','#FEF2F2']:x.status==='hr'?['لدى الموارد البشرية','#7C3AED','#F5F3FF']:['بانتظار','#D97706','#FFF7ED'],can=attCanLeave(x);
     return '<div class="mb-8 card rs-in"><div class="d-flex jc-space-between gap-8 ai-center"><b class="fs-14">'+esc(x.name)+'</b><span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+st[1]+';background:'+st[2]+';">'+st[0]+'</span></div>'+
-      '<div class="fs-12 c-text-2 mt-4">'+esc(attLeaveType(x.type))+' · '+x.days+' يوم · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
+      '<div class="fs-12 c-text-2 mt-4">'+esc(attLeaveType(x.type))+' · '+arC(x.days,'يوم')+' · <span class="dir-ltr">'+x.from+' → '+x.to+'</span>'+(x.branchName?' · '+esc(x.branchName):'')+'</div>'+
       (x.addByName?'<div class="fs-12 mt-4">أضافها: '+esc(x.addByName)+'</div>':'')+(x.note?'<div class="fs-12 mt-4">'+esc(x.note)+'</div>':'')+lbReqHtml(x)+
       (x.headBy&&x.status==='hr'?'<div class="fs-12 mt-4">وافق: '+esc(x.headBy)+'</div>':'')+
       (op(x)&&!can?'<div class="fs-12 c-text-3 mt-8">'+attLvAt(x)+'</div>':op(x)?'<div class="d-flex gap-8 mt-10"><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'approved\')" class="flex-1 p-9 bg-16a34a c-fff bd-none r-9 fw-700 cur-pointer">'+(can==='head'?'موافقة، وترسل للموارد البشرية':'موافقة')+'</button><button data-id="'+esc(x.id)+'" onclick="attDecide(this.getAttribute(\'data-id\'),\'rejected\')" class="flex-1 p-9 bg-bad-soft c-bad bd-none r-9 fw-700 cur-pointer">رفض</button></div>':'')+'</div>';};
@@ -518,7 +518,7 @@ async function attDecide(id,status){
     var cf=_lvConflicts(x.subId,x.from,x.to);
     if(cf.length){alert('تعذّرت الموافقة: الفترة تتداخل مع إجازة معتمدة لـ\n'+cf.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')';}).join('\n')+'\n\nيجب رفضها أو تغيير التاريخ من الموظف.');return;}
   }
-  if(!confirm((status==='approved'?'موافقة على ':'رفض ')+'إجازة '+x.name+' ('+x.days+' يوم)؟'))return;
+  if(!confirm((status==='approved'?'موافقة على ':'رفض ')+'إجازة '+x.name+' ('+arC(x.days,'يوم')+')؟'))return;
   try{await attDecideGo(x,status,can);}catch(e){alert('تعذّر الحفظ: '+(e&&e.message||''));}
   attRender();
 }
@@ -578,8 +578,8 @@ function attLbFor(type){var b=curStaff&&curStaff._lb;return b&&type===lbCfg().ty
 function attLvBalShow(){
   var c=attLbFor(document.getElementById('lv-type').value),f=document.getElementById('lv-from').value,t=document.getElementById('lv-to').value,d=f&&t&&t>=f?attDays(f,t):0,x=!!c&&d>c.ok,k=document.getElementById('fok'),nl=document.getElementById('lv-nl');
   if(k)k.textContent=x?L('إرسال طلب استثناء','Send exception request'):L('إرسال','Send');if(nl)nl.textContent=x?L('سبب الاستثناء','Reason for the exception'):L('ملاحظة (اختياري)','Note (optional)');
-  if(c){var e0=document.getElementById('lv-bal');e0.style.display='';e0.innerHTML=L('المتاح لك حالياً ','You can use now ')+'<b>'+c.ok+'</b> '+L('يوم','days')+(x?'<div class="c-warn fw-700 mt-4">'+L('طلبك '+d+' يوم، أكثر من المتاح. يُحال إلى مديرك كطلب استثناء، والسبب مطلوب.','You asked for '+d+' days, more than you have. It goes to your manager as an exception, so write the reason.')+'</div>':'');return;}
-  var el=document.getElementById('lv-bal'),b=attLvBal(document.getElementById('lv-type').value);if(el){el.innerHTML=b?attLvBalTxt(b)+' '+L('يوم','days'):'';el.style.display=b?'':'none';}}
+  if(c){var e0=document.getElementById('lv-bal');e0.style.display='';e0.innerHTML=L('المتاح لك حالياً ','Available to you now: ')+'<b>'+L(arC(c.ok,'يوم'),c.ok+' days')+'</b>'+(x?'<div class="c-warn fw-700 mt-4">'+L('طلبك '+arC(d,'يوم')+'، أكثر من المتاح. يُحال إلى مديرك كطلب استثناء، والسبب مطلوب.','You asked for '+d+' days, more than you have. It goes to your manager as an exception, so write the reason.')+'</div>':'');return;}
+  var el=document.getElementById('lv-bal'),b=attLvBal(document.getElementById('lv-type').value);if(el){el.innerHTML=b?attLvBalTxt(b)+' '+L('(بالأيام)','(days)'):'';el.style.display=b?'':'none';}}
 function attLeaveForm(){
   var t=opsNow().date;
   showM('<div class="shtitle">'+L('طلب إجازة','Leave request')+'</div>'+
@@ -593,7 +593,7 @@ function attLeaveForm(){
 async function attSendLeave(){
   var s=curStaff,f=document.getElementById('lv-from').value,t=document.getElementById('lv-to').value;
   if(!f||!t||t<f){alert(L('الرجاء اختيار تاريخ صحيح','Choose valid dates'));return;}
-  var d=attDays(f,t);if(d>60){alert(L('أقصى طلب 60 يوم','Maximum 60 days'));return;}
+  var d=attDays(f,t);if(d>60){alert(L('أقصى طلب 60 يوماً','Maximum 60 days'));return;}
   var lc=attLbFor(document.getElementById('lv-type').value),exc=!!lc&&d>lc.ok,bl=lc?null:attLvBal(document.getElementById('lv-type').value);
   if(exc&&!document.getElementById('lv-note').value.trim()){alert(L('سبب الاستثناء مطلوب','Write the reason for the exception'));return;}
   if(bl&&d>bl.left&&!confirm(L('الأيام ('+d+') أكثر من المتبقي ('+bl.left+'). تأكيد إرسال الطلب؟','Days ('+d+') exceed your remaining balance ('+bl.left+'). Send anyway?')))return;

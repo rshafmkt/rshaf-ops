@@ -184,7 +184,7 @@ window.addEventListener('unhandledrejection',function(ev){
   // قراءة ما هي مفتوحة لهذا الحساب: الإعادة ما تنفع، فنوضّح السبب داخل الصفحة نفسها
   if(e.status===403&&e.rd){if(!(window.supShut&&supShut(e)))fbToast(e.message,'err');}
   else fbToast('⚠️ '+e.message+' — لم يتم الحفظ/التحميل، الرجاء المحاولة مرة أخرى','err');
-  ['fok','save-rpt-btn'].forEach(function(id){var b=document.getElementById(id);if(b){b.disabled=false;if(/جاري/.test(b.textContent))b.textContent='إعادة المحاولة';}});
+  ['fok','save-rpt-btn'].forEach(function(id){var b=document.getElementById(id);if(b){b.disabled=false;if(/جار[ٍي]/.test(b.textContent))b.textContent='إعادة المحاولة';}});
 });
 
 // حد Firebase المجاني يتجدد منتصف الليل بتوقيت المحيط الهادئ (أمريكا) — نعرضه بالتوقيت المحلي
@@ -225,7 +225,7 @@ async function _fbFetch(url,opts){
     }
     var retriable=!r||r.status===429||r.status>=500;
     if(retriable&&a<delays.length){
-      fbToast(r&&r.status===429?'⏳ ضغط على الخادم، جاري إعادة المحاولة...':'⏳ مشكلة في الاتصال، جاري إعادة المحاولة...','warn');
+      fbToast(r&&r.status===429?'⏳ ضغط على الخادم، جارٍ إعادة المحاولة...':'⏳ مشكلة في الاتصال، جارٍ إعادة المحاولة...','warn');
       await new Promise(function(res){setTimeout(res,delays[a]);});
       continue;
     }

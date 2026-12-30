@@ -45,7 +45,7 @@ async function calInit(el,canEdit){await loadLists();
   await calLoad();
 }
 async function calLoad(){
-  _cal.el.innerHTML='<div class="load-st">'+calL('جاري التحميل...','Loading...')+'</div>';
+  _cal.el.innerHTML='<div class="load-st">'+calL('جارٍ التحميل...','Loading...')+'</div>';
   try{var r=await Promise.all([calMonths([_cal.ym]),calTasks()]);_cal.doc=r[0][0];_cal.tasks=r[1];}
   catch(e){_cal.el.innerHTML='<div class="empty-st">'+calL('تعذّر التحميل','Could not load')+'</div>';return;}
   calRender();
@@ -115,11 +115,11 @@ function calDeptsHtml(a){
 }
 function calPickHtml(a){
   var pick=calPick(),kept=_calKept(a,pick);
-  if(!pick)return kept.length?'<div class="cal-sub mb-8" id="ce-kept" data-ids="'+UI.attr(JSON.stringify(kept))+'">ومعها '+(kept.length===1?'شخص مختار':kept.length+' أشخاص مختارين')+' مسبقاً، وتبقى كما هي.</div>':'';
+  if(!pick)return kept.length?'<div class="cal-sub mb-8" id="ce-kept" data-ids="'+UI.attr(JSON.stringify(kept))+'">ومعها '+(kept.length===1?'شخص مختار':kept.length===2?'شخصان مختاران':kept.length%100>=3&&kept.length%100<=10?kept.length+' أشخاص مختارون':kept.length%100>=11?kept.length+' شخصاً مختاراً':kept.length+' شخص مختار')+' مسبقاً، ويبقى الاختيار كما هو.</div>':'';
   var all=orgAll();
   kept=kept.map(function(id){var p=all.find(function(x){return x.id===id;});return {id:id,name:(p&&p.name||'حساب قديم')+' (مختار من قبل)'};});
   var gm=curRole==='super';
-  return _calChecks('ce-ae',gm?'مدراء الأقسام':'المشرفين',pick.concat(kept),a.emps||[],gm?'لا يوجد مدير قسم محدد بعد.':'لا يوجد مشرفون بعد.')+(gm&&!pick.length?orgHeadHint():'');
+  return _calChecks('ce-ae',gm?'مدراء الأقسام':'المشرفون',pick.concat(kept),a.emps||[],gm?'لا يوجد مدير قسم محدد بعد.':'لا يوجد مشرفون بعد.')+(gm&&!pick.length?orgHeadHint():'');
 }
 function _calVals(cls){return [].slice.call(document.querySelectorAll('.'+cls+':checked')).map(function(x){return x.value;});}
 function calAudChange(){document.getElementById('ce-audbox').style.display=document.getElementById('ce-aud').value==='some'?'':'none';}

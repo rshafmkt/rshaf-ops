@@ -6,7 +6,7 @@
 // كل براند له سكربت وشيت لحاله (ads/config.js)، وما تختلط بياناتهم
 var ADV={d:null,body:null,tab:'pending',b:'rshaf',camp:null,month:'',sel:{},q:null};
 function advB(){return window.ADS_BRANDS[ADV.b];}
-var ADV_TABS=[['pending','طلبات'],['active','معتمدين'],['code','لديهم الكود'],['review','فيديوهات'],['closed','مقفلة']];
+var ADV_TABS=[['pending','طلبات'],['active','المعتمدون'],['code','لديهم الكود'],['review','فيديوهات'],['closed','مقفلة']];
 var ADV_STEP={pending:['بانتظار الاعتماد','warn','pending'],arrive:['معتمد، بانتظار زيارة الفرع','info','active'],code:['استلم الكود، بانتظار الفيديو','warn','code'],late:['فاتت المهلة','bad','code'],
   review:['الفيديو للمراجعة','info','review'],done:['مكتمل','ok','closed'],rejected:['مرفوض','neutral','closed'],blocked:['مقيد','bad','closed']};
 var ADV_CAMP={on:['نشطة','ok'],ended:['انتهت','neutral'],stopped:['متوقفة','warn']};
@@ -31,7 +31,7 @@ function advBrand(k){ADV.b=k;ADV.focus='';ADV.tab='pending';ADV.camp=null;ADV.mo
 async function advInit(body){
   var b=ADV.b,focus=ADV.focus;ADV.body=body;ADV.d=null;ADV.focus='';
   if(!advB().api){body.innerHTML=advBrands()+UI.empty('link','صفحة '+advB().name+' جاهزة وبانتظار ربط الشيت');return;}
-  body.innerHTML=advBrands()+'<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML=advBrands()+'<div class="load-st">جارٍ التحميل...</div>';
   // لو بدّل البراند والرد في الطريق، الرد القديم ما ينعرض تحت براند ثاني
   try{var d=await advApi('team_list');if(b!==ADV.b)return;ADV.d=d;advRender();if(focus)advFocus(focus);}
   catch(e){if(b===ADV.b)ADV.focus=focus;if(b===ADV.b)body.innerHTML=advBrands()+UI.empty('alert',esc(e.message))+UI.btn({label:'إعادة المحاولة',variant:'soft',block:true,onclick:'advInit(ADV.body)'});}
@@ -82,12 +82,12 @@ function advCard(p,i,k){
   h+=UI.meta('<a href="https://www.tiktok.com/@'+encodeURIComponent(p.handle)+'" target="_blank" rel="noopener" dir="ltr">@'+esc(p.handle)+'</a> · <span dir="ltr">'+esc(p.phone)+'</span>'+(p.license?' · موثوق: '+esc(p.license):''),'user');
   if(!ADV.camp&&p.camp){var cn=ADV.d.camps.filter(function(c){return c.id===p.camp;})[0];if(cn)h+=UI.meta(esc(cn.name),'tag');}
   h+=UI.meta('سجّل '+advWhen(p.registered),'calendar');
-  if(p.past)h+=UI.meta(p.past.codes?'من قبل: أخذ '+p.past.codes+' كود، ونزّل '+p.past.videos+' فيديو'+(p.past.missed?'، ولم ينشر '+p.past.missed:''):'تسجيل سابق دون استلام كود','list');
+  if(p.past)h+=UI.meta(p.past.codes?'من قبل: أخذ '+arC(p.past.codes,'كود',1)+'، والفيديوهات المنشورة: '+p.past.videos+(p.past.missed?'، ولم ينشر '+p.past.missed:''):'تسجيل سابق دون استلام كود','list');
   else h+=UI.meta('أول مشاركة','list');
   if(p.level)h+=UI.meta('معلن '+esc(p.level),'star');
-  if(p.arrived)h+=UI.meta('وصل '+advWhen(p.arrived)+' · على بعد '+esc(p.distance)+' متر · الصورة: '+esc(p.check),'pin');
+  if(p.arrived)h+=UI.meta('وصل '+advWhen(p.arrived)+' · على بعد '+esc(p.distance)+' م · الصورة: '+esc(p.check),'pin');
   if(p.coded&&p.step!=='done')h+=UI.meta('مهلة الفيديو '+advWhen(p.deadline),'clock');
-  if(/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(p.video))h+=UI.meta('<a href="'+UI.attr(p.video)+'" target="_blank" rel="noopener">فتح الفيديو</a>'+(p.videoCheck?' · '+esc(p.videoCheck):'')+(p.views?' · '+esc(p.views)+' مشاهدة':''),'link');
+  if(/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(p.video))h+=UI.meta('<a href="'+UI.attr(p.video)+'" target="_blank" rel="noopener">فتح الفيديو</a>'+(p.videoCheck?' · '+esc(p.videoCheck):'')+(p.views?' · المشاهدات: '+esc(p.views):''),'link');
   if(p.told&&p.told.indexOf(p.step+' ')===0)h+=UI.meta('فُتحت له رسالة واتساب '+advWhen(p.told.slice(p.step.length+1)),'whatsapp');
   if(p.notes)h+=UI.note(esc(p.notes),'warn','info');
   if(p.move){a('اعتماد الفرع الجديد','move_ok','ok');a('رفض تغيير الفرع','move_no','danger-soft');}
@@ -97,7 +97,7 @@ function advCard(p,i,k){
   if(ADV.d.branches&&(p.step==='pending'||p.step==='arrive'))b.push(UI.btn({label:'تغيير الفرع',icon:'pin',small:true,variant:'soft',onclick:'advBranch('+i+')'}));
   if(p.step==='review'){a('اعتماد الفيديو','video_ok','ok');a('رفض الفيديو','video_no','danger-soft');}
   if(p.photo)b.push(UI.btn({label:'صورة الوصول',small:true,variant:'soft',onclick:'advPhoto('+i+')'}));
-  if(advMsg(p))b.push(UI.btn({label:p.step==='arrive'?'تبليغه بالاعتماد':'ذكّره واتساب',icon:'whatsapp',small:true,variant:'soft',onclick:'advWa('+i+')'}));
+  if(advMsg(p))b.push(UI.btn({label:p.step==='arrive'?'تبليغه بالاعتماد':'تذكيره عبر واتساب',icon:'whatsapp',small:true,variant:'soft',onclick:'advWa('+i+')'}));
   if(ADV.d.texts)b.push(p.ban?UI.btn({label:'إلغاء الاستبعاد',small:true,variant:'soft',onclick:'advFree('+i+',0,this)'}):UI.btn({label:'استبعاد',small:true,variant:'danger-soft',onclick:'advBan('+i+')'}));
   if(ADV.d.texts&&p.step==='pending')h='<label class="adv-sel"><input type="checkbox"'+(ADV.sel[advKey(p)]?' checked':'')+' onchange="advSel('+i+',this.checked)"/><span>تحديد</span></label>'+h;
   return UI.card('<div class="adv-card" id="adv-p'+i+'" tabindex="-1">'+h+'</div>'+(b.length?UI.row(b.join('')):''),{i:k});
@@ -195,10 +195,10 @@ function advQueue(step){advStartQ(ADV.d.people.filter(function(p){return advIn(p
 function advStartQ(list){ADV.q={list:list,at:0,sent:0};advStep();}
 function advStep(){
   var q=ADV.q,p=q.list[q.at];
-  if(!p){showM('<div class="shtitle">اكتملت الرسائل</div>'+UI.note('تم فتح '+q.sent+' من '+q.list.length+' رسالة.'+(q.sent<q.list.length?' تبقى الرسائل المتجاوزة في القائمة ويمكن الرجوع إليها.':''),q.sent<q.list.length?'warn':'ok','check')+'<div class="fbrow"><button class="fok" onclick="advEndQ()">تم</button></div>');return;}
+  if(!p){showM('<div class="shtitle">اكتملت الرسائل</div>'+UI.note('الرسائل المفتوحة: '+q.sent+' من '+q.list.length+'.'+(q.sent<q.list.length?' تبقى الرسائل المتجاوزة في القائمة ويمكن الرجوع إليها.':''),q.sent<q.list.length?'warn':'ok','check')+'<div class="fbrow"><button class="fok" onclick="advEndQ()">تم</button></div>');return;}
   showM('<div class="shtitle">رسالة '+(q.at+1)+' من '+q.list.length+'</div>'+UI.head(esc(p.name),esc(p.branch),'<span dir="ltr">'+esc(p.phone)+'</span>')+
     '<label class="adv-lbl" for="adv-q">نص رسالته، والتعديل يخصه فقط</label><textarea id="adv-q" class="finp" rows="7">'+esc(advMsg(p))+'</textarea>'+
-    '<div class="fbrow"><button class="fok" onclick="advSendQ()">'+UI.icon('whatsapp',18)+' فتح الواتساب والإرسال</button><button class="fcancel" onclick="advNextQ()">تخطي</button></div><button class="fcancel adv-wide" onclick="advEndQ()">متابعة لاحقاً</button>');
+    '<div class="fbrow"><button class="fok" onclick="advSendQ()">'+UI.icon('whatsapp',18)+' فتح الواتساب والإرسال</button><button class="fcancel" onclick="advNextQ()">تخطٍّ</button></div><button class="fcancel adv-wide" onclick="advEndQ()">متابعة لاحقاً</button>');
 }
 function advSendQ(){
   var q=ADV.q,t=document.getElementById('adv-q').value.trim();if(!t){alert('الرسالة فارغة');return;}
@@ -212,7 +212,7 @@ function advEndQ(){ADV.q=null;closeM();advRender();}
 function advAlert(d){
   var now=Date.now(),L=(d.banned||[]).filter(function(x){return x.last&&now-new Date(x.last.replace(' ','T')+':00+03:00')<7*864e5;}).sort(function(a,b){return a.last<b.last?1:-1;});
   if(!L.length)return '';
-  return '<div class="adv-warn" role="status">'+UI.icon('alert',18)+'<div><b>'+(L.length===1?'مستبعد حاول التسجيل':L.length+' مستبعدين حاولوا التسجيل')+'</b>'+L.slice(0,3).map(function(x){return '<p>'+advWho(x)+' · '+advWhen(x.last)+(x.tries>1?' · '+x.tries+' محاولات':'')+'<br/>السبب: '+esc(x.reason)+'</p>';}).join('')+(L.length>3?'<p>والباقي في «المستبعدون».</p>':'')+'</div></div>';
+  return '<div class="adv-warn" role="status">'+UI.icon('alert',18)+'<div><b>'+(L.length===1?'مستبعد حاول التسجيل':'عدد المستبعدين الذين حاولوا التسجيل: '+L.length)+'</b>'+L.slice(0,3).map(function(x){return '<p>'+advWho(x)+' · '+advWhen(x.last)+(x.tries>1?' · المحاولات: '+x.tries:'')+'<br/>السبب: '+esc(x.reason)+'</p>';}).join('')+(L.length>3?'<p>والباقي في «المستبعدون».</p>':'')+'</div></div>';
 }
 function advWho(x){return [x.handle?'<span dir="ltr">@'+esc(String(x.handle).replace(/^@/,''))+'</span>':'',x.phone?'<span dir="ltr">'+esc(x.phone)+'</span>':''].filter(String).join(' · ');}
 function advBan(i){
@@ -239,7 +239,7 @@ async function advFree(i,fromList,b){
 }
 function advBanned(){
   var L=ADV.d.banned;
-  showM('<div class="shtitle">المستبعدين من حملات '+advB().name+'</div><div class="adv-list">'+(L.length?L.map(function(x,i){return '<div><p>'+advWho(x)+'<small>'+esc(x.reason)+(x.date?' · '+advWhen(x.date):'')+(x.bad?'<br/><span class="ui-warn-t">الحساب أو الرقم غير صحيح في الشيت، فلا يُطبّق الاستبعاد</span>':'')+'</small></p>'+UI.btn({label:'إلغاء الاستبعاد',small:true,variant:'soft',onclick:'advFree('+i+',1,this)'})+'</div>';}).join(''):UI.empty('list','لا يوجد مستبعدون'))+'</div>'+
+  showM('<div class="shtitle">المستبعدون من حملات '+advB().name+'</div><div class="adv-list">'+(L.length?L.map(function(x,i){return '<div><p>'+advWho(x)+'<small>'+esc(x.reason)+(x.date?' · '+advWhen(x.date):'')+(x.bad?'<br/><span class="ui-warn-t">الحساب أو الرقم غير صحيح في الشيت، فلا يُطبّق الاستبعاد</span>':'')+'</small></p>'+UI.btn({label:'إلغاء الاستبعاد',small:true,variant:'soft',onclick:'advFree('+i+',1,this)'})+'</div>';}).join(''):UI.empty('list','لا يوجد مستبعدون'))+'</div>'+
     '<label class="adv-lbl" for="adv-old">إضافة مستبعدين من حملات سابقة: كل شخص في سطر، جواله أو حسابه، ثم السبب</label><textarea id="adv-old" class="finp" rows="4" placeholder="@username لم ينشر الفيديو\n05XXXXXXXX السبب"></textarea>'+
     '<div class="fbrow"><button class="fok" onclick="advOld(this)">إضافة</button><button class="fcancel" onclick="closeM()">إغلاق</button></div>');
 }
@@ -264,7 +264,7 @@ async function advOld(b){
   if(!confirm('استبعاد '+r.list.length+' من حملات '+advB().name+'؟'))return;
   b.disabled=true;
   try{var x=await advApi('team_ban',{list:r.list.map(function(o){return {phone:o.phone,handle:o.handle,reason:o.reason||'من حملات سابقة'};})});ADV.d.banned=x.banned;advBanned();
-    fbToast('تمت إضافة '+x.added+(x.already?'، و'+x.already+' موجودين من قبل':'')+(x.bad?'، و'+x.bad+' رقمهم أو حسابهم غير صحيح':''));advReload();}
+    fbToast('المضافون: '+x.added+(x.already?'، والموجودون من قبل: '+x.already:'')+(x.bad?'، ومن رقمه أو حسابه غير صحيح: '+x.bad:''));advReload();}
   catch(e){b.disabled=false;alert(e.message);}
 }
 function advTexts(){
@@ -300,7 +300,7 @@ async function advBranchGo(i,b){
   catch(e){b.disabled=false;alert(e.message);}
 }
 async function advPhoto(i){
-  showM('<div class="shtitle">صورة الوصول</div><div class="load-st">جاري التحميل...</div>');
+  showM('<div class="shtitle">صورة الوصول</div><div class="load-st">جارٍ التحميل...</div>');
   try{var src=await advApi('team_photo',{phone:ADV.d.people[i].phone,camp:ADV.d.people[i].camp});showM('<div class="shtitle">صورة الوصول</div><img src="'+UI.attr(src)+'" alt="صورة الوصول" style="width:100%;border-radius:14px"/><div class="fbrow"><button class="fok" onclick="closeM()">تم</button></div>');}
   catch(e){closeM();alert(e.message);}
 }

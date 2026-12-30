@@ -8,13 +8,13 @@
 var STK={list:[],cfg:{},run:null,body:null,br:''};
 var STK_ST={oos:['نفدت الكمية','danger'],hidden:['مخفي','warn']};
 function _stkTime(s){if(!s)return '—';try{return new Date(s).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return String(s).slice(0,16).replace('T',' ');}}
-function _stkAge(s){var m=(Date.now()-Date.parse(s||''))/6e4;if(isNaN(m))return '';if(m<60)return 'من '+Math.max(1,Math.round(m))+' دقيقة';if(m<2880)return 'من '+Math.round(m/60)+' ساعة';return 'من '+Math.round(m/1440)+' يوم';}
+function _stkAge(s){var m=(Date.now()-Date.parse(s||''))/6e4;if(isNaN(m))return '';if(m<60)return 'من '+arC(Math.max(1,Math.round(m)),'دقيقة',1);if(m<2880)return 'من '+arC(Math.round(m/60),'ساعة',1);return 'من '+arC(Math.round(m/1440),'يوم',1);}
 function _stkMyBranchIds(){
   if(curRole==='super')return null;
   var ids={};(curUser&&curUser.branches||[]).forEach(function(b){if(b&&b.name)ids[b.branchId||b.name]=1;});return ids;
 }
 async function stkInit(body){
-  STK.body=body;body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  STK.body=body;body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     var all=await fbGet('appStock',{fresh:true});
     STK.cfg=all.find(function(d){return d.id==='_cfg';})||{};
@@ -29,13 +29,13 @@ function stkRender(){
   var L=STK.list,h='';
   var nIt=0,nOp=0;L.forEach(function(d){(d.issues||[]).forEach(function(x){if(x.kind==='item')nIt++;else nOp++;});});
   h+=UI.note('فحص تلقائي كل 4 ساعات من قائمة رشف (كما تظهر للعميل). آخر فحص: <b>'+_stkTime(STK.run&&STK.run.at)+'</b>'+
-    (STK.run&&(STK.run.errors||[]).length?' · <span class="c-danger">تعذّر '+STK.run.errors.length+' فرع</span>':''),'info','info');
+    (STK.run&&(STK.run.errors||[]).length?' · <span class="c-danger">تعذّر '+arC(STK.run.errors.length,'فرع')+'</span>':''),'info','info');
   h+=UI.stats([{value:L.filter(function(d){return (d.issues||[]).length;}).length,label:'فروع بها توقف',tone:'warn'},{value:nIt,label:'منتجات',tone:'danger'},{value:nOp,label:'إضافات',tone:'danger'}]);
   if(!L.length)h+=UI.empty('list',curRole==='super'?'لا يوجد فحص بعد. يبدأ بعد تشغيل السكربت (installStockTrigger)':'لا توجد فروع مرتبطة بك');
   L.forEach(function(d,i){
     var iss=d.issues||[],nm=d.opsBranchName||d.name;
     var sub='في التطبيق: '+esc(d.name)+(d.opsBranchName?'':' · <span class="c-danger">غير مربوط بفرع في النظام</span>')+' · '+_stkTime(d.at);
-    var inner=UI.head(esc(nm),sub,iss.length?UI.chip(iss.length+' متوقف','danger'):UI.chip('الكل متوفر','ok'));
+    var inner=UI.head(esc(nm),sub,iss.length?UI.chip('المتوقف: '+iss.length,'danger'):UI.chip('الكل متوفر','ok'));
     iss.forEach(function(x){var st=STK_ST[x.state]||[x.state,'neutral'];
       inner+='<div class="ops-row"><span class="flex-1"><b class="fs-13">'+esc(x.kind==='item'?x.item:x.option)+'</b>'+
         '<div class="fs-11 c-text-3">'+(x.kind==='item'?'منتج · '+esc(x.group||''):'إضافة في «'+esc(x.item)+'» · '+esc(x.group||''))+' · '+_stkAge(x.since)+'</div></span>'+

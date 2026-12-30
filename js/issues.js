@@ -2,7 +2,7 @@
 async function initIssuesAdminPage(){
   var body=document.getElementById('issues-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await loadIssues();
   if(emps.length===0){var r=await fbGet('employees');emps=r;}
   if(!subs.length){subs=await fbGet('subEmployees');}
@@ -121,7 +121,7 @@ async function saveIssue(){
   if(!issue){alert('المشكلة مطلوبة');return;}
   if(!date){alert('التاريخ مطلوب');return;}
   if(deduct<1){alert('قيمة الخصم يجب أن تكون 1 على الأقل');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={empId:empId,empName:empName,issue:issue,reason:reason,date:date,deduction:deduct,createdAt:new Date().toISOString()};
   var res=await fbAdd('empIssues',data);
   data._docId=res&&res.name?res.name.split('/').pop():'';
@@ -139,7 +139,7 @@ async function deleteIssue(docId){
 
 // ══ صفحة المشاكل عند المشرف (عرض فقط) ══
 async function initSupIssuesPage(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   if(!curUser)return;
   await loadIssues();
   renderSupIssuesPage(body);
@@ -157,7 +157,7 @@ function renderSupIssuesPage(body){
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(totalDeduct>0?'#FEE2E2':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
   h+='<div class="d-flex ai-center jc-space-between">';
   h+='<div><div class="fs-14 fw-700">هذا الشهر</div>';
-  h+='<div class="fs-11 c-text-3">'+monthRecs.length+' مشكلة مسجلة</div></div>';
+  h+='<div class="fs-11 c-text-3">المشاكل المسجلة: '+monthRecs.length+'</div></div>';
   h+='<div class="ta-center"><div style="font-size:24px;font-weight:800;color:'+(totalDeduct>0?'#DC2626':'#16A34A')+';">'+(totalDeduct>0?'−'+totalDeduct:'✓')+'</div>';
   h+='<div class="fs-10 c-text-3">'+(totalDeduct>0?'نقطة خصم':'بدون خصم')+'</div></div>';
   h+='</div></div>';

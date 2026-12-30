@@ -71,11 +71,11 @@ function siParse(x,today){
     p.lv.forEach(function(l,i){
       var n=attDays(l.start,l.end),o=p.lv[i+1];
       if(o&&o.start<=l.end)p.warn.push('إجازتان متداخلتان: من '+l.start+' إلى '+l.end+'، ومن '+o.start+' إلى '+o.end);
-      if(n>SI_LONG)p.warn.push('إجازة طويلة بدون نوع: '+n+' يوم من '+l.start);
+      if(n>SI_LONG)p.warn.push('إجازة طويلة بدون نوع: '+arC(n,'يوم')+' من '+l.start);
       if(p.start&&l.start<p.start)p.warn.push('إجازة قبل تاريخ المباشرة: '+l.start);
     });
     var t=p.lv.reduce(function(a,l){return a+(!asOf||l.end<=asOf?attDays(l.start,l.end):0);},0);
-    if(p.used!=null&&Math.abs(t-p.used)>0.5)p.warn.push('مجموع الإجازات المكتوبة '+t+' يوم، والمستخدم في الملف '+lbN(p.used));
+    if(p.used!=null&&Math.abs(t-p.used)>0.5)p.warn.push('مجموع الإجازات المكتوبة '+arC(t,'يوم')+'، والمستخدم في الملف '+lbN(p.used));
     if(p.used==null&&p.start)p.warn.push('أيام الإجازة المستخدمة غير مكتوبة');
   });
   return {rows:P,asOf:asOf};
@@ -131,7 +131,7 @@ function siBranches(){
   var L=_reqAllBranches().filter(function(b){return b&&b.name;}).map(function(b){return {id:b.id,name:b.name,sup:b.owner||''};}).sort(function(a,b){return a.name.localeCompare(b.name,'ar');}),lab=null;
   supEmps().forEach(function(e){(e.branches||[]).forEach(function(b){if(b&&b.isLabBranch&&!lab)lab={id:'',name:'المعمل',sup:e.id,lab:true,nosh:true};});});
   L=L.filter(function(b){return !lab||b.name!==lab.name;});
-  if(lab)L.push(lab);return L.concat({id:BZ_DRV,name:'السائقين (بدون شفت)',sup:'',nosh:true,drv:true});
+  if(lab)L.push(lab);return L.concat({id:BZ_DRV,name:'السائقون (بدون شفت)',sup:'',nosh:true,drv:true});
 }
 async function siLoad(){
   await loadLists();
@@ -149,7 +149,7 @@ function siBack(){if(SI.busy)return;SI.rows=[];SI.docs={};SI.cards=[];pfInit(PF.
 function siRender(){
   var b=PF.body;if(!b)return;
   var h='<div class="mb-10">'+UI.btn({label:'رجوع إلى القائمة',variant:'ghost',small:true,onclick:'siBack()'})+'</div><b class="fs-16">رفع ملف الموظفين</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">الملف يُقرأ في جهازك فقط، ولا ينحفظ شيء قبل المراجعة. يؤخذ منه الاسم وتاريخ المباشرة والإجازات ورقم الإقامة، والفرع والشفت والمسمى إذا موجودة. لا يُقرأ الراتب ولا الآيبان ولا رقم الجواز.</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. يؤخذ منه الاسم وتاريخ المباشرة والإجازات ورقم الإقامة، والفرع والشفت والمسمى إذا كانت موجودة. لا يُقرأ الراتب ولا الآيبان ولا رقم الجواز.</div>'+
     '<label class="ui-btn ui-btn-soft w-100p cur-pointer mb-10">'+UI.icon('upload',16)+'<span>'+(SI.rows.length?'اختيار ملف آخر':'اختيار الملف (‎.xlsx حتى 3 ميجا)')+'</span><input type="file" id="si-f" accept=".xlsx" style="display:none" onchange="siPick(this)"/></label><div id="si-out" aria-live="polite">'+(SI.msg||'')+'</div>';
   if(SI.rows.length){
     h+='<label class="flbl" for="si-as">الإجازات المستخدمة في الملف محسوبة حتى يوم</label><input class="finp" type="date" id="si-as" max="'+opsNow().date+'" value="'+UI.attr(SI.asOf)+'" onchange="siAs(this.value)"/>'+
@@ -179,7 +179,7 @@ function siRowHtml(p,i){
       '<div class="fs-12 c-text-2">'+(SI.brs[p.bi]?'المشرف: '+esc(siSupName(SI.brs[p.bi].sup)||'غير محدد')+(p.role?' · المسمى: '+esc(p.role):''):'موظفو الأقسام الإدارية يُضافون من «إضافة موظف» أولاً، ثم يُرفع الملف لاستكمال بياناتهم.')+'</div>';
     if(f){var w=[f.lv?'تاريخ المباشرة والرصيد':'',f.lvs.length?'إجازات سابقة ('+f.lvs.length+')':'',f.iq?'رقم الإقامة':''].filter(Boolean);
       h+='<div class="fs-12 c-text-2 lh-1_7 mt-4">'+(w.length?'يُضاف إلى بطاقته: '+w.join('، ')+'.':'لا يوجد جديد لإضافته.')+f.note.map(function(x){return '<br>'+esc(x)+'.';}).join('')+'</div>';}
-    var b=siBal(p),wr=siWarn(p);if(b&&s!=='del')h+='<div class="fs-12 mt-4 '+(b.left<0?'c-bad':'c-text-2')+'">الرصيد في النظام بعد الحفظ: '+lbN(b.left)+' يوم'+(b.left<0?' (سالب)':'')+'</div>';
+    var b=siBal(p),wr=siWarn(p);if(b&&s!=='del')h+='<div class="fs-12 mt-4 '+(b.left<0?'c-bad':'c-text-2')+'">الرصيد في النظام بعد الحفظ: '+arC(b.left,'يوم')+(b.left<0?' (سالب)':'')+'</div>';
     if(wr.length&&s!=='same'&&s!=='del')h+='<div class="fs-12 c-warn lh-1_7 mt-4">'+wr.map(esc).join('<br>')+'</div><label class="fs-13 d-flex ai-center gap-6 mt-6"><input type="checkbox" id="si-o'+i+'"'+(p.ok?' checked':'')+' onchange="siSet('+i+',\'ok\',this.checked)"/> تمت المراجعة، ويُحفظ كما في الملف</label>';
   }
   return h+'</div>';
@@ -193,7 +193,7 @@ function siPre(p){ // الفرع والشفت من الملف
 }
 async function siPick(inp){
   var f=inp.files&&inp.files[0];inp.value='';if(!f||!siCan()||SI.busy)return;
-  SI.rows=[];SI.msg='<div class="load-st">جاري قراءة الملف...</div>';siRender();
+  SI.rows=[];SI.msg='<div class="load-st">جارٍ قراءة الملف...</div>';siRender();
   try{
     var x=await xsReadAll(f,40);await siLoad();
     var r=siParse(x,opsNow().date);siMatch(r.rows,SI.cards,SI.docs);SI.rows=r.rows;SI.asOf=r.asOf||opsNow().date;SI.rows.forEach(siPre);SI.msg='';
@@ -255,8 +255,8 @@ async function siWrite(p){
 async function siSave(){
   if(!siCan()||SI.busy)return;
   var L=SI.rows.filter(siOk),nw=L.filter(function(p){return siSt(p)==='new';}).length;if(!L.length)return;
-  if(!confirm('حفظ '+L.length+' موظف؟ الجديد '+nw+'، واستكمال بيانات '+(L.length-nw)+'.'))return;
-  SI.busy=true;var n=0,go=document.getElementById('si-go'),say=function(t){if(go)go.innerHTML='<div class="load-st">'+t+'</div>';};say('جاري الحفظ...');
+  if(!confirm('حفظ '+arC(L.length,'موظف',1)+'؟ الجديد '+nw+'، واستكمال بيانات '+(L.length-nw)+'.'))return;
+  SI.busy=true;var n=0,go=document.getElementById('si-go'),say=function(t){if(go)go.innerHTML='<div class="load-st">'+t+'</div>';};say('جارٍ الحفظ...');
   try{
     // نقرا الموجود من جديد: لو جهاز ثاني أضاف أحد في نفس الوقت ما يتكرر
     var key=function(p){var b=SI.brs[p.bi];return b?b.id+'|'+b.name:'';},keep=SI.rows.map(key),st=function(p){var c=siCard(p);return siSt(p)+'|'+(c?c.pid:'')+'|'+siWarn(p).join('|');},was=L.map(st);
@@ -264,9 +264,9 @@ async function siSave(){
     var ch=L.filter(function(p,i){return st(p)!==was[i];});ch.forEach(function(p){p.ok=false;}); // تغيّر صفه: مراجعته السابقة ما تكفي
     if(ch.length)throw _xsErr('تغيّرت بيانات الموظفين في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');
     for(;n<L.length;n++){
-      var p=L[n];say('جاري الحفظ '+(n+1)+' من '+L.length);await siWrite(p);
+      var p=L[n];say('جارٍ الحفظ '+(n+1)+' من '+L.length);await siWrite(p);
       p.done=true;p.iq='';
     }
-    SI.busy=false;SI.msg=UI.note('تم حفظ '+n+' موظف. كلمة السر لكل موظف من زر «كلمة السر» في القائمة، ويغيّرها الموظف بعد أول دخول.','ok');siRender();
+    SI.busy=false;SI.msg=UI.note('تم حفظ '+arC(n,'موظف',1)+'. كلمة السر لكل موظف من زر «كلمة السر» في القائمة، ويغيّرها الموظف بعد أول دخول.','ok');siRender();
   }catch(e){SI.busy=false;SI.msg=UI.note(esc(e.xs?e.message:'تم حفظ '+n+' من '+L.length+' وتوقف الحفظ: '+(e.message||'')+'. يمكن الضغط على «حفظ» مرة أخرى، ولا يتكرر المحفوظ.'),'bad');siRender();}
 }

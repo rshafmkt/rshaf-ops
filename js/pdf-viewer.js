@@ -7,9 +7,9 @@ function openPDFViewer(data){
   html+='<div style="font-size:36px;font-weight:800;color:'+c+';margin:8px 0;">'+data.pct+'%</div>';
   html+='<div style="font-size:14px;font-weight:700;color:'+c+';">'+data.grade+'</div>';
   if(data.type==='emp_eval'){
-    html+='<div class="fs-12 c-text-2">'+data.total+'/'+data.maxPts+' نقطة</div>';
+    html+='<div class="fs-12 c-text-2">النقاط: '+data.total+'/'+data.maxPts+'</div>';
   } else {
-    html+='<div class="fs-12 c-text-2">'+data.yes+'/'+data.total+' مطابق</div>';
+    html+='<div class="fs-12 c-text-2">المطابق: '+data.yes+'/'+data.total+'</div>';
   }
   html+='</div>';
   // تحويل scores (تقييم موظف) أو items (تقييم فرع) للعرض
@@ -24,7 +24,7 @@ function openPDFViewer(data){
       }
       // تقييم الموظف: val هو نقاط (0-5)، تقييم الفرع: val هو 0/1
       var isEmpEval=data.type==='emp_eval';
-      var displayVal=isEmpEval?(item.val||0)+' نقطة':'';
+      var displayVal=isEmpEval?arC(item.val||0,'نقطة'):'';
       var ok=isEmpEval?(item.val>0):(item.val===1);
       html+='<div class="d-flex ai-center jc-space-between p-5-0 bdb-1-solid-border">';
       html+='<div class="fs-11 flex-1">'+item.label+'</div>';
@@ -59,7 +59,7 @@ function printPDF(){
         itemsHTML+='<div class="cat-hd">'+item.cat+'</div>';lastCat=item.cat;
       }
       if(isEmpEval){
-        itemsHTML+='<div class="row"><span class="lbl">'+item.label+'</span><span style="color:'+(item.val>0?'#16A34A':'#8E8E93')+';font-weight:700">'+(item.val||0)+' نقطة</span></div>';
+        itemsHTML+='<div class="row"><span class="lbl">'+item.label+'</span><span style="color:'+(item.val>0?'#16A34A':'#8E8E93')+';font-weight:700">'+arC(item.val||0,'نقطة')+'</span></div>';
       } else {
         itemsHTML+='<div class="row"><span class="lbl">'+item.label+'</span><span style="color:'+(item.val===1?'#16A34A':'#DC2626')+';font-weight:700">'+(item.val===1?'✓':'✗')+'</span></div>';
       }
@@ -80,7 +80,7 @@ function printPDF(){
     '<h1>'+data.title+'</h1>'+
     '<div class="sub">'+data.date+(data.shift?' · '+data.shift:'')+(data.supervisor?' · '+data.supervisor:'')+'</div>'+
     '<div class="score-box"><div class="pct">'+data.pct+'%</div><div class="grade">'+data.grade+'</div>'+
-    '<div class="fs-13 c-text-2 mt-4">'+(data.type==='emp_eval'?data.total+'/'+data.maxPts+' نقطة':data.yes+'/'+data.total+' مطابق')+'</div></div>'+
+    '<div class="fs-13 c-text-2 mt-4">'+(data.type==='emp_eval'?'النقاط: '+data.total+'/'+data.maxPts:'المطابق: '+data.yes+'/'+data.total)+'</div></div>'+
     itemsHTML+
     (data.notes?'<div class="notes"><strong>ملاحظات:</strong><br>'+data.notes+'</div>':'')+
     '<div class="footer">نظام رشف · '+data.savedAt+'</div>'+
@@ -95,7 +95,7 @@ function printPDF(){
 
 
 async function initPDFRecords(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var cols=['branchEvalPDFs','empEvalPDFs','warehouseEvalPDFs','housingEvalPDFs'];
   var all=[];
   for(var i=0;i<cols.length;i++){

@@ -26,7 +26,7 @@ var IB_SRC={
       var add=function(k,at,title,tone,home,text){out.push({k:'tt:'+t.id+':'+k,at:at||t.updatedAt||t.createdAt||'',title:title,text:text||t.title||'',tone:tone,home:home,open:open});};
       if(mine&&t.status!=='done'){
         if(ttIsLate(t))add('late:'+t.due,_ibIso(due),'مهمة متأخرة عليك','bad','late');
-        else if(ttIsSoon(t))add('soon:'+t.due,_ibIso(due-TT_SOON),'متبقٍ أقل من 24 ساعة على التسليم','warn','wait');
+        else if(ttIsSoon(t))add('soon:'+t.due,_ibIso(due-TT_SOON),'متبقٍّ أقل من 24 ساعة على التسليم','warn','wait');
         if(t.status==='new')add('new:'+(l.at||''),l.at||t.createdAt,'أُسندت لك مهمة جديدة','info',ttIsLate(t)||ttIsSoon(t)?'':'wait');
         if(t.status==='fix')add('fix:'+(l.at||''),l.at,'أُعيدت إليك مهمة للتعديل','warn',ttIsLate(t)||ttIsSoon(t)?'':'wait');
       }
@@ -72,7 +72,7 @@ var IB_SRC={
         var late=_taskOverdue(t),due=_taskDue(t).due;
         if(late)out.push({k:'tk:'+t.id+':late',at:_ibIso(due),title:'مهمة متأخرة عليك',text:t.title||'',tone:'bad',home:cor?'':'late',open:open});
         else if(t.status==='returned')out.push({k:'tk:'+t.id+':ret:'+(l.at||''),at:l.at||'',title:'أُعيدت إليك مهمة للتعديل',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
-        else if(due-Date.now()<864e5)out.push({k:'tk:'+t.id+':soon',at:_ibIso(due-864e5),title:'متبقٍ أقل من 24 ساعة على المهمة',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
+        else if(due-Date.now()<864e5)out.push({k:'tk:'+t.id+':soon',at:_ibIso(due-864e5),title:'متبقٍّ أقل من 24 ساعة على المهمة',text:t.title||'',tone:'warn',home:cor?'':'wait',open:open});
         else if(t.status==='pending')out.push({k:'tk:'+t.id+':new',at:t.createdAt||'',title:'مهمة جديدة',text:t.title||'',tone:'info',open:open});
       }
       // المدير العام ينتظره اللي مراجعه «الإدارة» أو دخوله موقوف، والمراجع أو بديله ينتظره اللي له
@@ -109,12 +109,12 @@ var IB_SRC={
     var q=await Promise.all([opsQuery('faultReports',[['status','EQUAL','new']]),opsQuery('waste',[['status','EQUAL','pending']])]),out=[];
     var open=function(tab,x){return function(){BX.tab=tab;if(x.date&&x.date<(BX.from||opsAddDays(opsNow().date,-6)))BX.from=x.date;if(curRole==='super')modClick('branch_ops','بلاغات الفروع','');else supModById('branch_ops');};};
     // بلاغ عند مشرفه من أكثر من 24 ساعة: يظهر للمدير العام سطر واحد لكل نوع، مو كومة
-    if(curRole==='super')[[q[0],'flt','fault','بلاغ عطل','بلاغات أعطال','bad','wait'],[q[1],'wst','waste','حالة منتج منتهي أو تالف','حالات منتجات منتهية أو تالفة','warn','']].forEach(function(z){
+    if(curRole==='super')[[q[0],'flt','fault','بلاغ عطل','بلاغات أعطال','bad','wait'],[q[1],'wst','waste','حالة منتج منتهٍ أو تالف','حالات منتجات منتهية أو تالفة','warn','']].forEach(function(z){
       var O=z[0].filter(function(x){return !mine(x)&&ntOld(x.at);}).sort(function(a,b){return String(a.at||'').localeCompare(String(b.at||''));}),x=O[O.length-1];if(!x)return;
       var B=O.map(function(y){return y.branchName||'';}).filter(function(n,i,a){return n&&a.indexOf(n)===i;});
       out.push({k:z[1]+'24:'+x.id,at:ntOldAt(x.at),title:(O.length>1?z[4]+' ('+O.length+')':z[3])+' بلا رد من المشرف'+NT_LATE_TX,text:O.length>1?B.slice(0,4).join('، ')+(B.length>4?' +'+(B.length-4):''):(x.title||x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:z[5],home:z[6],open:open(z[2],O[0])});});
     q[0].filter(mine).forEach(function(x){out.push({k:'flt:'+x.id,at:x.at||'',title:'بلاغ عطل جديد',text:(x.title||'')+' · '+(x.branchName||''),tone:'bad',home:'wait',open:open('fault',x)});});
-    q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'منتج منتهي أو تالف بانتظار التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
+    q[1].filter(mine).forEach(function(x){out.push({k:'wst:'+x.id,at:x.at||'',title:'منتج منتهٍ أو تالف بانتظار التسجيل',text:(x.itemNameText||x.itemName||'')+' · '+(x.branchName||''),tone:'warn',open:open('waste',x)});});
     return out;
   },
   // طلبات إجازة من الجوال: موظفين الفرع لمشرفهم، وموظفين القسم لمديرهم، والكل للمدير العام
@@ -135,14 +135,14 @@ var IB_SRC={
       if(hr&&attAll())L=L.concat((await q([['status','EQUAL','hr']])).filter(function(x){return x.subId!=='emp_'+me;}));
       if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
     }
-    return L.concat(W).map(function(x){var w=W.indexOf(x)>=0;return {k:(w?'lv24:':'lv:')+x.id+(w&&x.status==='hr'?':hr':''),at:w?ntOldAt(x.status==='hr'?x.headAt||x.at:x.at):x.at||'',title:w?'طلب إجازة بلا رد من '+(x.status==='hr'?'الموارد البشرية':'المدير المباشر')+NT_LATE_TX:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days||'')+' يوم من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+    return L.concat(W).map(function(x){var w=W.indexOf(x)>=0;return {k:(w?'lv24:':'lv:')+x.id+(w&&x.status==='hr'?':hr':''),at:w?ntOldAt(x.status==='hr'?x.headAt||x.at:x.at):x.at||'',title:w?'طلب إجازة بلا رد من '+(x.status==='hr'?'الموارد البشرية':'المدير المباشر')+NT_LATE_TX:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days?arC(+x.days,'يوم'):'')+' من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },
   // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
   inc:async function(){
     if(!_ibHas('income'))return [];
     var L=(await opsQuery('incomeShifts',[['date','GREATER_THAN_OR_EQUAL',opsAddDays(opsNow().date,-1)]])).filter(function(x){return x.status==='new'||x.status==='read';});if(!L.length)return [];
     var mx=L.reduce(function(a,x){return (x.at||'')>a?x.at:a;},'');
-    return [{k:'inc:'+mx,at:mx,title:'إقفالات دخل بانتظار المراجعة',text:L.length+' إقفال من أمس واليوم',tone:'info',home:'',open:function(){if(curRole==='super')modClick('income','الدخل اليومي','');else supModById('income');}}];
+    return [{k:'inc:'+mx,at:mx,title:'إقفالات دخل بانتظار المراجعة',text:'إقفالات من أمس واليوم: '+L.length,tone:'info',home:'',open:function(){if(curRole==='super')modClick('income','الدخل اليومي','');else supModById('income');}}];
   },
   // انتهاء وثائق الشركة والإقامات والعقود (js/licenses.js)
   doc:function(){return docAlerts();},
@@ -172,7 +172,7 @@ var IB_SRC={
       // مفتاح السطر هو أحدث تسجيل لم يُقرأ، وفتحه يعلّم الكل كمقروء، فاعتمادهم واحداً واحداً لا يعيد التنبيه
       if(many){var key=function(n){return 'advn:'+k+':'+n.id;},seen=(_ib.seen||{}).keys||[],by=regs.slice().sort(function(a,b){return a.at<b.at?1:-1;}),last=by.filter(function(n){return seen.indexOf(key(n))<0;})[0]||by[0];
         L.push({k:key(last),at:iso(last.at),title:regs.length+' من معلني '+B+' بانتظار الاعتماد',text:'تفتح قائمة الطلبات',tone:'warn',home:'wait',open:function(){if(_ib.seen){by.slice(0,150).reverse().forEach(function(n){if(_ib.seen.keys.indexOf(key(n))<0)_ib.seen.keys.push(key(n));});_ibSaveSeen();}go(k,'all')();}});}
-      if(m&&m.open&&m.free<10)L.push({k:'adv:'+k+':'+m.free,at:_ibIso(m.t),title:'أكواد معلنين '+B+' على وشك الانتهاء',text:'باقي '+m.free+' كود متاح',tone:'bad',open:go(k)});
+      if(m&&m.open&&m.free<10)L.push({k:'adv:'+k+':'+m.free,at:_ibIso(m.t),title:'أكواد معلني '+B+' على وشك الانتهاء',text:'الأكواد المتاحة: '+m.free,tone:'bad',open:go(k)});
       return L;
     }))).forEach(function(L){out=out.concat(L);});
     try{localStorage.setItem('rs_adv_free',JSON.stringify(mem));}catch(e){}

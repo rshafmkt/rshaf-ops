@@ -160,7 +160,7 @@ async function runMonthlyArchive(month,year,logEl){
     log('✓ تم الدخول','ok');
 
     // تحميل البيانات
-    log('📥 جاري تحميل البيانات...');
+    log('📥 جارٍ تحميل البيانات...');
     var results=await Promise.all([
       fbGet('employees'),fbGet('subEmployees'),fbGet('visits2'),
       fbGet('empEvals'),fbGet('branchEvals'),fbGet('housingEvals'),
@@ -304,7 +304,7 @@ function initPDFRecordsAdmin(){
     '</div></div>'+
     '<div class="bg-surface r-13 bd-1-solid-border p-14 mt-14"><div class="fs-13 fw-700 mb-6">'+ic('lock')+'قفل الشهور</div>'+
     '<div class="fs-11 c-text-3 mb-10">في الشهر المقفل لا يمكن للمشرفين إضافة أو تعديل أو حذف الزيارات والتقارير اليومية والتقييمات. التعديل وفتح الشهر للرئيس التنفيذي فقط.</div>'+
-    '<div id="ml-body"><div class="load-st">جاري التحميل...</div></div></div>';
+    '<div id="ml-body"><div class="load-st">جارٍ التحميل...</div></div></div>';
   mlRender();
 }
 
@@ -333,7 +333,7 @@ async function startArchive(){
   var log=document.getElementById('arc-log');
   if(log)log.innerHTML='';
   var btn=document.querySelector('[onclick="startArchive()"]');
-  if(btn){btn.disabled=true;btn.textContent='جاري الرفع...';}
+  if(btn){btn.disabled=true;btn.textContent='جارٍ الرفع...';}
   var ok=await runMonthlyArchive(month,year,log);
   if(btn){btn.disabled=false;btn.textContent='🚀 إغلاق الشهر ورفع التقارير';}
   var ym=year+'-'+String(month).padStart(2,'0');

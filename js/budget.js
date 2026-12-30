@@ -55,7 +55,7 @@ async function budInit(el){
   await budLoad();
 }
 async function budLoad(){
-  _bud.el.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  _bud.el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     var r=await Promise.all([
       _bud.brand?attDoc('budgets',_budId()):Promise.resolve(null),
@@ -88,7 +88,7 @@ function budSpentOf(it,seen){
     if(!_bud.spend)return {v:null,why:'المصدر: '+BUD_SRC_AD+' — لا توجد بيانات لهذا الشهر'};
     var s=budPlatSpend(it.platform);
     if(!s)return {v:null,why:'المصدر: '+BUD_SRC_AD+' — لا توجد صفوف لـ'+_budBrandName(_bud.brand)+' · '+BUD_PLAT[it.platform]};
-    return {v:Math.round(s.spend*100)/100,why:'من المنصة · '+s.days+' يوم · آخر يوم '+(s.last||'—'),auto:true};
+    return {v:Math.round(s.spend*100)/100,why:'من المنصة · '+arC(s.days,'يوم')+' · آخر يوم '+(s.last||'—'),auto:true};
   }
   var v=_budNum(it.spent);
   return v===null?{v:null,why:'المصروف غير مسجل (يدوي)'}:{v:v,why:'يدوي'};
@@ -140,16 +140,16 @@ function budRender(){
   h+='<div class="bud-ms">'+ms.map(function(m){return '<button type="button" class="'+(m===_bud.month?'on':'')+'" onclick="budMonth(\''+m+'\')">'+_budMonthName(m)+'</button>';}).join('')+'</div>';
   if(items.length){
     h+='<div class="bud-big"><span>'+(tR<0?'تجاوز الميزانية':'المتبقي من ميزانية '+esc(_budBrandName(_bud.brand)))+'</span>'+
-      '<b class="bud-cnt'+(tR<0?' is-bad':'')+'" data-n="'+Math.abs(tR)+'">0</b><small>ريال من '+budMoney(tA)+'</small></div>';
+      '<b class="bud-cnt'+(tR<0?' is-bad':'')+'" data-n="'+Math.abs(tR)+'">0</b><small>ر.س من '+budMoney(tA)+'</small></div>';
     // شريط: المصروف مقابل الأيام اللي مرّت
     h+='<div class="bud-hbar"><div class="bud-hbar-t"><i class="'+(tS>tA?'is-bad':'')+'" style="--w:'+Math.min(used,100)+'%"></i>'+(pace.days?'<u style="--p:'+pace.pct+'%"><em>اليوم '+pace.day+'</em></u>':'')+'</div>'+
       '<div class="bud-hbar-l"><span>المصروف '+used+'%</span>'+(pace.days?'<span>مرّ من الشهر '+pace.pct+'%</span>':'')+'</div></div>';
     h+='<div class="bud-kp">'+
-      '<div><span>المصروف</span>'+_budN(tS)+(miss?'<em>ناقص '+miss+' بند</em>':'')+'</div>';
+      '<div><span>المصروف</span>'+_budN(tS)+(miss?'<em>ناقص '+arC(miss,'بند')+'</em>':'')+'</div>';
     if(pace.days&&pace.day>0){
       var fc=Math.round(tS/pace.day*pace.days);
       h+='<div><span>نهاية الشهر بالمعدل نفسه</span>'+_budN(fc,fc>tA?'is-bad':'')+'<em>تقديري</em></div>'+
-        '<div><span>المتاح في اليوم</span>'+(tR>0?_budN(Math.round(tR/left)):'<b>0</b>')+'<em>لباقي '+left+' يوم</em></div>';
+        '<div><span>المتاح في اليوم</span>'+(tR>0?_budN(Math.round(tR/left)):'<b>0</b>')+'<em>لباقي '+arC(left,'يوم',1)+'</em></div>';
     }else h+='<div><span>إجمالي الميزانية</span>'+_budN(tA)+'</div>';
     h+='</div>';
   }
@@ -162,10 +162,10 @@ function budRender(){
   var al=[];
   rows.forEach(function(r){
     if(r.sp.v===null||!r.a)return;var pct=Math.round(r.sp.v/r.a*100);
-    if(pct>100)al.push(['bad','«'+esc(r.it.name)+'» تجاوز المخصص بـ'+budMoney(Math.round((r.sp.v-r.a)*100)/100)+' ريال']);
+    if(pct>100)al.push(['bad','«'+esc(r.it.name)+'» تجاوز المخصص بـ'+budMoney(Math.round((r.sp.v-r.a)*100)/100)+' ر.س']);
     else if(pace.days&&pct>=pace.pct+20)al.push(['warn','«'+esc(r.it.name)+'» صرف '+pct+'% ومضى من الشهر '+pace.pct+'%']);
   });
-  if(miss)al.push(['na',miss+' بند صرفه «غير متوفر»، والأرقام أعلاه لا تشملها']);
+  if(miss)al.push(['na','بنود صرفها «غير متوفر»: '+miss+'. الأرقام أعلاه لا تشملها']);
   if(al.length)h+='<div class="bud-al">'+al.map(function(x,j){return '<div class="is-'+x[0]+'" style="--i:'+j+'">'+UI.icon(x[0]==='na'?'info':'alert',15)+'<span>'+x[1]+'</span></div>';}).join('')+'</div>';
 
   // ── البنود ──
@@ -245,7 +245,7 @@ async function budEditSave(i){
     if(b!==a)ch.push({item:nv.name,field:BUD_FIELDS[f],before:label(f,it[f])==null?'':label(f,it[f]),after:label(f,nv[f])==null?'':label(f,nv[f])});
   });
   if(!ch.length){closeM();return;}
-  var btn=document.getElementById('be-ok');btn.disabled=true;btn.textContent='جاري...';
+  var btn=document.getElementById('be-ok');btn.disabled=true;btn.textContent='جارٍ...';
   Object.keys(nv).forEach(function(f){it[f]=nv[f];});
   var ok=await _budSave(ch);closeM();if(ok)budRender();
 }
@@ -296,24 +296,24 @@ async function budCopyPrev(){
   var prev=_budAddM(_bud.month,-1),src=null;
   try{src=await attDoc('budgets',_bud.brand+'_'+prev);}catch(e){}
   if(!src||!(src.items||[]).length){alert('لا توجد ميزانية لـ'+_budBrandName(_bud.brand)+' في '+_budMonthName(prev));return;}
-  if(_bud.doc.items.length&&!confirm('هذا الشهر فيه '+_bud.doc.items.length+' بند. استبدالها ببنود '+_budMonthName(prev)+'؟ (المصروف اليدوي لا ينتقل)'))return;
+  if(_bud.doc.items.length&&!confirm('هذا الشهر فيه '+arC(_bud.doc.items.length,'بند')+'. استبدالها ببنود '+_budMonthName(prev)+'؟ (المصروف اليدوي لا ينتقل)'))return;
   _bud.doc.items=src.items.map(function(x){return {id:_budNewId(),name:x.name,kind:x.kind||'other',platform:x.platform||'',alloc:_budNum(x.alloc),spent:null};});
-  await _budSave([{item:'',field:'نسخ من '+_budMonthName(prev),before:'',after:_bud.doc.items.length+' بند'}]);budRender();
+  await _budSave([{item:'',field:'نسخ من '+_budMonthName(prev),before:'',after:arC(_bud.doc.items.length,'بند')}]);budRender();
 }
 // المعتمد من تبويب «الميزانية» (ملف «الميزانية والإنفاق التسويقي») — براند الصفحة بس
 async function budImportPlan(){
   var bn=_budNorm(_budBrandName(_bud.brand));
   var rows=(_bud.plan.rows||[]).filter(function(r){return _budNorm(r.brand)===bn;});
   if(!rows.length){alert('لا توجد في الملف بنود لـ'+_budBrandName(_bud.brand)+' في '+_budMonthName(_bud.month));return;}
-  if(_bud.doc.items.length&&!confirm('هذا الشهر فيه '+_bud.doc.items.length+' بند. استبدالها بـ'+rows.length+' بند من الملف؟'))return;
+  if(_bud.doc.items.length&&!confirm('هذا الشهر فيه '+arC(_bud.doc.items.length,'بند')+'. استبدالها بـ'+arC(rows.length,'بند',1)+' من الملف؟'))return;
   _bud.doc.items=rows.map(function(r){
     var k=/منص|اعلان|إعلان/.test(r.kind||'')?'ad':/مؤثر|معلن/.test(r.kind||'')?'inf':'other';
     return {id:_budNewId(),name:String(r.item||''),kind:k,platform:k==='ad'?budGuessPlat(r.item):'',alloc:_budNum(r.alloc),spent:null};
   });
-  await _budSave([{item:'',field:'استيراد من ملف الميزانية',before:'',after:rows.length+' بند'}]);budRender();
+  await _budSave([{item:'',field:'استيراد من ملف الميزانية',before:'',after:arC(rows.length,'بند')}]);budRender();
 }
 async function budLog(){
-  showM('<div class="shtitle">سجل التعديلات</div><div class="load-st">جاري التحميل...</div>');
+  showM('<div class="shtitle">سجل التعديلات</div><div class="load-st">جارٍ التحميل...</div>');
   var L=[];
   try{L=await opsQuery('budgetLog',[['budgetId','EQUAL',_budId()]]);}catch(e){showM('<div class="shtitle">سجل التعديلات</div>'+UI.empty('alert','تعذّر التحميل')+'<div class="fbrow"><button class="fok" onclick="closeM()">إغلاق</button></div>');return;}
   L.sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});

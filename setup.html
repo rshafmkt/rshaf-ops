@@ -137,7 +137,7 @@ if(!window.RS_FB&&!RS_CONFIG.projectId)document.addEventListener('DOMContentLoad
           log('✅ '+name);done++;
         }catch(e){log('❌ '+name+': '+e.message);fail++;}
       }
-      log('\nتم تحويل '+done+' مشرف'+(fail?'، و'+fail+' بحاجة إلى مراجعة':'')+'.');
+      log('\nعدد المشرفين المحوَّلين: '+done+(fail?'، و'+fail+' بحاجة إلى مراجعة':'')+'.');
       log('الخطوة القادمة: نشر قواعد الأمان (firestore.rules) من Firebase، ثم تغيير كلمات سر المشرفين من صفحة المشرفين.');
     }catch(e){log('❌ '+e.message);}
     finally{authSignOut();$('s-btn').disabled=false;}

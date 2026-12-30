@@ -5,7 +5,7 @@
   (function () {
     var st = document.documentElement.style, logo = document.getElementById('logo');
     st.setProperty('--brand', B.color); st.setProperty('--brand-2', B.dark); st.setProperty('--cream', B.tint); st.setProperty('--sky', B.ring);
-    logo.src = '../img/brands/' + B.logo; logo.alt = B.name; document.title = 'معلنين ' + B.name; document.querySelector('meta[name=theme-color]').content = B.color;
+    logo.src = '../img/brands/' + B.logo; logo.alt = B.name; document.title = 'معلنو ' + B.name; document.querySelector('meta[name=theme-color]').content = B.color;
   })();
   var app = document.getElementById('app'), demoBox = document.getElementById('demo'), info = null, token = '', cur = null;
 
@@ -93,12 +93,12 @@
     function vals() { var o = {}; Object.keys(all).forEach(function (k) { o[k] = all[k].value; }); return o; }
     if (fix) {
       show(0, [back(function () { render(fix); }), H('تعديل البيانات'), P('الخانة الفارغة تبقى على قيمتها المسجلة، ويبقى طلبك في مكانه.'), name.l, phone.l, handle.l, el('label', {}, ['فرع الزيارة', branch]), lic.l,
-        button('حفظ التعديل', 'جاري الحفظ...', async function () { var v = await api('edit', vals()); typed = {}; render(v); })]);
+        button('حفظ التعديل', 'جارٍ الحفظ...', async function () { var v = await api('edit', vals()); typed = {}; render(v); })]);
       return;
     }
     show(0, [H('التسجيل في الحملة'), P('الرجاء تعبئة البيانات، وفريق ' + B.name + ' يراجع طلبك.'), el('div', { className: 'again' }, [button(OLD, OLD, async function () { loginForm(); }, true)]), name.l, phone.l, handle.l, el('label', {}, ['فرع الزيارة', branch]), lic.l,
       el('p', { className: 'note', textContent: 'تُحفظ بياناتك وسجل مشاركاتك لدى ' + B.name + ' لهذه الحملة والحملات القادمة.' }),
-      button('إرسال الطلب', 'جاري الإرسال...', async function () {
+      button('إرسال الطلب', 'جارٍ الإرسال...', async function () {
         var o = vals(), r;
         try { r = await api('register', o); } catch (e) {
           // مسجل من قبل بنفس الرقم واليوزر: نفتح له طلبه بدل ما يوقف عند الخطأ، واللي كتبه يبقى في خانات التعديل
@@ -117,7 +117,7 @@
     var branch = info.move && info.branches.length ? branchPick('بدون تغيير') : null;
     show(0, [back(first), H('الدخول إلى طلبك'), P('الرقم والحساب المسجلان معنا، في هذه الحملة أو حملة سابقة.'), phone.l, handle.l,
       branch ? el('label', {}, ['فرع الزيارة', el('small', { textContent: 'لتغيير فرعك السابق يمكن اختيار فرع آخر، ويعتمده الفريق' }), branch]) : '',
-      button('دخول', 'جاري الدخول...', async function () {
+      button('دخول', 'جارٍ الدخول...', async function () {
         var me = { phone: phone.i.value, handle: handle.i.value }, to = branch ? branch.value : '', r = await api('login', me);
         if (r.known && !to) { againForm(me); return; }
         if (r.known) r = await api('register', { again: true, phone: me.phone, handle: me.handle, branch: to });
@@ -132,7 +132,7 @@
   function againForm(me) {
     var branch = branchPick();
     show(0, [back(loginForm), state('check', 'good'), H('مرحباً بعودتك'), P('بياناتك محفوظة من مشاركتك السابقة. يجب اختيار فرع الزيارة ثم إرسال الطلب.'), el('label', {}, ['فرع الزيارة', branch]),
-      button('إرسال الطلب', 'جاري الإرسال...', async function () { enter(await api('register', { again: true, phone: me.phone, handle: me.handle, branch: branch.value })); }),
+      button('إرسال الطلب', 'جارٍ الإرسال...', async function () { enter(await api('register', { again: true, phone: me.phone, handle: me.handle, branch: branch.value })); }),
       button('تغيّرت بياناتي، تسجيل جديد', '...', async function () { registerForm(); }, true)]);
   }
   // يختار فرع ثاني: قبل الاعتماد يتغيّر على طلبه، وبعده ينتظر موافقة الفريق
@@ -147,9 +147,9 @@
   }
   function note(t) { return el('p', { className: 'note', textContent: t }); }
   function enter(r) { token = r.token; store(token); render(r.view); }
-  function refresh() { return button('تحديث الحالة', 'جاري التحديث...', async function () { render(await api('status')); }, true); }
+  function refresh() { return button('تحديث الحالة', 'جارٍ التحديث...', async function () { render(await api('status')); }, true); }
 
-  function campHead(name) { document.getElementById('camp').textContent = name; if (name) document.title = name + ' | معلنين ' + B.name; }
+  function campHead(name) { document.getElementById('camp').textContent = name; if (name) document.title = name + ' | معلنو ' + B.name; }
   function render(v) {
     cur = v;
     if (v.campName) { info.name = v.campName; campHead(v.campName); }
@@ -177,7 +177,7 @@
   function level(v) {
     if (!v.level) return [];
     var left = 3 - v.videos;
-    return [el('div', { className: 'level' }, [icon('star'), el('div', {}, [el('b', { textContent: 'مستواك: معلن ' + v.level }), el('div', { textContent: 'لك أولوية التسجيل في الحملات التي تُفتح للملتزمين أولاً.' + (left > 0 ? ' متبقٍ لك ' + (left === 1 ? 'فيديو واحد' : 'فيديوهان') + ' للحصول على صفة معلن مميز.' : '') })])])];
+    return [el('div', { className: 'level' }, [icon('star'), el('div', {}, [el('b', { textContent: 'مستواك: معلن ' + v.level }), el('div', { textContent: 'لك أولوية التسجيل في الحملات التي تُفتح للملتزمين أولاً.' + (left > 0 ? ' متبقٍّ لك ' + (left === 1 ? 'مقطع فيديو واحد' : left === 2 ? 'مقطعا فيديو' : left + ' مقاطع فيديو') + ' للحصول على صفة معلن مميز.' : '') })])])];
   }
   // رسالة جاهزة على رقم البراند، والمعلن يرسلها بنفسه. بدون رقم في الشيت ما يطلع الزر
   function wa(why, label, lines) {
@@ -193,14 +193,14 @@
     var ok = el('input', { type: 'checkbox' });
     var ask = [], pick = info.move && !v.want ? branchPick() : null;
     if (v.want) ask = [el('h2', { textContent: 'طلب تغيير الفرع' }), P('وصل إلى الفريق طلبك لزيارة ' + v.want + '، وبانتظار الموافقة. حتى ذلك الحين فرعك ' + v.branch + '.'),
-      button('البقاء على ' + v.branch, 'جاري الحفظ...', async function () { await move(v, v.branch); }, true)];
+      button('البقاء على ' + v.branch, 'جارٍ الحفظ...', async function () { await move(v, v.branch); }, true)];
     else if (pick) ask = [el('h2', { textContent: 'زيارة فرع آخر؟' }), P((v.refused ? 'لم يوافق الفريق على تغيير فرعك إلى ' + v.refused + '. يمكن طلب فرع غيره. ' : '') + 'يجب اختياره وإرسال الطلب، ويتغيّر فرعك هنا بعد موافقة الفريق. لك كود واحد في الحملة.'), el('label', {}, ['الفرع الجديد', pick]),
-      button('إرسال الطلب إلى الفريق', 'جاري الإرسال...', async function () { if (!pick.value) throw new Error('الفرع مطلوب'); if (pick.value === v.branch) throw new Error('هذا فرعك الحالي. الرجاء اختيار فرع آخر.'); await move(v, pick.value); }, true)];
+      button('إرسال الطلب إلى الفريق', 'جارٍ الإرسال...', async function () { if (!pick.value) throw new Error('الفرع مطلوب'); if (pick.value === v.branch) throw new Error('هذا فرعك الحالي. الرجاء اختيار فرع آخر.'); await move(v, pick.value); }, true)];
     else ask = [el('h2', { textContent: 'زيارة فرع آخر؟' }), P('لا يمكن تغيير الفرع من هنا بعد الاعتماد. الرجاء التواصل مع فريق ' + B.name + ' لتغييره قبل الزيارة.')];
     show(1, [H('وصلت ' + v.branch + '؟'), P('يظهر كود الرصيد مباشرة بعد التحقق من وصولك.'),
-      el('ul', { className: 'needs' }, [['pin', 'يجب الوجود داخل الفرع مع تشغيل الموقع (GPS)'], ['camera', 'تصوير ' + B.proof + ' مباشرة من الكاميرا'], ['clock', 'نشر الفيديو خلال ' + info.hours + ' ساعة من استلام الكود']].map(function (n) { return el('li', {}, [icon(n[0]), n[1]]); })),
+      el('ul', { className: 'needs' }, [['pin', 'يجب الوجود داخل الفرع مع تشغيل الموقع (GPS)'], ['camera', 'تصوير ' + B.proof + ' مباشرة من الكاميرا'], ['clock', 'نشر الفيديو خلال ' + (info.hours == 1 ? 'ساعة واحدة' : info.hours == 2 ? 'ساعتين' : info.hours + (info.hours % 100 >= 3 && info.hours % 100 <= 10 ? ' ساعات' : ' ساعة')) + ' من استلام الكود']].map(function (n) { return el('li', {}, [icon(n[0]), n[1]]); })),
       el('p', { className: 'note', textContent: 'عدم نشر الفيديو قبل المهلة يمنع المشاركة في الحملات القادمة. نحفظ موقعك وصورة الوصول حتى اعتماد الفيديو.' }),
-    ].concat(info.pledge ? [el('label', { className: 'pledge' }, [ok, el('span', { textContent: info.pledge })])] : [], [button('وصلت، تصوير الفرع', 'جاري التحقق...', async function () {
+    ].concat(info.pledge ? [el('label', { className: 'pledge' }, [ok, el('span', { textContent: info.pledge })])] : [], [button('وصلت، تصوير الفرع', 'جارٍ التحقق...', async function () {
         if (info.pledge && !ok.checked) throw new Error('يجب الموافقة على التعهد أولاً');
         var pos = await where();
         // البعيد يعرف قبل ما نفتح له الكاميرا. وسكربت قديم ما يعرف «near» يكمل عادي
@@ -225,7 +225,7 @@
       ticket(v),
       el('h2', { textContent: v.videoRejected ? 'لم يُقبل الفيديو السابق، ويجب نشر فيديو جديد' : 'ثم نشر الفيديو' }), P('يجب أن يكون الفيديو عاماً، مع كتابة «' + B.name + '» في وصفه.'),
       el('div', { className: 'due' }, [icon('clock', 28), el('div', {}, [el('span', { textContent: 'آخر موعد للفيديو' }), el('b', { textContent: when(v.deadline) })])]),
-      url.l, button('إرسال الفيديو', 'جاري الإرسال...', async function () { var r = await api('video', { url: url.i.value }); typed.url = ''; render(r); })].concat(wa('مشكلة في الكود أو الفيديو؟', 'التواصل عبر واتساب ' + B.name, ['السلام عليكم، لدي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));
+      url.l, button('إرسال الفيديو', 'جارٍ الإرسال...', async function () { var r = await api('video', { url: url.i.value }); typed.url = ''; render(r); })].concat(wa('مشكلة في الكود أو الفيديو؟', 'التواصل عبر واتساب ' + B.name, ['السلام عليكم، لدي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));
   }
   function when(s) {
     var d = new Date(s.replace(' ', 'T') + ':00+03:00');
@@ -235,7 +235,7 @@
   function where() {
     return new Promise(function (ok, no) {
       if (!navigator.geolocation) { no(new Error('الموقع غير متاح. الرجاء فتح الرابط من كروم أو سفاري.')); return; }
-      navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function () { no(new Error('الرجاء تشغيل الموقع (GPS) والسماح للصفحة باستخدامه. وإذا الرابط مفتوح داخل تطبيق، الرجاء فتحه من كروم أو سفاري.')); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function () { no(new Error('الرجاء تشغيل الموقع (GPS) والسماح للصفحة باستخدامه. وإذا كان الرابط مفتوحاً داخل تطبيق، الرجاء فتحه من كروم أو سفاري.')); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     });
   }
   var CAM = {

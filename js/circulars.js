@@ -42,7 +42,7 @@ function _ciStats(c){
 // ── صفحة الإدارة ──
 async function ciInit(body){
   body=body||document.getElementById('ci-body');_ci.body=body;if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     // الناشر يحتاج كل البطاقات (المستهدفين ومين قرأ)، حتى لو حسابه قسم إداري يحمّل قسمه بس عند الدخول
     emps=await fbGet('employees',{fresh:true});if(typeof loadLists==='function'&&!(_lists&&_lists.userTypes))await loadLists();
@@ -57,7 +57,7 @@ function ciRender(){
   var h='';
   if(_ciCanPub())h+='<button onclick="ciForm()" class="w-100p p-12 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer mb-12">+ تعميم جديد</button>';
   var days=2;try{days=amt('circRemindDays');}catch(e){}
-  h+='<div class="fs-11 c-text-3 mb-10">التذكير التلقائي لمن لم يقرأ بعد '+days+' يوم (يُعدّل من الإعدادات ← القوائم ← المبالغ والنِّسب).</div>';
+  h+='<div class="fs-11 c-text-3 mb-10">التذكير التلقائي لمن لم يقرأ بعد '+arC(days,'يوم',1)+' (يُعدّل من الإعدادات ← القوائم ← المبالغ والنِّسب).</div>';
   if(!_ci.list.length){body.innerHTML=h+UI.empty('list','لا توجد تعاميم');return;}
   _ci.list.forEach(function(c){
     var s=_ciStats(c),col=s.pct>=90?'#16A34A':s.pct>=50?'#D97706':'#DC2626';
@@ -95,12 +95,12 @@ async function ciRemind(id,btn){
   var c=_ci.list.find(function(x){return x.id===id;});if(!c)return;
   var s=_ciStats(c),un=s.t.people.filter(function(e){return !s.readEmp[e.id];});
   if(!un.length){alert('قرأه كل الموظفين المستهدفين. يظهر التعميم على شاشة الفروع التي لم تقرأ.');return;}
-  if(!confirm('يصل تذكير داخل الموقع إلى'+un.length+' موظف لم يقرأ؟'))return;
+  if(!confirm('يصل تذكير داخل الموقع إلى من لم يقرأ، والعدد: '+un.length+'. متابعة؟'))return;
   if(btn)btn.disabled=true;var n=0,stamp=Date.now();
   for(var i=0;i<un.length;i++){
     try{await fbUp('notifications','circm_'+id+'_'+un[i].id+'_'+stamp,{toId:un[i].id,kind:'circular',title:'📢 تذكير: تعميم غير مقروء',text:c.title||'',ref:{col:'circulars',id:id},at:new Date().toISOString(),seen:false});n++;}catch(e){}
   }
-  if(window.fbToast){fbToast('✓ وصل التذكير لـ'+n+' موظف','ok');setTimeout(function(){fbToast('');},2500);}
+  if(window.fbToast){fbToast('✓ وصل التذكير لـ'+arC(n,'موظف',1),'ok');setTimeout(function(){fbToast('');},2500);}
 }
 async function ciArchive(id){
   var c=_ci.list.find(function(x){return x.id===id;});if(!c)return;
@@ -113,7 +113,7 @@ function ciForm(){
     '<label class="flbl">العنوان *</label><input class="finp" id="ci-t" maxlength="120"/>'+
     '<label class="flbl">نص التعميم *</label><textarea class="finp" id="ci-b" rows="5"></textarea>'+
     '<label class="flbl">رابط مرفق (اختياري، مثل ملف على درايف)</label><input class="finp dir-ltr" id="ci-l" placeholder="https://..."/>'+
-    '<label class="flbl">المستهدفين</label><select class="finp" id="ci-aud" onchange="ciAudChange()"><option value="all">الكل (كل الموظفين والفروع)</option><option value="dept">أقسام</option><option value="branch">فروع</option></select>'+
+    '<label class="flbl">المستهدفون</label><select class="finp" id="ci-aud" onchange="ciAudChange()"><option value="all">الكل (كل الموظفين والفروع)</option><option value="dept">أقسام</option><option value="branch">فروع</option></select>'+
     '<div id="ci-dept" style="display:none" class="card p-10 mb-10">'+chk('ci-d',d)+'</div>'+
     '<div id="ci-br" style="display:none" class="card p-10 mb-10">'+chk('ci-bb',b)+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ci-ok" onclick="ciSave()">نشر</button></div>');

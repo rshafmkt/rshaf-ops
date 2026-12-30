@@ -18,7 +18,7 @@ function mkCell(t){
   return h.replace(/⚠️?\s*/g,'').replace(/(\d{4}-\d\d-\d\d|[+\-−]?\$?\d(?:[\d,.:]*\d)?[%×x$]?)/g,'<bdi>$1</bdi>');
 }
 async function mkInit(body){
-  MK.body=body;body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  MK.body=body;body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{
     MK.at=Date.now();
     MK.idx=await attDoc('mktDaily','_index');
@@ -102,13 +102,13 @@ function _mkSum(){
     _mkKpi('صرف الإعلانات',k.spend&&k.spend.v,'ر.س',k.spend&&k.spend.note,'camp')+
     _mkKpi('استخدام أكواد المؤثرين',use&&use[1],'','من بداية الشهر','inf')+
     _mkKpi('عائد المؤثرين',ret&&ret[1],'','من بداية الشهر','inf')+
-    _mkKpi('تقييم قوقل ماب',k.reviews&&k.reviews.avg,'نجمة',k.reviews&&_mkHas(k.reviews.n)?k.reviews.n+' تقييم':'','maps')+'</div>';
+    _mkKpi('تقييم قوقل ماب',k.reviews&&k.reviews.avg,'نجمة',k.reviews&&_mkHas(k.reviews.n)?arC(k.reviews.n,'تقييم'):'','maps')+'</div>';
   var b=k.budget;
   if(b&&_mkHas(b.spent)&&_mkHas(b.total)){
     var p=Math.max(0,Math.min(100,+b.pct||0));
     h+=UI.card('<div class="mk-bud"><div><b>'+esc(b.label||'ميزانية الحملات')+'</b><span><bdi>'+_mkNum(b.pct)+'%</bdi></span></div><div class="mk-bar'+(p>=90?' hot':'')+'"><i style="width:'+p+'%"></i></div><small>المصروف <bdi>'+_mkNum(b.spent)+'</bdi> من <bdi>'+_mkNum(b.total)+'</bdi> ر.س'+(_mkHas(b.rem)?'، والباقي <bdi>'+_mkNum(b.rem)+'</bdi>':'')+'</small></div>');
   }
-  if((MK.d.alerts||[]).length)h+='<h3 class="mk-h">يحتاج انتباه</h3><ul class="mk-al">'+MK.d.alerts.map(function(t){return '<li>'+UI.icon('alert',16)+'<span>'+mkCell(t)+'</span></li>';}).join('')+'</ul>';
+  if((MK.d.alerts||[]).length)h+='<h3 class="mk-h">يحتاج إلى انتباه</h3><ul class="mk-al">'+MK.d.alerts.map(function(t){return '<li>'+UI.icon('alert',16)+'<span>'+mkCell(t)+'</span></li>';}).join('')+'</ul>';
   return h+_mkRecs(MK.d.recs,'توصيات اليوم');
 }
 function _mkTable(tb,noCards){

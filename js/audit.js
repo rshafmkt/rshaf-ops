@@ -16,7 +16,7 @@ var AU_F={description:'التفاصيل',deadlineDays:'المدة بالأيام
   purchaseDate:'تاريخ الشراء',serial:'الرقم التسلسلي',archived:'الأرشفة',events:'الفعاليات',phone:'الجوال',healthCertExpiry:'الشهادة الصحية',healthEduExpiry:'التثقيف الصحي',iqama:'تاريخ الإقامة',contract:'تاريخ العقد',branches:'الفروع',supervisorId:'المشرف',
   points:'النقاط',att:'الدوام',leaves:'الإجازات',leaveStart:'الإجازات',leaveEnd:'الإجازات',authUid:'كلمة السر',shiftAuth:'كلمات سر الشفتات',accountants:'المحاسبون',opsPaused:'إيقاف الشفتات',shifts:'الشفتات',review:'المراجعة',moves:'التنقلات',maint:'الصيانة',notes:'الملاحظات',decidedBy:'صاحب القرار',types:'أنواع الطلبات',levels:'مستويات الموافقة'};
 var AU_SHOW={deadlineDays:1,importance:1,finalExitDate:1,name:1,nameEn:1,title:1,role:1,modules:1,deptHead:1,managerId:1,userType:1,supType:1,opsMgr:1,active:1,paused:1,inc:1,status:1,deleted:1,steps:1,start:1,windowMin:1,listName:1,branchName:1,roleId:1,items:1,shift:1,typeName:1,estValue:1,lifeYears:1,purchaseDate:1,serial:1,archived:1,events:1,types:1,levels:1};
-var AU_W={approved:'معتمد',rejected:'مرفوض',active:'نشط',repair:'في الصيانة',retired:'خارج الخدمة',supervisor:'موظف إداري أو مشرف',staff:'موظف فرع',branch:'فرع',accountant:'محاسب','new':'جديد',pending:'قيد المراجعة',late:'متأخرة',not_done:'لم تنفذ',done:'مكتملة',pending_approval:'بانتظار الاعتماد',in_progress:'قيد التنفيذ',on_hold:'متوقفة',returned:'مرجّعة',cancelled:'ملغاة'};
+var AU_W={approved:'معتمد',rejected:'مرفوض',active:'نشط',repair:'في الصيانة',retired:'خارج الخدمة',supervisor:'موظف إداري أو مشرف',staff:'موظف فرع',branch:'فرع',accountant:'محاسب','new':'جديد',pending:'قيد المراجعة',late:'متأخرة',not_done:'لم تُنفّذ',done:'مكتملة',pending_approval:'بانتظار الاعتماد',in_progress:'قيد التنفيذ',on_hold:'متوقفة',returned:'مرجّعة',cancelled:'ملغاة'};
 var AU_SKIP={uv:1,accDept:1,finalExitAt:1,modSet:1,bonusSet:1,bsHist:1,supervisorName:1,updatedAt:1,updatedBy:1,createdAt:1,createdBy:1,decidedAt:1,at:1,pin:1,log:1,seen:1,ownerId:1,typeId:1,listId:1,branchId:1,uid:1,empId:1,subId:1,who:1,byName:1,by:1};
 function _auCut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;}
 function _auName(id){if(id==='admin')return 'الرئيس التنفيذي';var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';}
@@ -47,7 +47,7 @@ function _auDiff(k,b,a){
   if(k==='lv')return {f:'رصيد الإجازات',b:_auCut(window._lbWas||'',300),a:_auCut(window._lbCh||'تغيّر',300)};
   if(k==='del')return {f:a?'حذف':'استرجاع',b:'',a:a?'نُقلت إلى المحذوف':'أُعيدت من المحذوف'};
   if(k==='acts'||k==='roleIds'){var tx=_auActs(k,b,a);return tx&&{f:k==='acts'?'الصلاحيات':'الأدوار',b:tx[0],a:tx[1]};}if(k==='roleId')return null; // نفس roleIds
-  if(k==='lvBal')return {f:'إعدادات رصيد الإجازات',b:'',a:a?'السنوي '+a.annual+' يوم':''};
+  if(k==='lvBal')return {f:'إعدادات رصيد الإجازات',b:'',a:a?'السنوي '+arC(a.annual,'يوم'):''};
   if(k==='ui')return {f:'الأيقونات',b:'',a:_auCut(window._uxCh||'تغيّر',300)};
   if(AU_SKIP[k]||JSON.stringify(b===undefined?null:b)===JSON.stringify(a===undefined?null:a))return null;
   if((b===undefined||b===null||b===''||b===false)&&(a===undefined||a===null||a===''||a===false))return null;
@@ -90,7 +90,7 @@ function auEntry(col,id,act,before,data,blind){
   if(col==='roles'&&act!=='update')ch.push({f:'كلمة السر',b:'',a:act==='create'?'جديدة':'توقفت'});
   if(act==='update'&&!ch.length)return null;
   // مهمة خصم نقاط الزيارة: ينكتب هل الخصم انحسب ولا انشال (نفس evalTasksRating)
-  if(col==='tasks'&&act==='update'&&data.status&&/^avtask_/.test(id)&&['late','not_done','done','cancelled'].indexOf(data.status)>=0)ch.push({f:'خصم '+(all.importance||AV_TASK_DEDUCT)+' نقاط',b:'',a:data.status==='late'||data.status==='not_done'?'محتسب':'غير محتسب'});
+  if(col==='tasks'&&act==='update'&&data.status&&/^avtask_/.test(id)&&['late','not_done','done','cancelled'].indexOf(data.status)>=0)ch.push({f:'خصم '+arC(all.importance||AV_TASK_DEDUCT,'نقطة',1),b:'',a:data.status==='late'||data.status==='not_done'?'محتسب':'غير محتسب'});
   var sup=curRole==='supervisor'&&curUser;
   return {uid:_auth.uid,by:curRole==='super'?'admin':curRole==='accountant'?'acc':sup?curUser.id:'',byName:_auCut(curRole==='super'?'الرئيس التنفيذي':sup?curUser.name:(typeof curAcc!=='undefined'&&curAcc&&curAcc.name)||'المحاسب',80),
     byDept:sup?String(curUser.userType!=null?curUser.userType:curUser.supType!=null?curUser.supType:'branch'):'',act:act,col:col,doc:String(id).slice(0,200),label:_auCut(_auLabel(col,id,all),150),ch:ch.slice(0,20),day:opsNow().date};
@@ -141,7 +141,7 @@ if(window.RS_ICONS&&!RS_ICONS.audit)RS_ICONS.audit=RS_ICONS.clock;
 function auCan(){return AU_ON&&(curRole==='super'||tmHead());}
 async function auInit(body){
   if(body)AU.body=body;if(!auCan()){AU.body.innerHTML=UI.empty('lock','السجل للرئيس التنفيذي ومدير القسم فقط');return;}
-  AU.body.innerHTML='<div class="load-st">جاري التحميل...</div>';AU.max=100;
+  AU.body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';AU.max=100;
   var t=opsNow().date,days=[];for(var i=0;i<AU.days;i++)days.push(opsAddDays(t,-i));
   var f=[['day','IN',days]];if(curRole!=='super')f.push(['byDept','EQUAL',curUser.userType!=null?curUser.userType:curUser.supType||'branch']);
   try{AU.list=(await opsQuery('auditLog',f)).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});}
@@ -156,7 +156,7 @@ function auRender(){
   var L=AU.list.filter(function(l){return (!AU.who||l.by===AU.who)&&(!AU.sec||_auSecName(l.col)===AU.sec);});
   var opt=function(v,n,cur){return '<option value="'+UI.attr(v)+'"'+(String(cur)===String(v)?' selected':'')+'>'+esc(n)+'</option>';};
   var h='<div class="fs-12 c-text-2 lh-1_7 mb-10">'+(curRole==='super'?'كل تعديل في الإعدادات والموظفين والصلاحيات والمعدات، وكل حذف.':'تعديلات موظفي قسمك فقط.')+' السجل للقراءة فقط، ولا يمكن تعديله أو مسحه.</div>'+
-    '<div class="d-grid cols-repeat-3-1fr gap-7 mb-11"><select class="finp m-0" aria-label="الفترة" onchange="auSet(\'days\',this.value)">'+opt(1,'اليوم',AU.days)+opt(7,'آخر 7 أيام',AU.days)+opt(30,'آخر 30 يوم',AU.days)+'</select>'+
+    '<div class="d-grid cols-repeat-3-1fr gap-7 mb-11"><select class="finp m-0" aria-label="الفترة" onchange="auSet(\'days\',this.value)">'+opt(1,'اليوم',AU.days)+opt(7,'آخر 7 أيام',AU.days)+opt(30,'آخر 30 يوماً',AU.days)+'</select>'+
     '<select class="finp m-0" aria-label="الشخص" onchange="auSet(\'who\',this.value)">'+opt('','كل الأشخاص',AU.who)+Object.keys(who).map(function(k){return opt(k,who[k],AU.who);}).join('')+'</select>'+
     '<select class="finp m-0" aria-label="القسم" onchange="auSet(\'sec\',this.value)">'+opt('','كل الأقسام',AU.sec)+Object.keys(sec).map(function(k){return opt(k,k,AU.sec);}).join('')+'</select></div>';
   if(!L.length)h+=UI.empty('clock','لا توجد تعديلات في هذه الفترة');

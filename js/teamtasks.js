@@ -9,7 +9,7 @@ var TT_ST={
   'new':   ['جديدة','info'],
   'doing': ['قيد التنفيذ','warn'],
   'review':['بانتظار المراجعة','info'],
-  'fix':   ['تحتاج تعديل','bad'],
+  'fix':   ['تحتاج إلى تعديل','bad'],
   'done':  ['مكتملة','ok']
 };
 var TT_ACT={create:'أضاف المهمة',start:'بدأ التنفيذ',submit:'إرسال للمراجعة',fix:'إعادتها للتعديل',approve:'اعتماد وإغلاق',note:'أضاف ملاحظة',edit:'تعديل المهمة',reopen:'إعادة فتحها'};
@@ -47,8 +47,8 @@ function _ttDueTxt(t){
   var s=(+dd[2])+'/'+(+dd[1])+' · '+h12+':'+(hm[1]||'00')+' '+ap;
   if(t.status==='done')return s;
   var left=_ttDueMs(t)-_ttNow(),a=Math.abs(left),d=Math.floor(a/864e5),hr=Math.floor((a%864e5)/36e5);
-  var dur=d?(d===1?'يوم':d===2?'يومين':d+' أيام')+(hr?' و'+hr+' س':''):(hr?hr+' ساعة':'أقل من ساعة');
-  return s+' · '+(left<0?'متأخرة '+dur:'باقي '+dur);
+  var dur=d?arC(d,'يوم',left<0)+(hr?' و'+hr+' س':''):(hr?arC(hr,'ساعة',left<0):'أقل من ساعة');
+  return s+' · '+(left<0?'متأخرة '+dur:'باقٍ '+dur);
 }
 function _ttYm(iso){return (iso||'').slice(0,7);}
 function _ttRiyadhYm(){return opsNow().date.slice(0,7);}
@@ -79,7 +79,7 @@ async function _ttFetch(me,dp){
 // ══ الصفحة ══
 async function ttInit(el){
   _tt.el=el||document.getElementById('tt-body');_tt.ym=_tt.ym||_ttRiyadhYm();
-  _tt.el.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  _tt.el.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{await _ttLoad();}catch(e){_tt.el.innerHTML='<div class="empty-st">تعذّر التحميل</div>';return;}
   ttRender();
 }
@@ -250,7 +250,7 @@ async function ttOpen(id){
   var t=_tt.list.find(function(x){return x.id===id;});if(!t)return;
   var me=_ttMe(),mine=t.assigneeId===me;
   if(mine&&!t.seen){try{await fbUp('teamTasks',id,{seen:true});t.seen=true;fbInvalidate('teamTasks');ttHomeAlert();}catch(e){}}
-  showM('<div class="load-st">جاري التحميل...</div>');
+  showM('<div class="load-st">جارٍ التحميل...</div>');
   var files=[];try{files=await _ttFilesOf(id);}catch(e){}
   var st=TT_ST[t.status]||[t.status,'neutral'];
   var fl=function(kind){var f=files.filter(function(x){return (x.kind||'brief')===kind;});

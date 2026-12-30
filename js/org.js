@@ -51,7 +51,7 @@ function orgHeadOpts(cur){
 function orgHeadHint(){
   if(curRole!=='super')return '';
   var n=orgLoose().length,none=!orgHeads().length;if(!none&&!n)return '';
-  return '<div class="ui-hint mb-11">'+(none?'لا يوجد مدير قسم محدد بعد، والقائمة فارغة.':'يوجد '+n+' بدون مدير قسم بعد.')+' <button type="button" class="bd-none c-brand fw-700 cur-pointer" style="background:none;padding:6px 2px;" onclick="closeM();modClick(\'org\',\'الهيكلة\',\'\')">تحديدهم من «الهيكلة»</button></div>';
+  return '<div class="ui-hint mb-11">'+(none?'لا يوجد مدير قسم محدد بعد، والقائمة فارغة.':'يوجد '+arC(n,'موظف')+' بدون مدير قسم بعد.')+' <button type="button" class="bd-none c-brand fw-700 cur-pointer" style="background:none;padding:6px 2px;" onclick="closeM();modClick(\'org\',\'الهيكلة\',\'\')">تحديدهم من «الهيكلة»</button></div>';
 }
 // فلتر المهام: مدراء الأقسام، وتحتهم اللي عندهم مهام سابقة، عشان ما تختفي مهمة قديمة
 function orgTaskFilterOpts(tasks){
@@ -93,7 +93,7 @@ function orgLoose(){return (emps||[]).filter(function(e){
   return true;});}
 async function orgInit(body){
   ORG.body=body||document.getElementById('org-body');if(curRole!=='super'||!ORG.body)return;
-  ORG.body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  ORG.body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('subEmployees',{fresh:true}),loadLists(),attLvLoad()]);emps=r[0];subs=r[1];}
   catch(e){ORG.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   await orgAccSync();orgRender();
@@ -110,13 +110,13 @@ function _orgTree(e,lvl,seen){
 function orgRender(){
   var seen={},loose=orgLoose(),ids={};loose.forEach(function(e){ids[e.id]=1;});
   var h=orgDeptsHtml()+rlHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">الرئيس التنفيذي يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. مكان كل شخص يتحدد بالضغط على اسمه.</div>';
-  if(loose.length)h+='<div class="card p-12 mb-12"><b class="fs-14 c-warn">بدون مدير قسم ('+loose.length+')</b><div class="fs-12 c-text-2 mb-6">تتبع الرئيس التنفيذي مباشرة حتى تحديد مدير لها.</div>'+
+  if(loose.length)h+='<div class="card p-12 mb-12"><b class="fs-14 c-warn">بدون مدير قسم ('+loose.length+')</b><div class="fs-12 c-text-2 mb-6">يتبعون الرئيس التنفيذي مباشرة حتى تحديد مدير لهم.</div>'+
     loose.filter(function(e){return !ids[orgMgrId(e)];}).map(function(e){return _orgTree(e,0,seen);}).join('')+'</div>';
   var hs=orgHeads(),top=hs.filter(function(e){var m=orgMgrId(e);return m==='admin'||ids[m];});
   top.concat(hs).forEach(function(e){if(!seen[e.id])h+='<div class="card p-12 mb-12">'+_orgTree(e,0,seen)+'</div>';});
   if(!hs.length)h+=UI.note('لا يوجد مدير قسم بعد. يُحدد من بطاقة المدير بخيار «مدير قسم».','info');
   var un=(subs||[]).filter(function(s){return !s.deleted&&!orgCard(s.supervisorId);}).length;
-  if(un)h+='<div class="fs-12 c-warn mb-10">'+un+' من موظفي الفروع بدون مشرف. يُحدد المشرف من الإعدادات، الموظفين.</div>';
+  if(un)h+='<div class="fs-12 c-warn mb-10">'+un+' من موظفي الفروع بدون مشرف. يُحدد المشرف من الإعدادات ← «الموظفون».</div>';
   ORG.body.innerHTML=h;
 }
 // الإجازة: مين يعتمدها (js/att.js، attCanLeave)
@@ -237,7 +237,7 @@ function orgDeptsHtml(){
     (orgTplPlan(_listAll('userTypes')).todo?UI.btn({label:'مطابقة الأقسام مع الهيكل الإداري',icon:'check',variant:'soft',block:true,onclick:'orgTplOpen()'})+'<div class="mb-8"></div>':'')+
     orgDeptTree(L).map(function(o){var d=o.d,p=orgDeptPeople(d.id),h=p.filter(function(e){return e.deptHead===true;});
       return '<div class="org-row" style="--l:'+o.l+'" role="button" tabindex="0" data-dept="'+UI.attr(d.id)+'" onclick="orgDeptEdit(this.getAttribute(\'data-dept\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(d.name)+'</b><div class="fs-12 c-text-2">'+
-        esc([p.length?p.length+(p.length>2&&p.length<11?' أشخاص':' شخص'):'لا يوجد أحد بعد',h.length?'المدير: '+h.map(function(e){return e.name;}).join('، '):'',USER_KINDS[d.kind]!==d.name&&d.kind!=='admin'?USER_KINDS[d.kind]||'':''].filter(Boolean).join(' · '))+'</div></div>'+UI.icon('edit',16)+'</div>';}).join('')+
+        esc([p.length?(p.length===1?'شخص واحد':p.length===2?'شخصان':p.length+(p.length<11?' أشخاص':' شخصاً')):'لا يوجد أحد بعد',h.length?'المدير: '+h.map(function(e){return e.name;}).join('، '):'',USER_KINDS[d.kind]!==d.name&&d.kind!=='admin'?USER_KINDS[d.kind]||'':''].filter(Boolean).join(' · '))+'</div></div>'+UI.icon('edit',16)+'</div>';}).join('')+
     gone.map(function(d){return '<div class="inc-gone"><span>'+esc(d.name)+' · مخفي</span>'+UI.btn({label:'استرجاع',icon:'refresh',variant:'ghost',small:true,onclick:"orgDeptHide('"+d.id+"',false)"})+'</div>';}).join('')+'</div>';
 }
 function orgDeptEdit(id){

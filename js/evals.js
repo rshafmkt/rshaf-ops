@@ -11,7 +11,7 @@ function openEvalForm(subId){
   
   var h='<div class="shtitle">تقييم: '+sub.name+'</div>';
   h+='<div class="fs-11 c-text-3 ta-center mb-12">'+
-    'نموذج فرع · '+today+' · أقصى نقطة: '+maxPts+'</div>';
+    'نموذج فرع · '+today+' · الحد الأقصى للنقاط: '+maxPts+'</div>';
   
   var itemIdx=0;
   form.forEach(function(sec){
@@ -110,14 +110,14 @@ async function saveEvalForm(subId){
     scores.push({label:item.label,cat:item.cat,val:val});
   }
   if(missing>0){
-    if(!confirm('هناك '+missing+' بند لم يُقيَّم (سيُحتسب 0). متابعة؟'))return;
+    if(!confirm('بنود لم تُقيَّم: '+missing+' (ستُحتسب 0). متابعة؟'))return;
   }
   var total=scores.reduce(function(s,v){return s+(typeof v==='object'?v.val:v);},0);
   var notes=(document.getElementById('eval-notes').value||'').trim();
   var pct=max>0?Math.round(total/max*100):0;
   var grade=pct>=80?'ممتاز':pct>=64?'جيد جداً':pct>=48?'جيد':pct>=37?'متوسط':'ضعيف';
   var sub=subs.find(function(s){return s.id===subId;});
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري الحفظ...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ الحفظ...';}
   var data={
     subId:subId,
     subName:sub?sub.name:'',
@@ -149,7 +149,7 @@ async function saveEvalForm(subId){
 
 // عرض قائمة التقييمات للمشرف
 async function initSupEvals(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   // Reload subs and evals fresh
   var res=await Promise.all([fbGet('empEvals'),fbGet('subEmployees')]);
   window._empEvals=res[0];
@@ -190,13 +190,13 @@ function renderSupEvalsList(body){
     var hc=certDaysLeft(sub.healthCertExpiry);
     var hcWarn=hc!==null&&hc<=30;
     h+='<div class="flex-1"><div style="font-size:14px;font-weight:700;'+(hcWarn?'background:#FEE2E2;color:#B91C1C;border-radius:6px;padding:2px 7px;display:inline-block;':'')+'">'+sub.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+'</div>'+
-      (hcWarn?'<div class="fs-11 c-bad fw-600 mt-3">'+ic('stethoscope')+(hc<0?'الشهادة الصحية منتهية منذ '+(-hc)+' يوم':hc===0?'الشهادة الصحية تنتهي اليوم':'الشهادة الصحية تنتهي خلال '+hc+' يوم')+'</div>':'');
+      (hcWarn?'<div class="fs-11 c-bad fw-600 mt-3">'+ic('stethoscope')+(hc<0?'الشهادة الصحية منتهية منذ '+arC(-hc,'يوم',1):hc===0?'الشهادة الصحية تنتهي اليوم':'الشهادة الصحية تنتهي خلال '+arC(hc,'يوم',1))+'</div>':'');
     h+='<div class="fs-11 c-text-3">'+(sub.role||'موظف فرعي')+'</div></div>';
     if(onLeave){
       h+='<div class="ta-center fs-11 c-text-3">مستثنى من<br>التقييم</div>';
     } else {
       h+='<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
-      h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':remaining+' متبقي')+'</div></div>';
+      h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':'المتبقي: '+remaining)+'</div></div>';
     }
     h+='</div>';
     if(!onLeave){
@@ -234,7 +234,7 @@ async function evViewSync(evals){
 }
 async function evMktPage(body,month){
   var M=evMonths(3);month=M.indexOf(month)>=0?month:M[0];
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var r=await Promise.all([attDoc('mktView','ev_'+month),_brDir?null:brDirLoad()]),D=r[0]||{},rows=D.rows||[];
   if(window._supModId!=='branch_rate')return;
   var tone=function(p){return p>=90?'ok':p>=70?'warn':'bad';},avg=function(L){return Math.round(L.reduce(function(a,x){return a+x.p;},0)/L.length);};
@@ -248,7 +248,7 @@ async function evMktPage(body,month){
 }
 async function initBranchEvals(body){
   if(_isAdmUser())return evMktPage(body);
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var res=await Promise.all([fbGet('branchEvals'),fbGet('employees')]);
   window._branchEvals=res[0];
   emps=res[1];
@@ -262,7 +262,7 @@ async function initBranchEvals(body){
 async function initAdminBranchEvals(){
   var body=document.getElementById('branch-eval-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var res=await Promise.all([fbGet('branchEvals'),fbGet('employees')]);
   window._branchEvals=res[0];
   emps=res[1];evViewSync(res[0]);
@@ -307,7 +307,7 @@ function renderBranchEvalsList(body){
     h+='<div class="flex-1"><div class="fs-14 fw-700">'+b.name+'</div>';
     h+='<div class="fs-11 c-text-3">'+(b.region||'')+' · ☀️ '+doneM+'/'+reqM+' 🌙 '+doneE+'/'+reqE+'</div></div>';
     h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
-    h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':remaining+' متبقي')+'</div></div></div>';
+    h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':'المتبقي: '+remaining)+'</div></div></div>';
     h+='<div class="h-5 bg-border r-3 of-hidden mb-8">';
     h+='<div style="height:100%;width:'+Math.min(100,required>0?Math.round(done/required*100):0)+'%;background:'+color+';border-radius:3px;"></div></div>';
     if(lastEval){var c=lastEval.pct>=90?'#16A34A':lastEval.pct>=70?'#D97706':'#DC2626';
@@ -338,7 +338,7 @@ function getLabSup(){
 async function initLabPage(){
   var body=document.getElementById('lab-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var res=await Promise.all([fbGet('employees'),fbGet('subEmployees'),fbGet('branchEvals'),fbGet('empEvals'),fbGet('labSettings')]);
   emps=res[0]; subs=res[1];
   window._branchEvals=res[2]; window._empEvals=res[3];
@@ -393,7 +393,7 @@ function renderLabAdminPage(body){
     '<div><div class="fs-14 fw-700">معمل حلا</div>'+
     '<div class="fs-11 c-text-3">مشرف: '+(labSup?labSup.name:'لم يُحدد')+'</div></div>'+
     '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+labEvalDone+'/'+labEvalReq+'</div>'+
-    '<div style="font-size:10px;color:'+lc+';">'+(labEvalDone>=labEvalReq?'✓ مكتمل':labEvalDone>0?'جاري':'لم يبدأ')+'</div></div></div>';
+    '<div style="font-size:10px;color:'+lc+';">'+(labEvalDone>=labEvalReq?'✓ مكتمل':labEvalDone>0?'جارٍ':'لم يبدأ')+'</div></div></div>';
   if(labEvals.length){
     var last=labEvals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
@@ -486,7 +486,7 @@ function openLabEmpMgmt(){
 async function addLabEmp(){
   var subId=document.getElementById('lab-add-sub').value;
   if(!subId){alert('الرجاء اختيار موظف');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   await fbUp('subEmployees',subId,{isLabEmp:true});
   var i=subs.findIndex(function(x){return x.id===subId;});
   if(i!==-1)subs[i].isLabEmp=true;
@@ -516,7 +516,7 @@ async function initSupLabPage(body){
       '<div class="fs-13 mt-10">هذه الصفحة لمشرف المعمل الحالي فقط</div></div>';
     return;
   }
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var res=await Promise.all([fbGet('branchEvals'),fbGet('empEvals'),fbGet('subEmployees')]);
   window._branchEvals=res[0]; window._empEvals=res[1]; subs=res[2];
   renderSupLabPage(body);
@@ -538,7 +538,7 @@ function renderSupLabPage(body){
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(labEvals.length>=evalReq?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
   h+='<div class="d-flex ai-center jc-space-between mb-10">'+
     '<div><div class="fs-15 fw-700">🏭 معمل حلا</div>'+
-    '<div class="fs-11 c-text-3">مطلوب '+evalReq+' تقييم هذا الشهر</div></div>'+
+    '<div class="fs-11 c-text-3">مطلوب '+arC(evalReq,'تقييم')+' هذا الشهر</div></div>'+
     '<div style="font-size:20px;font-weight:800;color:'+lc+';">'+labEvals.length+'/'+evalReq+'</div></div>';
   if(labEvals.length){
     var last=labEvals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
@@ -573,7 +573,7 @@ var BFORM_LAB=[
     'هل مصائد الحشرات تعمل؟','هل مصائد الحشرات نظيفة؟','هل توجد حشرات طائرة أو زاحفة؟',
     'هل جميع الطاولات سليمة؟','هل أعلى وأسفل ووسط الطاولات نظيف؟','هل جميع الطاولات والممرات نظيفة؟',
     'هل المكيفات تعمل بشكل جيد؟','هل جميع لمبات الكهرباء نظيفة وتعمل بكفاءة؟',
-    'هل أصوات الموظفين منخفضة أثناء العمل؟','هل درجة حرارة الثلاجات أقل من 5 درجة؟',
+    'هل أصوات الموظفين منخفضة أثناء العمل؟','هل درجة حرارة الثلاجات أقل من 5 درجات؟',
     'هل يتم تسجيل عمليات الإنتاج والتحويل بشكل صحيح؟',
   ]},
   {sec:'المطبخ',items:[
@@ -595,13 +595,13 @@ var BFORM_LAB=[
   ]},
   {sec:'منطقة الغسيل',items:[
     'هل الأرضية نظيفة وخالية من أي كسور؟','هل يوجد ماء ساخن في المغسلة؟',
-    'هل الجدار والأسقف نظيفة وسليمة؟','هل الأواني نظيفة ومغسولة بشكل صحيح؟',
+    'هل الجدران والأسقف نظيفة وسليمة؟','هل الأواني نظيفة ومغسولة بشكل صحيح؟',
   ]},
   {sec:'العاملون والنظافة الشخصية',items:[
-    'هل الموظفون ملتزمون بالزي الرسمي ومرتب ونظيف؟',
-    'هل جميع الموظفون ملتزمون بقص الأظافر والشعر؟',
+    'هل الموظفون ملتزمون بالزي الرسمي، وهو مرتب ونظيف؟',
+    'هل جميع الموظفين ملتزمون بقص الأظافر والشعر؟',
     'هل الموظفون ملتزمون بوسائل السلامة الصحية؟',
-    'هل جميع العاملون لهم شهادات صحية؟',
+    'هل جميع العاملين لهم شهادات صحية؟',
   ]},
 ];
 
@@ -610,7 +610,7 @@ function openLabEval(){
   var total=form.reduce(function(s,sec){return s+sec.items.length;},0);
   var today=bizDate();
   var html='<div class="shtitle">تقييم معمل حلا</div>';
-  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+total+' بند</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+arC(total,'بند')+'</div>';
   var itemIdx=0;
   form.forEach(function(sec){
     html+='<div class="bg-surface r-10 p-11 mb-10">';
@@ -656,12 +656,12 @@ async function saveLabEval(){
   var count=window._labEvalItemCount||0,total=window._labEvalTotal||1;
   var scores=[],missing=0;
   for(var i=0;i<count;i++){var s=document.querySelector('input[name=lbi_'+i+']:checked');if(!s){missing++;scores.push(0);}else scores.push(parseInt(s.value));}
-  if(missing>0&&!confirm(missing+' بند لم يُقيَّم. متابعة؟'))return;
+  if(missing>0&&!confirm('بنود لم تُقيَّم: '+missing+'. متابعة؟'))return;
   var yes=scores.filter(function(v){return v===1;}).length;
   var pct=Math.round(yes/total*100);
   var grade=pct>=90?'ممتاز':pct>=70?'جيد جداً':pct>=50?'جيد':pct>=30?'متوسط':'ضعيف';
   var notes=(document.getElementById('lab-eval-notes').value||'').trim();
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={supervisorId:curUser?curUser.id:'',supervisorName:curUser?curUser.name:'',
     branchIdx:-1,branchName:'معمل حلا',shift:'lab',
     date:bizDate(),savedAt:new Date().toISOString(),
@@ -695,7 +695,7 @@ function evalLabRating(emp, year, month){
 async function initAdminEmpRating(){
   var body=document.getElementById('emp-rating-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var res=await Promise.all([fbGet('empEvals'),fbGet('subEmployees')]);
   window._empEvals=res[0];
   subs=res[1];
@@ -733,7 +733,7 @@ function renderAdminEmpRating(body){
       h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=required&&required>0?'#34C759':done>0?'#F59E0B':'#E5E5EA')+';padding:13px;margin-bottom:10px;">';
       h+='<div class="d-flex ai-center jc-space-between mb-6">';
       h+='<div class="flex-1"><div class="fs-14 fw-700">'+sub.name+'</div>';
-      h+='<div class="fs-11 c-text-3">'+(sub.evalForm==='lab'?'🧪 نموذج معمل':'🏪 نموذج فرع')+(required>0?' · '+required+' تقييم/شهر':' · لم يُحدد')+'</div></div>';
+      h+='<div class="fs-11 c-text-3">'+(sub.evalForm==='lab'?'🧪 نموذج معمل':'🏪 نموذج فرع')+(required>0?' · '+arC(required,'تقييم')+'/شهر':' · لم يُحدد')+'</div></div>';
       h+='<div class="d-flex ai-center gap-8">';
       h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+(required>0?'/'+required:'')+'</div>';
       h+='<div style="font-size:10px;color:'+color+';">'+(required===0?'—':done>=required?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div>';
@@ -802,7 +802,7 @@ var BFORM_WAREHOUSE=[
     'هل الأرفف خالية من التقشير والصدأ؟',
     'هل الأرضية سليمة وخالية من التكسرات؟',
     'هل يتم اتباع قاعدة ما يرد أولاً يصرف أولاً؟',
-    'هل يوجد تاريخ صلاحية على جميع المواد والمنتجات وساري المفعول؟',
+    'هل يوجد تاريخ صلاحية ساري المفعول على جميع المواد والمنتجات؟',
     'هل توجد إضاءة جيدة داخل المستودع؟',
     'هل يتم الالتزام بعدم التخزين على الأرضية؟',
     'هل يتم الالتزام بعدم تكدس المواد داخل الوحدة؟',
@@ -811,23 +811,23 @@ var BFORM_WAREHOUSE=[
     'فحص عشوائي لـ 3 مواد مخزون (ذكر المواد في الملاحظات)',
   ]},
   {sec:'المستودع الجاف',items:[
-    'هل درجة الحرارة مناسبة للتخزين ما بين 22-25 درجة مئوية؟',
+    'هل درجة الحرارة مناسبة للتخزين بين 22 و25 درجة مئوية؟',
     'هل المواد المخزنة مرفوعة عن الأرض؟',
     'هل يتم الالتزام بقاعدة ما يدخل أولاً يخرج أولاً (FIFO)؟',
     'هل جميع المواد مغلقة بطريقة جيدة؟',
     'هل الأرضية نظيفة وخالية من الكسور؟',
-    'هل الجدار والأسقف نظيفة وخالية من الفتحات؟',
+    'هل الجدران والأسقف نظيفة وخالية من الفتحات؟',
     'هل توجد حشرات طائرة أو زاحفة؟',
     'هل باب المستودع يغلق بشكل جيد؟',
     'هل هناك مواد تالفة أو منتهية الصلاحية؟',
-    'هل يوجد أي كراتين فارغة مرمية داخل المستودع؟',
-    'هل الأغراض مرتبة بشكل صحيح وكل صنف لوحده؟',
+    'هل توجد أي كراتين فارغة مرمية داخل المستودع؟',
+    'هل الأغراض مرتبة بشكل صحيح وكل صنف على حدة؟',
     'هل الأرضية نظيفة؟',
     'فحص عشوائي لـ 3 مواد مخزون (ذكر المواد في الملاحظات)',
   ]},
   {sec:'نقل المواد',items:[
     'هل سيارة نقل المواد نظيفة؟',
-    'هل سيارة النقل المبردة يتم تشغيل الثلاجة أثناء نقل الأغراض؟',
+    'هل يتم تشغيل ثلاجة سيارة النقل المبردة أثناء نقل الأغراض؟',
   ]},
 ];
 
@@ -1047,7 +1047,7 @@ async function saveBranchEvalForm(){
   var count=window._beItemCount||0;
   var scores=[],missing=0;
   for(var i=0;i<count;i++){var s=document.querySelector('input[name=bei_'+i+']:checked');if(!s){missing++;scores.push(-1);}else scores.push(parseInt(s.value));}
-  if(missing>0&&!confirm(missing+' بند لم يُقيَّم. متابعة؟'))return;
+  if(missing>0&&!confirm('بنود لم تُقيَّم: '+missing+'. متابعة؟'))return;
   var yes=scores.filter(function(v){return v===1;}).length;
   var total=window._beTotalItems||count;
   var pct=Math.round(yes/total*100);
@@ -1055,7 +1055,7 @@ async function saveBranchEvalForm(){
   var notes=(document.getElementById('be-notes').value||'').trim();
   var _bd=document.getElementById('be-date'),evDate=(_bd&&_bd.value)||bizDate();
   if(evDate>bizDate()){alert('لا يمكن اختيار تاريخ في المستقبل');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={
     supervisorId:curUser?curUser.id:'',supervisorName:curUser?curUser.name:'',
     branchIdx:window._beBranchIdx,branchId:window._beBranchId,branchName:window._beBranchName,
@@ -1084,7 +1084,7 @@ async function saveBranchEvalForm(){
   closeM();
   var body=document.getElementById('sup-mod-body');
   if(body){if(isQualityUser()){if(window._beFromVisit)renderSupVisitsPage(body,window._supPeriodKey);else renderQBranchPage(body);}else renderBranchEvalsList(body);}
-  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')'+(corN?'\nتم فتح '+corN+' مهمة تصحيح لمشرف الفرع (تُغلق بصورة إثبات)':''));
+  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')'+(corN?'\nمهام تصحيح فُتحت لمشرف الفرع (تُغلق بصورة إثبات): '+corN:''));
   if(corN&&typeof tkHomeAlert==='function')tkHomeAlert();
 }
 

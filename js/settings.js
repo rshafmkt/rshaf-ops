@@ -14,11 +14,11 @@ function _setSupsHtml(){
     h+='<div class="d-flex gap-6"><button data-id="'+e.id+'" onclick="curEmp=this.getAttribute(\'data-id\');openEditEmp();" class="p-5-11 bg-brand-soft c-brand bd-none r-8 fs-11 fw-700 cur-pointer">الأقسام والبيانات</button>'+
       '<button data-id="'+e.id+'" onclick="setOpenDet(this)" class="p-5-11 bg-surface-2 bd-none r-8 fs-11 fw-600 cur-pointer">التفاصيل ›</button></div></div>';
     h+='<div class="fs-11 c-text-2 mb-4">النوع: <b>'+esc(userTypeName(e))+'</b> <span class="c-text-3">(يتغيّر من «الأقسام والبيانات»)</span></div>';
-    if(t==='admin'){h+='<div class="fs-11 c-text-2">'+(e.modules||[]).length+' قسم</div></div>';return;}
+    if(t==='admin'){h+='<div class="fs-11 c-text-2">'+arC((e.modules||[]).length,'قسم')+'</div></div>';return;}
     h+='<div class="fs-11 c-text-2">'+
-      (t==='quality'?'🔍 يشرف على '+nQ+' فرع (المفعّل لها مشرف الجودة)':'🏪 '+nBr+' فرع أساسي'+(t==='branch_oversight'?' · 👁️ '+nOv+' فرع تشغيل':''))+
-      ' · 👥 '+nSubs+' موظف</div>';
-    if(t!=='branch_oversight'&&nOv)h+='<div class="fs-10 c-warn mt-4">'+ic('alert')+'معيّن مدير تشغيل على '+nOv+' فرع لكن نوعه ليس «مدير تشغيل»</div>';
+      (t==='quality'?'🔍 يشرف على '+arC(nQ,'فرع',1)+' (المفعّل لها مشرف الجودة)':'🏪 فروع أساسية: '+nBr+(t==='branch_oversight'?' · 👁️ فروع تشغيل: '+nOv:''))+
+      ' · 👥 '+arC(nSubs,'موظف')+'</div>';
+    if(t!=='branch_oversight'&&nOv)h+='<div class="fs-10 c-warn mt-4">'+ic('alert')+'معيّن مدير تشغيل على '+arC(nOv,'فرع',1)+' لكن نوعه ليس «مدير تشغيل»</div>';
     h+='</div>';
   });
   return h;
@@ -47,7 +47,7 @@ function _setSubsHtml(){
     if(q&&(s.name||'').indexOf(q)===-1)return false;
     return true;
   });
-  h+='<div class="fs-11 c-text-3 mb-8">'+list.length+' موظف</div>';
+  h+='<div class="fs-11 c-text-3 mb-8">'+arC(list.length,'موظف')+'</div>';
   list.forEach(function(s){
     var onLeave=isOnLeave(s),hc=certDaysLeft(s.healthCertExpiry),he=certDaysLeft(s.healthEduExpiry);
     h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:9px;'+(subCertAlert(s)||bzMiss(s)?RED_BOX:'')+'">';
@@ -55,7 +55,7 @@ function _setSubsHtml(){
     h+='<div class="fs-11 c-text-2 m-3-0-6">'+(s.role||'موظف')+' · '+(s.supervisorId?'المشرف: '+_empName(s.supervisorId):'<span class="c-bad">غير معيّن</span>')+(s.phone?' · '+s.phone:'')+'</div>'+(bzLine(s)?'<div class="mb-6">'+bzLine(s)+fxTag(s)+'</div>':'');
     if(s.healthCertExpiry||s.healthEduExpiry){
       h+='<div class="fs-10 mb-6">'+
-        (s.healthCertExpiry?'<span style="color:'+(hc<=30?'#DC2626':'#636366')+';">'+ic('stethoscope')+'الشهادة: '+s.healthCertExpiry+(hc<0?' (منتهية)':hc<=30?' ('+hc+' يوم)':'')+'</span> ':'')+
+        (s.healthCertExpiry?'<span style="color:'+(hc<=30?'#DC2626':'#636366')+';">'+ic('stethoscope')+'الشهادة: '+s.healthCertExpiry+(hc<0?' (منتهية)':hc<=30?' ('+arC(hc,'يوم')+')':'')+'</span> ':'')+
         (s.healthEduExpiry?'<span style="color:'+(he<=30?'#DC2626':'#636366')+';"> · '+ic('stethoscope')+'التثقيف: '+s.healthEduExpiry+'</span>':'')+'</div>';
     }
     if(onLeave||s.leaveStart)h+='<div class="fs-10 c-warn mb-6">'+leaveTxt(s)+'</div>';
@@ -164,7 +164,7 @@ function openPermMatrix(el){
     h+='</tr>';
   });
   h+='</table>';
-  h+='<div class="fs-10 c-text-3 mt-8 lh-1_6">• إيقاف صلاحية عن الأساسي يُخرج الفرع من ذلك البند في تقييمه الشهري.<br>• مدير التشغيل: زيارات فقط بدون تقييمات.<br>• عمود الباهت غير فعّال حتى تعيين مدير تشغيل أو تفعيل مدير الجودة للفرع.</div>';
+  h+='<div class="fs-10 c-text-3 mt-8 lh-1_6">• إيقاف صلاحية عن الأساسي يُخرج الفرع من ذلك البند في تقييمه الشهري.<br>• مدير التشغيل: زيارات فقط بدون تقييمات.<br>• العمود الباهت غير فعّال حتى تعيين مدير تشغيل أو تفعيل مدير الجودة للفرع.</div>';
   h+='<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="savePermMatrix()">حفظ</button></div>';
   showM(h);
 }
@@ -174,7 +174,7 @@ async function savePermMatrix(){
     var r=cb.getAttribute('data-role'),t=cb.getAttribute('data-type');
     (perms[r]=perms[r]||{})[t]=cb.checked;
   });
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   await _saveBranchPatch(window._permEid,window._permIdx,{perms:perms});
   closeM();
 }
@@ -239,7 +239,7 @@ function _setReportsHtml(){
       var d=formDef(k),n=formItems(k).length;
       h+='<div style="background:#fff;border-radius:12px;border:1px solid #E5E5EA;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(d.active===false?'opacity:.55;':'')+'">'+
         '<span class="fs-20">'+(d.icon||'📝')+'</span><div class="flex-1"><div class="fs-13 fw-700">'+d.name+'</div>'+
-        '<div class="fs-10 c-text-3">'+n+' بند · '+FORM_SCALES[d.scale]+' · '+FORM_TARGETS[d.target]+' · يعبّئه: '+FORM_ROLES[d.role]+
+        '<div class="fs-10 c-text-3">'+arC(n,'بند')+' · '+FORM_SCALES[d.scale]+' · '+FORM_TARGETS[d.target]+' · يعبّئه: '+FORM_ROLES[d.role]+
         (d.perMonth?' · '+d.perMonth+'/شهر':'')+(d.overridden?' · <span class="c-warn">معدّل</span>':'')+(d.active===false?' · موقوف':'')+'</div></div>'+
         '<button data-key="'+k+'" onclick="openFormEditor(this.getAttribute(\'data-key\'))" class="p-6-11 bg-brand-soft c-brand bd-none r-8 fs-11 fw-700 cur-pointer">تعديل</button></div>';
     });
@@ -292,7 +292,7 @@ async function saveFormDef(){
     data.target=document.getElementById('fe-target').value;data.scale=document.getElementById('fe-scale').value;
     data.role=document.getElementById('fe-role').value;data.active=document.getElementById('fe-active').checked;
   }
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   await fbUp('formDefs',key,data);
   window._formDefs[key]=Object.assign({},window._formDefs[key]||{},data);
   closeM();
@@ -375,12 +375,12 @@ async function saveCustomForm(){
     var c=document.querySelector('input[name=cf_'+i+']:checked');var v=c?parseInt(c.value):0;if(!c)missing++;
     scores.push({label:it,cat:s.sec,val:v});total+=v;max+=d.scale==='yesno'?1:5;i++;
   });});
-  if(missing&&!confirm(missing+' بند لم يُقيَّم (يُحتسب 0). متابعة؟'))return;
+  if(missing&&!confirm('بنود لم تُقيَّم: '+missing+' (تُحتسب 0). متابعة؟'))return;
   var data={formId:key,formName:d.name,supervisorId:curUser.id,supervisorName:curUser.name,date:bizDate(),savedAt:new Date().toISOString(),
     scores:scores,total:total,max:max,pct:max?Math.round(total/max*100):0,notes:(document.getElementById('cf-notes').value||'').trim()};
   if(d.target==='employee'){data.subId=window._cfTid;data.subName=window._cfTname;}
   if(d.target==='branch'){data.branchId=window._cfTid;data.branchName=window._cfTname;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var res=await fbAdd('customEvals',data);data.id=res&&res.name?res.name.split('/').pop():'';
   (window._customEvals=window._customEvals||[]).push(data);
   closeM();
@@ -438,7 +438,7 @@ function renderQEmpPage(body){
       var onLeave=isOnLeave(s),hc=certDaysLeft(s.healthCertExpiry),warn=hc!==null&&hc<=30,ok=done>=per;
       h+='<div style="background:#fff;border-radius:11px;border:1.5px solid '+(ok?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(onLeave?'opacity:.6;':'')+(subCertAlert(s)?RED_BOX:'')+'">'+
         '<div class="flex-1"><div style="font-size:13px;font-weight:700;'+(warn?'background:#FEE2E2;color:#B91C1C;border-radius:6px;padding:2px 7px;display:inline-block;':'')+'">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+'</div>'+
-        (warn?'<div class="fs-10 c-bad fw-600">'+ic('stethoscope')+(hc<0?'الشهادة الصحية منتهية':'الشهادة الصحية تنتهي خلال '+hc+' يوم')+'</div>':'')+
+        (warn?'<div class="fs-10 c-bad fw-600">'+ic('stethoscope')+(hc<0?'الشهادة الصحية منتهية':'الشهادة الصحية تنتهي خلال '+arC(hc,'يوم',1))+'</div>':'')+
         '<div style="font-size:10px;color:'+(ok?'#16A34A':'#8E8E93')+';font-weight:600;">'+done+'/'+per+(ok?' ✓':'')+'</div></div>'+
         '<button onclick="openEvalForm(\''+s.id+'\')" class="p-7-13 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">تقييم</button></div>';
     });
@@ -469,7 +469,7 @@ function renderQualityHome(body,emp){
   cards=cards.filter(function(c){return !uxHidden(c[0]);}).map(function(c){return [c[0],c[1],uxName(c[0],c[2])];});
   var have={};cards.forEach(function(c){have[c[0]]=1;});
   MODS.forEach(function(m){if(!have[m.id]&&!uxHidden(m.id)&&m.id!=='calendar_edit'&&m.id!=='push_try'&&orgMods(emp).indexOf(m.id)!==-1)cards.push([m.id,m.i,m.n]);});
-  var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">مدير الجودة · '+qualityBranches('branch_eval').length+' فرع · '+qualitySubs().length+' موظف</div></div><div class="mgrid">';
+  var h='<div class="greet"><div class="gname">مرحباً، '+emp.name+'</div><div class="gsub">مدير الجودة · '+arC(qualityBranches('branch_eval').length,'فرع')+' · '+arC(qualitySubs().length,'موظف')+'</div></div><div class="mgrid">';
   h+=attMineCard()+pfCardHtml()+attTeamCard()+pcMineCard();
   cards.forEach(function(c){h+='<div class="mcard"'+(c[0]==='requests'||c[0]==='licenses'?' data-sec="'+c[0]+'"':'')+' onclick="supModById(\''+c[0]+'\')"><div class="mico">'+c[1]+'</div><div class="mname">'+esc(c[2])+'</div></div>';});
   body.innerHTML=h+'</div>';

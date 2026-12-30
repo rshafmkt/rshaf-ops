@@ -2,7 +2,7 @@
 async function initWhatsappAdminPage(){
   var body=document.getElementById('whatsapp-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   await loadWhatsappData();
   if(emps.length===0){var r=await fbGet('employees');emps=r;}
   renderWhatsappAdminPage(body);
@@ -124,7 +124,7 @@ async function saveWARecord(){
   if(!date){alert('التاريخ مطلوب');return;}
   if(deduct<1){alert('قيمة الخصم يجب أن تكون 1 على الأقل');return;}
   var finalGroup=custom||groupSel||'';
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={empId:empId,groupName:finalGroup,note:note,date:date,deduction:deduct,createdAt:new Date().toISOString()};
   var res=await fbAdd('waRecords',data);
   data._docId=res&&res.name?res.name.split('/').pop():'';
@@ -195,7 +195,7 @@ async function _saveGroups(newGroups){
 
 // ══ صفحة الواتس عند المشرف (عرض فقط) ══
 async function initSupWhatsappPage(body){
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   if(!curUser)return;
   await loadWhatsappData();
   renderSupWhatsappPage(body);
@@ -214,7 +214,7 @@ function renderSupWhatsappPage(body){
   h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(totalDeduct>0?'#FEE2E2':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
   h+='<div class="d-flex ai-center jc-space-between">';
   h+='<div><div class="fs-14 fw-700">هذا الشهر</div>';
-  h+='<div class="fs-11 c-text-3">'+monthRecords.length+' ملاحظة</div></div>';
+  h+='<div class="fs-11 c-text-3">'+arC(monthRecords.length,'ملاحظة')+'</div></div>';
   h+='<div class="ta-center"><div style="font-size:24px;font-weight:800;color:'+(totalDeduct>0?'#DC2626':'#16A34A')+';">'+(totalDeduct>0?'−'+totalDeduct:'✓')+'</div>';
   h+='<div class="fs-10 c-text-3">'+(totalDeduct>0?'نقطة خصم':'بدون خصم')+'</div></div>';
   h+='</div></div>';

@@ -109,7 +109,7 @@ async function chOpen(id){
   if(!_chOn()){var cur=document.querySelector('.pg.on');_ch.back=cur?cur.id:'';go('pg-chat');}
   clearInterval(_ch.poll);_ch.open=id;_ch.msgs=[];_ch.file=null;_ch.link=null;_chTitle(chTitle(c));
   var b=_chBody();b.classList.add('ch-conv');
-  b.innerHTML=(c.type==='group'?'<button type="button" class="ib-more" onclick="chMembers()">'+c.members.length+' أعضاء</button>':'')+'<div id="ch-msgs" class="ch-msgs" aria-live="polite"><div class="load-st">جاري التحميل...</div></div>'+
+  b.innerHTML=(c.type==='group'?'<button type="button" class="ib-more" onclick="chMembers()">الأعضاء: '+c.members.length+'</button>':'')+'<div id="ch-msgs" class="ch-msgs" aria-live="polite"><div class="load-st">جارٍ التحميل...</div></div>'+
     '<div class="ch-send"><div id="ch-att"></div><div class="ch-bar"><label class="icon-btn" title="صورة أو ملف" aria-label="صورة أو ملف">'+UI.icon('paperclip',18)+'<input type="file" hidden onchange="chFile(this)"/></label>'+
     '<button type="button" class="icon-btn" title="ربط بمهمة أو طلب أو شكوى" aria-label="ربط بمهمة أو طلب أو شكوى" onclick="chLinkPick()">'+UI.icon('link',18)+'</button>'+
     '<textarea class="finp m-0" id="ch-t" rows="1" maxlength="3000" placeholder="نص الرسالة" aria-label="نص الرسالة"></textarea>'+
@@ -178,7 +178,7 @@ function chAttPaint(){
   b.innerHTML=(_ch.file?x('paperclip',_ch.file.name,'file'):'')+(_ch.link?x('link',_ch.link.label,'link'):'');
 }
 async function chLinkPick(){
-  showM('<div class="load-st">جاري التحميل...</div>');
+  showM('<div class="load-st">جارٍ التحميل...</div>');
   var G=[];
   try{if(!_reqList.length||!_reqCfg)await _reqLoad();}catch(e){}
   G.push(['الطلبات','requests',_reqList.filter(_reqVisible).sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');}).map(function(r){return [r.id,'طلب #'+(r.no||'')+' '+(r.title||'')];})]);

@@ -76,7 +76,7 @@ async function xSaveModal(empId,wk){
     if(el&&el.checked){var ds=el.getAttribute('data-ds');if(ds)days.push(ds);}
   }
   console.log('xSaveModal days before filter:',days,'empId=',empId,'wk=',wk);
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   try{
     await xSave(empId,wk,days);
     closeM();
@@ -89,7 +89,7 @@ async function xSaveModal(empId,wk){
     }
     var sb=document.getElementById('sup-mod-body');
     if(sb&&curUser&&curUser.id===empId)renderSupVisitsPage(sb);
-    alert('✓ تم حفظ الإعفاء ('+days.length+' يوم)');
+    alert('✓ تم حفظ الإعفاء ('+arC(days.length,'يوم')+')');
   }catch(e){
     alert('خطأ: '+e.message);
     if(btn){btn.disabled=false;btn.textContent='حفظ';}
@@ -158,7 +158,7 @@ async function xSubmitRequest(empId,wk){
   var date=(document.getElementById('er-day')||{value:''}).value;
   var reason=(document.getElementById('er-reason')||{value:''}).value.trim();
   if(!reason){alert('السبب مطلوب');return;}
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={empId:empId,weekKey:weekKey,date:date,reason:reason,status:'pending',createdAt:new Date().toISOString()};
   var res=await fbAdd('exemptRequests',data);
   data._docId=res&&res.name?res.name.split('/').pop():'';

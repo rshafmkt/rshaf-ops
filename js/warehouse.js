@@ -2,7 +2,7 @@
 async function initWarehousePage(){
   var body=document.getElementById('warehouse-body');
   if(!body)return;
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   var res=await Promise.all([fbGet('employees'),fbGet('warehouseEvals'),fbGet('warehouseSettings')]);
   emps=res[0];
   window._warehouseEvals=res[1];
@@ -46,7 +46,7 @@ function renderWarehouseAdminPage(body){
     '<div><div class="fs-14 fw-700">'+ic('warehouse')+'المستودع</div>'+
     '<div class="fs-11 c-text-3">المسؤول: الحسابات'+(sup?' · '+esc(sup.name):'')+'</div></div>'+
     '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div>'+
-    '<div style="font-size:10px;color:'+lc+';">'+(done>=req?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div></div>';
+    '<div style="font-size:10px;color:'+lc+';">'+(done>=req?'✓ مكتمل':done>0?'جارٍ':'لم يبدأ')+'</div></div></div>';
   if(evals.length){
     var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
@@ -92,7 +92,7 @@ async function initSupWarehousePage(body){
       '<div class="fs-13 mt-10">تقرير المستودع لدى قسم الحسابات</div></div>';
     return;
   }
-  body.innerHTML='<div class="load-st">جاري التحميل...</div>';
+  body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
   try{window._warehouseEvals=await fbGet('warehouseEvals');}
   catch(e){body.innerHTML=UI.empty('alert',e&&e.status===403?'لا توجد صلاحية على تقرير المستودع':'تعذّر التحميل');return;}
   renderSupWarehousePage(body);
@@ -109,7 +109,7 @@ function renderSupWarehousePage(body){
   var h='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(done>=req?'#34C759':'#E5E5EA')+';padding:13px;margin-bottom:14px;">';
   h+='<div class="d-flex ai-center jc-space-between mb-10">'+
     '<div><div class="fs-15 fw-700">'+ic('warehouse')+'المستودع</div>'+
-    '<div class="fs-11 c-text-3">مطلوب '+req+' تقييم هذا الشهر</div></div>'+
+    '<div class="fs-11 c-text-3">مطلوب '+arC(req,'تقييم')+' هذا الشهر</div></div>'+
     '<div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div></div>';
   if(evals.length){
     var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
@@ -127,7 +127,7 @@ function openWarehouseEval(){
   var total=form.reduce(function(s,sec){return s+sec.items.length;},0);
   var today=bizDate();
   var html='<div class="shtitle">تقييم المستودع</div>';
-  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+total+' بند</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+arC(total,'بند')+'</div>';
   var itemIdx=0;
   form.forEach(function(sec){
     html+='<div class="bg-surface r-10 p-11 mb-10">';
@@ -173,12 +173,12 @@ async function saveWarehouseEval(){
   var count=window._whItemCount||0,total=window._whTotal||1;
   var scores=[],missing=0;
   for(var i=0;i<count;i++){var s=document.querySelector('input[name=whi_'+i+']:checked');if(!s){missing++;scores.push(0);}else scores.push(parseInt(s.value));}
-  if(missing>0&&!confirm(missing+' بند لم يُقيَّم. متابعة؟'))return;
+  if(missing>0&&!confirm('بنود لم تُقيَّم: '+missing+'. متابعة؟'))return;
   var yes=scores.filter(function(v){return v===1;}).length;
   var pct=Math.round(yes/total*100);
   var grade=pct>=90?'ممتاز':pct>=70?'جيد جداً':pct>=50?'جيد':pct>=30?'متوسط':'ضعيف';
   var notes=(document.getElementById('wh-notes').value||'').trim();
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جاري...';}
+  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
   var data={supervisorId:curUser?curUser.id:'',supervisorName:curUser?curUser.name:'',
     date:bizDate(),savedAt:new Date().toISOString(),
     scores:scores,yes:yes,total:total,pct:pct,grade:grade,notes:notes};
