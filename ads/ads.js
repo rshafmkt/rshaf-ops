@@ -226,7 +226,7 @@
     if (guide) return guide;
     var vid = el('video', { controls: true, playsInline: true, preload: 'none', src: B.howto, 'aria-label': 'فيديو شرح إضافة الرصيد' });
     if (B.howtoPoster) vid.poster = B.howtoPoster;
-    guide = el('section', { className: 'howto' }, [el('h2', { textContent: 'طريقة إضافة الرصيد' }), P('في تطبيق ' + B.name + ': حسابي، ثم المحفظة، ثم إضافة رصيد، ثم اختيار كوبون وكتابة الكود والضغط على تطبيق.'), vid]);
+    guide = el('section', { className: 'howto' }, [el('h2', { textContent: 'طريقة إضافة الرصيد' }), P('في تطبيق ' + B.name + ': «حسابي»، ثم «المحفظة»، ثم «إضافة رصيد»، ثم اختيار «كوبون» وكتابة الكود، ثم الضغط على زر «تطبيق».'), vid]);
     vid.addEventListener('error', function () { vid.remove(); }); // لو الفيديو ما فتح تبقى الخطوات المكتوبة
     return guide;
   }
