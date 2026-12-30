@@ -10,6 +10,8 @@ var UX_SP={leaves:'إجازات الموظفين',visit_notes:'ملاحظات ا
 var UX_IN={daily:['platforms'],attendance:['leaveTypes','profileFields'],leaves:['leaveTypes'],licenses:['licenses'],emp_data:['profileFields','jobTitles'],employees:['jobTitles'],team_tasks:['brands'],
   purchasing:['inventoryItems'],equipment:['equipmentTypes'],branch_ops:['deliveryPlatforms','wasteReasons','labProducts'],complaints:['complaintTypes','brands'],lab:['f:lab_facility','labProducts'],calendar:['calKinds','brands'],
   warehouse:['f:warehouse'],housing:['f:housing'],bonus:['amounts'],visit_notes:['f:branch_eval','amounts'],requests:['requests'],tasks:['recurring'],org:['depts'],settings:['lists','forms','depts']};
+// قسم «المالية» بعد «التشغيل اليومي» (مع MOD_GROUPS في js/home.js). له رقم ثابت (g_fin) عشان أرقام المجموعات المحفوظة قبله (g0، g1...) ما تتغيّر
+var UX_FIN={id:'g_fin',n:'المالية',m:['income','purchasing','inv_reports','warehouse']};
 var UX={body:null,g:0};
 function uxCfg(){return (_appCfg&&_appCfg.ui)||{};}
 function uxName(id,def){return (uxCfg().names||{})[id]||def;}
@@ -29,7 +31,13 @@ function _uxAll(){return MODS.filter(function(m){return !UX_NOHOME[m.id];}).map(
 // مجموعات الرئيسية: المحفوظة، وأي أيقونة جديدة في البرنامج تنضاف لمجموعتها الأصلية
 function uxGroups(){
   var def=MOD_GROUPS.map(function(g,i){return {id:'g'+i,n:g[0],m:g[1].slice()};}).concat([{id:'g_admin',n:'الإدارة',m:[]}]);
-  var s=uxCfg().groups,L=Array.isArray(s)&&s.length?JSON.parse(JSON.stringify(s)):def,all=_uxAll(),has={};
+  def.splice(1,0,{id:UX_FIN.id,n:UX_FIN.n,m:UX_FIN.m.slice()});
+  var c=uxCfg(),s=c.groups,saved=Array.isArray(s)&&s.length,L=saved?JSON.parse(JSON.stringify(s)):def,all=_uxAll(),has={};
+  // «المالية» جديدة: تنضاف مرة وحدة للترتيب المحفوظ قبلها، وتنتقل لها أقسامها. بعد أول حفظ (finSeen) لو انحذفت ما ترجع
+  if(saved&&!c.finSeen&&!L.some(function(g){return g.id===UX_FIN.id;})){
+    L.forEach(function(g){g.m=(g.m||[]).filter(function(id){return UX_FIN.m.indexOf(id)<0;});});
+    L.splice(Math.min(1,L.length),0,{id:UX_FIN.id,n:UX_FIN.n,m:UX_FIN.m.slice()});
+  }
   L.forEach(function(g){g.m=(g.m||[]).filter(function(id){if(has[id]||all.indexOf(id)<0)return false;has[id]=1;return true;});});
   all.forEach(function(id){if(has[id])return;var d=def.find(function(g){return g.m.indexOf(id)>=0;})||def[def.length-1];
     (L.find(function(g){return g.id===d.id;})||L[L.length-1]).m.push(id);});
@@ -40,6 +48,9 @@ async function uxSave(what,fn){
   if(curRole!=='super')return false;
   await loadAppCfg(true);
   var u=JSON.parse(JSON.stringify(uxCfg()));
+  // أول حفظ بعد إضافة «المالية»: يُحفظ الترتيب كما يظهر الحين (معها)، عشان ما يتغيّر شي بعد الحفظ
+  if(!u.finSeen&&Array.isArray(u.groups)&&u.groups.length)u.groups=uxGroups();
+  u.finSeen=1;
   if(fn(u)===false)return false;
   window._uxCh=what;
   try{await fbUp('appConfig','main',{ui:u});_appCfg.ui=u;fbInvalidate('appConfig');uxApply();}finally{window._uxCh='';}

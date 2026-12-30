@@ -127,6 +127,11 @@ node tests/sheet.test.mjs
 ## اختبار بنود نماذج التقييم
 ```
 node tests/evalforms.test.mjs
+## اختبار ملخص الرئيسية (js/homekpi.js)
+قسم «المالية» يُضاف مرة واحدة، ومؤشر القسم ينتقل مع مجموعته، والإخفاء، وطريقة ظهور مهام الفروع لكل نوع وموظف، واسم القسم على التنبيه، وفترات المبيعات ومقارناتها.
+```
+node tests/homekpi.test.mjs
+```
 ## اختبار قائمة ملفات التطبيق (index.html و sw.js)
 ```
 node tests/shell.test.mjs

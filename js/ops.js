@@ -946,9 +946,12 @@ async function opsAlertsRefresh(){
   if(curRole!=='super'){el.style.display='none';return;}
   try{_opsAlerts=(await opsQuery('opsAlerts',[['seen','EQUAL',false]])).sort(function(a,b){return String(b.at).localeCompare(String(a.at));});}catch(e){console.warn('alerts',e);return;}
   // السكربت يكتب هنا المهام الفائتة والصور بس لما ما توصل لمدير التشغيل، فكل اللي فيه يظهر
+  // إلا في وضع «الملخص» (js/homekpi.js): تنبيهات المهام الفائتة المتكررة تختفي، ونسبة الالتزام في الملخص تكفي
+  if(window.hkAlertQuiet)_opsAlerts=_opsAlerts.filter(function(a){return !hkAlertQuiet(a);});
   if(!_opsAlerts.length){el.style.display='none';el.innerHTML='';return;}
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'🔔')+_opsAlerts.length+' تنبيه جديد — للاطلاع</div>'+
-    _opsAlerts.slice(0,5).map(function(a){return '<div class="ar-i" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(a.title||'تنبيه')+'</b><small>'+esc(opsAlertTime(a.at))+'</small></div></div>';}).join('')+
+  var sec=function(a){return window.hkSecChip?hkSecChip(hkAlertMod(a)):'';};
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('bell',17):'🔔')+_opsAlerts.length+' تنبيه جديد — للاطلاع</div>'+(window.HK_HINT?'<div class="hk-hint">'+HK_HINT.ops+'</div>':'')+
+    _opsAlerts.slice(0,5).map(function(a){return '<div class="ar-i" data-id="'+esc(a.id)+'" onclick="opsAlertOpen(this.getAttribute(\'data-id\'))"><span class="ar-dot"></span><div><b>'+esc(a.title||'تنبيه')+'</b><small>'+sec(a)+esc(opsAlertTime(a.at))+'</small></div></div>';}).join('')+
     (_opsAlerts.length>5?'<div class="ar-i" onclick="opsAlertAll()"><span class="bg-transparent ar-dot"></span><b>عرض الكل ('+_opsAlerts.length+')</b></div>':'');
   el.style.display='block';
 }
@@ -991,10 +994,13 @@ async function opsBellRefresh(){
     var items=opsItemsFor(now.date,opsAllBranches(),await opsDayRuns(now.date),now);
     var n=items.filter(function(x){return x.status==='missed';}).length;
     el.innerHTML='🔔 '+n+'<span class="ob-t"> مهمة فائتة</span>';el.setAttribute('aria-label',n+' مهمة فائتة');
-    var own=ntOps();el.style.display=n&&!own?'inline-block':'none'; // عنده مدير تشغيل: تبقى له في بطاقة «مهام الفروع اليوم» بدون تنبيه
+    var own=ntOps(),md=window.hkOpsMode?hkOpsMode():'missed',quiet=own||md!=='missed';
+    el.style.display=n&&!quiet?'inline-block':'none'; // عنده مدير تشغيل، أو الوضع «الملخص فقط»: تبقى في بطاقة «مهام الفروع اليوم» بدون تنبيه
     var tc=document.getElementById('ops-today-card');
-    if(tc){
+    if(tc&&md==='off'){tc.style.display='none';var a0=document.getElementById('ops-attn');if(a0)a0.style.display='none';}
+    else if(tc){
       var t={done:0,missed:0,open:0,next:0};items.forEach(function(x){t[x.status]++;});
+      window._opsToday={done:t.done,missed:t.missed,open:t.open,next:t.next,tot:items.length};if(window.hkPaint)hkPaint();
       var tot=items.length,pct=tot?Math.round(t.done*100/tot):0,C=2*Math.PI*36;
       tc.innerHTML='<div class="tc-top"><div class="tc-ring"><svg width="86" height="86" viewBox="0 0 86 86"><circle class="trk" cx="43" cy="43" r="36" fill="none" stroke-width="9"/>'+
         '<circle class="val" cx="43" cy="43" r="36" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'" data-off="'+(C*(1-pct/100)).toFixed(1)+'"/></svg><b><span data-count="'+pct+'">0</span>%</b></div>'+
@@ -1008,8 +1014,8 @@ async function opsBellRefresh(){
       var at=document.getElementById('ops-attn');
       if(at){
         var miss=items.filter(function(x){return x.status==='missed';}).slice(0,4);
-        if(own)miss=[];
-        at.innerHTML=miss.length?'<div class="attn-h">'+(window.rsIcon?rsIcon('bell',16):'')+'يحتاج انتباهك</div>'+miss.map(function(x){
+        if(quiet)miss=[];
+        at.innerHTML=miss.length?'<div class="attn-h">'+(window.rsIcon?rsIcon('bell',16):'')+'يحتاج انتباهك'+(window.hkSecChip?hkSecChip('ops_tasks'):'')+'</div>'+(window.HK_HINT?'<div class="hk-hint">'+HK_HINT.attn+'</div>':'')+miss.map(function(x){
           return '<div class="attn-i" onclick="opsBellOpen()"><span class="t">'+x.s.start+'</span><span class="n">'+x.s.listName+'<small>'+x.b.name+'</small></span>'+opsChip('missed')+'</div>';}).join(''):'';
         at.style.display=miss.length?'block':'none';
       }
