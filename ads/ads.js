@@ -219,10 +219,21 @@
         await new Promise(function (r) { setTimeout(r, 1200); });
       })]);
   }
+  // فيديو شرح إضافة الرصيد: اسم الملف في config.js (howto)، وبدونه ما يظهر شي. عنصر واحد للشاشة كلها، فيرجع لنفس الدقيقة لو انرسمت من جديد
+  var guide = null;
+  function howto() {
+    if (!B.howto) return '';
+    if (guide) return guide;
+    var vid = el('video', { controls: true, playsInline: true, preload: 'none', src: B.howto, 'aria-label': 'فيديو شرح إضافة الرصيد' });
+    if (B.howtoPoster) vid.poster = B.howtoPoster;
+    guide = el('section', { className: 'howto' }, [el('h2', { textContent: 'طريقة إضافة الرصيد' }), P('في تطبيق ' + B.name + ': حسابي، ثم المحفظة، ثم إضافة رصيد، ثم اختيار كوبون وكتابة الكود والضغط على تطبيق.'), vid]);
+    vid.addEventListener('error', function () { vid.remove(); }); // لو الفيديو ما فتح تبقى الخطوات المكتوبة
+    return guide;
+  }
   function code(v) {
     var url = field('رابط الفيديو', { type: 'url', dir: 'ltr', placeholder: 'https://www.tiktok.com/...', value: typed.url || '' }); url.i.addEventListener('input', function () { typed.url = url.i.value; });
     show(2, [H('هذا كودك'), P('يُضاف الكود إلى محفظتك في تطبيق ' + B.name + '، ثم طلب المنتجات وتصويرها.'),
-      ticket(v),
+      ticket(v), howto(),
       el('h2', { textContent: v.videoRejected ? 'لم يُقبل الفيديو السابق، ويجب نشر فيديو جديد' : 'ثم نشر الفيديو' }), P('يجب أن يكون الفيديو عاماً، مع كتابة «' + B.name + '» في وصفه.'),
       el('div', { className: 'due' }, [icon('clock', 28), el('div', {}, [el('span', { textContent: 'آخر موعد للفيديو' }), el('b', { textContent: when(v.deadline) })])]),
       url.l, button('إرسال الفيديو', 'جاري الإرسال...', async function () { var r = await api('video', { url: url.i.value }); typed.url = ''; render(r); })].concat(wa('مشكلة في الكود أو الفيديو؟', 'التواصل عبر واتساب ' + B.name, ['السلام عليكم، لدي استفسار عن ' + info.name, 'الاسم: ' + v.name, 'الفرع: ' + v.branch])));

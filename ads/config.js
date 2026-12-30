@@ -1,5 +1,6 @@
 // كل براند له شيته وسكربته (AdvertiserCodes.gs) ورابط Web app لحاله. api فاضي = صفحة البراند مقفلة، والتجربة من ?demo=1
 // رابط الصفحة: رشف ads/ ، آرميما ads/?b=rmima ، بيرك ads/?b=perk
+// howto = ملف فيديو شرح إضافة الرصيد داخل ads/ (و howtoPoster صورته). بدونه ما يظهر للمعلن
 // proof = وش يصوّر المعلن يوم يوصل. بيرك مطبخ سحابي يطلع من فروع رشف، فما له لوحة
 window.ADS_BRANDS = {
   rshaf: { name: 'رشف', logo: 'rshaf.png', color: '#003B72', dark: '#002A52', tint: '#FDE7D3', ring: '#C6D7EB', proof: 'لوحة الفرع أو شعار رشف',
