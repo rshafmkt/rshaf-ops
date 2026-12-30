@@ -27,7 +27,7 @@ async function save(b, cfg) {
     pcRead: () => ({ pin: '7392018465', err: '' }), document: { getElementById: () => ({ disabled: false }) },
     pcAccount: async () => 'NEW', opsShifts: () => [{ id: 'am', name: 'ص', nameEn: 'AM' }], _appCfg: cfg,
     fbUp: async (c, id, d) => { ups.push([c, id, JSON.parse(JSON.stringify(d))]); }, pcUsed: () => {}, pcKill: async l => { killed.push(...l); }, closeM: () => {}, renderOpsAdmin: () => {} });
-  vm.runInContext(fn(ops, 'opsSaveBranchPin'), k); await k.opsSaveBranchPin(); return { ups, killed, cfg: k._appCfg };
+  vm.runInContext(fn(ops, 'opsSaveBranchPin') + fn(ops, 'opsSetBranchPin'), k); await k.opsSaveBranchPin(); return { ups, killed, cfg: k._appCfg };
 }
 { const r = await save({ id: 'B1', name: 'ف', shift: 'am' }, { shiftAuth: { B1: { am: 'OLD' } }, shiftPin10: { OLD: true, X: true } });
   const ac = r.ups.find(u => u[0] === 'appConfig'); assert.deepEqual(ac[2].shiftPin10, { X: true, NEW: true }); assert.deepEqual(r.killed, ['OLD']); }
