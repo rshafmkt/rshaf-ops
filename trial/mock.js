@@ -7,11 +7,16 @@ var ruh=function(k){return new Date(Date.now()+3*36e5+(k||0)*864e5).toISOString(
 var PH='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 var mo=function(k){var d=ruh().split('-').map(Number),x=new Date(Date.UTC(d[0],d[1]-1+k,Math.min(d[2],28)));return x.toISOString().slice(0,10);}; // قبل كذا شهر
 var dt=function(k,h){return new Date(Date.now()+k*864e5+(h||0)*36e5).toISOString();};
+// إقفالات دخل وهمية لمربع المبيعات في الرئيسية: 430 يوماً، فرع لكل براند، أرقام ثابتة من نفس البذرة
+function trIncome(){var o=[],sd=7,rnd=function(){sd=(sd*16807)%2147483647;return sd/2147483647;},BR=[['b1','فرع التجربة',5200],['b4','آرميما (تجربة)',3800],['b5','بيرك (تجربة)',1900]];
+  for(var k=-430;k<=-1;k++){var d=ruh(k),wk=new Date(d+'T12:00:00Z').getUTCDay(),f=(wk===4||wk===5?1.35:1)*(1+(430+k)/430*0.12);
+    BR.forEach(function(b){o.push({id:'inc_'+b[0]+'_'+d,branchId:b[0],branchName:b[1],date:d,total:Math.round(b[2]*f*(0.85+rnd()*0.3))});});}
+  return o;}
 function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجربة)',region:'',targetMorning:0,targetEvening:2,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:0,qTargetEvening:1},
   B3={id:'b3',branchId:'b3',name:'فرع النخيل (تجربة)',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:1};
   var AV=function(id,k,b,note,ck,o){return Object.assign({id:id,date:ruh(k),time:'10:20',shift:'morning',branchId:b.branchId,branchName:b.name,supId:'e1',supName:'نورة (تجربة)',checklist:ck||[],score:0,total:0,note:note,deduct:false,photoCount:0,createdAt:dt(k)},o||{});};
   var B={id:'b1',branchId:'b1',name:'فرع التجربة',region:'',targetMorning:1,targetEvening:1,weeklyTarget:2,monthlyTarget:0,startDate:'',qTargetMorning:1,qTargetEvening:0};return {
-  _v:90,adminVisits:[AV('v1',-9,B,'تنظيف زجاج الواجهة\nإضاءة المدخل ما تشتغل'),AV('v2',-6,B2,'ترتيب الثلاجة'),AV('v3',-1,B,'تنظيف زجاج الواجهة\nملصق السعر ناقص',null,{time:'16:40',shift:'evening'})],
+  _v:91,adminVisits:[AV('v1',-9,B,'تنظيف زجاج الواجهة\nإضاءة المدخل ما تشتغل'),AV('v2',-6,B2,'ترتيب الثلاجة'),AV('v3',-1,B,'تنظيف زجاج الواجهة\nملصق السعر ناقص',null,{time:'16:40',shift:'evening'})],
   visits2:[{id:'w1',empId:'e1',branchId:'b2',branchIdx:1,date:ruh(),time:'morning',note:'الفرع جاهز'},{id:'w2',empId:'e2',branchId:'b2',branchIdx:-1,date:ruh(),time:'morning',note:'فحص الجودة تم'},{id:'w3',empId:'e2',branchId:'b3',branchIdx:-1,date:ruh(),time:'evening',note:''}],
   tasks:[{id:'tk1',title:'ترتيب المستودع (تجربة)',description:'',empId:'e1',createdBy:'admin',status:'pending',deadlineDays:7,importance:5,createdAt:dt(-1),date:ruh(-1),log:[],links:[]},{id:'tk2',title:'خطة إعلانات يناير (تجربة)',description:'',empId:'h1',createdBy:'admin',status:'pending_approval',deadlineDays:5,importance:0,createdAt:dt(-2),date:ruh(-2),log:[],links:[]}],dailyReports:[],badgeSeen:[],
   _pw:{'1111111111':'u_s1','2222222222':'u_s2','3333333333':'u_e1','4444444444':'u_acc','6666666666':'u_gm','55555':'u_br','7777777777':'u_h1','8888888888':'u_h2','9999999999':'u_o1','3131313131':'u_e2'},
@@ -25,7 +30,7 @@ function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجر�
     {id:'o1',name:'بدر (تجربة)',role:'محاسب',supType:'admin',userType:'accounting',deptHead:false,opsMgr:false,managerId:'admin',authUid:'u_o1',modules:[],createdAt:'2026-11-21T06:00:00Z'}],
   appLists:[{id:'main',userTypes:[{id:'branch',name:'مشرف فروع',kind:'branch',mods:[]},{id:'quality',name:'الجودة',kind:'quality',mods:[]},{id:'marketing',name:'التسويق',kind:'admin',mods:[]},{id:'accounting',name:'المحاسبة',kind:'admin',mods:[]}],
     userRoles:[{id:'r1',name:'محاسب',mods:['income','budget','complaints'],view:['complaints']},{id:'r2',name:'متابع',mods:['tasks'],view:['tasks'],acts:['tasks:R']},{id:'r3',name:'منشئ مهام',mods:['tasks'],view:[],acts:['tasks:o','tasks:c']}]}],
-  appConfig:[{id:'main',accountants:{u_acc:'محاسب (تجربة)'}}],auditLog:[],
+  appConfig:[{id:'main',accountants:{u_acc:'محاسب (تجربة)'}}],auditLog:[],incomeShifts:trIncome(),
   subEmployees:[{id:'s1',name:'هند (تجربة)',role:'كاشير',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'08:00',end:'16:00',off:[],uid:'u_s1'}},
     {id:'s2',name:'سالم (تجربة)',role:'باريستا',supervisorId:'e1',att:{enabled:true,branchId:'b1',branchName:'فرع التجربة',start:'16:00',end:'01:00',off:[],uid:'u_s2'},branchId:'b1',branchName:'فرع التجربة',shift:'pm',bsHist:[{d:'2000-01-01',b:'فرع تجربة 2',bid:'b2',sh:'am'},{d:ruh().slice(0,8)+'10',b:'فرع التجربة',bid:'b1',sh:'pm'}]},
     {id:'s3',name:'فهد (تجربة)',role:'كاشير',supervisorId:'e1'},{id:'s4',name:'ناصر (تجربة)',role:'سائق',supervisorId:'e1',branchId:'drivers',branchName:'السائقين',shift:''}],
@@ -37,7 +42,7 @@ function seed(){var B2={id:'b2',branchId:'b2',name:'فرع الواحة (تجر�
   attGeo:[{id:'_cfg',radius:150,grace:30}],attDevices:[],
   attLogs:[{id:'s2_'+ruh(-1),subId:'s2',name:'سالم (تجربة)',branchId:'b1',branchName:'فرع التجربة',supervisorId:'e1',date:ruh(-1),start:'16:00',end:'01:00',in:{at:ruh(-1)+'T13:04:00.000Z',hm:'16:04',dist:12,acc:9,bio:true,lateMin:0,photoId:'old1'}}],
   attPhotos:[{id:'old1',subId:'s2',date:ruh(-1),kind:'in',data:PH,at:ruh(-1)+'T13:04:00.000Z'}]};}
-var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._v!==90||DB._day!==ruh()){DB=seed();DB._day=ruh();DB.appConfig.push({id:'branchDir',branches:[],sups:[],people:DB.employees.map(function(e){return {id:e.id,name:e.name,dept:e.userType||'',head:!!e.deptHead,sup:false,mgr:e.managerId||''};})});}
+var DB;try{DB=JSON.parse(localStorage.getItem(KEYS));}catch(e){}if(!DB||!DB._pw||!DB.staffDocs||DB._v!==91||DB._day!==ruh()){DB=seed();DB._day=ruh();DB.appConfig.push({id:'branchDir',branches:[],sups:[],people:DB.employees.map(function(e){return {id:e.id,name:e.name,dept:e.userType||'',head:!!e.deptHead,sup:false,mgr:e.managerId||''};})});}
 var save=function(){try{localStorage.setItem(KEYS,JSON.stringify(DB));}catch(e){}};save();
 window.trLog=[];window.RS_AV_FROM=/[?&]av=0/.test(location.search)?'':dt(-8); // ردود نقاط الزيارات شغّالة في التجربة. ?av=0 = مثل النظام قبل تشغيلها
 var enc=function(v){return v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='boolean'?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:v.__ts?{timestampValue:v.__ts}:{mapValue:{fields:encF(v)}};};
@@ -167,11 +172,11 @@ var say=window.trSay=function(t){var d=document.getElementById('tr-say');if(!d)r
 var geo=function(lat,lng){put('attGeo','b1',{lat:lat,lng:lng,name:'فرع التجربة'});};
 window.trAct=function(k){
   var uid=window._auth&&_auth.uid;
-  if(k==='here'||k==='far')return navigator.geolocation.getCurrentPosition(function(p){geo(p.coords.latitude+(k==='far'?.02:0),p.coords.longitude);say(k==='far'?'الفرع صار بعيد عنكم حوالي 2 كم. جرّبوا تسجّلون، المفروض ينرفض.':'مكانكم الحين هو مكان الفرع.');},function(){say('اسمحوا للموقع أول.');},{enableHighAccuracy:true,timeout:20000});
-  if(k==='night'){window.RS_NOW=window.RS_NOW?'':ruh()+'T00:30:00+03:00';say(window.RS_NOW?'الوقت صار 12:30 بعد منتصف الليل. ادخلوا بحساب الشفت الليلي وسجّلوا انصراف، أو بحساب الفرع وافتحوا قائمة التقفيل.':'رجع الوقت الفعلي.');if(window.curStaff)attMeInit();if(window.curBranch)opsBranchInit();return;}
-  if(k==='other'){if(!uid||!find('attDevices',uid)){say('سجّلوا حضور أول، وبعدها جرّبوا جوال ثاني.');return;}find('attDevices',uid).credId='b3RoZXItcGhvbmUtY3JlZA';save();say('الحساب صار مرتبط بجوال ثاني. جرّبوا تسجّلون من هذا الجوال، المفروض ينرفض.');return;}
-  if(k==='pass'){var pin='9'+String(Math.floor(1e8+Math.random()*9e8)),old=DB._pw['1111111111']||DB._last,r=find('roles',old);if(!r){say('ابدؤوا من جديد أول.');return;}
-    var nu='u_s1_'+Date.now();var cp=Object.assign({},r);delete cp.id;put('roles',nu,cp);DB.roles=DB.roles.filter(function(x){return x.id!==old;});Object.keys(DB._pw).forEach(function(x){if(DB._pw[x]===old)delete DB._pw[x];});DB._pw[pin]=nu;DB._last=nu;save();say('كلمة سر هند تغيّرت إلى '+pin+'. اطلعوا وجرّبوا تدخلون بالبصمة، المفروض تنرفض.');window.trPin=pin;return;}
+  if(k==='here'||k==='far')return navigator.geolocation.getCurrentPosition(function(p){geo(p.coords.latitude+(k==='far'?.02:0),p.coords.longitude);say(k==='far'?'أصبح الفرع على بُعد 2 كم تقريباً. جرّبوا التسجيل الآن، ويجب أن يُرفض.':'موقعكم الآن هو موقع الفرع.');},function(){say('الرجاء السماح بالوصول إلى الموقع أولاً.');},{enableHighAccuracy:true,timeout:20000});
+  if(k==='night'){window.RS_NOW=window.RS_NOW?'':ruh()+'T00:30:00+03:00';say(window.RS_NOW?'الوقت الآن 12:30 بعد منتصف الليل. ادخلوا بحساب الشفت الليلي وسجّلوا الانصراف، أو بحساب الفرع وافتحوا قائمة الإقفال.':'عاد الوقت الفعلي.');if(window.curStaff)attMeInit();if(window.curBranch)opsBranchInit();return;}
+  if(k==='other'){if(!uid||!find('attDevices',uid)){say('سجّلوا الحضور أولاً، ثم جرّبوا جوالاً آخر.');return;}find('attDevices',uid).credId='b3RoZXItcGhvbmUtY3JlZA';save();say('أصبح الحساب مرتبطاً بجوال آخر. جرّبوا التسجيل من هذا الجوال، ويجب أن يُرفض.');return;}
+  if(k==='pass'){var pin='9'+String(Math.floor(1e8+Math.random()*9e8)),old=DB._pw['1111111111']||DB._last,r=find('roles',old);if(!r){say('الرجاء البدء من جديد أولاً.');return;}
+    var nu='u_s1_'+Date.now();var cp=Object.assign({},r);delete cp.id;put('roles',nu,cp);DB.roles=DB.roles.filter(function(x){return x.id!==old;});Object.keys(DB._pw).forEach(function(x){if(DB._pw[x]===old)delete DB._pw[x];});DB._pw[pin]=nu;DB._last=nu;save();say('تغيّرت كلمة سر هند إلى '+pin+'. اخرجوا وجرّبوا الدخول بالبصمة، ويجب أن يُرفض.');window.trPin=pin;return;}
   if(k==='reset'){['rs_trial_db','rs_trial_dev','rs_bio_trial'].forEach(function(x){localStorage.removeItem(x);});location.reload();}
 };
 window.trDB=function(){return DB;};
@@ -186,6 +191,6 @@ var WHO={gm:'u_gm',sup:'u_e1',q:'u_e2',head:'u_h1',emp:'u_h2',staff:'u_s1'},OPEN
 function UX_go(id){if(window.UX)UX.next=id;}
 var qw=new URLSearchParams(location.search),q0=WHO[qw.get('who')],q1=OPEN[qw.get('open')];
 if(q0)window.addEventListener('load',function(){setTimeout(async function(){p=Object.keys(DB._pw).find(function(x){return DB._pw[x]===q0;})||'';upd();await doLogin();setTimeout(function(){if(q1)q1();},900);},300);});
-window.trPw=function(x){if(window._auth&&_auth.uid)doLogout();p=x;upd();say('انكتبت كلمة السر. اضغطوا «دخول».');};
+window.trPw=function(x){if(window._auth&&_auth.uid)doLogout();p=x;upd();say('تمت كتابة كلمة السر. اضغطوا «دخول».');};
 if(SIM){window.alert=function(t){trLog.push('alert '+t);say(t);};window.confirm=function(t){trLog.push('confirm '+t);return true;};}
 })();
