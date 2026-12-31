@@ -531,15 +531,23 @@ service cloud.firestore {
 
     // مهام الفريق: مدير القسم يضيف ويعدّل ويراجع مهام قسمه، ويسندها لنفسه أو للي تحته بس (الهيكلة فوق).
     // المسؤول عن المهمة يبدأها ويرسلها للمراجعة ويعلّمها مقروءة بس، وما يعتمدها لنفسه.
-    // القراءة: المدير العام، ومدير القسم مهام قسمه، والمسؤول مهامه هو بس (مو كل المشرفين).
+    // القراءة: المدير العام، ومدير القسم مهام قسمه، والمسؤول مهامه هو، واللي أسندها (مو كل المشرفين).
     function ttMgr(d) { return isSupervisor() && isDeptHead() && d.get('dept', '') == myDept(); }
-    function ttSees(d) { return ttMgr(d) || (isSupervisor() && d.get('assigneeId', '') == myEmp()); }
+    function ttSees(d) { return ttMgr(d) || (isSupervisor() && (d.get('assigneeId', '') == myEmp() || d.get('createdBy', '') == myEmp())); }
     function ttTo(x) { return x == myEmp() || (orgEmp(x) && empCard(x).get('deleted', false) != true); }
+    // زميل في قسمي الإداري: مو أنا، ومو مدير قسم، ومو محذوف. الموظف يسند له مهمة، ومدير القسم يشوفها لأنها باسم القسم
+    function ttPeer(x) { let c = empCard(x); return x is string && x != '' && x != myEmp() && c.get('supType', 'branch') == 'admin' && orgDept(c) == myDept()
+      && c.get('deptHead', false) != true && c.get('deleted', false) != true; }
     function ttTask(id) { return get(/databases/$(database)/documents/teamTasks/$(id)).data; }
     match /teamTasks/{docId} {
       allow read: if ttSees(resource.data);
       allow create: if ttMgr(request.resource.data) && noRo('team_tasks') && act('team_tasks', 'c') && newMine('createdBy') && request.resource.data.get('status', '') == 'new'
         && ttTo(request.resource.data.get('assigneeId', '')) && lnNew() && isoNow(request.resource.data.createdAt) && nmOk(request.resource.data.get('createdByName', myCard().get('name', '')), myCard().get('name', ''));
+      // موظف القسم الإداري (مو مدير القسم) يسند لزميل من قسمه بس: مهمة جديدة باسمه هو، بالحقول المعروفة بس. تعديلها ومراجعتها لمدير القسم
+      allow create: if isAdmKind() && !isDeptHead() && myDept() != '' && request.resource.data.get('dept', '') == myDept() && noRo('team_tasks') && act('team_tasks', 'c')
+        && request.resource.data.keys().hasOnly(['title', 'brand', 'assigneeId', 'assigneeName', 'dept', 'due', 'details', 'links', 'updatedAt', 'status', 'seen', 'createdBy', 'createdByName', 'createdAt', 'log'])
+        && newMine('createdBy') && request.resource.data.get('status', '') == 'new' && request.resource.data.get('seen', false) == false
+        && ttPeer(request.resource.data.get('assigneeId', '')) && lnNew() && isoNow(request.resource.data.createdAt) && nmOk(request.resource.data.get('createdByName', myCard().get('name', '')), myCard().get('name', ''));
       // مدير القسم: ما يغيّر حالة مهمة مسندة له أو هو اللي أرسل شغلها، وما ينقل مهمة مسندة له لغيره.
       // كذا ما يقدر يعتمد شغله بنفسه بأي طريق (حتى لو حوّلها لنفسه أو منها). اعتمادها للمدير العام.
       allow update: if ttMgr(resource.data) && ttMgr(request.resource.data) && noRo('team_tasks') && lnMe('log') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdByName', 'createdAt'])

@@ -46,7 +46,7 @@ async function calInit(el,canEdit){await loadLists();
 }
 async function calLoad(){
   _cal.el.innerHTML='<div class="load-st">'+calL('جارٍ التحميل...','Loading...')+'</div>';
-  try{var r=await Promise.all([calMonths([_cal.ym]),calTasks()]);_cal.doc=r[0][0];_cal.tasks=r[1];}
+  try{var r=await Promise.all([calMonths([_cal.ym]),calTasks(),window._ttLoadPeers?_ttLoadPeers():[]]);_cal.doc=r[0][0];_cal.tasks=r[1];}
   catch(e){_cal.el.innerHTML='<div class="empty-st">'+calL('تعذّر التحميل','Could not load')+'</div>';return;}
   calRender();
 }
@@ -138,20 +138,20 @@ async function calTasks(){
   }
   try{(await _ttFetch(_ttMe(),_ttMyDept())).forEach(function(t){
     if(t.status==='done'||t.status==='review'||!t.due)return;
-    out.push({src:'team',id:t.id,title:t.title||'',date:t.due.slice(0,10),who:t.assigneeName||'',mine:t.assigneeId===me,soon:ttIsSoon(t)});});}catch(e){console.warn('cal team tasks',e);}
+    out.push({src:'team',id:t.id,title:t.title||'',date:t.due.slice(0,10),who:t.assigneeName||'',by:_ttFrom(t),mine:t.assigneeId===me,soon:ttIsSoon(t)});});}catch(e){console.warn('cal team tasks',e);}
   return out;
 }
 function calTasksOn(d){return (_cal.tasks||[]).filter(function(t){return t.date===d;});}
-function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'))"><span class="cal-bar cal-tbar"></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b><div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+'</div></div></div>';}
+function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'))"><span class="cal-bar cal-tbar"></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b><div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+(t.by?' · من '+esc(t.by):'')+'</div></div></div>';}
 function calTaskOpen(src){
   closeM();
   if(src==='team'){ttOpenPage();return;}
   if(curRole==='super'){modClick('tasks');return;}
   supModById('tasks');
 }
-// مين يقدر يضيف مهمة من التقويم: المدير العام لأي مشرف أو موظف، ومدير القسم لفريقه في «مهام الفريق»
+// مين يقدر يضيف مهمة من التقويم: المدير العام لأي مشرف أو موظف، ومدير القسم لفريقه في «مهام الفريق»، والموظف الإداري لزملاء قسمه
 function calTaskPeople(){
-  if(curRole!=='super'&&!_ttIsMgr())return [];
+  if(curRole!=='super'&&!_ttIsMgr())return _ttCanPeer()?_tt.peers.map(function(e){return {id:e.id,name:e.name||'',src:'team',peer:true};}):[];
   var team=_ttPeople().map(function(e){return {id:e.id,name:e.name||'',src:'team'};});
   if(curRole!=='super')return team;
   var has={};team.forEach(function(x){has[x.id]=1;});
@@ -168,7 +168,7 @@ function calTaskForm(day){
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ck-x" rows="3"></textarea>'+
     '<label class="flbl">رابط درايف أو أي رابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="ck-l" rows="2" dir="ltr" placeholder="https://drive.google.com/..."></textarea>'+
     _ttFilePickHtml()+
-    '<div class="cal-sub mb-8">تظهر في تقويم كل شخص محدد، ويصله تنبيه في الرئيسية قبلها بيومين.</div>'+
+    '<div class="cal-sub mb-8">تظهر في تقويم كل شخص محدد، ويصله تنبيه في الرئيسية قبلها بيومين.'+(pp[0].peer?' وتظهر لمدير القسم مع اسمك.':'')+'</div>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ck-ok" onclick="calTaskSave()">حفظ</button></div>');
 }
 async function calTaskSave(){
@@ -183,7 +183,7 @@ async function calTaskSave(){
       if(p.src==='team'){
         var e=(emps||[]).find(function(y){return y.id===p.id;});
         var tid=_ttNewId();
-        await fbUp('teamTasks',tid,{title:t,brand:'',assigneeId:p.id,assigneeName:p.name,dept:userTypeOf(e).id,due:d+'T17:00',details:x,links:links,updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
+        await fbUp('teamTasks',tid,{title:t,brand:'',assigneeId:p.id,assigneeName:p.name,dept:p.peer?_ttMyDept():userTypeOf(e).id,due:d+'T17:00',details:x,links:links,updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
         if(files.length)try{_tt.newFiles=files.slice();await _ttSaveFiles(tid,'brief');}catch(fe){noFile.push(p.name);console.warn('cal task files',fe);}
       }else{
         var data={empId:p.id,title:t,description:x,links:links,deadlineDays:days,importance:0,status:'pending',createdAt:now,date:bizDate(),createdBy:'admin'};

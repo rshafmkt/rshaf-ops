@@ -171,3 +171,9 @@ node tests/shiftpin.test.mjs
 ```bash
 node tests/shiftpins.test.mjs
 ```
+
+## إسناد المهام بين زملاء القسم (نسخة 107)
+
+```
+node tests/teampeer.test.mjs
+```
