@@ -177,3 +177,10 @@ node tests/shiftpins.test.mjs
 ```
 node tests/teampeer.test.mjs
 ```
+
+## مسار الإجازات، ونقل بيانات النظام السابق (نسخة 108)
+
+```
+node tests/leaveclash.test.mjs
+node tests/prevdata.test.mjs
+```

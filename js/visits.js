@@ -917,6 +917,26 @@ function transferBranch(fromEmpId,branchIdx){
     '<button class="fok" id="fok" onclick="doTransferBranch(window._tfFromId,window._tfIdx)">نقل ✓</button></div>');
 }
 
+// سجلات الفرع من تاريخ النقل فصاعداً تنتقل للمشرف الجديد، والأقدم تبقى باسم القديم
+async function trRecs(branchId,fromId,toId,toName,day){
+  if(branchId){
+    try{
+      // visits2 — فقط من تاريخ النقل
+      var visits=await fbGet('visits2');
+      var toUpdate=visits.filter(function(v){return v.branchId===branchId&&v.empId===fromId&&(v.date||'')>=day;});
+      for(var v=0;v<toUpdate.length;v++){await fbUp('visits2',toUpdate[v].id,{empId:toId});}
+      // branchEvals — فقط من تاريخ النقل
+      var bEvals=await fbGet('branchEvals');
+      var bToUp=bEvals.filter(function(e){return e.branchId===branchId&&e.supervisorId===fromId&&(e.date||'')>=day;});
+      for(var b2=0;b2<bToUp.length;b2++){await fbUp('branchEvals',bToUp[b2].id,{supervisorId:toId,supervisorName:toName});}
+      // housingEvals — فقط من تاريخ النقل
+      var hEvals=await fbGet('housingEvals');
+      var hToUp=hEvals.filter(function(e){return e.branchId===branchId&&e.supervisorId===fromId&&(e.date||'')>=day;});
+      for(var h2=0;h2<hToUp.length;h2++){await fbUp('housingEvals',hToUp[h2].id,{supervisorId:toId,supervisorName:toName});}
+    }catch(err){console.warn('Transfer records update error:',err);}
+  }
+}
+
 async function doTransferBranch(fromEmpId,branchIdx){
   var toEmpId=document.getElementById('tbto').value;if(!toEmpId){alert('الرجاء اختيار مشرف');return;}
   var fromEmp=emps.find(function(e){return e.id===fromEmpId;});
@@ -936,22 +956,7 @@ async function doTransferBranch(fromEmpId,branchIdx){
   var fi=emps.findIndex(function(x){return x.id===fromEmpId;});if(fi!==-1)emps[fi].branches=fromBranches;
   // ── تحديث السجلات من تاريخ النقل فصاعداً فقط ──
   var transferDateStr=bizDate(); // اليوم التشغيلي (قبل 4 فجراً = اليوم السابق)
-  if(branchId){
-    try{
-      // visits2 — فقط من تاريخ النقل
-      var visits=await fbGet('visits2');
-      var toUpdate=visits.filter(function(v){return v.branchId===branchId&&v.empId===fromEmpId&&(v.date||'')>=transferDateStr;});
-      for(var v=0;v<toUpdate.length;v++){await fbUp('visits2',toUpdate[v].id,{empId:toEmpId});}
-      // branchEvals — فقط من تاريخ النقل
-      var bEvals=await fbGet('branchEvals');
-      var bToUp=bEvals.filter(function(e){return e.branchId===branchId&&e.supervisorId===fromEmpId&&(e.date||'')>=transferDateStr;});
-      for(var b2=0;b2<bToUp.length;b2++){await fbUp('branchEvals',bToUp[b2].id,{supervisorId:toEmpId,supervisorName:toEmp.name});}
-      // housingEvals — فقط من تاريخ النقل
-      var hEvals=await fbGet('housingEvals');
-      var hToUp=hEvals.filter(function(e){return e.branchId===branchId&&e.supervisorId===fromEmpId&&(e.date||'')>=transferDateStr;});
-      for(var h2=0;h2<hToUp.length;h2++){await fbUp('housingEvals',hToUp[h2].id,{supervisorId:toEmpId,supervisorName:toEmp.name});}
-    }catch(err){console.warn('Transfer records update error:',err);}
-  }
+  await trRecs(branchId,fromEmpId,toEmpId,toEmp.name,transferDateStr);
   // حفظ سجل النقل
   await fbAdd('branchTransferLog',{
     branchId:branchId,
