@@ -4,6 +4,7 @@
 // teamTaskFiles/{id} = {taskId, kind brief|work, name, mime, data, at, by}
 // - المدير العام ومدير القسم (deptHead) يضيفون المهمة ويراجعون ويعتمدون أو يرجّعونها للتعديل.
 // - المسؤول يبدأ المهمة ويرفق شغله ويرسله للمراجعة.
+// - موظف القسم الإداري (مو مدير القسم) يسند مهمة لزميل في قسمه، وتظهر لمدير القسم ومعها مين أسندها لمين. المراجعة والاعتماد لمدير القسم.
 // - التنبيهات داخل الموقع بس (الجرس وبطاقة الرئيسية)، بدون واتساب.
 var TT_ST={
   'new':   ['جديدة','info'],
@@ -15,7 +16,7 @@ var TT_ST={
 var TT_ACT={create:'أضاف المهمة',start:'بدأ التنفيذ',submit:'إرسال للمراجعة',fix:'إعادتها للتعديل',approve:'اعتماد وإغلاق',note:'أضاف ملاحظة',edit:'تعديل المهمة',reopen:'إعادة فتحها'};
 var TT_SOON=24*36e5;
 if(window.RS_ICONS&&!RS_ICONS.team_tasks)RS_ICONS.team_tasks=RS_ICONS.list;
-var _tt={list:[],el:null,view:'open',brand:'',who:'',ym:'',newFiles:[]};
+var _tt={list:[],el:null,view:'open',brand:'',who:'',ym:'',newFiles:[],peers:[]};
 
 // ── من أنا وإيش أقدر ──
 function _ttMe(){return curRole==='super'?'super':(curUser&&curUser.id)||'';}
@@ -28,10 +29,24 @@ function _ttCanReview(t){
   return _ttIsMgr()&&t.dept===_ttMyDept()&&t.assigneeId!==_ttMe()&&(t.submittedBy||'')!==_ttMe();
 }
 function _ttCanEdit(t){return curRole==='super'||(_ttIsMgr()&&t.dept===_ttMyDept());}
+// زملاء القسم: الموظف في قسم إداري يسند لزميل من قسمه (مو مدير القسم ولا نفسه). القائمة من بطاقات قسمه اللي يقدر يقراها
+async function _ttLoadPeers(){
+  var me=curUser&&curUser.id,dp=_ttMyDept();_tt.peers=[];
+  if(curRole!=='supervisor'||!me||curUser.deptHead===true||!_isAdmUser()||!dp)return _tt.peers;
+  var rows=[];try{rows=await opsQuery('employees',[['userType','EQUAL',dp]]);}catch(e){console.warn('tt peers',e);return _tt.peers;}
+  if(!curUser||curUser.id!==me)return [];
+  _tt.peers=rows.filter(function(e){return e&&e.id&&e.id!==me&&!e.deleted&&e.deptHead!==true&&isAdminKind(e);}).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');});
+  return _tt.peers;
+}
+function _ttCanPeer(){return curRole==='supervisor'&&!_ttIsMgr()&&_tt.peers.length>0;}
+function _ttCanAdd(){return _ttIsMgr()||_ttCanPeer();}
+// مين أسندها لمين: يظهر في البطاقة والتقويم، عشان مدير القسم يشوف مهام الزملاء لبعض
+function _ttFrom(t){return t&&t.createdBy&&t.createdBy!==t.assigneeId&&t.createdByName&&t.createdByName!==t.assigneeName?t.createdByName:'';}
+function _ttWho(t){var f=_ttFrom(t);return esc(t.assigneeName||'')+(f?' · '+L('من ','from ')+esc(f):'');}
 // اللي تنسند لهم مهام (js/org.js): المدير العام يوجّه مدراء الأقسام بس، ومدير القسم يوجّه المشرف أو الموظف مباشرة (وله هو)
 // keep: أرقام ناس يبقون في القائمة (المسؤول الحالي، أو اللي عندهم مهام سابقة في الفلتر)
 function _ttPeople(keep){
-  var L=curRole==='super'?orgHeads():_ttIsMgr()?[curUser].concat(ORG.team):[];
+  var L=curRole==='super'?orgHeads():_ttIsMgr()?[curUser].concat(ORG.team):_tt.peers.slice();
   (keep||[]).forEach(function(id){if(id&&!L.some(function(e){return e.id===id;})){var e=orgCard(id);if(e)L.push(e);}});
   return L;
 }
@@ -56,23 +71,23 @@ function _ttRiyadhYm(){return opsNow().date.slice(0,7);}
 // ── تحميل ──
 async function _ttLoad(){
   var me=_ttMe(),dp=_ttMyDept();
-  var r=await Promise.all([_ttFetch(me,dp),(emps&&emps.length)?Promise.resolve(emps):fbGet('employees'),loadLists(),orgLoadTeam()]);
+  var r=await Promise.all([_ttFetch(me,dp),(emps&&emps.length)?Promise.resolve(emps):fbGet('employees'),loadLists(),orgLoadTeam(),_ttLoadPeers()]);
   if(!(emps&&emps.length))emps=r[1];
-  // المدير العام يشوف الكل، مدير القسم مهام قسمه، والموظف مهامه هو
+  // المدير العام يشوف الكل، مدير القسم مهام قسمه، والموظف مهامه هو واللي أسندها لزملائه
   _tt.list=(r[0]||[]).filter(function(t){
     if(curRole==='super')return true;
     if(_ttIsMgr()&&t.dept===dp)return true;
-    return t.assigneeId===me;
+    return t.assigneeId===me||t.createdBy===me;
   });
   return _tt.list;
 }
 
-// قواعد الأمان: المدير العام يقرا الكل، ومدير القسم مهام قسمه، والمسؤول مهامه هو، فنطلبها بالاستعلام
+// قواعد الأمان: المدير العام يقرا الكل، ومدير القسم مهام قسمه، والمسؤول مهامه هو، واللي أسندها يقراها، فنطلبها بالاستعلام
 async function _ttFetch(me,dp){
   if(curRole==='super')return fbGet('teamTasks',{fresh:true});
   if(!curUser)return [];
-  var q=await Promise.all([ltOpen('teamTasks','assigneeId',me),_ttIsMgr()&&dp?ltOpen('teamTasks','dept',dp):Promise.resolve([])]);
-  var seen={},out=[];q[0].concat(q[1]).map(_fbDoc).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
+  var q=await Promise.all([ltOpen('teamTasks','assigneeId',me),_ttIsMgr()&&dp?ltOpen('teamTasks','dept',dp):Promise.resolve([]),ltOpen('teamTasks','createdBy',me).catch(function(e){console.warn('tt mine',e);return [];})]);
+  var seen={},out=[];q[0].concat(q[1],q[2]).map(_fbDoc).forEach(function(t){if(!seen[t.id]){seen[t.id]=1;out.push(t);}});
   return out;
 }
 
@@ -97,7 +112,7 @@ function ttRender(){
   var base=all.filter(function(t){return (!_tt.brand||t.brand===_tt.brand)&&(!_tt.who||t.assigneeId===_tt.who);});
   var open=base.filter(function(t){return t.status!=='done';});
   var h='';
-  if(mgr)h+=UI.btn({label:'مهمة جديدة',icon:'plus',block:true,onclick:'ttEdit(\'\')'});
+  if(_ttCanAdd())h+=UI.btn({label:mgr?'مهمة جديدة':'إسناد مهمة لزميل',icon:'plus',block:true,onclick:'ttEdit(\'\')'});
   // الملخص السريع
   h+=UI.stats([
     {value:base.filter(function(t){return t.status==='new';}).length,label:'جديدة',tone:'brand'},
@@ -126,7 +141,7 @@ function ttRender(){
 function _ttCardHtml(t,i){
   var st=TT_ST[t.status]||[t.status,'neutral'],late=ttIsLate(t),soon=ttIsSoon(t),unseen=t.assigneeId===_ttMe()&&!t.seen;
   var right=UI.chip(st[0],st[1]);
-  var inner=UI.head((unseen?'<span class="cal-new">جديد</span>':'')+esc(t.title),esc(t.assigneeName||''),right)+
+  var inner=UI.head((unseen?'<span class="cal-new">جديد</span>':'')+esc(t.title),_ttWho(t),right)+
     '<div class="tt-meta">'+_ttBrandChip(t.brand)+UI.meta(_ttDueTxt(t),'clock')+(late?UI.chip('متأخرة','bad'):soon?UI.chip('اقترب موعد التسليم','warn'):'')+'</div>';
   return '<div class="tt-card" data-id="'+UI.attr(t.id)+'" onclick="ttOpen(this.getAttribute(\'data-id\'))" role="button" tabindex="0">'+UI.card(inner,{i:i,tone:late?'bad':unseen?'info':''})+'</div>';
 }
@@ -158,9 +173,9 @@ function _ttSummaryHtml(base){
   return h;
 }
 
-// ══ إضافة وتعديل مهمة (المدير) ══
+// ══ إضافة وتعديل مهمة (المدير، والموظف يضيف لزميله بس) ══
 function ttEdit(id){
-  if(!_ttIsMgr())return;
+  if(!_ttIsMgr()&&(id||!_ttCanPeer()))return;
   var t=_tt.list.find(function(x){return x.id===id;})||{title:'',brand:'',assigneeId:'',due:'',details:'',links:[]};
   var people=_ttPeople([t.assigneeId]);
   if(!people.length){if(curRole==='super'){if(confirm('لا يوجد مدير قسم محدد، والقائمة فارغة. فتح «الهيكلة» لتحديد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('لا يوجد موظفون تابعون لك في «الهيكلة». يربطهم الرئيس التنفيذي.');return;}
@@ -170,7 +185,7 @@ function ttEdit(id){
     '<label class="flbl">العنوان</label><input class="finp" id="tt-t" maxlength="140" value="'+UI.attr(t.title)+'" placeholder="مثال: تصميم بوست عرض الجمعة"/>'+
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">البراند</label><select class="finp" id="tt-b">'+
       listItemsFor('brands',function(x){return x.id===t.brand;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(t.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>'+
-    '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(id?'':'<option value="">— اختيار —</option>')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+orgHeadHint()+
+    '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(id?'':'<option value="">— اختيار —</option>')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+(_ttIsMgr()?orgHeadHint():'<div class="cal-sub mb-8">'+L('تظهر المهمة لمدير القسم، ومعها اسمك واسم المسؤول، ويراجعها ويعتمدها هو.','The department head sees this task with your name and the assignee, and reviews it.')+'</div>')+
     '<label class="flbl">موعد التسليم</label><input type="datetime-local" class="finp" id="tt-d" value="'+UI.attr(due)+'"/>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
@@ -187,7 +202,8 @@ async function ttSave(id){
   if(!title){alert('عنوان المهمة مطلوب');return;}
   if(!due){alert('موعد التسليم مطلوب');return;}
   if(due.slice(0,16)!==((_tt.list.find(function(x){return x.id===id;})||{}).due||'')&&due.slice(0,10)<opsNow().date){alert('انتهى موعد التسليم. الرجاء اختيار اليوم أو تاريخ لاحق');return;}
-  var a=orgCard(aid);if(!a){alert(curRole==='super'?'الرجاء اختيار مدير القسم':'الرجاء اختيار المسؤول');return;}
+  var peer=!_ttIsMgr();if(peer&&id){alert(L('تعديل المهمة لمدير القسم','Only the department head can edit this task'));return;}
+  var a=peer?_tt.peers.find(function(e){return e.id===aid;}):orgCard(aid);if(!a){alert(curRole==='super'?'الرجاء اختيار مدير القسم':'الرجاء اختيار المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});
   if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها من الإدارة فقط، حتى لا يعتمد أحد عمله بنفسه.');return;}

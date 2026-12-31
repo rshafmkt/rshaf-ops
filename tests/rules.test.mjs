@@ -219,6 +219,32 @@ await t('المدير العام يضيف ويعتمد أي مهمة', setDoc(D(
 await t('المسؤول يرفق ملف باسمه', addDoc(collection(t1, 'teamTaskFiles'), { taskId: 'K1', by: 'T1', kind: 'work' }), true);
 await t('ما يرفق ملف باسم غيره', addDoc(collection(t1, 'teamTaskFiles'), { taskId: 'K1', by: 'TH' }), false);
 await t('بدون القسم ما يرفق ملف', addDoc(collection(t2, 'teamTaskFiles'), { taskId: 'K1', by: 'T2' }), false);
+// ── نسخة 107: موظف القسم الإداري يسند لزميله في القسم، ومدير القسم يشوفها ──
+await env.withSecurityRulesDisabled(async c => {
+  const d = c.firestore(); const S = (p, v) => setDoc(doc(d, p), v);
+  await S('employees/T3', { name: 't3', modules: [], supType: 'admin', userType: 'mkt', deleted: true });
+  await S('teamTasks/P0', { dept: 'mkt', assigneeId: 'T2', status: 'new', seen: false, createdBy: 'T1', createdByName: 't1', title: 'x' });
+});
+const PT = (x) => ({ title: 'بوست', brand: '', assigneeId: 'T2', assigneeName: 't2', dept: 'mkt', due: '2030-01-03T17:00', details: '', links: [], status: 'new', seen: false, createdBy: 'T1', createdByName: 't1', log: [{ act: 'create' }], ...x });
+await t('107-1 موظف التسويق يسند مهمة لزميله', setDoc(D(t1, 'teamTasks/P1'), PT()), true);
+await t('107-2 وما يسندها لمدير القسم', setDoc(D(t1, 'teamTasks/P2'), PT({ assigneeId: 'TH', assigneeName: 'th' })), false);
+await t('107-3 ولا لموظف قسم ثاني', setDoc(D(t1, 'teamTasks/P3'), PT({ assigneeId: 'C', assigneeName: 'c' })), false);
+await t('107-4 ولا لزميل محذوف', setDoc(D(t1, 'teamTasks/P4'), PT({ assigneeId: 'T3', assigneeName: 't3' })), false);
+await t('107-5 ولا باسم قسم ثاني', setDoc(D(t1, 'teamTasks/P5'), PT({ dept: 'acc' })), false);
+await t('107-6 ولا باسم زميله', setDoc(D(t1, 'teamTasks/P6'), PT({ createdBy: 'T2', createdByName: 't2' })), false);
+await t('107-7 ولا مكتملة أو للمراجعة', setDoc(D(t1, 'teamTasks/P7'), PT({ status: 'review' })), false);
+await t('107-8 ولا بحقل زيادة', setDoc(D(t1, 'teamTasks/P8'), PT({ submittedBy: 'T2' })), false);
+await t('107-9 ولا لنفسه', setDoc(D(t1, 'teamTasks/P9'), PT({ assigneeId: 'T1', assigneeName: 't1' })), false);
+await t('107-10 مشرف الفروع ما يسند مهام الفريق', setDoc(D(db('U_a'), 'teamTasks/P10'), PT({ createdBy: 'A', createdByName: 'a' })), false);
+await t('107-11 اللي أسندها يقراها', getDoc(D(t1, 'teamTasks/P0')), true);
+await t('107-12 واللي أسندها يقراها (استعلام)', getDocs(query(collection(t1, 'teamTasks'), where('createdBy', '==', 'T1'))), true);
+await t('107-13 مدير القسم يشوفها مع مهام قسمه', getDoc(D(th, 'teamTasks/P0')), true);
+await t('107-14 المسؤول يشوفها ويبدأها', updateDoc(D(t2, 'teamTasks/P0'), { status: 'doing', log: [{ act: 'start' }] }), true);
+await t('107-15 اللي أسندها ما يعدّلها', updateDoc(D(t1, 'teamTasks/P0'), { due: '2030-02-01T17:00' }), false);
+await t('107-16 ولا يحذفها', deleteDoc(D(t1, 'teamTasks/P0')), false);
+await t('107-17 ولا يعتمدها', updateDoc(D(t1, 'teamTasks/P0'), { status: 'done' }), false);
+await t('107-18 اللي أسندها يرفق ملف المهمة باسمه', addDoc(collection(t1, 'teamTaskFiles'), { taskId: 'P0', by: 'T1', kind: 'brief' }), true);
+await t('107-19 مدير القسم يرجّعها للتعديل بعد تسليمها', (async () => { await env.withSecurityRulesDisabled(async c => { await _updateDoc(doc(c.firestore(), 'teamTasks/P0'), { status: 'review', submittedBy: 'T2' }); }); return updateDoc(D(th, 'teamTasks/P0'), { status: 'fix', log: [{ act: 'start' }, { act: 'fix' }] }); })(), true);
 // ── 15/12: حسابات القسم الإداري (تسويق...) ما تورث صلاحيات مشرف الفروع ──
 await env.withSecurityRulesDisabled(async c => {
   const d = c.firestore(); const S = (p, v) => setDoc(doc(d, p), v);

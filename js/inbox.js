@@ -33,6 +33,8 @@ var IB_SRC={
       if(mine&&t.status==='done'&&l.by!==me&&(t.doneAt||'')>since)add('done:'+t.doneAt,t.doneAt,'تم اعتماد مهمتك','ok');
       if(t.status==='review'&&gm&&_ttCanReview(t))add('rv:'+(t.submittedAt||''),t.submittedAt,'مهمة بانتظار اعتمادك','warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
       else if(t.status==='review'&&!gm&&ntOld(t.submittedAt))add('rv24:'+(t.submittedAt||''),ntOldAt(t.submittedAt),'مهمة فريق بانتظار اعتماد مديرها'+NT_LATE_TX,'warn','wait',(t.title||'')+' · '+(t.assigneeName||''));
+      // زميل أسند لزميل في القسم: يوصل مدير القسم سطر مرة وحدة، عشان يكون على اطلاع
+      if(_ttIsMgr()&&gm&&!mine&&t.status==='new'&&_ttFrom(t)&&t.createdBy!==me&&!/^(super|admin)$/.test(t.createdBy||'')&&(t.createdAt||'')>since)add('peer',t.createdAt,'أسند '+_ttFrom(t)+' مهمة إلى '+(t.assigneeName||''),'info','',t.title||'');
       if(_ttIsMgr()&&gm&&!mine&&t.status!=='review'&&ttIsLate(t))add('tlate:'+t.due,_ibIso(due),'مهمة متأخرة على الفريق','bad','late',(t.title||'')+' · '+(t.assigneeName||''));
     });
     return out;
