@@ -265,7 +265,7 @@ function laRead(){
   if(t<f){o.bad='نهاية الإجازة قبل بدايتها';return o;}
   o.d=attDays(f,t);if(o.d>180){o.bad='أقصى مدة 180 يوماً في المرة';return o;}
   var c=laClash(s,f,t);if(c){o.bad=(c.wait?'لديه طلب بانتظار الرد':'له إجازة مسجّلة')+' في نفس الأيام: من '+c.from+' إلى '+c.to+'. لا تُضاف مرتين.';return o;}
-  var td=opsNow().date;if(t>td&&!s.emp&&typeof _lvConflicts==='function'){var cf=_lvConflicts(s.id,f,t);if(cf.length){o.bad='الفترة القادمة محجوزة بإجازة معتمدة لـ '+cf.map(function(x){return x.name;}).join('، ');return o;}}
+  var td=opsNow().date;if(t>td&&!s.emp&&typeof _lvConflicts==='function'){var cf=_lvConflicts(s.id,f,t);if(cf.length&&(curRole==='super'||_att.lvMode==='hr'))o.clash=true;else if(cf.length){o.bad='الفترة القادمة محجوزة بإجازة معتمدة لـ '+cf.map(function(x){return x.name;}).join('، ');return o;}}
   var lv=(LB.docs[s.id]||{}).lv,b=lbOf(s),n=o.d;
   if(o.k!==lbCfg().type)o.info.push(arC(o.d,'يوم')+'. هذا النوع لا يُخصم من الرصيد السنوي.');
   else if(!b)o.info.push(arC(o.d,'يوم')+'. تُخصم تلقائياً عند تسجيل تاريخ المباشرة.');
@@ -273,7 +273,8 @@ function laRead(){
     if(lv.asOf&&f<=lv.asOf)n=t<=lv.asOf?0:attDays(opsAddDays(lv.asOf,1),t);if(f<lv.start)n=t<lv.start?0:Math.min(n,attDays(lv.start,t));
     o.info.push(arC(o.d,'يوم')+'.'+(n<o.d?' '+(lv.asOf&&f<=lv.asOf?'الأيام حتى '+lv.asOf+' محسوبة سابقاً في الرصيد، ولا تُخصم مرة أخرى.':'ما قبل المباشرة لا يُحسب.'):'')+' المتبقي له '+arC(b.left,'يوم')+(n?'، وبعدها '+arC(b.left-n,'يوم')+'.':'، ولا يتغير.'));
   }
-  var x={subId:s.id,status:'pending'},can=attCanLeave(x);
+  var x={subId:s.id,status:'pending',from:f,to:t,at:attNowIso()},gc=attClash(x),can=attCanLeave(x);
+  if(gc.length&&(curRole==='super'||attLvGm(x)))o.info.push('الفترة تتعارض مع إجازة أخرى'+(curRole==='super'||attAll()?' لـ '+gc.map(function(y){return y.name;}).join('، '):'')+'.');
   o.info.push(can==='final'?'تُعتمد وتُخصم فوراً، وتظهر في صفحة الموظف.':can==='head'?'تُحال إلى الموارد البشرية بموافقتك، وتُخصم عند اعتمادها.':'تُحال إلى الرئيس التنفيذي، وتُخصم عند اعتمادها.');
   return o;
 }

@@ -146,7 +146,7 @@ function doLeaveAction(el, setLeave){
   var name=el.getAttribute('data-sname')||'الموظف';
   if(setLeave){
     if(!_isOpsMgr(curUser)){alert('طلبات الإجازة يرفعها مدير التشغيل وتعتمدها الإدارة');return;}
-    _lvLoad().catch(function(){}).then(function(){openLvForm(id);});
+    _lvLoad().then(attLvLoad).catch(function(){}).then(function(){openLvForm(id);});
   }
   else cancelLeaveAndRefresh(id);
 }

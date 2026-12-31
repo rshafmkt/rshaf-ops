@@ -64,16 +64,22 @@ async function _lvLoad(){
 async function renderLvOps(body){
   body=body||document.getElementById('sup-mod-body');
   body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
-  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
+  try{await _lvLoad();await attLvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   var mine=_lvReqs.filter(function(r){return r.requestedBy===curUser.id;});
-  var h='<div class="greet"><div class="gname">إجازات الموظفين</div><div class="gsub">رفع طلب لأي موظف في كل الفروع، وتعتمده الإدارة</div></div>'+
+  var h='<div class="greet"><div class="gname">إجازات الموظفين</div><div class="gsub">رفع طلب لأي موظف في كل الفروع، '+(_lvHr('')?'ويمر على مدير القسم ثم الموارد البشرية':'وتعتمده الإدارة')+'</div></div>'+
     UI.btn({label:'طلب إجازة لموظف',icon:'plus',block:true,onclick:'openLvForm()'})+'<div class="mt-8 mb-8">'+UI.btn({label:'خروج نهائي لموظف',icon:'logout',variant:'danger-soft',block:true,onclick:'fxForm()'})+'</div>'+
     '<div class="sechd">الفترات المحجوزة (لا يُطلب فيها لموظف آخر)</div>'+_lvBookedHtml()+
     '<div class="sechd">الخروج النهائي</div>'+fxList(false)+'<div class="sechd">طلباتي</div>'+(mine.length?mine.map(function(r,i){return _lvCard(r,'ops',i);}).join(''):UI.empty('list','لا توجد طلبات'));
   body.innerHTML=h;
   setTimeout(function(){markSeen('leaves');},400);
 }
+// مسار «مدير القسم ثم الموارد البشرية»: الطلب ينضاف من «الحضور والإجازات» (laForm) ويمشي في مساره، ولو مو من موظفينه يبقى هنا للرئيس التنفيذي
+function _lvHr(subId){
+  if(_att.lvMode!=='hr'||typeof laOn!=='function'||!laOn())return false;
+  var L=subs.filter(function(s){return !s.isLabEmp&&(!subId||s.id===subId);});return L.length>0&&L.every(orgUnderSub);
+}
 function openLvForm(subId){
+  if(_lvHr(subId||'')){_att.tab='leaves';supModById('attendance');return;}
   var list=subs.filter(function(s){return !s.isLabEmp;}).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar');});
   var groups={};list.forEach(function(s){var k=_empName(s.supervisorId);(groups[k]=groups[k]||[]).push(s);});
   var opts='<option value="">— اختيار الموظف —</option>'+Object.keys(groups).map(function(g){
