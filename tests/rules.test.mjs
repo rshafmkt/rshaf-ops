@@ -1154,7 +1154,10 @@ await t('هيكلة: ويوجّه الموظف مباشرة', TT('O2', oh, 'oH',
 await t('هيكلة: ويوجّه اللي تحت المشرف', TT('O3', oh, 'oH', 'oHE'), true);
 await t('هيكلة: ما يوجّه قسم ثاني', TT('O4', oh, 'oH', 'oHX'), false);
 await t('هيكلة: ولا ينقل المهمة لقسم ثاني', updateDoc(D(oh, 'teamTasks/O2'), { assigneeId: 'oHX' }), false);
-await t('هيكلة: المشرف ما يضيف مهام القسم', TT('O5', ohs, 'oHS', 'oHE'), false);
+// نسخة 107: طلب القسم إن الموظف يسند لزميله في قسمه، فالمشرف (مو مدير القسم) صار يضيف مهمة لزميل من قسمه بالحقول المعروفة. ويبقى ممنوع يسندها لمدير القسم أو باسم غيره
+await t('هيكلة: المشرف يسند مهمة لزميل من قسمه (نسخة 107)', TT('O5', ohs, 'oHS', 'oHE'), true);
+await t('هيكلة: المشرف ما يسند مهمة لمدير القسم', TT('O5b', ohs, 'oHS', 'oH'), false);
+await t('هيكلة: المشرف ما يضيف مهمة باسم مدير القسم', TT('O5c', ohs, 'oH', 'oHE'), false);
 await t('هيكلة: الموظف يقرا مهمته ويرسلها', (async () => { await getDocs(query(collection(ohd, 'teamTasks'), where('assigneeId', '==', 'oHD'))); await updateDoc(D(ohd, 'teamTasks/O2'), { status: 'review', submittedBy: 'oHD', log: [{}] }); })(), true);
 await t('هيكلة: وما يعتمدها', updateDoc(D(ohd, 'teamTasks/O2'), { status: 'done' }), false);
 await t('هيكلة: مديره يعتمدها', updateDoc(D(oh, 'teamTasks/O2'), { status: 'done' }), true);
