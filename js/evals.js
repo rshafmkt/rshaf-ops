@@ -736,7 +736,7 @@ function renderAdminEmpRating(body){
       h+='<div class="fs-11 c-text-3">'+(sub.evalForm==='lab'?'🧪 نموذج معمل':'🏪 نموذج فرع')+(required>0?' · '+arC(required,'تقييم')+'/شهر':' · لم يُحدد')+'</div></div>';
       h+='<div class="d-flex ai-center gap-8">';
       h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+(required>0?'/'+required:'')+'</div>';
-      h+='<div style="font-size:10px;color:'+color+';">'+(required===0?'—':done>=required?'✓ مكتمل':done>0?'جاري':'لم يبدأ')+'</div></div>';
+      h+='<div style="font-size:10px;color:'+color+';">'+(required===0?'—':done>=required?'✓ مكتمل':done>0?'جارٍ':'لم يبدأ')+'</div></div>';
       h+='<button data-sid="'+sub.id+'" onclick="adminOpenEvalSettings(this)" class="p-6-10 bg-surface-2 bd-none r-8 fs-12 cur-pointer">'+ic('settings',0,1)+'</button>';
       h+='</div></div>';
       if(lastEval){

@@ -123,10 +123,11 @@ function orgRender(){
 function orgLvHtml(){
   var hr=_att.lvMode==='hr',n=(emps||[]).filter(function(e){return !e.deleted&&(e.modules||[]).indexOf('att_all')>=0;}).length;
   return '<div class="card p-12 mb-12"><label class="flbl" for="og-lv">اعتماد الإجازات</label><select class="finp" id="og-lv" onchange="orgLvSave(this)"><option value="gm"'+(hr?'':' selected')+'>الرئيس التنفيذي، وموظف الفرع لدى مشرفه</option><option value="hr"'+(hr?' selected':'')+'>مدير القسم، ثم الموارد البشرية</option></select>'+
+    (hr?'<div class="ui-hint">يصل إلى الرئيس التنفيذي: الإجازة المتعارضة مع إجازة مرفوعة قبلها، والخروج النهائي.</div>':'')+
     (hr&&!n?'<div class="fs-12 c-warn">لا يوجد حساب موارد بشرية، والموافقة النهائية لديك. يجب منح حسابهم قسم «دوام كل الموظفين».</div>':'')+'</div>';
 }
 async function orgLvSave(el){
-  var m=el.value;if(!confirm(m==='hr'?'يوافق مدير القسم، ثم تعتمد الموارد البشرية نهائياً، دون المرور عليك. تأكيد التغيير؟':'تعود الإجازات إلى اعتمادك، وموظف الفرع إلى مشرفه. تأكيد التغيير؟')){el.value=_att.lvMode||'gm';return;}
+  var m=el.value;if(!confirm(m==='hr'?'يوافق مدير القسم، ثم تعتمد الموارد البشرية نهائياً. ويصلك فقط: الإجازة المتعارضة مع إجازة أخرى، والخروج النهائي. تأكيد التغيير؟':'تعود الإجازات إلى اعتمادك، وموظف الفرع إلى مشرفه. تأكيد التغيير؟')){el.value=_att.lvMode||'gm';return;}
   try{await fbUp('appConfig','orgLeave',{mode:m,at:new Date().toISOString()});_att.lvMode=m;orgRender();}catch(e){el.value=_att.lvMode||'gm';alert('لم يُحفظ: '+(e&&e.message||''));}
 }
 function orgEdit(id){

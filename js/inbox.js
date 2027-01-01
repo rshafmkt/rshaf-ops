@@ -124,20 +124,26 @@ var IB_SRC={
     await ntReady();
     var L=[],W=[]; // W: ينتظر غير الرئيس التنفيذي من أكثر من 24 ساعة
     var hr=(await attLvLoad())==='hr',q=function(f){return opsQuery('attLeaves',f).catch(function(){return [];});};
+    if(hr&&!(subs||[]).length&&(curRole==='super'||!_isAdmUser()||attAll()))try{subs=await fbGet('subEmployees');}catch(e){}
+    var PP=null;if(hr&&curRole!=='super'&&_isAdmUser()&&attAll())try{PP=await fbGet('employees');}catch(e){} // الموارد البشرية محمّل عندها قسمها بس
+    var gmx=function(x,o){return hr&&typeof attLvGm==='function'&&attLvGm(x,o,PP);},ALL=[];
     // المدير العام في مسار الموارد البشرية: اللي ما فوقه مدير، والنهائي لو ما فيه حساب موارد بشرية أو الطلب لصاحبه
     if(curRole==='super'){var A=L=await opsQuery('attLeaves',[['status','EQUAL','pending']]);
       if(!hr)L=L.filter(function(x){return String(x.subId).indexOf('emp_')===0||!ntHere(x.supervisorId);}); // موظف الفرع عند مشرفه
       if(hr){var H=_ntLive().filter(function(e){return (e.modules||[]).indexOf('att_all')>=0;}).map(function(e){return 'emp_'+e.id;}),P=orgAll();
-        var F=await q([['status','EQUAL','hr']]);A=A.concat(F);
-        L=L.filter(function(x){var p=String(x.subId).indexOf('emp_')===0?P.find(function(y){return 'emp_'+y.id===x.subId;}):null,h=p&&orgHeadAbove(p);return p?!h||!ntHere(h.id):!ntHere(x.supervisorId);})
-          .concat(F.filter(function(x){return !H.some(function(i){return i!==x.subId;});}));}
+        var F=await q([['status','EQUAL','hr']]);A=ALL=A.concat(F);
+        L=L.filter(function(x){if(gmx(x,A))return true;var p=String(x.subId).indexOf('emp_')===0?P.find(function(y){return 'emp_'+y.id===x.subId;}):null,h=p&&orgHeadAbove(p);return p?!h||!ntHere(h.id):!ntHere(x.supervisorId);})
+          .concat(F.filter(function(x){return gmx(x,A)||!H.some(function(i){return i!==x.subId;});}));}
       W=A.filter(function(x){return L.indexOf(x)<0&&ntOld(x.status==='hr'?x.headAt||x.at:x.at);});}
     else{
+      // مدير القسم ما يقرا إلا فريقه وطلباته هو. والمتعارضة مع غيرهم تنكشف عند الموارد البشرية وتروح للرئيس التنفيذي
+      var O=!hr?[]:_isAdmUser()&&!attAll()?await q([['subId','EQUAL','emp_'+me]]):(await q([['status','EQUAL','pending']])).concat(await q([['status','EQUAL','hr']])); // للتعارض
       if(!_isAdmUser())L=await opsQuery('attLeaves',[['supervisorId','EQUAL',me],['status','EQUAL','pending']]);
       if(hr&&attAll())L=L.concat((await q([['status','EQUAL','hr']])).filter(function(x){return x.subId!=='emp_'+me;}));
-      if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id],['status','EQUAL','pending']]).catch(function(){return [];});}))).forEach(function(x){L=L.concat(x);});
+      if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return q([['subId','EQUAL','emp_'+e.id]]);}))).forEach(function(x){O=O.concat(x);L=L.concat(x.filter(function(y){return y.status==='pending';}));});
+      if(hr)L=L.filter(function(x){return !gmx(x,O.concat(L));}); // المتعارضة عند الرئيس التنفيذي
     }
-    return L.concat(W).map(function(x){var w=W.indexOf(x)>=0;return {k:(w?'lv24:':'lv:')+x.id+(w&&x.status==='hr'?':hr':''),at:w?ntOldAt(x.status==='hr'?x.headAt||x.at:x.at):x.at||'',title:w?'طلب إجازة بلا رد من '+(x.status==='hr'?'الموارد البشرية':'المدير المباشر')+NT_LATE_TX:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days?arC(+x.days,'يوم'):'')+' من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+    return L.concat(W).map(function(x){var w=W.indexOf(x)>=0;return {k:(w?'lv24:':'lv:')+x.id+(w&&x.status==='hr'?':hr':''),at:w?ntOldAt(x.status==='hr'?x.headAt||x.at:x.at):x.at||'',title:!w&&curRole==='super'&&gmx(x,ALL)?'طلب إجازة متعارض بانتظار قرارك':w?'طلب إجازة بلا رد من '+(x.status==='hr'?'الموارد البشرية':'المدير المباشر')+NT_LATE_TX:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days?arC(+x.days,'يوم'):'')+' من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },
   // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
   inc:async function(){
