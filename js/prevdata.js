@@ -9,21 +9,22 @@
 var PV={f:null,plan:null,msg:'',busy:false};
 var PV_N=[['tm','زيارات الصباح','targetMorning'],['te','زيارات المساء','targetEvening'],['rm','تقييم الصباح','reqMorning'],['re','تقييم المساء','reqEvening'],['om','إشراف الصباح','ovTargetMorning'],['oe','إشراف المساء','ovTargetEvening'],['qm','جودة الصباح','qTargetMorning'],['qe','جودة المساء','qTargetEvening']];
 function pvK(v){return xsKey(v).replace(/^فرع /,'').replace(/[\s\-–]+/g,' ').trim();}
-function pvIs(v,n){return String(v).split('/').some(function(x){return pvK(x)===pvK(n);});}
+// المطابق للاسم كامل أول، ولو ما فيه: «اسم / اسم» أي واحد منهما
+function pvHit(L,v){var k=pvK(v),a=L.filter(function(x){return pvK(x.b.name)===k;});if(a.length)return a;k=String(v).split('/').map(pvK).filter(Boolean);return L.filter(function(x){return k.indexOf(pvK(x.b.name))>=0;});}
 function pvYes(v){return /^(نعم|yes|1|✓)$/.test(xsKey(v));}
 // الأوراق → {sup:{اسم:{name,sys,type,role}}, mod:[{sup,mod,pts}], br:[...], lic:[{br,name,vals}], bad:[]}
 function pvParse(x){
   var F={sup:[],mod:[],br:[],lic:[],emp:[],st:[],bad:[]},lic=licFields();
   x.sheets.forEach(function(s){
     var hi=-1,at={},ls=[];
-    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الموظف')]!=null&&(at[pvK('القسم الإداري')]!=null||at[pvK('الفرع')]!=null))||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
+    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الموظف')]!=null&&(at[pvK('القسم الإداري')]!=null||(at[pvK('الفرع')]!=null&&at[pvK('الشفت')]!=null)))||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
     if(hi<0)return;if(s.cut)throw _xsErr('يحتوي الملف على أكثر من '+XS.ROWS+' صف. يجب تقسيمه');
     var c=function(n){return at[pvK(n)];},isMod=c('القسم')!=null,isBr=c('الفرع')!=null;
     s.rows.slice(hi+1).forEach(function(r){
       var g=function(n){var j=c(n),v=j==null?'':r[j];return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);},w='ورقة «'+(s.name||'')+'» صف '+r.n+': ';
       var num=function(n){var t=g(n);if(t==='')return null;var v=xsNum(t);if(v==null||v<0||v>999||v%1){F.bad.push(w+'رقم غير صحيح في «'+n+'»');return null;}return v;};
       if(c('القسم الإداري')!=null){if(!g('الموظف')&&!g('القسم الإداري')&&!g('المسمى'))return;if(!g('الموظف')||!g('القسم الإداري')){F.bad.push(w+(g('الموظف')?'القسم الإداري غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.emp.push({name:g('الموظف'),dept:g('القسم الإداري'),role:g('المسمى'),w:w});return;}
-      if(c('الموظف')!=null){if(!g('الموظف')&&!g('الفرع'))return;if(!g('الموظف')||!g('الفرع')){F.bad.push(w+(g('الموظف')?'فرع «'+g('الموظف')+'» غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.st.push({name:g('الموظف'),br:g('الفرع'),sh:g('الشفت'),role:g('المسمى'),sup:g('المشرف'),w:w});return;}
+      if(c('الموظف')!=null&&isBr&&c('الشفت')!=null){if((!g('الموظف')&&!g('الفرع'))||/^(ال)?(اجمالي|مجموع)/.test(xsKey(g('الموظف'))))return;if(!g('الموظف')||!g('الفرع')){F.bad.push(w+(g('الموظف')?'فرع «'+g('الموظف')+'» غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.st.push({name:g('الموظف'),br:g('الفرع'),sh:g('الشفت'),role:g('المسمى'),sup:g('المشرف'),w:w});return;}
       if(isMod){if(g('المشرف')&&g('القسم'))F.mod.push({sup:g('المشرف'),mod:g('القسم'),pts:num('النقاط'),w:w});return;}
       if(!isBr){if(g('المشرف'))F.sup.push({name:g('المشرف'),sys:g('الاسم في النظام'),type:g('النوع'),role:g('المسمى'),w:w});return;}
       if(!g('الفرع'))return;
@@ -82,8 +83,8 @@ function pvPlan(F,E,L,S,day,O){
   // الفروع والزيارات والنقل بين المشرفين
   F.br.forEach(function(r){
     if(twice('b:'+pvK(r.br),r.w,'الفرع «'+r.br+'»'))return;
-    var own=null,ix=-1,hit=0,to=r.sup?who(r.sup,r.w,'المشرف',true):null,ov=r.ov?who(r.ov,r.w,'مشرف الإشراف',true):null;if((r.sup&&!to)||(r.ov&&!ov))return;
-    live.forEach(function(e){var c=P.cards[e.id]||e;if(supType(c)==='quality')return;(c.branches||[]).forEach(function(b,i){if(b&&b.name&&pvIs(r.br,b.name)&&!_isOvCopy(b,e)){hit++;own=e;ix=i;}});});
+    var own=null,ix=-1,hit=[],to=r.sup?who(r.sup,r.w,'المشرف',true):null,ov=r.ov?who(r.ov,r.w,'مشرف الإشراف',true):null;if((r.sup&&!to)||(r.ov&&!ov))return;
+    live.forEach(function(e){var c=P.cards[e.id]||e;if(supType(c)==='quality')return;(c.branches||[]).forEach(function(b,i){if(b&&b.name&&!_isOvCopy(b,e))hit.push({e:e,i:i,b:b});});});hit=pvHit(hit,r.br);if(hit.length===1){own=hit[0].e;ix=hit[0].i;if(twice('bm:'+(hit[0].b.branchId||pvK(hit[0].b.name)),r.w,'الفرع «'+hit[0].b.name+'»'))return;}hit=hit.length;
     if(hit>1){P.bad.push(r.w+'الفرع «'+r.br+'» مكرر في النظام');return;}
     var t=[],c,b;
     if(!hit){
@@ -106,16 +107,18 @@ function pvPlan(F,E,L,S,day,O){
   });
   // موظفو الفروع: بعد الفروع، عشان كل واحد يروح لمشرف فرعه الجديد
   F.st.forEach(function(r){
-    var k=xsKey(r.name),m=[],drv=/^(ال)?سا[ئي]ق/.test(xsKey(r.br)),lab=/^(ال)?معمل/.test(xsKey(r.br)),sh=/صباح/.test(r.sh)?'am':/مسا/.test(r.sh)?'pm':'';
+    var k=xsKey(r.name),m=[],drv=/^(ال)?سا[ئي]ق/.test(xsKey(r.br)),lab=/^(ال)?معمل/.test(xsKey(r.br)),am=/صباح/.test(r.sh),pm=/مسا/.test(r.sh),sh=am&&!pm?'am':pm&&!am?'pm':'';
     if(twice('s:'+k,r.w,'الموظف «'+r.name+'»'))return;
-    live.forEach(function(e){var c=P.cards[e.id]||e;if(isAdminKind(c)||supType(c)==='quality')return;(c.branches||[]).forEach(function(b){if(b&&b.name&&!_isOvCopy(b,e)&&(lab?b.isLabBranch:!b.isLabBranch&&pvIs(r.br,b.name)))m.push({e:e,b:b});});});
+    live.forEach(function(e){var c=P.cards[e.id]||e;if(isAdminKind(c)||supType(c)==='quality')return;(c.branches||[]).forEach(function(b){if(b&&b.name&&!_isOvCopy(b,e)&&lab===!!b.isLabBranch)m.push({e:e,b:b});});});if(!lab||!/^(ال)?معمل$/.test(xsKey(r.br)))m=pvHit(m,r.br);
+    var sp=r.sup?who(r.sup,r.w,'المشرف',true):null;if(r.sup&&!sp)return;
+    if(sp&&!drv&&m.length===1&&m[0].e.id!==sp.id){P.bad.push(r.w+'«'+r.name+'»: مشرف الفرع «'+m[0].b.name+'» هو '+m[0].e.name+'، وفي الملف '+sp.name);return;}
     var h=(S||[]).filter(function(x){return !x.deleted&&!bzGone(x,day)&&xsKey(x.name)===k;})[0];
     if(h){var q=bzOf(h);if(drv?q.bid!==BZ_DRV:lab?!h.isLabEmp:m.length===1&&((q.bid?q.bid!==m[0].b.branchId:q.name!==m[0].b.name)||(sh&&q.sh!==sh)||h.supervisorId!==m[0].e.id))P.bad.push(r.w+'«'+r.name+'» موجود في النظام بفرع أو شفت أو مشرف مختلف، ولا يتغير من هنا');return;}
     if(live.some(function(e){return xsKey(e.name)===k;})){P.bad.push(r.w+'«'+r.name+'» له بطاقة بين المشرفين وموظفي الأقسام');return;}
     if(!drv&&m.length!==1){P.bad.push(r.w+'«'+r.name+'»: الفرع «'+r.br+'» '+(m.length?'مكرر':'غير موجود')+' في النظام');return;}
-    if(!drv&&!lab&&!sh){P.bad.push(r.w+'«'+r.name+'»: الشفت غير مكتوب');return;}
+    if(!drv&&!lab&&!sh){P.bad.push(r.w+'«'+r.name+'»: الشفت غير مكتوب أو غير واضح');return;}
     var id='pv'+pvId(r.name);if((S||[]).some(function(x){return x.id===id;})||(O||[]).some(function(x){return x.id===id;})){P.bad.push(r.w+'«'+r.name+'» محذوف من النظام أو سُجّل خروجه النهائي');return;}
-    var e=drv?(r.sup?who(r.sup,r.w,'المشرف',true):null):m[0].e;if(drv&&r.sup&&!e)return;
+    var e=drv?sp:m[0].e;
     var d={name:r.name,role:r.role||'',phone:'',healthEduExpiry:'',healthCertExpiry:'',supervisorId:e?e.id:'',supervisorName:e?e.name:''},b=drv?null:m[0].b;
     if(!drv&&!b.branchId){card(e);b=P.cards[e.id].branches.find(function(x){return x&&x.name===b.name;});b.branchId='br_'+pvId(b.name);}
     if(lab)d.isLabEmp=true;else bzApply(null,d,drv?{bid:BZ_DRV,name:'السائقين',sh:''}:{bid:b.branchId,name:b.name,sh:sh},day);
@@ -137,7 +140,7 @@ function pvPlan(F,E,L,S,day,O){
 async function pvLoad(){
   await loadLists();
   var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('branchLicenses',{fresh:true}),fbGet('subEmployees',{fresh:true})]);
-  emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];subs=fxSplit(r[2].filter(function(s){return !s.deleted;}));return pvPlan(PV.f,r[0],r[1],r[2],bizDate(),typeof _subsOut!=='undefined'?_subsOut:[]);
+  emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];subs=r[2].filter(function(s){return !s.deleted;});return pvPlan(PV.f,r[0],r[1],r[2],bizDate(),typeof _subsOut!=='undefined'?_subsOut:[]);
 }
 // ── الشاشة ──
 function pvOpen(){if(curRole!=='super')return;PV={f:null,plan:null,msg:'',busy:false,left:PV.left||[]};pvRender();}

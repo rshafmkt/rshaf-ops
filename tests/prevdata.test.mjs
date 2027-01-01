@@ -52,4 +52,15 @@ const df = c.pvPlan(c.pvParse(sh(SX)), E4, [], S4.map(s => s.name === 'عامل 
 // الناقص والغلط والمحذوف ومن له بطاقة قسم ما ينضافون
 const bd = J(c.pvPlan(c.pvParse(sh({ م: [['الموظف', 'الفرع', 'الشفت'], ['س1', 'مجهول', 'صباحي'], ['س2', 'ثالث', ''], ['س3', '', 'صباحي'], ['Old Sup', 'ثالث', 'صباحي'], ['عامل أ', 'ثالث', 'صباحي'], ['س4', 'ثالث', 'صباحي'], ['س4', 'ثالث', 'مسائي'], ['س5', 'المعمل', '']] })), E, [], [{ ...S4[0], deleted: true }], D));
 assert.deepEqual(bd.subs.map(s => s.d.name), ['س4']); assert.equal(bd.bad.length, 7, bd.bad.join('\n'));
+// الفرع مرتين باسمين: الأول بس. والاسم اللي فيه «/» يتطابق كامل أول. ومشرف الموظف غير مشرف فرعه ما ينضاف
+const go = (o, e = E3, s = []) => J(c.pvPlan(c.pvParse(sh(o)), e, [], s, D)), BK = (n, i) => ({ branchId: i, name: n, targetMorning: 1, targetEvening: 1 });
+const dup = go({ ف: [V, ['أول / قديم', 'Haytham', 3, 3], ['أول', 'Old Sup', 1, 1]] }); assert.equal(dup.moves.length, 1); assert.equal(dup.cards.h.branches[0].targetMorning, 3); assert(/مكرر في الملف/.test(dup.bad.join()));
+const sl = go({ ف: [V, ['النخيل/الشرق', 'Old Sup', 3, 3]] }, [{ ...E[0], branches: [BK('النخيل', 'n1'), BK('النخيل/الشرق', 'n2')] }]); assert.deepEqual(sl.cards.o.branches.map(b => b.targetMorning), [1, 3]);
+const SH = ['الموظف', 'الفرع', 'الشفت', 'المشرف'], ws = go({ ف: [V, ['أول', 'مشرف خطأ', 3, 3]], م: [SH, ['س', 'أول', 'صباحي', 'Haytham'], ['ص', 'أول', 'صباحي / مسائي', ''], ['الإجمالي', 'أول', 'صباحي', ''], ['ع', 'معمل مجهول', '', '']] }, [{ ...E3[0], branches: [...E3[0].branches, { ...BK('معمل', 'lb'), isLabBranch: true }] }, E3[1]]);
+assert.equal(ws.subs.length, 0); assert.equal(ws.bad.length, 4, ws.bad.join('\n')); assert(/مشرف الفرع/.test(ws.bad.join()));
+// عمود «الموظف» زايد في ورقة قديمة ما يغيّر قراءتها
+assert.equal(c.pvParse(sh({ ق: [['المشرف', 'القسم', 'النقاط', 'الموظف'], ['Old Sup', 'البونص', '', '']] })).mod.length, 1); assert.equal(c.pvParse(sh({ ف: [[...V, 'الموظف'], ['أول', 'Old Sup', 2, 2]] })).br.length, 1);
+// من خرج نهائياً: القراءة ما تفرّغ قائمته، فينذكر في المعاينة وما يرجع برقمه
+const pid = sp.subs[0].id; Object.assign(c, { loadLists: async () => {}, _subsOut: [{ id: pid, name: 'عامل أ', finalExitDate: '2026-12-01' }, { id: 'zz', name: 'عامل ب', finalExitDate: '2026-12-01' }], fxSplit: l => { c._subsOut = []; return l; }, fbGet: async k => k === 'employees' ? JSON.parse(JSON.stringify(E3)) : [] });
+c.SXF = c.pvParse(sh(SX)); const pl = J(await vm.runInContext('PV.f=SXF,pvLoad()', c)); assert(!pl.subs.some(s => s.id === pid)); assert(/عامل أ.*خروجه النهائي/.test(pl.bad.join())); assert(/عامل ب[^،]*خروجه النهائي/.test(JSON.stringify(pl.say)));
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');
