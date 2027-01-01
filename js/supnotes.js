@@ -146,19 +146,22 @@ async function saveAdminVisit(){
     var v={date:date,time:vtime,shift:_avShiftOf(vtime),branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
       checklist:checklist,score:score,total:total,note:note,deduct:deduct,photoCount:_avPhotos.length,createdAt:new Date().toISOString()};
     // «إعادة المحاولة» بعد فشل صورة تكمّل نفس الزيارة: ما تنضاف زيارة ثانية (ولا خصم ثاني)، والصورة المرفوعة ما تتكرر
-    var dr=window._avDraft;
-    if(dr){delete v.createdAt;await fbUp('adminVisits',dr.id,v);v.createdAt=dr.at;}
-    else{var res=await fbAdd('adminVisits',v);dr=window._avDraft={id:res&&res.name?res.name.split('/').pop():'',at:v.createdAt,up:[]};}
-    v.id=dr.id;
+    var dr=window._avDraft=window._avDraft||{id:_auId(),at:v.createdAt,up:[]};v.createdAt=dr.at;
+    if(!dr.saved)try{await fbTx([{col:'adminVisits',id:dr.id,add:v}]);dr.saved=1;if(window.pushPing)pushPing('adminVisits',dr.id);}catch(e){if(!e||!e.conflict)throw e;} // conflict = انحفظت وانقطع الرد
+    if(!dr.saved||dr.again)await fbUp('adminVisits',dr.id,v);
+    dr.saved=dr.again=1;v.id=dr.id;
+    _avList=_avList.filter(function(z){return z.id!==v.id;}).concat([v]);
+    var was=dr.ded;dr.ded=deduct?[v.supId,v.supName,date]:null;
+    if(was&&String(was)!==String(dr.ded))await _avSyncSupNotes(was[0],was[1],was[2]); // غيّر المشرف أو التاريخ أو الخصم قبل الإعادة
+    if(deduct)await _avSyncSupNotes(v.supId,v.supName,date);
     for(var j=dr.up.length-1;j>=0;j--)if(_avPhotos.indexOf(dr.up[j].data)<0){await fbDel('adminVisitPhotos',dr.up[j].id);dr.up.splice(j,1);}
     for(var i=0;i<_avPhotos.length;i++){if(dr.up.some(function(p){return p.data===_avPhotos[i];}))continue;
       var pr=await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});dr.up.push({data:_avPhotos[i],id:pr&&pr.name?pr.name.split('/').pop():''});}
-    if(v.id)_avPhotoCache[v.id]=_avPhotos.slice();
-    _avList=_avList.filter(function(z){return z.id!==v.id;}).concat([v]);
-    if(deduct)await _avSyncSupNotes(v.supId,v.supName,date);
+    _avPhotoCache[v.id]=_avPhotos.slice();
     var d=new Date(date+'T00:00:00');window._avM={y:d.getFullYear(),m:d.getMonth()+1};
     closeM();renderSupNotes();
-  }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';throw e;}
+  }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';if(!(window._avDraft&&window._avDraft.saved))throw e;
+    alert('حُفظت الزيارة، ولم يكتمل رفع الصور: '+(e&&e.message||'')+'. زر «إعادة المحاولة» يكمل الزيارة نفسها بدون تكرار.');renderSupNotes();}
 }
 async function _avToggleDeduct(id){
   var v=_avList.find(function(x){return x.id===id;});if(!v)return;

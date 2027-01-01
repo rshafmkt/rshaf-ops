@@ -911,7 +911,7 @@ function transferBranch(fromEmpId,branchIdx){
   var opts=orgSups().filter(function(e){return e.id!==fromEmpId;}).map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   showM('<div class="shtitle">نقل فرع</div>'+
     '<div class="ta-center fs-14 fw-700 c-brand mb-14">'+b.name+'</div>'+
-    '<div class="fs-11 c-text-3 ta-center mb-12">سيتم نقل جميع السجلات التاريخية تلقائياً</div>'+
+    '<div class="fs-11 c-text-3 ta-center mb-12">تنتقل السجلات من تاريخ اليوم، والأقدم تبقى باسم المشرف السابق</div>'+
     '<label class="flbl">نقل إلى</label><select class="finp" id="tbto"><option value="">— اختيار —</option>'+opts+'</select>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="doTransferBranch(window._tfFromId,window._tfIdx)">نقل ✓</button></div>');

@@ -435,8 +435,8 @@ function adminTransferBranch(){
   // نقل فرع من مشرف لآخر
   var branchList=[];
   supEmps().forEach(function(emp){
-    (emp.branches||[]).forEach(function(b){
-      if(b&&b.name&&!b.isLabBranch)branchList.push({name:b.name,bid:b.branchId||b.name,empId:emp.id,empName:emp.name});
+    (emp.branches||[]).forEach(function(b,bi){
+      if(b&&b.name&&!b.isLabBranch)branchList.push({name:b.name+(_isOvCopy(b,emp)?' — زيارات فقط':''),bid:bi,empId:emp.id,empName:emp.name});
     });
   });
   if(!branchList.length){alert('لا توجد فروع');return;}

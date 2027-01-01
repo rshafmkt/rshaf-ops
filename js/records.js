@@ -16,7 +16,7 @@ function gdriveSignIn(cb){
 
 // ── Drive helpers ──
 // رد فيه خطأ من Drive يوقف الملف. ولو انتهى الدخول نطلبه من جديد في المحاولة الجاية
-function _gdErr(r,d){if(r.status===401)_gToken=null;if(d&&d.error)throw new Error(d.error.message||'Google Drive');}
+function _gdErr(r,d){if(r.status===401)_gToken=null;if(d&&d.error||r.ok===false)throw new Error(d&&d.error&&d.error.message||'خطأ من Google Drive ('+r.status+')');}
 async function gdriveFindFolder(name,parentId){
   var q="name='"+name.replace(/'/g,"\'")+"' and mimeType='application/vnd.google-apps.folder' and trashed=false and '"+parentId+"' in parents";
   var r=await fetch('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent(q)+'&fields=files(id)',{headers:{'Authorization':'Bearer '+_gToken}});

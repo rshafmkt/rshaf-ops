@@ -15,7 +15,7 @@ function world(src, extra) {
   c._fbDoc = r => ({ id: r.name, ...J(r.d) }); c.attDoc = async (col, id) => { const r = await c.attRaw(col, id); return r && c._fbDoc(r); };
   c.fbKeep = (raw, k, add) => (raw.d[k] || []).concat(add); c._fvPlain = d => d;
   c.fbRaced = async (e, col, id, raw) => !!e.conflict;
-  c.fbTx = async ws => { if (c.pre) await c.pre(ws); ws.forEach(w => { if (!w.add && (db[w.col + '/' + w.id] || {}).updateTime !== w.raw.updateTime) throw Object.assign(new Error('سبق'), { conflict: true }); }); ws.forEach(w => c.put(w.col, w.id, w.add || w.data)); if (c.post) await c.post(ws); };
+  c.fbTx = async ws => { if (c.pre) await c.pre(ws); ws.forEach(w => { if (w.add && db[w.col + '/' + w.id]) throw Object.assign(new Error('موجود'), { conflict: true }); if (!w.add && (db[w.col + '/' + w.id] || {}).updateTime !== w.raw.updateTime) throw Object.assign(new Error('سبق'), { conflict: true }); }); ws.forEach(w => c.put(w.col, w.id, w.add || w.data)); if (c.post) await c.post(ws); };
   c.fbAdd = async (col, d) => { if (c.pre) await c.pre([{ col, add: d }]); const id = 'n' + ++n; c.put(col, id, d); return { name: 'x/' + id }; };
   c.fbUp = async (col, id, d) => { if (c.pre) await c.pre([{ col, id, data: d }]); c.put(col, id, d); };
   c.fbDel = async (col, id) => { delete db[col + '/' + id]; }; c.fbGet = async col => c.all(col);
@@ -29,7 +29,7 @@ function move(how) {
   c.emps = [{ id: 'A', name: 'أ', branches: [{ branchId: 'b1', name: 'فرع' }, { branchId: 'b2', name: 'ثاني' }] }, { id: 'B', name: 'ب', branches: [{ branchId: 'b1', name: 'فرع', visitsOnly: true }] }];
   c.emps.forEach(e => c.put('employees', e.id, { name: e.name, branches: e.branches }));
   c.put('visits2', 'v1', { branchId: 'b1', empId: 'A', date: '2027-01-01' }); c.put('visits2', 'v0', { branchId: 'b1', empId: 'A', date: '2026-12-31' });
-  c.el.tbto = { value: 'B' }; c.el['tb-branch'] = { value: 'b1|A' }; c.el['tb-sup'] = { value: 'B' };
+  c.el.tbto = { value: 'B' }; c.el['tb-branch'] = { value: '0|A' }; c.el['tb-sup'] = { value: 'B' };
   c.go = () => how ? c.saveTransferBranch() : c.doTransferBranch('A', 0);
   c.own = () => c.all('employees').filter(e => e.branches.some(b => b.name === 'فرع' && !b.visitsOnly)).map(e => e.id).join(); return c;
 }
@@ -42,11 +42,20 @@ for (const how of [0, 1]) {
   assert.equal(c.own(), 'A', 'انقطع: يبقى عند القديم وحده'); assert.equal(c.emps[1].branches.length, 1); assert.match(c.msgs[0], /لم يُنقل الفرع/); assert.equal(c.el.fok.disabled, false); assert.equal(c.all('branchTransferLog').length, 0);
   c = move(how); c.post = () => { c.post = null; throw Object.assign(new Error('سبق'), { conflict: true }); }; await c.go(); // انحفظ وانقطع الرد
   assert.equal(c.own(), 'B'); assert.equal(c.all('employees')[1].branches.length, 2); assert.equal(c.all('branchTransferLog').length, 1); assert.match(c.msgs[0], /^✓/);
+  // جهاز ثاني نقل الفرع بين القراءة والحفظ، وعند ب نسخة «زيارات فقط» منه: رفض، ولا سجل يتغير
+  c = move(how); { let o = 1; c.pre = ws => { if (ws[0].col === 'employees' && o--) c.put('employees', 'A', { branches: [{ branchId: 'b2', name: 'ثاني' }] }); }; } await c.go();
+  assert.match(c.msgs[0], /لم يُنقل الفرع.*من جهاز آخر/); assert.equal(c.all('visits2')[0].empId, 'A'); assert.equal(c.all('branchTransferLog').length, 0);
+  // انحفظ ثم انقطع النت تماماً: الرسالة صادقة، والضغطة الثانية تكمل السجلات بدون تكرار
+  c = move(how); { const raw = c.attRaw; c.post = () => { c.post = null; c.attRaw = off; off(); }; await c.go(); assert.match(c.msgs[0], /قبل التأكد/); assert.equal(c.all('visits2')[0].empId, 'A'); c.attRaw = raw; }
+  await c.go(); assert.match(c.msgs[1], /^✓/); assert.equal(c.all('visits2')[0].empId, 'B'); assert.equal(c.all('branchTransferLog').length, 1); assert.equal(c.own(), 'B'); assert.equal(c.emps[0].branches.length, 1);
   c = move(how); let once = 1; c.pre = ws => { if (ws[0].col === 'employees' && once--) c.put('employees', 'A', { branches: [{ branchId: 'b1', name: 'فرع' }, { branchId: 'b2', name: 'ثاني' }, { branchId: 'b3', name: 'ثالث' }] }); }; await c.go();
   assert.deepEqual(c.all('employees')[0].branches.map(b => b.branchId), ['b2', 'b3'], 'تعديل جهاز ثاني ما يضيع');
   c = move(how); let k = 2; c.pre = ws => { if (ws[0].col === 'visits2' && k-- > 0) off(); }; await c.go(); assert.equal(c.asks.length, 2); assert.match(c.msgs[0], /^✓/); assert.equal(c.all('visits2')[0].empId, 'B');
   c = move(how); c.pre = ws => ws[0].col === 'visits2' && off(); c.yes = () => false; await c.go(); assert.match(c.msgs[0], /ما زالت باسم أ/); assert.doesNotMatch(c.msgs[0], /✓/);
 }
+{ // عند ب الفرع مرتين (زيارات فقط ثم الأساسي): ينتقل اللي اختاره
+  const c = move(1); await c.go(); c.emps.push({ id: 'C', name: 'ج', branches: [] }); c.put('employees', 'C', { name: 'ج', branches: [] }); c.el['tb-branch'].value = '1|B'; c.el['tb-sup'].value = 'C'; await c.go();
+  assert.equal(c.own(), 'C'); assert.deepEqual(c.all('employees').find(e => e.id === 'B').branches.map(b => !!b.visitsOnly), [true]); }
 { const c = move(1); c.el['tb-sup'].value = 'A'; await c.go(); assert.equal(c.own(), 'A'); assert.equal(c.all('employees')[0].branches.length, 2); }
 
 // ══ ملاحظات المشرف: فشل صورة ثم إعادة ══
@@ -55,9 +64,14 @@ for (const how of [0, 1]) {
   c._avSyncSupNotes = async () => { c.syncs = c._avList.filter(v => v.deduct).length; };
   Object.assign(c.el, { 'av-br': { value: '0' }, 'av-deduct': { checked: true }, 'av-note': { value: 'ملاحظة' } });
   let k = 0; c.pre = ws => { if (ws[0].col === 'adminVisitPhotos' && ++k === 2) off(); };
-  await assert.rejects(c.saveAdminVisit()); c.el['av-note'].value = 'ملاحظة معدلة'; c._avPhotos = ['p2', 'p3']; await c.saveAdminVisit();
+  await c.saveAdminVisit(); assert.match(c.msgs[0], /حُفظت الزيارة، ولم يكتمل رفع الصور/); assert.equal(c.syncs, 1); c.el['av-note'].value = 'ملاحظة معدلة'; c._avPhotos = ['p2', 'p3']; await c.saveAdminVisit();
   const v = c.all('adminVisits'); assert.equal(v.length, 1, 'زيارة واحدة'); assert.equal(v[0].note, 'ملاحظة معدلة'); assert(v[0].createdAt);
   assert.deepEqual(c.all('adminVisitPhotos').map(p => [p.data, p.visitId === v[0].id]), [['p2', true], ['p3', true]]); assert.equal(c.syncs, 1, 'خصم واحد');
+}
+{ // الزيارة انحفظت وانقطع الرد، ثم عدّل الملاحظة وأعاد: زيارة وحدة
+  const c = world(fn('supnotes', 'saveAdminVisit'), { _avList: [], _avPhotos: [], _avPhotoCache: {}, _avDraft: null, _avShiftOf: () => 'm', renderSupNotes() {}, _avSyncSupNotes: async () => {}, _avBranches: [{ bid: 'b', branch: { name: 'فرع' }, emp: { id: 'A', name: 'أ' } }] });
+  Object.assign(c.el, { 'av-br': { value: '0' }, 'av-deduct': { checked: true }, 'av-note': { value: '1' } }); c.post = () => { c.post = null; off(); };
+  await assert.rejects(c.saveAdminVisit()); c.el['av-note'].value = '2'; await c.saveAdminVisit(); assert.deepEqual(c.all('adminVisits').map(v => v.note), ['2']);
 }
 // ══ الدخل اليومي ══
 {
@@ -79,9 +93,9 @@ for (const how of [0, 1]) {
   c.el['arc-log'] = { appendChild: d => c.lines.push(d.textContent) }; Object.assign(c.el, { 'arc-month': { value: '12' }, 'arc-year': { value: '2026' } });
   c.put('employees', 'A', { name: 'أ' });
   c.fetch = async (u, o) => { if (!/upload/.test(u)) return { status: 200, json: async () => o.method === 'POST' ? { id: 'f' } : { files: [] } }; const s = new TextDecoder().decode(o.body), nm = /"name":"([^"]+)"/.exec(s)[1];
-    if (c.mode === 'bad' || (c.mode === 'half' && /اليومية/.test(nm))) return { status: 401, json: async () => ({ error: { message: 'انتهى الدخول' } }) }; up.push(nm); return { status: 200, json: async () => ({ id: 'x' }) }; };
+    if (c.mode === 'x503') return { ok: false, status: 503, json: async () => ({}) }; if (c.mode === 'bad' || (c.mode === 'half' && /اليومية/.test(nm))) return { status: 401, json: async () => ({ error: { message: 'انتهى الدخول' } }) }; up.push(nm); return { status: 200, json: async () => ({ id: 'x' }) }; };
   await c.startArchive(); assert.equal(c.locked, 0); assert.equal(c.asks.length, 0, 'ما ينعرض القفل'); assert(c.lines.some(l => /لم يكتمل الأرشيف: رُفع 0 من 2/.test(l))); assert(c.lines.some(l => /أ: التقارير اليومية/.test(l))); assert(!c.lines.some(l => /بنجاح/.test(l))); assert.equal(c._gToken, null);
-  c.mode = 'half'; await c.startArchive(); assert.equal(c.locked, 0); assert.equal(up.length, 1); c.mode = 'ok'; await c.startArchive(); assert.equal(up.length, 2, 'الإعادة ترفع الناقص فقط'); assert.equal(c.locked, 1); assert(c.lines.some(l => /بنجاح: 2 ملفاً/.test(l)));
+  c.mode = 'x503'; await c.startArchive(); assert.equal(c.asks.length, 0); c.mode = 'half'; await c.startArchive(); assert.equal(c.locked, 0); assert.equal(up.length, 1); c.mode = 'ok'; await c.startArchive(); assert.equal(up.length, 2, 'الإعادة ترفع الناقص فقط'); assert.equal(c.locked, 1); assert(c.lines.some(l => /بنجاح: 2 ملفاً/.test(l)));
   c.rptDaily = c.rptVisits = () => []; await c.startArchive(); assert.equal(c.locked, 1); assert(c.lines.some(l => /لا توجد بيانات في هذا الشهر/.test(l)));
 }
 // ══ المعدات: جوالان في نفس الوقت ══
@@ -90,10 +104,10 @@ for (const how of [0, 1]) {
   const card = { id: 'e', branchId: 'b1', branchName: 'ف1', maint: [], moves: [] }; c.eqGet = () => card; c.put('equipment', 'e', { branchId: 'b1', branchName: 'ف1', maint: [], moves: [] });
   c.put('equipment', 'e', { maint: [{ note: 'من جوال ثاني', at: 'z', by: 'B' }] }); c.el['eqx-n'] = { value: 'صيانتي' };
   await c.eqMaintSave('e'); let d = c.all('equipment')[0]; assert.deepEqual(d.maint.map(m => m.note), ['من جوال ثاني', 'صيانتي']); assert.equal(card.maint.length, 2);
-  await new Promise(r => setTimeout(r, 5)); c.el['eqx-ok'] = {}; c.post = () => { c.post = null; off(); }; await c.eqMaintSave('e'); await c.eqMaintSave('e'); assert.equal(c.all('equipment')[0].maint.length, 3, 'الإعادة ما تكرر');
+  await new Promise(r => setTimeout(r, 5)); c.el['eqx-ok'] = {}; c.post = () => { c.post = null; off(); }; await c.eqMaintSave('e'); c.el['eqx-c'].value = '70'; await c.eqMaintSave('e'); assert.equal(c.all('equipment')[0].maint.length, 3, 'الإعادة ما تكرر'); assert.equal(c.all('equipment')[0].maint[2].cost, 70);
   const T = { id: 't1', source: { type: 'preventive', eqId: 'e' } }; await c.eqPrevDone(T); await c.eqPrevDone(T); assert.equal(c.all('equipment')[0].maint.filter(m => m.taskId === 't1').length, 1);
   c.msgs.length = 0; c.pre = off; await c.eqPrevDone({ ...T, id: 't2' }); assert.match(c.msgs[0], /تعذّر تسجيل الصيانة الوقائية/); c.pre = null;
-  c.el['eqm-b'] = { value: 'b2' }; await c.eqMove('e'); d = c.all('equipment')[0]; assert.equal(d.branchId, 'b2'); assert.equal(d.moves.length, 1); assert.equal(d.maint.length, 4);
-  c.put('equipment', 'e', { branchId: 'b9', branchName: 'ف9' }); c.msgs.length = 0; c.el['eqm-b'] = { value: 'b3' }; await c.eqMove('e'); assert.equal(c.all('equipment')[0].branchId, 'b9'); assert.match(c.msgs[0], /نُقل الجهاز من جهاز آخر/);
+  c.el['eqm-b'] = { value: 'b2' }; c.post = () => { c.post = null; off(); }; await c.eqMove('e'); await c.eqMove('e'); d = c.all('equipment')[0]; assert.equal(d.branchId, 'b2'); assert.equal(d.moves.length, 1); assert.equal(d.maint.length, 4);
+  c.put('equipment', 'e', { branchId: 'b9', branchName: 'ف9' }); c.msgs.length = 0; c.el['eqm-b'] = { value: 'b3' }; c.el['eqm-ok'] = {}; await c.eqMove('e'); assert.equal(c.all('equipment')[0].branchId, 'b9'); assert.match(c.msgs[0], /نُقل الجهاز من جهاز آخر/);
 }
 console.log('الحفظ الآمن: كل الفحوصات نجحت');

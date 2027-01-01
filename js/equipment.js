@@ -139,7 +139,7 @@ function eqMoveForm(id){
 }
 async function eqMove(id){
   var e=eqGet(id);if(!e)return;var to=_reqBranchInfo(document.getElementById('eqm-b').value);if(!to){alert('الرجاء اختيار الفرع');return;}
-  var now=new Date().toISOString();
+  var okb=document.getElementById('eqm-ok'),now=okb._at=okb._at||new Date().toISOString(); // نفس الوقت عند الإعادة
   var to0=e.branchId,mv={from:e.branchId,fromName:e.branchName,to:to.id,toName:to.name,date:document.getElementById('eqm-d').value||eqToday(),at:now,by:eqMe(),byName:eqMeName(),note:(document.getElementById('eqm-n').value||'').trim()};
   document.getElementById('eqm-ok').disabled=true;
   try{
@@ -164,6 +164,7 @@ function eqMaintRec(e,o){return {date:o.date||eqToday(),cost:Math.max(0,+o.cost|
 // الصيانة تنضاف على آخر نسخة في الخادم، فما تضيع صيانة سجّلها جوال ثاني في نفس الوقت
 function eqAddMaint(cur,raw,rec){
   var dup=(cur.maint||[]).some(function(m){return rec.taskId?m.taskId===rec.taskId:m.at===rec.at&&m.by===rec.by;});
+  if(dup&&!rec.taskId)return {maint:cur.maint.map(function(m){return m.at===rec.at&&m.by===rec.by?rec:m;}),updatedAt:rec.at}; // إعادة بعد تصحيح التكلفة
   return dup?{updatedAt:rec.at}:{maint:fbKeep(raw,'maint',[rec]),updatedAt:rec.at};
 }
 async function eqMaintSave(id){
