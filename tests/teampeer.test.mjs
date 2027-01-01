@@ -98,10 +98,12 @@ assert(!/style="background/.test(c.calTaskRow({ src: 'team', id: 'n1', title: 'x
 const opened = []; c.window.ibOpenRef = (...a) => opened.push(a.join('/')); c.ibOpenRef = c.window.ibOpenRef; let has = true; c._ibHas = () => has; c.calTaskOpen('team', 'n1'); assert.deepEqual(opened, ['teamTasks/n1']);
 let pg = 0; c.ttOpenPage = () => pg++; has = false; c.calTaskOpen('team', 'n1'); assert(pg === 1 && opened.length === 1, 'حساب بدون القسم: الصفحة كالسابق');
 // نسخة 112: طلبان متزامنان لشريط التقويم في الرئيسية = شريط واحد، ويختفي عند عدم وجود جديد
-const strip = []; const par = { insertBefore: el => strip.push(el) }; els.mgrid = { parentNode: par }; let rem = { fresh: [{ id: 'e' }], coming: [] };
+const strip = []; const par = { insertBefore: el => { el.parentNode = par; strip.push(el); } }; els.mgrid = { parentNode: par }; let rem = { fresh: [{ id: 'e' }], coming: [] };
 c.calReminders = async () => { await new Promise(r => setTimeout(r, 5)); return rem; };
 c.document.createElement = () => ({ setAttribute() {}, remove() { strip.splice(strip.indexOf(this), 1); } }); const byId = c.document.getElementById; c.document.getElementById = id => id === 'cal-alert' ? strip[0] || null : byId(id);
 c.curRole = 'super'; await Promise.all([c.calHomeAlert(), c.calHomeAlert()]); assert.equal(strip.length, 1, 'بدون تكرار'); await c.calHomeAlert(); assert.equal(strip.length, 1);
+const par2 = { insertBefore: el => { el.parentNode = par2; strip.push(el); } }; els['sup-body'] = { parentNode: par2 }; const late = c.calHomeAlert(); c.curRole = 'supervisor'; rem = { fresh: [{ id: 'x' }, { id: 'y' }], coming: [] }; await Promise.all([late, c.calHomeAlert()]);
+assert(strip.length === 1 && strip[0].parentNode === par2, 'تبديل الحساب: شريط الحساب الحالي فقط'); c.curRole = 'super'; await c.calHomeAlert(); assert(strip.length === 1 && strip[0].parentNode === par);
 rem = { fresh: [], coming: [] }; await Promise.all([c.calHomeAlert(), c.calHomeAlert()]); assert.equal(strip.length, 0); c.document.getElementById = byId;
 c.curRole = 'super'; c.curUser = null; c.supEmps = () => []; assert.deepEqual(c.calTaskPeople().map(p => p.id), ['H'], 'المدير العام: مدراء الأقسام كالعادة');
 console.log('teampeer: كل الاختبارات ناجحة');
