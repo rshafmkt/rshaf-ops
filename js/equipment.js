@@ -80,10 +80,10 @@ function eqOpen(id){
      ['الصيانة الوقائية القادمة',np||'—']].map(function(r){return '<tr><td class="c-text-3">'+r[0]+'</td><td>'+esc(String(r[1]))+'</td></tr>';}).join('')+'</table>';
   var mt=(e.maint||[]).slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'');}),tc=0;mt.forEach(function(m){tc+=+m.cost||0;});
   h+='<div class="sechd">سجل الصيانة ('+mt.length+(mt.length?' · '+eqMoney(tc):'')+')</div>'+(mt.length?mt.map(function(m){
-    return '<div class="fs-11 c-text-3">'+esc(m.date||'')+' · '+(m.kind==='preventive'?'وقائية':'إصلاح')+' · '+eqMoney(m.cost)+(m.requestId?' · طلب '+esc(m.requestId):'')+(m.note?' · '+esc(m.note):'')+' · '+esc(m.byName||'')+'</div>';}).join(''):'<div class="fs-12 c-text-3">لا توجد صيانة مسجّلة</div>');
+    return '<div class="fs-11 c-text-3">'+rsD(m.date||'')+' · '+(m.kind==='preventive'?'وقائية':'إصلاح')+' · '+eqMoney(m.cost)+(m.requestId?' · طلب '+esc(m.requestId):'')+(m.note?' · '+esc(m.note):'')+' · '+esc(m.byName||'')+'</div>';}).join(''):'<div class="fs-12 c-text-3">لا توجد صيانة مسجّلة</div>');
   var mv=(e.moves||[]).slice().sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});
   h+='<div class="sechd">التنقلات ('+mv.length+')</div>'+(mv.length?mv.map(function(m){
-    return '<div class="fs-11 c-text-3">'+esc(m.date||'')+' · من '+esc(m.fromName||'')+' إلى '+esc(m.toName||'')+' · '+esc(m.byName||'')+(m.note?' ('+esc(m.note)+')':'')+'</div>';}).join(''):'<div class="fs-12 c-text-3">لم ينتقل من فرعه</div>');
+    return '<div class="fs-11 c-text-3">'+rsD(m.date||'')+' · من '+esc(m.fromName||'')+' إلى '+esc(m.toName||'')+' · '+esc(m.byName||'')+(m.note?' ('+esc(m.note)+')':'')+'</div>';}).join(''):'<div class="fs-12 c-text-3">لم ينتقل من فرعه</div>');
   if(can)h+='<div class="d-flex gap-8 mt-10" style="flex-wrap:wrap">'+UI.btn({label:'+ صيانة',variant:'soft',onclick:"eqMaintForm('"+id+"')"})+
     UI.btn({label:'نقل لفرع آخر',variant:'soft',onclick:"eqMoveForm('"+id+"')"})+UI.btn({label:'تعديل',variant:'soft',onclick:"eqForm('"+id+"')"})+'</div>';
   h+='<div class="fbrow"><button class="fok" onclick="closeM()">إغلاق</button></div>';

@@ -9,7 +9,7 @@ function fxSplit(l){var t=bizDate(),on=[],out=[];(l||[]).forEach(function(s){(bz
 function fxSubs(day){return (subs||[]).concat(_subsOut.filter(function(s){return !(subs||[]).some(function(x){return x.id===s.id;});})).filter(function(s){return !s.deleted&&!bzGone(s,day);});}
 function fxFind(id){return (subs||[]).concat(_subsOut).find(function(x){return x.id===id;})||null;}
 function fxIs(r){return !!r&&r.type==='final_exit';}
-function fxTag(s){return s&&s.finalExitDate&&!bzGone(s)?'<div class="fs-11 fw-700 c-bad mt-2">'+ic('logout')+'خروج نهائي من '+esc(s.finalExitDate)+'</div>':'';}
+function fxTag(s){return s&&s.finalExitDate&&!bzGone(s)?'<div class="fs-11 fw-700 c-bad mt-2">'+ic('logout')+'خروج نهائي من '+rsD(s.finalExitDate)+'</div>':'';}
 function fxResplit(){var a=(subs||[]).concat(_subsOut.filter(function(s){return !(subs||[]).some(function(x){return x.id===s.id;});}));subs=fxSplit(a);fbInvalidate('subEmployees');}
 
 // ── النموذج: مدير التشغيل يطلب، والمدير العام يسجّل على طول ──
@@ -54,7 +54,7 @@ async function fxSweep(){
 }
 async function fxApprove(r){
   var s=subs.find(function(x){return x.id===r.subId;});if(!s){alert('الموظف غير موجود في القائمة');return;}
-  if(FX.busy||!confirm('اعتماد الخروج النهائي لـ '+r.subName+' من '+r.start+'؟ من هذا اليوم يختفي من القوائم وتُوقف كلمة سره.'))return;FX.busy=true;
+  if(FX.busy||!confirm('اعتماد الخروج النهائي لـ '+r.subName+' من '+rsD(r.start)+'؟ من هذا اليوم يختفي من القوائم وتُوقف كلمة سره.'))return;FX.busy=true;
   try{await fxSet(s,r.start,r.note);var up={status:'approved',decidedAt:new Date().toISOString()};await fbUp('leaveRequests',r.id,up);Object.assign(r,up);}
   catch(e){alert('لم يكتمل الاعتماد: '+(e&&e.message||'')+'. الرجاء الضغط على «اعتماد» مرة أخرى.');return;}
   finally{FX.busy=false;}
@@ -64,7 +64,7 @@ function fxList(gm){
   var L=(subs||[]).concat(_subsOut).filter(function(s){return s.finalExitDate;}).sort(function(a,b){return a.finalExitDate<b.finalExitDate?1:-1;});
   if(!L.length)return UI.empty('employees','لا توجد حالات خروج نهائي');
   return L.map(function(s,i){var g=bzGone(s);
-    return UI.card(UI.head(esc(s.name),(g?'خرج ':'يخرج ')+esc(s.finalExitDate)+(s.supervisorId?' · المشرف: '+esc(_empName(s.supervisorId)):''),UI.chip(g?'خرج':'قادم',g?'neutral':'warn'))+(s.finalExitNote?UI.note(esc(s.finalExitNote),'neutral','message'):'')+
+    return UI.card(UI.head(esc(s.name),(g?'خرج ':'يخرج ')+rsD(s.finalExitDate)+(s.supervisorId?' · المشرف: '+esc(_empName(s.supervisorId)):''),UI.chip(g?'خرج':'قادم',g?'neutral':'warn'))+(s.finalExitNote?UI.note(esc(s.finalExitNote),'neutral','message'):'')+
       (gm?UI.row(UI.btn({label:'إلغاء الخروج',icon:'refresh',variant:'ghost',small:true,onclick:"fxUndo('"+UI.attr(s.id)+"')"})):''),{i:i});}).join('');
 }
 async function fxUndo(id){

@@ -82,7 +82,7 @@ function renderSupDailyMod(body){
   } else {
     h+='<div class="sechd">تقاريري ('+savedReports.length+')</div>';
     savedReports.forEach(function(r){
-      var dateLabel=_ymd(r.date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+      var dateLabel=_ymd(r.date).toLocaleDateString(RS_LOC,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
       var isToday=r.date===today;
       var isLate=!isReportOnTime(r.date,reportUploadTime(r));
       h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(isToday?'#003B72':isLate?'#DC2626':'#E5E5EA')+';padding:13px;margin-bottom:10px;">'+

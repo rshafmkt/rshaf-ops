@@ -112,7 +112,7 @@ function calcEvalSummary(){
     h+='<div class="ta-left">';
     h+='<div style="font-size:15px;font-weight:900;color:'+r.color+';">'+r.totalPts+'/'+r.totalMax+'</div>';
     h+='<div style="font-size:12px;font-weight:700;color:'+r.color+';">'+r.avgPct+'%</div>';
-    h+='<div style="font-size:10px;color:'+r.color+';">'+r.grade+'</div>';
+    h+='<div style="font-size:12px;color:'+r.color+';">'+r.grade+'</div>';
     h+='</div></div>';
   });
   div.innerHTML=h;
@@ -153,7 +153,7 @@ function exportEvalSummaryPDF(){
     +'<th class="w-60 ta-center">النسبة</th>'
     +'<th class="w-70 ta-center">التقدير</th>'
     +'</tr>'+rows+'</table>'
-    +'<div class="footer">نظام رشف · '+new Date().toLocaleDateString('ar-SA')+'</div>'
+    +'<div class="footer">نظام رشف · '+new Date().toLocaleDateString(RS_LOC)+'</div>'
     +'</body></html>';
 
   var w=window.open('','_blank');
@@ -349,7 +349,7 @@ function calcBranchEvalSummary(){
     h+='<div class="fs-10 c-text-3">'+r.sup+' · '+arC(r.count,'تقييم')+'</div></div>';
     h+='<div class="ta-left">';
     h+='<div style="font-size:18px;font-weight:900;color:'+r.color+';">'+r.avgPct+'%</div>';
-    h+='<div style="font-size:10px;font-weight:700;color:'+r.color+';">'+r.grade+'</div>';
+    h+='<div style="font-size:12px;font-weight:700;color:'+r.color+';">'+r.grade+'</div>';
     h+='</div></div>';
   });
   div.innerHTML=h;
@@ -387,7 +387,7 @@ function exportBranchSummaryPDF(){
     '<th class="w-60 ta-center">المتوسط</th>'+
     '<th class="w-70 ta-center">التقدير</th>'+
     '</tr>'+rows+'</table>'+
-    '<div class="footer">نظام رشف · '+new Date().toLocaleDateString('ar-SA')+'</div>'+
+    '<div class="footer">نظام رشف · '+new Date().toLocaleDateString(RS_LOC)+'</div>'+
     '</body></html>';
   var w=window.open('','_blank');
   if(!w){alert('يجب السماح بالنوافذ المنبثقة');return;}

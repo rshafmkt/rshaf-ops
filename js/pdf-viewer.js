@@ -3,7 +3,7 @@ function openPDFViewer(data){
   var c=data.pct>=90?'#16A34A':data.pct>=70?'#D97706':data.pct>=50?'#F97316':'#DC2626';
   var html='<div class="shtitle">'+data.title+'</div>';
   html+='<div class="ta-center mb-12">';
-  html+='<div class="fs-11 c-text-3">'+data.date+(data.shift?' · '+data.shift:'')+(data.supervisor?' · '+data.supervisor:'')+'</div>';
+  html+='<div class="fs-11 c-text-3">'+rsD(data.date)+(data.shift?' · '+data.shift:'')+(data.supervisor?' · '+data.supervisor:'')+'</div>';
   html+='<div style="font-size:36px;font-weight:800;color:'+c+';margin:8px 0;">'+data.pct+'%</div>';
   html+='<div style="font-size:14px;font-weight:700;color:'+c+';">'+data.grade+'</div>';
   if(data.type==='emp_eval'){
@@ -122,9 +122,9 @@ function renderPDFRecords(body,all){
     h+='<div class="bg-surface r-11 bd-1-solid-border p-12 mb-8 d-flex ai-center gap-11" onclick="openPDFViewer(window._pdfRecs['+ri+'])" style="cursor:pointer;">';
     h+='<div class="fs-26">'+icon+'</div>';
     h+='<div class="flex-1"><div class="fs-13 fw-600">'+r.title+'</div>';
-    h+='<div class="fs-11 c-text-3">'+r.date+(r.shift?' · '+r.shift:'')+(r.supervisor?' · '+r.supervisor:'')+'</div></div>';
+    h+='<div class="fs-11 c-text-3">'+rsD(r.date)+(r.shift?' · '+r.shift:'')+(r.supervisor?' · '+r.supervisor:'')+'</div></div>';
     h+='<div class="ta-center"><div style="font-size:16px;font-weight:800;color:'+c+';">'+(r.pct||0)+'%</div>';
-    h+='<div style="font-size:10px;color:'+c+';">'+r.grade+'</div></div>';
+    h+='<div style="font-size:12px;color:'+c+';">'+r.grade+'</div></div>';
     h+='</div>';
   });
   window._pdfRecs=all;

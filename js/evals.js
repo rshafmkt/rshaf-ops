@@ -11,7 +11,7 @@ function openEvalForm(subId){
   
   var h='<div class="shtitle">تقييم: '+sub.name+'</div>';
   h+='<div class="fs-11 c-text-3 ta-center mb-12">'+
-    'نموذج فرع · '+today+' · الحد الأقصى للنقاط: '+maxPts+'</div>';
+    'نموذج فرع · '+rsD(today)+' · الحد الأقصى للنقاط: '+maxPts+'</div>';
   
   var itemIdx=0;
   form.forEach(function(sec){
@@ -196,14 +196,14 @@ function renderSupEvalsList(body){
       h+='<div class="ta-center fs-11 c-text-3">مستثنى من<br>التقييم</div>';
     } else {
       h+='<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
-      h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':'المتبقي: '+remaining)+'</div></div>';
+      h+='<div style="font-size:12px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':'المتبقي: '+remaining)+'</div></div>';
     }
     h+='</div>';
     if(!onLeave){
       h+='<div class="h-5 bg-border r-3 of-hidden mb-8">';
       h+='<div style="height:100%;width:'+Math.min(100,required>0?Math.round(done/required*100):0)+'%;background:'+color+';border-radius:3px;"></div></div>';
       if(lastEval){var lc=lastEval.pct>=80?'#16A34A':lastEval.pct>=64?'#D97706':'#DC2626';
-        h+='<div class="fs-10 c-text-3 mb-7">آخر تقييم: '+lastEval.date+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';}
+        h+='<div class="fs-10 c-text-3 mb-7">آخر تقييم: '+rsD(lastEval.date)+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';}
       h+='<button data-sid="'+sub.id+'" onclick="_openEvalSub(this)" class="w-100p p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+(done>=required?'+ تقييم إضافي':'📝 بدء التقييم')+'</button>';
     }
     h+='</div>';
@@ -307,11 +307,11 @@ function renderBranchEvalsList(body){
     h+='<div class="flex-1"><div class="fs-14 fw-700">'+b.name+'</div>';
     h+='<div class="fs-11 c-text-3">'+(b.region||'')+' · ☀️ '+doneM+'/'+reqM+' 🌙 '+doneE+'/'+reqE+'</div></div>';
     h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+'/'+required+'</div>';
-    h+='<div style="font-size:10px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':'المتبقي: '+remaining)+'</div></div></div>';
+    h+='<div style="font-size:12px;font-weight:600;color:'+color+';">'+(done>=required?'✓ مكتمل':'المتبقي: '+remaining)+'</div></div></div>';
     h+='<div class="h-5 bg-border r-3 of-hidden mb-8">';
     h+='<div style="height:100%;width:'+Math.min(100,required>0?Math.round(done/required*100):0)+'%;background:'+color+';border-radius:3px;"></div></div>';
     if(lastEval){var c=lastEval.pct>=90?'#16A34A':lastEval.pct>=70?'#D97706':'#DC2626';
-      h+='<div class="fs-10 c-text-3 mb-6">آخر تقييم: '+lastEval.date+' · '+(lastEval.shift==='morning'?'☀️':'🌙')+' — <span style="color:'+c+';font-weight:600;">'+lastEval.pct+'% ('+lastEval.grade+')</span></div>';}
+      h+='<div class="fs-10 c-text-3 mb-6">آخر تقييم: '+rsD(lastEval.date)+' · '+(lastEval.shift==='morning'?'☀️':'🌙')+' — <span style="color:'+c+';font-weight:600;">'+lastEval.pct+'% ('+lastEval.grade+')</span></div>';}
     h+='<button data-bidx="'+i+'" data-bid="'+(b.branchId||'')+'" onclick="_branchEvalBtn(this)" class="w-100p p-10 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">+ تقييم جديد</button>';
     h+='</div>';
   });
@@ -393,15 +393,15 @@ function renderLabAdminPage(body){
     '<div><div class="fs-14 fw-700">معمل حلا</div>'+
     '<div class="fs-11 c-text-3">مشرف: '+(labSup?labSup.name:'لم يُحدد')+'</div></div>'+
     '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+labEvalDone+'/'+labEvalReq+'</div>'+
-    '<div style="font-size:10px;color:'+lc+';">'+(labEvalDone>=labEvalReq?'✓ مكتمل':labEvalDone>0?'جارٍ':'لم يبدأ')+'</div></div></div>';
+    '<div style="font-size:12px;color:'+lc+';">'+(labEvalDone>=labEvalReq?'✓ مكتمل':labEvalDone>0?'جارٍ':'لم يبدأ')+'</div></div></div>';
   if(labEvals.length){
     var last=labEvals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
     h+='<div class="d-flex ai-center gap-8 mb-4">'+
       '<div class="flex-1 h-5 bg-border r-3 of-hidden">'+
       '<div style="height:100%;width:'+last.pct+'%;background:'+pc+';border-radius:3px;"></div></div>'+
-      '<span style="font-size:11px;font-weight:700;color:'+pc+';">'+last.pct+'% ('+last.grade+')</span></div>';
-    h+='<div class="fs-10 c-text-3">آخر تقييم: '+last.date+'</div>';
+      '<span style="font-size:12px;font-weight:700;color:'+pc+';">'+last.pct+'% ('+last.grade+')</span></div>';
+    h+='<div class="fs-10 c-text-3">آخر تقييم: '+rsD(last.date)+'</div>';
   }
   h+='</div>';
   // Lab employees
@@ -419,7 +419,7 @@ function renderLabAdminPage(body){
       h+='<div class="d-flex ai-center jc-space-between">';
       h+='<div class="fs-13 fw-600">'+sub.name+'</div>';
       h+='<span style="font-size:16px;font-weight:800;color:'+ec+';">'+done+'/'+empEvalReq+'</span></div>';
-      if(last)h+='<div class="fs-10 c-text-3 mt-4">آخر تقييم: '+last.date+' — '+last.total+'/'+last.maxPts+'</div>';
+      if(last)h+='<div class="fs-10 c-text-3 mt-4">آخر تقييم: '+rsD(last.date)+' — '+last.total+'/'+last.maxPts+'</div>';
       h+='</div>';
     });
   }
@@ -543,7 +543,7 @@ function renderSupLabPage(body){
   if(labEvals.length){
     var last=labEvals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
-    h+='<div class="fs-11 c-text-3 mb-6">آخر تقييم: '+last.date+' — '+last.pct+'% ('+last.grade+')</div>';
+    h+='<div class="fs-11 c-text-3 mb-6">آخر تقييم: '+rsD(last.date)+' — '+last.pct+'% ('+last.grade+')</div>';
   }
   h+='<button onclick="openLabEval()" class="w-100p p-11 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('list')+'تقييم المعمل</button>';
   h+='</div>';
@@ -610,7 +610,7 @@ function openLabEval(){
   var total=form.reduce(function(s,sec){return s+sec.items.length;},0);
   var today=bizDate();
   var html='<div class="shtitle">تقييم معمل حلا</div>';
-  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+arC(total,'بند')+'</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+rsD(today)+' · '+arC(total,'بند')+'</div>';
   var itemIdx=0;
   form.forEach(function(sec){
     html+='<div class="bg-surface r-10 p-11 mb-10">';
@@ -736,12 +736,12 @@ function renderAdminEmpRating(body){
       h+='<div class="fs-11 c-text-3">'+(sub.evalForm==='lab'?'🧪 نموذج معمل':'🏪 نموذج فرع')+(required>0?' · '+arC(required,'تقييم')+'/شهر':' · لم يُحدد')+'</div></div>';
       h+='<div class="d-flex ai-center gap-8">';
       h+='<div class="ta-center"><div style="font-size:18px;font-weight:800;color:'+color+';">'+done+(required>0?'/'+required:'')+'</div>';
-      h+='<div style="font-size:10px;color:'+color+';">'+(required===0?'—':done>=required?'✓ مكتمل':done>0?'جارٍ':'لم يبدأ')+'</div></div>';
+      h+='<div style="font-size:12px;color:'+color+';">'+(required===0?'—':done>=required?'✓ مكتمل':done>0?'جارٍ':'لم يبدأ')+'</div></div>';
       h+='<button data-sid="'+sub.id+'" onclick="adminOpenEvalSettings(this)" class="p-6-10 bg-surface-2 bd-none r-8 fs-12 cur-pointer">'+ic('settings',0,1)+'</button>';
       h+='</div></div>';
       if(lastEval){
         var lc=lastEval.pct>=80?'#16A34A':lastEval.pct>=64?'#D97706':'#DC2626';
-        h+='<div class="fs-10 c-text-3">آخر تقييم: '+lastEval.date+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';
+        h+='<div class="fs-10 c-text-3">آخر تقييم: '+rsD(lastEval.date)+' — <span style="color:'+lc+';font-weight:600;">'+lastEval.total+'/'+lastEval.maxPts+' ('+lastEval.grade+')</span></div>';
       }
       h+='</div>';
     });
@@ -783,7 +783,7 @@ function renderAdminBranchEvals(body){
         h+='<div class="d-flex ai-center gap-8 mt-6">'+
           '<div class="flex-1 h-4 bg-border r-3 of-hidden">'+
           '<div style="height:100%;width:'+last.pct+'%;background:'+lc+';border-radius:3px;"></div></div>'+
-          '<span style="font-size:11px;color:'+lc+';font-weight:700;">'+last.pct+'% ('+last.grade+')</span>'+
+          '<span style="font-size:12px;color:'+lc+';font-weight:700;">'+last.pct+'% ('+last.grade+')</span>'+
           '<span class="fs-10 c-text-3">'+(last.shift==='morning'?'☀️':'🌙')+'</span></div>';
       }
       h+='</div>';
@@ -987,7 +987,7 @@ function openBranchEvalForm(branchIdx,branchId,branchName,fromVisit){
   if(isQualityUser()){
     html+=UI.note('كل زيارة للفرع = تقييم. حفظ التقييم يسجّل الزيارة تلقائياً بالتاريخ والوردية نفسيهما.','info','info');
     html+='<label class="flbl">تاريخ الزيارة</label><input class="finp" id="be-date" type="date" value="'+today+'" max="'+today+'"/>';
-  } else html+='<div class="fs-11 c-text-3 ta-center mb-8">'+today+'</div>';
+  } else html+='<div class="fs-11 c-text-3 ta-center mb-8">'+rsD(today)+'</div>';
   html+='<div class="mb-10">';
   html+='<label class="flbl">الوردية</label>';
   html+='<div class="d-flex gap-8 mb-12">';

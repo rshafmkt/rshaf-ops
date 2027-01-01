@@ -46,15 +46,15 @@ function renderWarehouseAdminPage(body){
     '<div><div class="fs-14 fw-700">'+ic('warehouse')+'المستودع</div>'+
     '<div class="fs-11 c-text-3">المسؤول: الحسابات'+(sup?' · '+esc(sup.name):'')+'</div></div>'+
     '<div class="ta-center"><div style="font-size:20px;font-weight:800;color:'+lc+';">'+done+'/'+req+'</div>'+
-    '<div style="font-size:10px;color:'+lc+';">'+(done>=req?'✓ مكتمل':done>0?'جارٍ':'لم يبدأ')+'</div></div></div>';
+    '<div style="font-size:12px;color:'+lc+';">'+(done>=req?'✓ مكتمل':done>0?'جارٍ':'لم يبدأ')+'</div></div></div>';
   if(evals.length){
     var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
     h+='<div class="d-flex ai-center gap-8 mb-4">'+
       '<div class="flex-1 h-5 bg-border r-3 of-hidden">'+
       '<div style="height:100%;width:'+last.pct+'%;background:'+pc+';border-radius:3px;"></div></div>'+
-      '<span style="font-size:11px;font-weight:700;color:'+pc+';">'+last.pct+'% ('+last.grade+')</span></div>';
-    h+='<div class="fs-10 c-text-3">آخر تقييم: '+last.date+' · '+last.supervisorName+'</div>';
+      '<span style="font-size:12px;font-weight:700;color:'+pc+';">'+last.pct+'% ('+last.grade+')</span></div>';
+    h+='<div class="fs-10 c-text-3">آخر تقييم: '+rsD(last.date)+' · '+last.supervisorName+'</div>';
   }
   h+='</div>';
   body.innerHTML=h;
@@ -114,7 +114,7 @@ function renderSupWarehousePage(body){
   if(evals.length){
     var last=evals.sort(function(a,b){return (b.date||'').localeCompare(a.date||'');})[0];
     var pc=last.pct>=90?'#16A34A':last.pct>=70?'#D97706':'#DC2626';
-    h+='<div class="fs-11 c-text-3 mb-6">آخر تقييم: '+last.date+' — '+last.pct+'% ('+last.grade+')</div>';
+    h+='<div class="fs-11 c-text-3 mb-6">آخر تقييم: '+rsD(last.date)+' — '+last.pct+'% ('+last.grade+')</div>';
   }
   h+='<button onclick="openWarehouseEval()" class="w-100p p-11 bg-navy c-fff bd-none r-9 fs-13 fw-600 cur-pointer">'+ic('list')+'تقييم المستودع</button>';
   h+='</div>';
@@ -127,7 +127,7 @@ function openWarehouseEval(){
   var total=form.reduce(function(s,sec){return s+sec.items.length;},0);
   var today=bizDate();
   var html='<div class="shtitle">تقييم المستودع</div>';
-  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+today+' · '+arC(total,'بند')+'</div>';
+  html+='<div class="fs-11 c-text-3 ta-center mb-10">'+rsD(today)+' · '+arC(total,'بند')+'</div>';
   var itemIdx=0;
   form.forEach(function(sec){
     html+='<div class="bg-surface r-10 p-11 mb-10">';

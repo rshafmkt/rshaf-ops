@@ -52,7 +52,7 @@ function _renderWARecord(r,isAdmin){
   if(r.groupName)h+='<span class="fs-11 c-ok bg-ok-soft p-1-7 r-10">'+ic('phone')+r.groupName+'</span>';
   h+='</div>';
   h+='<div class="fs-13 fw-600 c-text mb-3">'+r.note+'</div>';
-  h+='<div class="fs-10 c-text-3">'+r.date+'</div>';
+  h+='<div class="fs-10 c-text-3">'+rsD(r.date)+'</div>';
   h+='</div>';
   h+='<div class="ta-center shrink-0">';
   h+='<div class="fs-18 fw-800 c-bad">−'+deduct+'</div>';

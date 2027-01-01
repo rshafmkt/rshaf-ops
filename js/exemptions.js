@@ -143,7 +143,7 @@ function xOpenRequestModal(empId,weekKey){
   for(var i=0;i<7;i++){
     var day=new Date(sat.getFullYear(),sat.getMonth(),sat.getDate()+i);
     var ds=day.getFullYear()+'-'+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0');
-    html+='<option value="'+ds+'">'+DAYNAMES[i]+' '+day.toLocaleDateString('ar-SA',{day:'numeric',month:'short'})+'</option>';
+    html+='<option value="'+ds+'">'+DAYNAMES[i]+' '+day.toLocaleDateString(RS_LOC,{day:'numeric',month:'short'})+'</option>';
   }
   html+='</select>';
   html+='<label class="flbl">السبب *</label>';

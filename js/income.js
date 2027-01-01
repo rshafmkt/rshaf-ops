@@ -33,7 +33,7 @@ function incMName(m){return rsEn()?(m.nameEn||m.nameAr):(m.nameAr||m.nameEn);}
 async function incLoadCfg(){try{_inc.cfg=await attDoc('incomeCfg','main');}catch(e){_inc.cfg=null;}return _inc.cfg;}
 function incSum(p){return incR2(Object.keys(p||{}).reduce(function(s,k){return s+(Number(p[k])||0);},0));}
 var INC_ST={new:['جديد','#636366','#F2F2F7','New'],read:['تمت القراءة','#003B72','#E8EFF8','Read'],diff:['يوجد فرق','#DC2626','#FEF2F2','Difference'],approved:['معتمد','#16A34A','#ECFDF5','Approved'],needs_fix:['يحتاج تعديل','#D97706','#FFF7ED','Needs fix']};
-function incChip(k){var c=INC_ST[k]||INC_ST.new;return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+L(c[0],c[3])+'</span>';}
+function incChip(k){var c=INC_ST[k]||INC_ST.new;return '<span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+L(c[0],c[3])+'</span>';}
 
 // ── المقارنة: المكتوب × فودكس × الصورة ──
 function incCompare(sh){
@@ -84,7 +84,7 @@ async function incBranchFix(){
   var L1=(await Promise.all(ds.map(function(d){return attDoc('incomeShifts',curBranch.id+'_'+(curBranch.shiftId||'all')+'_'+d).catch(function(){return null;});}))).filter(function(x){return x&&x.status==='needs_fix';});
   if(old)old.remove();if(!L1.length)return;
   var el=document.createElement('div');el.id='ic-fix';el.className='cal-alert';el.setAttribute('role','button');el.onclick=async function(){await incCloseForm();var i=document.getElementById('ic-date');if(i)i.value=L1[0].date;};
-  el.innerHTML='<b>'+L('إقفال يحتاج تعديل','Shift close needs a fix')+'</b>'+L1.map(function(x){return '<div>'+esc(x.date)+(x.review&&x.review.note?': '+esc(x.review.note):'')+'</div>';}).join('');
+  el.innerHTML='<b>'+L('إقفال يحتاج تعديل','Shift close needs a fix')+'</b>'+L1.map(function(x){return '<div>'+rsD(x.date)+(x.review&&x.review.note?': '+esc(x.review.note):'')+'</div>';}).join('');
   host.parentNode.insertBefore(el,host);
 }
 function incTotal(){var t=0;document.querySelectorAll('.ic-amt').forEach(function(i){t+=Number(i.value)||0;});var e=document.getElementById('ic-total');if(e)e.textContent=incFmt(t);}
@@ -159,7 +159,7 @@ async function incRenderList(){
   if(!show.length)h+='<div class="empty-st">لا توجد إقفالات في هذه الفترة</div>';
   show.forEach(function(s){
     h+='<div class="mb-8 cur-pointer card rs-in list-row" data-id="'+esc(s.id)+'" onclick="incOpen(this.getAttribute(\'data-id\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+(s.isSurprise?' <span class="shift-tag">جرد مفاجئ</span>':'')+'</b>'+
-      '<div class="fs-12 c-text-2 mt-2">'+s.date+' · '+esc(s.by||'')+'</div></div><div class="ta-left flex-none"><b class="fs-15">'+incFmt(s.total)+'</b><div class="mt-3">'+incChip(incState(s))+'</div></div></div>';
+      '<div class="fs-12 c-text-2 mt-2">'+rsD(s.date)+' · '+esc(s.by||'')+'</div></div><div class="ta-left flex-none"><b class="fs-15">'+incFmt(s.total)+'</b><div class="mt-3">'+incChip(incState(s))+'</div></div></div>';
   });
   document.getElementById('inc-list').innerHTML=h;
 }
@@ -169,7 +169,7 @@ async function incOpen(id){
   var ph=[];try{ph=await opsQuery('incomePhotos',[['shiftDoc','EQUAL',id]]);}catch(e){}
   var cmp=incCompare(s),ai=s.ai,p=s.review&&s.review.payments||s.payments||{};
   var cell=function(v,d){return '<td style="text-align:center;padding:6px 4px;'+(d!=null&&Math.abs(d)>=amt('incTol')?'color:#DC2626;font-weight:700;':'')+'">'+incFmt(v)+'</td>';};
-  var h='<div class="shtitle">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+'</div><div class="fs-12 c-text-2 mb-8">'+s.date+' · '+esc(s.by||'')+(s.isSurprise?' · جرد مفاجئ':'')+' · '+incChip(incState(s))+'</div>';
+  var h='<div class="shtitle">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+'</div><div class="fs-12 c-text-2 mb-8">'+rsD(s.date)+' · '+esc(s.by||'')+(s.isSurprise?' · جرد مفاجئ':'')+' · '+incChip(incState(s))+'</div>';
   if(cmp.alerts.length)h+='<div class="inc-alerts">'+cmp.alerts.map(function(a){return '<div>'+ic('alert')+esc(a)+'</div>';}).join('')+'</div>';
   else if(ai)h+='<div class="inc-ok">✓ المكتوب يطابق فودكس والصور</div>';
   else h+='<div class="inc-wait">لم تُقرأ الصور بالذكاء الاصطناعي بعد (تُقرأ خلال دقائق)</div>';

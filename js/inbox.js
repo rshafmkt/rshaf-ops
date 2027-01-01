@@ -143,7 +143,7 @@ var IB_SRC={
       if(hr)(await Promise.all((await orgLoadTeam()).map(function(e){return q([['subId','EQUAL','emp_'+e.id]]);}))).forEach(function(x){O=O.concat(x);L=L.concat(x.filter(function(y){return y.status==='pending';}));});
       if(hr)L=L.filter(function(x){return !gmx(x,O.concat(L));}); // المتعارضة عند الرئيس التنفيذي
     }
-    return L.concat(W).map(function(x){var w=W.indexOf(x)>=0;return {k:(w?'lv24:':'lv:')+x.id+(w&&x.status==='hr'?':hr':''),at:w?ntOldAt(x.status==='hr'?x.headAt||x.at:x.at):x.at||'',title:!w&&curRole==='super'&&gmx(x,ALL)?'طلب إجازة متعارض بانتظار قرارك':w?'طلب إجازة بلا رد من '+(x.status==='hr'?'الموارد البشرية':'المدير المباشر')+NT_LATE_TX:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days?arC(+x.days,'يوم'):'')+' من '+(x.from||''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
+    return L.concat(W).map(function(x){var w=W.indexOf(x)>=0;return {k:(w?'lv24:':'lv:')+x.id+(w&&x.status==='hr'?':hr':''),at:w?ntOldAt(x.status==='hr'?x.headAt||x.at:x.at):x.at||'',title:!w&&curRole==='super'&&gmx(x,ALL)?'طلب إجازة متعارض بانتظار قرارك':w?'طلب إجازة بلا رد من '+(x.status==='hr'?'الموارد البشرية':'المدير المباشر')+NT_LATE_TX:x.addByName?'إجازة أضافها '+x.addByName+' بانتظار ردك':'طلب إجازة بانتظار ردك',text:(x.name||'')+' · '+(x.days?arC(+x.days,'يوم'):'')+' من '+(x.from?rsD(x.from):''),tone:'warn',home:'wait',open:function(){_att.tab='leaves';if(curRole==='super')modClick('attendance','الحضور والانصراف','');else supModById('attendance');}};});
   },
   // إقفالات الدخل: سطر واحد بالعدد (للمدير العام واللي عنده قسم الدخل)
   inc:async function(){

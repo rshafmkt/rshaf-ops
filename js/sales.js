@@ -125,7 +125,7 @@ function renderSalesResults(){
         h+='<div style="font-size:13px;font-weight:800;color:'+sc+';">'+(actualSales!==null?_fmtNum(actualSales)+' ﷼':'—')+'</div>';
         if(actualSales!==null&&targetSales>0){
           var pct=Math.round(actualSales/targetSales*100);
-          h+='<div style="font-size:10px;color:'+sc+';">'+pct+'% من الهدف</div>';
+          h+='<div style="font-size:12px;color:'+sc+';">'+pct+'% من الهدف</div>';
         }
         h+='</div>';
       }
@@ -564,7 +564,7 @@ function renderParsedPreview(){
     var nr=near.find(function(x){return x.rec===r;});
     h+='<span class="fs-12 fw-600 flex-1">'+esc(r.branchName)+(nr?'<br/><span class="fs-10 c-text-2">الاسم في الملف: '+esc(nr.file)+'</span>':'')+'</span>';
     h+='<div class="ta-left ml-8">';
-    h+='<div class="fs-11 c-ok">'+Number(r.actualSales).toLocaleString('ar-SA')+' ﷼</div>';
+    h+='<div class="fs-11 c-ok">'+Number(r.actualSales).toLocaleString(RS_LOC)+' ﷼</div>';
     h+='<div class="fs-10 c-text-2">متوسط: '+r.actualAvg.toFixed(2)+'</div></div>';
     h+='<button onclick="editParsedRow('+idx+')" class="mr-6 p-4-8 bg-surface-2 bd-none r-6 fs-12 cur-pointer">'+ic('edit',0,1)+'</button>';
     h+='</div>';
@@ -738,14 +738,14 @@ function renderSupQuarterTargets(){
           h+='<div class="fs-12 fw-700 c-text">'+_fmtNum(ms.sales)+'</div>';
           if(aDoc&&aDoc.actualSales){
             var pct2=Math.round((parseFloat(aDoc.actualSales)||0)/(parseFloat(ms.sales)||1)*100);
-            h+='<div style="font-size:10px;color:'+(achieved===true?'#16A34A':'#DC2626')+';">'+_fmtNum(aDoc.actualSales)+' ('+pct2+'%)</div>';
+            h+='<div style="font-size:12px;color:'+(achieved===true?'#16A34A':'#DC2626')+';">'+_fmtNum(aDoc.actualSales)+' ('+pct2+'%)</div>';
           }
         }
         if(hasAvg){
           h+='<div class="fs-9 c-text-3 mt-3">'+ic('income')+'متوسط</div>';
           h+='<div class="fs-12 fw-700 c-text">'+_fmtNum(ms.avgBill)+'</div>';
           if(aDoc&&aDoc.actualAvg){
-            h+='<div style="font-size:10px;color:'+(achAvg2(aDoc,ms)?'#16A34A':'#DC2626')+';">'+_fmtNum(aDoc.actualAvg)+'</div>';
+            h+='<div style="font-size:12px;color:'+(achAvg2(aDoc,ms)?'#16A34A':'#DC2626')+';">'+_fmtNum(aDoc.actualAvg)+'</div>';
           }
         }
         if(!hasSales&&!hasAvg){
@@ -817,7 +817,7 @@ function renderSupSalesResults(){
       h+='<span class="fs-12 c-warn fw-600">'+ic('hourglass')+'لم تُرفع النتائج</span>';
     } else {
       h+='<div class="ta-center"><div class="fs-28">'+(overall?'✅':'❌')+'</div>';
-      h+='<div style="font-size:10px;font-weight:700;color:'+(overall?'#16A34A':'#DC2626')+'">'+(overall?'حققت الهدف':'لم تحقق')+'</div></div>';
+      h+='<div style="font-size:12px;font-weight:700;color:'+(overall?'#16A34A':'#DC2626')+'">'+(overall?'حققت الهدف':'لم تحقق')+'</div></div>';
     }
     h+='</div>';
 
@@ -830,7 +830,7 @@ function renderSupSalesResults(){
         h+='<div class="fs-10 c-text-3 mb-3">'+ic('coins')+'المبيعات</div>';
         h+='<div class="fs-11 c-text-2">الهدف: '+_fmtNum(targetSales)+' ﷼</div>';
         h+='<div style="font-size:15px;font-weight:800;color:'+sc+';">'+(actualSales!==null?_fmtNum(actualSales)+' ﷼':'—')+'</div>';
-        if(pct!==null)h+='<div style="font-size:11px;font-weight:600;color:'+sc+';">'+pct+'%</div>';
+        if(pct!==null)h+='<div style="font-size:12px;font-weight:600;color:'+sc+';">'+pct+'%</div>';
         if(pct!==null){
           h+='<div class="h-4 bg-border r-2 mt-5 of-hidden">';
           h+='<div style="height:100%;width:'+Math.min(100,pct)+'%;background:'+sc+';border-radius:2px;"></div></div>';

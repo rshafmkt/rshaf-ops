@@ -41,7 +41,7 @@ function lbRow(k,v,b){return '<div class="d-flex jc-space-between gap-8 p-9-0 bd
 function lbHtml(c){
   var D=function(n){return L(arC(n,'يوم'),lbN(n)+' days');};
   return '<div class="d-flex jc-space-between ai-center gap-8 mb-6"><b class="fs-14">'+L('المتاح لك حالياً','You can use now')+'</b><b class="fs-18 '+(c.ok?'c-ok':'c-warn')+'">'+D(c.ok)+'</b></div>'+
-    lbRow(L('تاريخ المباشرة','Start date'),'<span dir="ltr">'+esc(c.start)+'</span>')+lbRow(L('الرصيد السنوي','Yearly balance'),D(c.annual))+
+    lbRow(L('تاريخ المباشرة','Start date'),rsD(c.start))+lbRow(L('الرصيد السنوي','Yearly balance'),D(c.annual))+
     lbRow(L('رصيدك المتجمّع حتى اليوم','Earned so far')+' ('+L('الأشهر المكتملة: ','full months: ')+c.months+')',D(c.earned))+lbRow(L('المستخدم','Used')+(c.next?' ('+L('منها قادمة ','upcoming ')+c.next+')':''),D(c.used))+
     (c.adj?lbRow(L('تعديل من المدير','Adjusted by manager'),(c.adj>0?'+':'')+D(c.adj)):'')+lbRow(L('المتبقي','Remaining'),D(c.left),true);
 }
@@ -264,7 +264,7 @@ function laRead(){
   if(!R.test(f)||!R.test(t)){o.bad='التاريخان مطلوبان';return o;}
   if(t<f){o.bad='نهاية الإجازة قبل بدايتها';return o;}
   o.d=attDays(f,t);if(o.d>180){o.bad='أقصى مدة 180 يوماً في المرة';return o;}
-  var c=laClash(s,f,t);if(c){o.bad=(c.wait?'لديه طلب بانتظار الرد':'له إجازة مسجّلة')+' في نفس الأيام: من '+c.from+' إلى '+c.to+'. لا تُضاف مرتين.';return o;}
+  var c=laClash(s,f,t);if(c){o.bad=(c.wait?'لديه طلب بانتظار الرد':'له إجازة مسجّلة')+' في نفس الأيام: من '+rsD(c.from)+' إلى '+rsD(c.to)+'. لا تُضاف مرتين.';return o;}
   var td=opsNow().date;if(t>td&&!s.emp&&typeof _lvConflicts==='function'){var cf=_lvConflicts(s.id,f,t);if(cf.length&&_att.lvMode==='hr')o.clash=true;else if(cf.length){o.bad='الفترة القادمة محجوزة بإجازة معتمدة لـ '+cf.map(function(x){return x.name;}).join('، ');return o;}}
   var lv=(LB.docs[s.id]||{}).lv,b=lbOf(s),n=o.d;
   if(o.k!==lbCfg().type)o.info.push(arC(o.d,'يوم')+'. هذا النوع لا يُخصم من الرصيد السنوي.');
