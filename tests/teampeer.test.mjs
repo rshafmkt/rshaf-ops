@@ -92,7 +92,7 @@ c._calVals = () => ['G2']; c._taskParseLinks = () => []; c.calTasks = async () =
 await c.calTaskSave(); assert.equal(saved.length, 1); assert.equal(saved[0][2].brand, 'perk');
 // نسخة 112: التسليم في اليوم نفسه حتى نهايته، والماضي مرفوض، ومشرفو الفروع من الغد
 assert.equal(saved[0][2].due, '2027-01-04T17:00'); saved.length = 0; els['ck-d'].value = '2027-01-01'; await c.calTaskSave(); assert.equal(saved[0][2].due, '2027-01-01T23:59');
-els['ck-d'].value = '2026-12-31'; await assert.rejects(c.calTaskSave(), /انتهى موعد/); els['ck-d'].value = '2027-01-01';
+els['ck-d'].value = ''; await assert.rejects(c.calTaskSave(), /موعد التسليم مطلوب/); els['ck-d'].value = '2026-12-31'; await assert.rejects(c.calTaskSave(), /انتهى موعد/); els['ck-d'].value = '2027-01-01';
 { const ppl = c.calTaskPeople; c.calTaskPeople = () => [{ id: 'G2', name: 'م', src: 'tasks' }]; await assert.rejects(c.calTaskSave(), /مشرفي الفروع/); c.calTaskPeople = ppl; } assert.equal(saved.length, 1);
 c.calTaskForm('2027-01-01'); assert(/min="2027-01-01" value="2027-01-01"/.test(html));
 c._cal.tasks = ['perk', 'rshaf', ''].map(b => ({ date: '2027-01-04', brand: b })); c._cal.brand = 'perk';

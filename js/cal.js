@@ -179,7 +179,8 @@ function calTaskForm(day){
 async function calTaskSave(){
   var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date,links=_taskParseLinks(document.getElementById('ck-l').value).slice(0,10),brand=(document.getElementById('ck-b')||{}).value||'';
   if(!t){alert('العنوان مطلوب');return;}
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<today){alert(L('انتهى موعد التسليم. الرجاء اختيار اليوم أو تاريخ لاحق','That date has passed. Please choose today or later'));return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){alert(L('موعد التسليم مطلوب','A due date is required'));return;}
+  if(d<today){alert(L('انتهى موعد التسليم. الرجاء اختيار اليوم أو تاريخ لاحق','That date has passed. Please choose today or later'));return;}
   if(!ids.length){alert('يجب اختيار شخص واحد على الأقل');return;}
   var pp=calTaskPeople().filter(function(p){return ids.indexOf(p.id)>=0;}),b=document.getElementById('ck-ok'),left=[],noFile=[],files=_tt.newFiles.slice();
   // مدة مهام مشرفي الفروع بالأيام وأقلها يوم (js/tasks.js والقواعد)، فما تنحفظ لنفس اليوم
