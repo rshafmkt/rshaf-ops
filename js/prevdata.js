@@ -148,7 +148,7 @@ async function pvSave(){
       if(e&&(e.conflict||e.status))throw e;var z=null;try{z=await pvLoad();}catch(_){}
       if(!z)throw _xsErr('انقطع الاتصال، ولم نتأكد من الحفظ. الرجاء رفع الملف مرة أخرى لمعرفة المتبقي');if(z.n)throw e;
     }
-    PV.left=P.moves.map(function(m){return Object.assign({day:day},m);});PV.saved=P.n;PV.plan=null;
+    PV.left=(PV.left||[]).concat(P.moves.map(function(m){return Object.assign({day:day},m);}));PV.saved=P.n;PV.plan=null;
   }catch(e){PV.busy=false;PV.msg=UI.note(esc(e.xs?e.message:e&&e.conflict?'عدّل جهاز آخر البيانات في اللحظة نفسها، ولم يُحفظ شيء. الرجاء الحفظ مرة أخرى':'لم يُحفظ شيء: '+(e&&e.message||'')),'bad');pvRender();return;}
   PV.busy=false;await pvAfter();
 }
