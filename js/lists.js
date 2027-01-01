@@ -99,7 +99,7 @@ async function saveListEditor(){
   if(bad){alert(bad);return;}
   out=out.concat(_le.gone.map(function(x){return Object.assign({},x,{deleted:true});}));
   var b=document.getElementById('le-save');b.disabled=true;
-  var before=_listAll(_le.key);
+  var before=_listAll(_le.key);if(_le.key==='inventoryItems')invCostKeep(before,out);
   try{var patch={};patch[_le.key]=out;await fbUp('appLists','main',patch);_lists[_le.key]=out;
     if(_le.key==='jobTitles')await jtRenamed(before,out);
     closeM();if(window.renderSettings)renderSettings();}

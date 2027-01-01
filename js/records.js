@@ -134,14 +134,10 @@ function rptBonus(emp,month,year){
   branches.forEach(function(b){
     var bid=b.branchId||'';
     var r=calcBranchBonus(b,bid,month,year);
-    var key=(bid||b.name)+'_'+year+'_'+month;
-    var d=_bonusData[key]||{};
-    var srvPts=Math.max(0,100-(parseInt(d.excelNeg)||0)*5);
-    var total=r.avgPts+r.satisfactionPts+srvPts;
-    var pct=r.salesAchieved?Math.min(100,Math.round(total/3)):0;
+    var no=function(k,v){return r.need.indexOf(k)>=0?'غير متوفر':v+'/100';};
     rows.push([b.name,r.salesAchieved?'حقق':'لم يحقق',
       r.actualSales!==null?Number(r.actualSales).toLocaleString(RS_LOC):'—',
-      r.satisfactionPts+'/100',srvPts+'/100',pct+'%']);
+      no('تقييمات قوقل',r.satisfactionPts),no('شكاوى الخدمة',r.servicePts),r.incomplete?'غير مكتمل':r.bonusPct+'%']);
   });
   return rows;
 }
