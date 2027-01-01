@@ -65,4 +65,15 @@ assert.equal(c.pvParse(sh({ ق: [['المشرف', 'القسم', 'النقاط', 
 // من خرج نهائياً: القراءة ما تفرّغ قائمته، فينذكر في المعاينة وما يرجع برقمه
 const pid = sp.subs[0].id; Object.assign(c, { loadLists: async () => {}, _subsOut: [{ id: pid, name: 'عامل أ', finalExitDate: '2026-12-01' }, { id: 'zz', name: 'عامل ب', finalExitDate: '2026-12-01' }], fxSplit: l => { c._subsOut = []; return l; }, fbGet: async k => k === 'employees' ? JSON.parse(JSON.stringify(E3)) : [] });
 c.SXF = c.pvParse(sh(SX)); const pl = J(await vm.runInContext('PV.f=SXF,pvLoad()', c)); assert(!pl.subs.some(s => s.id === pid)); assert(/عامل أ.*خروجه النهائي/.test(pl.bad.join())); assert(/عامل ب[^،]*خروجه النهائي/.test(JSON.stringify(pl.say)));
+// نسخة 114: موظفو الفرع ينتقلون معه إلى مشرفه، ومن بقي من نقل أقدم يلحق به. والسائق والمعمل ومن خرج والمحذوف وموظفو الفروع الأخرى لا يتغيرون
+const MS = [['m1', 'b1', 'o'], ['m2', 'b1', 'h'], ['m3', 'b2', 'o'], ['m4', 'drivers', 'o'], ['m5', 'b1', 'o', { deleted: true }], ['m6', 'b1', 'o', { finalExitDate: '2026-12-01' }], ['m7', 'b1', 'o', { isLabEmp: true }], ['m8', 'b1', '']].map(([id, b, sup, x]) => ({ id, name: 'عامل ' + id, branchId: b, branchName: b === 'b1' ? 'أول' : 'ثاني', shift: 'am', supervisorId: sup, ...x })), MF = { ف: [V, ['أول', 'Haytham', 3, 3], ['ثاني', '', 2, 2]] };
+const mg = J(c.pvPlan(c.pvParse(sh(MF)), E3, [], MS, D)); assert.deepEqual(mg.mv.map(x => [x.id, x.from, x.to]), [['m1', 'o', 'h'], ['m8', '', 'h']]); assert(/موظفوه ينتقلون إلى Haytham \(2\): عامل m1، عامل m8/.test(JSON.stringify(mg.say))); assert(!/يبقون/.test(JSON.stringify(mg.say)));
+const E5 = E3.map(e => mg.cards[e.id] || e), late = J(c.pvPlan(c.pvParse(sh(MF)), E5, [], MS, D)); assert.equal(late.moves.length, 0); assert.equal(late.mv.length, 2); assert.equal(late.n, 1);
+const ag = J(c.pvPlan(c.pvParse(sh(MF)), E5, [], MS.map(x => mg.mv.some(q => q.id === x.id) ? { ...x, supervisorId: 'h' } : x), D)); assert.equal(ag.n, 0); assert.equal(ag.mv.length, 0);
+// ورقة الموظفين في الملف نفسه: من ينتقل مع فرعه ليس «مشرفاً مختلفاً»
+const mb = J(c.pvPlan(c.pvParse(sh({ ...MF, م: [['الموظف', 'الفرع', 'الشفت'], ['عامل m1', 'أول', 'صباحي']] })), E3, [], MS, D)); assert.deepEqual([mb.bad, mb.subs.length], [[], 0]);
+// المعاينة والحفظ قراءتان: ترتيب الحقول المختلف ليس تغييراً، والقيمة المختلفة تغيير
+const rev = v => Array.isArray(v) ? v.map(rev) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).reverse().map(k => [k, rev(v[k])])) : v, P0 = (e, s) => c.pvSig(c.pvPlan(c.pvParse(sh(MF)), e, [], s, D));
+assert.notEqual(JSON.stringify(rev(E3)), JSON.stringify(E3)); assert.equal(P0(rev(E3), rev(MS)), P0(E3, MS)); assert.equal(P0(E3.map(e => ({ ...e, phone: 'x' })), MS), P0(E3, MS));
+assert.notEqual(P0(E3.map(e => e.id === 'o' ? { ...e, modules: ['bonus'] } : e), MS), P0(E3, MS)); assert.notEqual(P0(E3, MS.slice(1)), P0(E3, MS));
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');

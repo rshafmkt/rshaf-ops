@@ -36,9 +36,13 @@ function pvParse(x){
   return F;
 }
 function pvId(n){var a=5381,b=52711,t=xsKey(n);for(var i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0;}return a.toString(36)+b.toString(36);}
+// مقارنة بيانات من قراءتين: قاعدة البيانات ترجّع الحقول بترتيب يختلف من قراءة لقراءة، فنرتّبها أول
+function pvJ(v){return JSON.stringify(v,function(k,x){return x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce(function(o,q){o[q]=x[q];return o;},{}):x;});}
+// ما سيُكتب فقط: البطاقة الجديدة كاملة، ومن الموجودة الحقول التي تُحفظ. تغيّر الجوال أو مكان الحضور مثلاً لا يوقف الحفظ
+function pvSig(P){return pvJ([P.say,Object.keys(P.cards).sort().map(function(i){var c=P.cards[i];return P.isNew[i]?c:[i,c.modules||null,c.points||null,c.branches||null];}),P.lic,P.subs,P.mv]);}
 // الملف مع الموجود → الخطة. E: كل البطاقات (ومعها المحذوفة)، L: سجلات التراخيص، S: موظفين الفروع، O: اللي انتهى خروجهم النهائي
 function pvPlan(F,E,L,S,day,O){
-  var P={cards:{},isNew:{},say:[],lic:[],moves:[],subs:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
+  var P={cards:{},isNew:{},say:[],lic:[],moves:[],subs:[],mv:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
   var say=function(id,t){var s=P.say.find(function(q){return q.id===id;});if(!s)P.say.push(s={id:id,t:[]});s.t.push(t);P.n++;};
   var find=function(n){var k=xsKey(al[xsKey(n)]||n),a=live.filter(function(e){return xsKey(e.name)===k;});return a.length===1?a[0]:a.length?'dup':null;};
   // الاسم → بطاقته، أو يكتب السبب ويرجّع null. br: لازم يكون ممن يمسكون الفروع
@@ -95,7 +99,6 @@ function pvPlan(F,E,L,S,day,O){
       if(to&&to.id!==own.id){
         if(!b.branchId)b.branchId='br_'+pvId(r.br);
         c.branches.splice(ix,1);var fr=own;c=card(to);c.branches=(c.branches||[]).concat(b);own=to;t.push('ينتقل من '+fr.name+' إلى '+to.name);
-        var ns=(S||[]).filter(function(s){return !s.deleted&&s.supervisorId===fr.id&&s.branchId===b.branchId;}).length;if(ns)t.push('موظفوه ('+ns+') يبقون لدى '+fr.name+' حتى نقلهم من «الموظفون»');
         P.moves.push({bid:b.branchId,from:fr.id,fromName:fr.name,to:to.id,toName:to.name});
       }
     }
@@ -103,6 +106,9 @@ function pvPlan(F,E,L,S,day,O){
     var two=function(i,nm){if(z[i]||z[i+1])t.push(nm+' صباحاً ومساءً: '+(hit&&was[i]+was[i+1]?'من '+was[i]+' و'+was[i+1]+' إلى ':'')+(b[PV_N[i][2]]||0)+' و'+(b[PV_N[i+1][2]]||0));};
     two(0,'الزيارات في الأسبوع');if(z[0]||z[1])b.weeklyTarget=(b.targetMorning||0)+(b.targetEvening||0);two(2,'التقييمات المطلوبة');
     if(ov&&ov.id!==own.id&&b.oversightSupId!==ov.id){t.push('الإشراف: '+ov.name);b.oversightSupId=ov.id;}two(4,'زيارات الإشراف');two(6,'زيارات الجودة');
+    // موظفو الفرع يتبعون مشرفه، ومعهم من بقي لدى مشرفه السابق بعد نقل أقدم. تظهر أسماؤهم في المعاينة قبل الحفظ
+    if(to&&!b.isLabBranch){var fl=(S||[]).filter(function(s){if(s.deleted||s.isLabEmp||bzGone(s,day)||s.supervisorId===own.id)return false;var q=bzOf(s);return q.bid!==BZ_DRV&&(q.bid?q.bid===b.branchId:!!q.name&&pvK(q.name)===pvK(b.name));}).sort(function(x,y){return x.id<y.id?-1:1;});
+      fl.forEach(function(s){P.mv.push({id:s.id,name:s.name||'',from:s.supervisorId||'',to:own.id,toName:own.name});});if(fl.length)t.push('موظفوه ينتقلون إلى '+own.name+' ('+fl.length+'): '+fl.map(function(s){return s.name;}).join('، '));}
     if(t.length)say('b:'+b.branchId+':'+b.name,t.join('، '));
   });
   // موظفو الفروع: بعد الفروع، عشان كل واحد يروح لمشرف فرعه الجديد
@@ -113,7 +119,7 @@ function pvPlan(F,E,L,S,day,O){
     var sp=r.sup?who(r.sup,r.w,'المشرف',true):null;if(r.sup&&!sp)return;
     if(sp&&!drv&&m.length===1&&m[0].e.id!==sp.id){P.bad.push(r.w+'«'+r.name+'»: مشرف الفرع «'+m[0].b.name+'» هو '+m[0].e.name+'، وفي الملف '+sp.name);return;}
     var h=(S||[]).filter(function(x){return !x.deleted&&!bzGone(x,day)&&xsKey(x.name)===k;})[0];
-    if(h){var q=bzOf(h);if(drv?q.bid!==BZ_DRV:lab?!h.isLabEmp:m.length===1&&((q.bid?q.bid!==m[0].b.branchId:q.name!==m[0].b.name)||(sh&&q.sh!==sh)||h.supervisorId!==m[0].e.id))P.bad.push(r.w+'«'+r.name+'» موجود في النظام بفرع أو شفت أو مشرف مختلف، ولا يتغير من هنا');return;}
+    if(h){var q=bzOf(h);if(drv?q.bid!==BZ_DRV:lab?!h.isLabEmp:m.length===1&&((q.bid?q.bid!==m[0].b.branchId:q.name!==m[0].b.name)||(sh&&q.sh!==sh)||(h.supervisorId!==m[0].e.id&&!P.mv.some(function(x){return x.id===h.id&&x.to===m[0].e.id;}))))P.bad.push(r.w+'«'+r.name+'» موجود في النظام بفرع أو شفت أو مشرف مختلف، ولا يتغير من هنا');return;}
     if(live.some(function(e){return xsKey(e.name)===k;})){P.bad.push(r.w+'«'+r.name+'» له بطاقة بين المشرفين وموظفي الأقسام');return;}
     if(!drv&&m.length!==1){P.bad.push(r.w+'«'+r.name+'»: الفرع «'+r.br+'» '+(m.length?'مكرر':'غير موجود')+' في النظام');return;}
     if(!drv&&!lab&&!sh){P.bad.push(r.w+'«'+r.name+'»: الشفت غير مكتوب أو غير واضح');return;}
@@ -172,16 +178,21 @@ async function pvSave(){
   PV.busy=true;document.getElementById('pv-go').innerHTML='<div class="load-st">جارٍ الحفظ...</div>';
   try{
     var N=await pvLoad(),day=bizDate(),W=[],now=new Date().toISOString();
-    if(JSON.stringify([N.say,N.cards,N.lic,N.subs])!==JSON.stringify([P.say,P.cards,P.lic,P.subs])){PV.plan=N;throw _xsErr('تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');}
+    if(pvSig(N)!==pvSig(P)){PV.plan=N;throw _xsErr('تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');}
     for(var id in P.cards){
       var c=Object.assign({},P.cards[id]);delete c.id;delete c._createTime;
       if(P.isNew[id]){W.push({col:'employees',id:id,add:Object.assign(c,{createdAt:now,via:'prev'})});continue;}
       var raw=await attRaw('employees',id),o=raw&&_fbDoc(raw),e=emps.find(function(x){return x.id===id;}),d={};if(!o||o.deleted)throw _xsErr('بطاقة «'+c.name+'» لم تعد موجودة في النظام');
-      ['modules','points','branches'].forEach(function(k){if(JSON.stringify(c[k]||null)===JSON.stringify(e[k]||null))return;if(JSON.stringify(o[k]||null)!==JSON.stringify(e[k]||null))throw _xsErr('تغيّرت بطاقة «'+c.name+'» أثناء الحفظ. الرجاء المحاولة مرة أخرى');d[k]=c[k];});
+      ['modules','points','branches'].forEach(function(k){if(pvJ(c[k]||null)===pvJ(e[k]||null))return;if(pvJ(o[k]||null)!==pvJ(e[k]||null))throw _xsErr('تغيّرت بطاقة «'+c.name+'» أثناء الحفظ. الرجاء المحاولة مرة أخرى');d[k]=c[k];});
       if(Object.keys(d).length)W.push({col:'employees',id:id,data:d,raw:raw});
     }
     for(var i=0;i<P.lic.length;i++){var l=P.lic[i];if(!l.has)W.push({col:'branchLicenses',id:l.id,add:Object.assign({branchId:l.bid},l.v)});else{var rl=await attRaw('branchLicenses',l.id);if(!rl||Object.keys(l.v).some(function(k){return _fbDoc(rl)[k];}))throw _xsErr('تغيّر سجل التراخيص أثناء الحفظ. الرجاء المحاولة مرة أخرى');W.push({col:'branchLicenses',id:l.id,data:l.v,raw:rl});}}
     P.subs.forEach(function(s){W.push({col:'subEmployees',id:s.id,add:Object.assign({},s.d,{createdAt:now,via:'prev'})});});
+    // الموظف ينتقل مع فرعه: بطاقته وحساب حضوره وسجل النقل في الحفظة نفسها، وتقييماته السابقة تبقى لمشرفه السابق
+    for(var v=0;v<P.mv.length;v++){var m=P.mv[v],rs=await attRaw('subEmployees',m.id),ds=rs&&_fbDoc(rs);if(!ds||ds.deleted||(ds.supervisorId||'')!==m.from)throw _xsErr('تغيّرت بطاقة «'+m.name+'» أثناء الحفظ. الرجاء المحاولة مرة أخرى');
+      W.push({col:'subEmployees',id:m.id,data:{supervisorId:m.to,supervisorName:m.toName},raw:rs});
+      var mu=(ds.att||{}).uid;if(mu){var rr=await attRaw('roles',mu);if(rr&&_fbDoc(rr).role==='staff')W.push({col:'roles',id:mu,data:{supervisorId:m.to},raw:rr});}
+      W.push({col:'subTransferLog',id:m.id+'_'+Date.now(),add:{subId:m.id,subName:m.name,fromSupId:m.from,toSupId:m.to,date:day,ts:Date.now()}});}
     P.moves.forEach(function(m){var b=(P.cards[m.to].branches||[]).find(function(x){return x.branchId===m.bid;});W.push({col:'branchTransferLog',id:m.bid+'_'+Date.now(),add:{branchId:m.bid,branchName:b.name,branchData:b,fromEmpId:m.from,fromEmpName:m.fromName,toEmpId:m.to,toEmpName:m.toName,date:day,ts:Date.now()}});});
     try{await fbTx(W);}catch(e){
       // الرد ضاع بعد الحفظ؟ نقرا من جديد: لو ما بقى تغيير فهو محفوظ
@@ -197,7 +208,7 @@ async function pvAfter(){
   if(PV.busy)return;PV.busy=true;var L=PV.left||[],bad=[];
   for(var j=0;j<L.length;j++)if(!await trRecs(L[j].bid,L[j].from,L[j].to,L[j].toName,L[j].day))bad.push(L[j]);
   PV.left=bad;fbInvalidate();
-  try{window._branchTransferLog=await fbGet('branchTransferLog');if(PV.f)PV.plan=await pvLoad();}catch(e){PV.plan=null;}
+  try{window._branchTransferLog=await fbGet('branchTransferLog');window._subTransferLog=await fbGet('subTransferLog');if(PV.f)PV.plan=await pvLoad();}catch(e){PV.plan=null;}
   PV.busy=false;PV.msg=bad.length&&!PV.saved?'':UI.note(!PV.saved?'تم نقل سجلات اليوم.':'تم حفظ '+arC(PV.saved,'تغيير',1)+'. كلمة السر لكل بطاقة جديدة من زر «كلمة السر» في القائمة.','ok');PV.saved=0;
   pvRender();
 }
