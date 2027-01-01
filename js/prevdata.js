@@ -2,24 +2,29 @@
 // ملف Excel ينقرا في متصفحه هو (js/xlsxsafe.js) وما ينرفع لأي مكان: المشرفين وأقسامهم ونقاطهم، وفروعهم وعدد زياراتها، وتواريخ التراخيص.
 // أوراقه تنعرف من عناوينها: «المشرف» مع «القسم»، «الفرع» مع «المشرف»، «الفرع» مع أسماء التراخيص، «المشرف» مع «النوع».
 // وورقة «الموظف» مع «القسم الإداري»: بطاقة لموظف القسم (المحاسب، أمين المستودع...)، وأيقوناته من ورقة الأقسام نفسها.
+// وورقة «الموظف» مع «الفرع» و«الشفت»: موظفو الفروع والسائقون والمعمل، ومشرف كل واحد هو مشرف فرعه بعد النقل. الموجود بالاسم ما يتكرر وما يتغير.
+// الفرع اللي له اسمان ينكتب «اسم / اسم»، ويؤخذ المطابق لاسمه في النظام.
 // كل تغيير ينعرض قبل الحفظ (من كذا إلى كذا). ما ينشال قسم من أحد، والترخيص المكتوب في النظام ما يتغير، والملف مرة ثانية ما يكرر شي.
 // ينحفظ كله سوا أو ما ينحفظ شي، وبشرط إن ما غيّر أحد البطاقات بعد المعاينة. كلمة السر من زر «كلمة السر» بعدها.
 var PV={f:null,plan:null,msg:'',busy:false};
-var PV_N=[['tm','زيارات الصباح','targetMorning'],['te','زيارات المساء','targetEvening'],['rm','تقييم الصباح','reqMorning'],['re','تقييم المساء','reqEvening'],['om','إشراف الصباح','ovTargetMorning'],['oe','إشراف المساء','ovTargetEvening']];
+var PV_N=[['tm','زيارات الصباح','targetMorning'],['te','زيارات المساء','targetEvening'],['rm','تقييم الصباح','reqMorning'],['re','تقييم المساء','reqEvening'],['om','إشراف الصباح','ovTargetMorning'],['oe','إشراف المساء','ovTargetEvening'],['qm','جودة الصباح','qTargetMorning'],['qe','جودة المساء','qTargetEvening']];
 function pvK(v){return xsKey(v).replace(/^فرع /,'').replace(/[\s\-–]+/g,' ').trim();}
+// المطابق للاسم كامل أول، ولو ما فيه: «اسم / اسم» أي واحد منهما
+function pvHit(L,v){var k=pvK(v),a=L.filter(function(x){return pvK(x.b.name)===k;});if(a.length)return a;k=String(v).split('/').map(pvK).filter(Boolean);return L.filter(function(x){return k.indexOf(pvK(x.b.name))>=0;});}
 function pvYes(v){return /^(نعم|yes|1|✓)$/.test(xsKey(v));}
 // الأوراق → {sup:{اسم:{name,sys,type,role}}, mod:[{sup,mod,pts}], br:[...], lic:[{br,name,vals}], bad:[]}
 function pvParse(x){
-  var F={sup:[],mod:[],br:[],lic:[],emp:[],bad:[]},lic=licFields();
+  var F={sup:[],mod:[],br:[],lic:[],emp:[],st:[],bad:[]},lic=licFields();
   x.sheets.forEach(function(s){
     var hi=-1,at={},ls=[];
-    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الموظف')]!=null&&at[pvK('القسم الإداري')]!=null)||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
+    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(k===pvK('الوردية'))k=pvK('الشفت');if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الموظف')]!=null&&(at[pvK('القسم الإداري')]!=null||(at[pvK('الفرع')]!=null&&at[pvK('الشفت')]!=null)))||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
     if(hi<0)return;if(s.cut)throw _xsErr('يحتوي الملف على أكثر من '+XS.ROWS+' صف. يجب تقسيمه');
     var c=function(n){return at[pvK(n)];},isMod=c('القسم')!=null,isBr=c('الفرع')!=null;
     s.rows.slice(hi+1).forEach(function(r){
       var g=function(n){var j=c(n),v=j==null?'':r[j];return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);},w='ورقة «'+(s.name||'')+'» صف '+r.n+': ';
       var num=function(n){var t=g(n);if(t==='')return null;var v=xsNum(t);if(v==null||v<0||v>999||v%1){F.bad.push(w+'رقم غير صحيح في «'+n+'»');return null;}return v;};
       if(c('القسم الإداري')!=null){if(!g('الموظف')&&!g('القسم الإداري')&&!g('المسمى'))return;if(!g('الموظف')||!g('القسم الإداري')){F.bad.push(w+(g('الموظف')?'القسم الإداري غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.emp.push({name:g('الموظف'),dept:g('القسم الإداري'),role:g('المسمى'),w:w});return;}
+      if(c('الموظف')!=null&&isBr&&c('الشفت')!=null){if((!g('الموظف')&&!g('الفرع'))||/^(ال)?(اجمالي|مجموع)/.test(xsKey(g('الموظف'))))return;if(!g('الموظف')||!g('الفرع')){F.bad.push(w+(g('الموظف')?'فرع «'+g('الموظف')+'» غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.st.push({name:g('الموظف'),br:g('الفرع'),sh:g('الشفت'),role:g('المسمى'),sup:g('المشرف'),w:w});return;}
       if(isMod){if(g('المشرف')&&g('القسم'))F.mod.push({sup:g('المشرف'),mod:g('القسم'),pts:num('النقاط'),w:w});return;}
       if(!isBr){if(g('المشرف'))F.sup.push({name:g('المشرف'),sys:g('الاسم في النظام'),type:g('النوع'),role:g('المسمى'),w:w});return;}
       if(!g('الفرع'))return;
@@ -27,13 +32,13 @@ function pvParse(x){
       if(ls.length){var L={br:g('الفرع'),v:{},w:w};ls.forEach(function(z){var v=r[z[1]];if(v==null||v===''||/^[-–—]$/.test(String(v).trim()))return;var d=xsDate(v,x.d1904);if(d&&d>='2015-01-01'&&d<='2060-01-01')L.v[z[0]]=d;else F.bad.push(w+'تاريخ غير صحيح');});F.lic.push(L);}
     });
   });
-  if(!F.sup.length&&!F.emp.length&&!F.mod.length&&!F.br.length&&!F.lic.length)throw _xsErr('لا توجد في الملف أوراق المشرفين أو الموظفين أو الفروع أو التراخيص');
+  if(!F.sup.length&&!F.emp.length&&!F.st.length&&!F.mod.length&&!F.br.length&&!F.lic.length)throw _xsErr('لا توجد في الملف أوراق المشرفين أو الموظفين أو الفروع أو التراخيص');
   return F;
 }
 function pvId(n){var a=5381,b=52711,t=xsKey(n);for(var i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0;}return a.toString(36)+b.toString(36);}
 // الملف مع الموجود → الخطة. E: كل البطاقات (ومعها المحذوفة)، L: سجلات التراخيص، S: موظفين الفروع، O: اللي انتهى خروجهم النهائي
 function pvPlan(F,E,L,S,day,O){
-  var P={cards:{},isNew:{},say:[],lic:[],moves:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
+  var P={cards:{},isNew:{},say:[],lic:[],moves:[],subs:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
   var say=function(id,t){var s=P.say.find(function(q){return q.id===id;});if(!s)P.say.push(s={id:id,t:[]});s.t.push(t);P.n++;};
   var find=function(n){var k=xsKey(al[xsKey(n)]||n),a=live.filter(function(e){return xsKey(e.name)===k;});return a.length===1?a[0]:a.length?'dup':null;};
   // الاسم → بطاقته، أو يكتب السبب ويرجّع null. br: لازم يكون ممن يمسكون الفروع
@@ -78,13 +83,13 @@ function pvPlan(F,E,L,S,day,O){
   // الفروع والزيارات والنقل بين المشرفين
   F.br.forEach(function(r){
     if(twice('b:'+pvK(r.br),r.w,'الفرع «'+r.br+'»'))return;
-    var own=null,ix=-1,hit=0,to=r.sup?who(r.sup,r.w,'المشرف',true):null,ov=r.ov?who(r.ov,r.w,'مشرف الإشراف',true):null;if((r.sup&&!to)||(r.ov&&!ov))return;
-    live.forEach(function(e){var c=P.cards[e.id]||e;if(supType(c)==='quality')return;(c.branches||[]).forEach(function(b,i){if(b&&b.name&&pvK(b.name)===pvK(r.br)&&!_isOvCopy(b,e)){hit++;own=e;ix=i;}});});
+    var own=null,ix=-1,hit=[],to=r.sup?who(r.sup,r.w,'المشرف',true):null,ov=r.ov?who(r.ov,r.w,'مشرف الإشراف',true):null;if((r.sup&&!to)||(r.ov&&!ov))return;
+    live.forEach(function(e){var c=P.cards[e.id]||e;if(supType(c)==='quality')return;(c.branches||[]).forEach(function(b,i){if(b&&b.name&&!_isOvCopy(b,e))hit.push({e:e,i:i,b:b});});});hit=pvHit(hit,r.br);if(hit.length===1){own=hit[0].e;ix=hit[0].i;if(twice('bm:'+pvK(hit[0].b.name),r.w,'الفرع «'+hit[0].b.name+'»'))return;}hit=hit.length;
     if(hit>1){P.bad.push(r.w+'الفرع «'+r.br+'» مكرر في النظام');return;}
     var t=[],c,b;
     if(!hit){
       if(!r.lab||!to){P.bad.push(r.w+'الفرع «'+r.br+'» غير موجود في النظام');return;}
-      c=card(to);b={name:r.br,region:'',targetMorning:0,targetEvening:0,weeklyTarget:0,monthlyTarget:0,branchId:'br_'+pvId(r.br),startDate:day,isLabBranch:true};c.branches=(c.branches||[]).concat(b);own=to;t.push('إضافة المعمل');
+      c=card(to);b={name:r.br.split('/')[0].trim()||r.br,region:'',targetMorning:0,targetEvening:0,weeklyTarget:0,monthlyTarget:0,branchId:'br_'+pvId(r.br),startDate:day,isLabBranch:true};c.branches=(c.branches||[]).concat(b);own=to;t.push('إضافة المعمل');
     }else{
       c=card(own);b=c.branches[ix];
       if(to&&to.id!==own.id){
@@ -97,8 +102,27 @@ function pvPlan(F,E,L,S,day,O){
     var set=function(k,v){if(v==null||(b[k]||0)===v)return false;b[k]=v;return true;},was=PV_N.map(function(n){return b[n[2]]||0;}),z=PV_N.map(function(n){return set(n[2],r[n[0]]);});
     var two=function(i,nm){if(z[i]||z[i+1])t.push(nm+' صباحاً ومساءً: '+(hit&&was[i]+was[i+1]?'من '+was[i]+' و'+was[i+1]+' إلى ':'')+(b[PV_N[i][2]]||0)+' و'+(b[PV_N[i+1][2]]||0));};
     two(0,'الزيارات في الأسبوع');if(z[0]||z[1])b.weeklyTarget=(b.targetMorning||0)+(b.targetEvening||0);two(2,'التقييمات المطلوبة');
-    if(ov&&ov.id!==own.id&&b.oversightSupId!==ov.id){t.push('الإشراف: '+ov.name);b.oversightSupId=ov.id;}two(4,'زيارات الإشراف');
+    if(ov&&ov.id!==own.id&&b.oversightSupId!==ov.id){t.push('الإشراف: '+ov.name);b.oversightSupId=ov.id;}two(4,'زيارات الإشراف');two(6,'زيارات الجودة');
     if(t.length)say('b:'+b.branchId+':'+b.name,t.join('، '));
+  });
+  // موظفو الفروع: بعد الفروع، عشان كل واحد يروح لمشرف فرعه الجديد
+  F.st.forEach(function(r){
+    var k=xsKey(r.name),m=[],drv=/^(ال)?سا[ئي]ق/.test(xsKey(r.br)),lab=/^(ال)?معمل/.test(xsKey(r.br)),am=/صباح/.test(r.sh),pm=/مسا/.test(r.sh),sh=am&&!pm?'am':pm&&!am?'pm':'';
+    if(twice('s:'+k,r.w,'الموظف «'+r.name+'»'))return;
+    live.forEach(function(e){var c=P.cards[e.id]||e;if(isAdminKind(c)||supType(c)==='quality')return;(c.branches||[]).forEach(function(b){if(b&&b.name&&!_isOvCopy(b,e)&&lab===!!b.isLabBranch)m.push({e:e,b:b});});});if(!lab||!/^(ال)?معمل$/.test(xsKey(r.br)))m=pvHit(m,r.br);
+    var sp=r.sup?who(r.sup,r.w,'المشرف',true):null;if(r.sup&&!sp)return;
+    if(sp&&!drv&&m.length===1&&m[0].e.id!==sp.id){P.bad.push(r.w+'«'+r.name+'»: مشرف الفرع «'+m[0].b.name+'» هو '+m[0].e.name+'، وفي الملف '+sp.name);return;}
+    var h=(S||[]).filter(function(x){return !x.deleted&&!bzGone(x,day)&&xsKey(x.name)===k;})[0];
+    if(h){var q=bzOf(h);if(drv?q.bid!==BZ_DRV:lab?!h.isLabEmp:m.length===1&&((q.bid?q.bid!==m[0].b.branchId:q.name!==m[0].b.name)||(sh&&q.sh!==sh)||h.supervisorId!==m[0].e.id))P.bad.push(r.w+'«'+r.name+'» موجود في النظام بفرع أو شفت أو مشرف مختلف، ولا يتغير من هنا');return;}
+    if(live.some(function(e){return xsKey(e.name)===k;})){P.bad.push(r.w+'«'+r.name+'» له بطاقة بين المشرفين وموظفي الأقسام');return;}
+    if(!drv&&m.length!==1){P.bad.push(r.w+'«'+r.name+'»: الفرع «'+r.br+'» '+(m.length?'مكرر':'غير موجود')+' في النظام');return;}
+    if(!drv&&!lab&&!sh){P.bad.push(r.w+'«'+r.name+'»: الشفت غير مكتوب أو غير واضح');return;}
+    var id='pv'+pvId(r.name);if((S||[]).some(function(x){return x.id===id;})||(O||[]).some(function(x){return x.id===id;})){P.bad.push(r.w+'«'+r.name+'» محذوف من النظام أو سُجّل خروجه النهائي');return;}
+    var e=drv?sp:m[0].e;
+    var d={name:r.name,role:r.role||'',phone:'',healthEduExpiry:'',healthCertExpiry:'',supervisorId:e?e.id:'',supervisorName:e?e.name:''},b=drv?null:m[0].b;
+    if(!drv&&!b.branchId){card(e);b=P.cards[e.id].branches.find(function(x){return x&&x.name===b.name;});b.branchId='br_'+pvId(b.name);}
+    if(lab)d.isLabEmp=true;else bzApply(null,d,drv?{bid:BZ_DRV,name:'السائقين',sh:''}:{bid:b.branchId,name:b.name,sh:sh},day);
+    P.subs.push({id:id,d:d});say('s:'+(drv?BZ_DRV:b.branchId)+':'+(drv?'السائقون':b.name)+(e?' · '+e.name:''),r.name+(d.shift?': '+BZ_SH[d.shift]:'')+gone(r.name));
   });
   // التراخيص: الناقص بس
   var BR=[];live.forEach(function(e){((P.cards[e.id]||e).branches||[]).forEach(function(b){if(b&&b.name&&b.branchId&&!_isOvCopy(b,e))BR.push(b);});});
@@ -116,7 +140,7 @@ function pvPlan(F,E,L,S,day,O){
 async function pvLoad(){
   await loadLists();
   var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('branchLicenses',{fresh:true}),fbGet('subEmployees',{fresh:true})]);
-  emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];return pvPlan(PV.f,r[0],r[1],r[2],bizDate(),typeof _subsOut!=='undefined'?_subsOut:[]);
+  emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];subs=r[2].filter(function(s){return !s.deleted;});return pvPlan(PV.f,r[0],r[1],r[2],bizDate(),typeof _subsOut!=='undefined'?_subsOut:[]);
 }
 // ── الشاشة ──
 function pvOpen(){if(curRole!=='super')return;PV={f:null,plan:null,msg:'',busy:false,left:PV.left||[]};pvRender();}
@@ -124,12 +148,12 @@ function pvBack(){if(PV.busy)return;PV.f=PV.plan=null;pfInit(PF.body);}
 function pvRender(){
   var b=PF.body,P=PV.plan;if(!b)return;
   var h='<div class="mb-10">'+UI.btn({label:'رجوع إلى القائمة',variant:'ghost',small:true,onclick:'pvBack()'})+'</div><b class="fs-16">نقل بيانات النظام السابق</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">المشرفون وفروعهم وزياراتهم ونقاطهم، وموظفو الأقسام الإدارية، وتواريخ تراخيص الفروع. الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. لا يحتوي الملف على كلمات سر.</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">المشرفون وفروعهم وزياراتهم ونقاطهم، وموظفو الفروع والأقسام الإدارية، وتواريخ تراخيص الفروع. الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. لا يحتوي الملف على كلمات سر.</div>'+
     '<label class="ui-btn ui-btn-soft w-100p cur-pointer mb-10">'+UI.icon('upload',16)+'<span>'+(P?'اختيار ملف آخر':'اختيار الملف (‎.xlsx)')+'</span><input type="file" id="pv-f" accept=".xlsx" style="display:none" onchange="pvPick(this)"/></label><div id="pv-out" aria-live="polite">'+PV.msg+'</div>'+((PV.left||[]).length&&!PV.busy?UI.note('لم تنتقل زيارات اليوم وتقييماته للفروع المنقولة ('+PV.left.length+').','warn')+'<div class="mb-10">'+UI.btn({label:'إكمال نقل سجلات اليوم',variant:'soft',block:true,onclick:'pvAfter()'})+'</div>':'');
   if(P){
     if(P.bad.length)h+=UI.note('<b>للمراجعة، ولا يُحفظ ('+P.bad.length+')</b><br>'+P.bad.map(esc).join('<br>'),'warn');
-    [['','المشرفون وموظفو الأقسام'],['b:','الفروع والزيارات'],['l:','تراخيص الفروع']].forEach(function(g){
-      var L=P.say.filter(function(s){return g[0]?s.id.indexOf(g[0])===0:!/^[bl]:/.test(s.id);});if(!L.length)return;
+    [['','المشرفون وموظفو الأقسام'],['b:','الفروع والزيارات'],['s:','موظفو الفروع'],['l:','تراخيص الفروع']].forEach(function(g){
+      var L=P.say.filter(function(s){return g[0]?s.id.indexOf(g[0])===0:!/^[bls]:/.test(s.id);});if(!L.length)return;
       h+='<div class="sechd">'+g[1]+' ('+L.length+')</div>'+L.map(function(s){var c=P.cards[s.id],nm=g[0]?s.id.split(':').slice(2).join(':'):c?c.name:'';return '<div class="card mb-8"><div class="d-flex jc-space-between ai-center gap-8"><b class="fs-14">'+esc(nm)+'</b>'+(P.isNew[s.id]?UI.chip('جديد','ok'):'')+'</div><div class="fs-12 c-text-2 lh-1_7 mt-4">'+s.t.map(esc).join('<br>')+'</div></div>';}).join('');});
     h+='<div class="mt-10" id="pv-go">'+(P.n?UI.btn({label:'حفظ كل التغييرات ('+P.n+')',icon:'check',block:true,onclick:'pvSave()'}):UI.note(P.bad.length?'لا يوجد تغيير جديد للحفظ. تبقى السطور التي تحتاج مراجعة أعلاه.':'كل بيانات الملف محفوظة في النظام، ولا يوجد تغيير جديد.',P.bad.length?'info':'ok'))+'</div>';
   }
@@ -148,7 +172,7 @@ async function pvSave(){
   PV.busy=true;document.getElementById('pv-go').innerHTML='<div class="load-st">جارٍ الحفظ...</div>';
   try{
     var N=await pvLoad(),day=bizDate(),W=[],now=new Date().toISOString();
-    if(JSON.stringify([N.say,N.cards,N.lic])!==JSON.stringify([P.say,P.cards,P.lic])){PV.plan=N;throw _xsErr('تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');}
+    if(JSON.stringify([N.say,N.cards,N.lic,N.subs])!==JSON.stringify([P.say,P.cards,P.lic,P.subs])){PV.plan=N;throw _xsErr('تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');}
     for(var id in P.cards){
       var c=Object.assign({},P.cards[id]);delete c.id;delete c._createTime;
       if(P.isNew[id]){W.push({col:'employees',id:id,add:Object.assign(c,{createdAt:now,via:'prev'})});continue;}
@@ -157,6 +181,7 @@ async function pvSave(){
       if(Object.keys(d).length)W.push({col:'employees',id:id,data:d,raw:raw});
     }
     for(var i=0;i<P.lic.length;i++){var l=P.lic[i];if(!l.has)W.push({col:'branchLicenses',id:l.id,add:Object.assign({branchId:l.bid},l.v)});else{var rl=await attRaw('branchLicenses',l.id);if(!rl||Object.keys(l.v).some(function(k){return _fbDoc(rl)[k];}))throw _xsErr('تغيّر سجل التراخيص أثناء الحفظ. الرجاء المحاولة مرة أخرى');W.push({col:'branchLicenses',id:l.id,data:l.v,raw:rl});}}
+    P.subs.forEach(function(s){W.push({col:'subEmployees',id:s.id,add:Object.assign({},s.d,{createdAt:now,via:'prev'})});});
     P.moves.forEach(function(m){var b=(P.cards[m.to].branches||[]).find(function(x){return x.branchId===m.bid;});W.push({col:'branchTransferLog',id:m.bid+'_'+Date.now(),add:{branchId:m.bid,branchName:b.name,branchData:b,fromEmpId:m.from,fromEmpName:m.fromName,toEmpId:m.to,toEmpName:m.toName,date:day,ts:Date.now()}});});
     try{await fbTx(W);}catch(e){
       // الرد ضاع بعد الحفظ؟ نقرا من جديد: لو ما بقى تغيير فهو محفوظ

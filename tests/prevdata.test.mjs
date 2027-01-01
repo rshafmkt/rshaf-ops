@@ -2,9 +2,9 @@
 import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
 const LIC = [{ id: 'commercial', name: 'السجل التجاري' }, { id: 'safety', name: 'رخصة السلامة' }];
 const c = vm.createContext({ console, window: {}, esc: String, TextDecoder, licFields: () => LIC.map(x => ({ key: x.id, label: x.name })), isAdminKind: e => e.supType === 'admin', licField: k => LIC.filter(x => x.id === k).map(x => ({ key: x.id, label: x.name }))[0],
-  listItems: () => [{ id: 'branch', name: 'مشرف فروع', kind: 'branch' }, { id: 'acc', name: 'الحسابات', kind: 'admin' }], orgDept: e => e.userType || e.supType || 'branch', SUP_TYPES: { branch: 'مشرف فروع' }, supType: e => e.supType || 'branch', uxName: (i, n) => n, _acList: e => Array.isArray(e.acts) ? e.acts : null, _isOvCopy: () => false,
+  listItems: () => [{ id: 'branch', name: 'مشرف فروع', kind: 'branch' }, { id: 'acc', name: 'الحسابات', kind: 'admin' }], orgDept: e => e.userType || e.supType || 'branch', SUP_TYPES: { branch: 'مشرف فروع' }, supType: e => e.supType || 'branch', uxName: (i, n) => n, _acList: e => Array.isArray(e.acts) ? e.acts : null, _isOvCopy: () => false, bizDate: () => '2027-01-01',
   MODS: [{ id: 'visits', n: 'الزيارات الأسبوعية', pts: true }, { id: 'housing', n: 'تقرير السكن', pts: true }, { id: 'bonus', n: 'البونص', pts: false }, { id: 'org', n: 'الهيكلة', adminOnly: true }] });
-for (const f of ['xlsxsafe', 'prevdata']) vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), c);
+for (const f of ['xlsxsafe', 'empbranch', 'prevdata']) vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), c);
 const sh = o => ({ d1904: false, sheets: Object.keys(o).map(n => ({ name: n, cut: false, rows: o[n].map((r, j) => Object.assign([...r], { n: j + 1 })) })) }), J = x => JSON.parse(JSON.stringify(x)), D = '2027-01-01';
 const V = ['الفرع', 'المشرف', 'زيارات الصباح', 'زيارات المساء', 'تقييم الصباح', 'تقييم المساء', 'مشرف الإشراف', 'إشراف الصباح', 'إشراف المساء', 'معمل'];
 const X = { س: [['المشرف', 'الاسم في النظام', 'النوع'], ['مشرف جديد', '', 'مشرف فروع'], ['مشرف قديم', 'Old Sup', '']], ق: [['المشرف', 'القسم', 'النقاط'], ['مشرف جديد', 'الزيارات الأسبوعية', 400], ['مشرف جديد', 'قسم غريب', 1], ['مشرف قديم', 'الزيارات الأسبوعية', 400], ['مشرف قديم', 'البونص', '']],
@@ -38,4 +38,31 @@ assert(c.pvPlan(c.pvParse(sh(EX)), [...E, { ...ec, deleted: true }], [], [], D).
 const E1 = r => ({ م: [['الموظف', 'القسم الإداري', 'المسمى'], ...r] }), one = ['موظف حسابات', 'الحسابات', 'محاسب'], sy = (...a) => c.pvPlan(c.pvParse(sh(E1([one]))), ...a).say[0].t.join();
 assert(/بطاقة محذوفة/.test(sy([...E, { id: 'm1', name: 'موظف حسابات', deleted: true }], [], [], D))); assert(/بطاقة محذوفة/.test(sy(E, [], [{ id: 's9', name: 'موظف حسابات', deleted: true }], D))); assert(/سُجّل خروجه النهائي/.test(sy(E, [], [], D, [{ id: 's8', name: 'موظف حسابات' }]))); assert(!/يوجد بالاسم/.test(sy(E, [], [], D)));
 const nt = c.pvPlan(c.pvParse(sh(E1([['موظف\u200c حسابات', 'الحسابات', 'مدير'], ['', 'الحسابات', ''], ['شخص', '', '']]))), [...E, ec], [], [], D); assert.equal(nt.n, 0); assert.equal(nt.bad.filter(b => /ولا يتغير من هنا|اسم الموظف غير مكتوب|القسم الإداري غير مكتوب/.test(b)).length, 3, nt.bad.join());
+// موظفو الفروع (نسخة 113): كل واحد عند مشرف فرعه بعد النقل، وزيارات الجودة لكل شفت، والفرع باسمين
+const Q = [...V, 'جودة الصباح', 'جودة المساء'], SB = [['الموظف', 'الفرع', 'الشفت', 'المشرف'], ['عامل أ', 'اسم ثاني / أول', 'صباحي'], ['عامل ب', 'فرع ثاني', 'مسائي'], ['عامل ج', 'المعمل', ''], ['عامل د', 'سائق', '', 'Old Sup']];
+const SX = { ف: [Q, ['اسم ثاني / أول', 'مشرف قديم', 3, 3, '', '', 'Old Sup', 1, 1, '', 1, 2], ['معمل', 'Old Sup', 1, 1, '', '', '', '', '', 'نعم', '', '']], م: SB, س: [['المشرف', 'الاسم في النظام', 'النوع'], ['مشرف قديم', 'Haytham', '']] };
+const E3 = [...E, { id: 'h', name: 'Haytham', supType: 'branch', modules: [], branches: [] }], k3 = JSON.stringify(E3), sp = J(c.pvPlan(c.pvParse(sh(SX)), E3, [], [], D));
+assert.equal(JSON.stringify(E3), k3); assert.deepEqual(sp.bad, []); assert.equal(sp.subs.length, 4); assert.equal(new Set(sp.subs.map(s => s.id)).size, 4);
+const b1 = sp.cards.h.branches[0]; assert.deepEqual([b1.branchId, b1.targetMorning, b1.targetEvening, b1.oversightSupId, b1.ovTargetMorning, b1.qTargetMorning, b1.qTargetEvening], ['b1', 3, 3, 'o', 1, 1, 2]);
+assert.deepEqual(sp.subs.map(s => [s.d.name, s.d.supervisorId, s.d.branchId || '', s.d.shift || '', !!s.d.isLabEmp]), [['عامل أ', 'h', 'b1', 'am', false], ['عامل ب', 'o', 'b2', 'pm', false], ['عامل ج', 'o', '', '', true], ['عامل د', 'o', 'drivers', '', false]]);
+assert(sp.subs.every(s => !('pin' in s.d))); assert(/زيارات الجودة صباحاً ومساءً: 1 و2/.test(JSON.stringify(sp.say)));
+// المرة الثانية ما تكرر، والموجود بشفت مختلف ينذكر وما يتغير
+const E4 = E3.map(e => sp.cards[e.id] || e), S4 = sp.subs.map(s => ({ ...s.d, id: s.id })), again = c.pvPlan(c.pvParse(sh(SX)), E4, [], S4, D); assert.equal(again.n, 0, JSON.stringify(again.say)); assert.equal(again.subs.length, 0); assert.equal(again.bad.length, 0, again.bad.join());
+const df = c.pvPlan(c.pvParse(sh(SX)), E4, [], S4.map(s => s.name === 'عامل أ' ? { ...s, shift: 'pm' } : s), D); assert.equal(df.subs.length, 0); assert(df.bad.some(b => /عامل أ.*مختلف/.test(b)));
+// الناقص والغلط والمحذوف ومن له بطاقة قسم ما ينضافون
+const bd = J(c.pvPlan(c.pvParse(sh({ م: [['الموظف', 'الفرع', 'الشفت'], ['س1', 'مجهول', 'صباحي'], ['س2', 'ثالث', ''], ['س3', '', 'صباحي'], ['Old Sup', 'ثالث', 'صباحي'], ['عامل أ', 'ثالث', 'صباحي'], ['س4', 'ثالث', 'صباحي'], ['س4', 'ثالث', 'مسائي'], ['س5', 'المعمل', '']] })), E, [], [{ ...S4[0], deleted: true }], D));
+assert.deepEqual(bd.subs.map(s => s.d.name), ['س4']); assert.equal(bd.bad.length, 7, bd.bad.join('\n'));
+// الفرع مرتين باسمين: الأول بس. والاسم اللي فيه «/» يتطابق كامل أول. ومشرف الموظف غير مشرف فرعه ما ينضاف
+const go = (o, e = E3, s = []) => J(c.pvPlan(c.pvParse(sh(o)), e, [], s, D)), BK = (n, i) => ({ branchId: i, name: n, targetMorning: 1, targetEvening: 1 });
+const dup = go({ ف: [V, ['أول / قديم', 'Haytham', 3, 3], ['أول', 'Old Sup', 1, 1]] }); assert.equal(dup.moves.length, 1); assert.equal(dup.cards.h.branches[0].targetMorning, 3); assert(/مكرر في الملف/.test(dup.bad.join()));
+const sl = go({ ف: [V, ['النخيل/الشرق', 'Old Sup', 3, 3]] }, [{ ...E[0], branches: [BK('النخيل', 'n1'), BK('النخيل/الشرق', 'n2')] }]); assert.deepEqual(sl.cards.o.branches.map(b => b.targetMorning), [1, 3]);
+const SH = ['الموظف', 'الفرع', 'الشفت', 'المشرف'], ws = go({ ف: [V, ['أول', 'مشرف خطأ', 3, 3]], م: [SH, ['س', 'أول', 'صباحي', 'Haytham'], ['ص', 'أول', 'صباحي / مسائي', ''], ['الإجمالي', 'أول', 'صباحي', ''], ['ع', 'معمل مجهول', '', '']] }, [{ ...E3[0], branches: [...E3[0].branches, { ...BK('معمل', 'lb'), isLabBranch: true }] }, E3[1]]);
+assert.equal(ws.subs.length, 0); assert.equal(ws.bad.length, 4, ws.bad.join('\n')); assert(/مشرف الفرع/.test(ws.bad.join()));
+const nid = go({ ف: [V, ['أول / قديم', 'Haytham', 3, 3], ['أول', 'Haytham', 1, 1], ['معمل / معمل قديم', 'Old Sup', 1, 1, '', '', '', '', '', 'نعم']], م: [['الموظف', 'الفرع', 'الوردية'], ['س', 'معمل', ''], ['ص', 'أول', 'مسائي']] }, [{ ...E[0], branches: [{ name: 'أول', targetMorning: 1 }] }, E3[1]]);
+assert.equal(nid.cards.h.branches[0].targetMorning, 3); assert.equal(nid.bad.length, 1, nid.bad.join()); assert.equal(nid.cards.o.branches[0].name, 'معمل'); assert.deepEqual(nid.subs.map(x => [x.d.supervisorId, !!x.d.isLabEmp, x.d.shift || '']), [['o', true, ''], ['h', false, 'pm']]);
+// عمود «الموظف» زايد في ورقة قديمة ما يغيّر قراءتها
+assert.equal(c.pvParse(sh({ ق: [['المشرف', 'القسم', 'النقاط', 'الموظف'], ['Old Sup', 'البونص', '', '']] })).mod.length, 1); assert.equal(c.pvParse(sh({ ف: [[...V, 'الموظف'], ['أول', 'Old Sup', 2, 2]] })).br.length, 1);
+// من خرج نهائياً: القراءة ما تفرّغ قائمته، فينذكر في المعاينة وما يرجع برقمه
+const pid = sp.subs[0].id; Object.assign(c, { loadLists: async () => {}, _subsOut: [{ id: pid, name: 'عامل أ', finalExitDate: '2026-12-01' }, { id: 'zz', name: 'عامل ب', finalExitDate: '2026-12-01' }], fxSplit: l => { c._subsOut = []; return l; }, fbGet: async k => k === 'employees' ? JSON.parse(JSON.stringify(E3)) : [] });
+c.SXF = c.pvParse(sh(SX)); const pl = J(await vm.runInContext('PV.f=SXF,pvLoad()', c)); assert(!pl.subs.some(s => s.id === pid)); assert(/عامل أ.*خروجه النهائي/.test(pl.bad.join())); assert(/عامل ب[^،]*خروجه النهائي/.test(JSON.stringify(pl.say)));
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');
