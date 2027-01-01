@@ -449,32 +449,6 @@ function adminTransferBranch(){
   showM(html);
 }
 
-async function saveTransferBranch(){
-  var val=(document.getElementById('tb-branch')||{value:''}).value;
-  var newSupId=(document.getElementById('tb-sup')||{value:''}).value;
-  if(!val||!newSupId){alert('الرجاء اختيار الفرع والمشرف');return;}
-  var parts=val.split('|');
-  var bid=parts[0], oldEmpId=parts[1];
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
-  var oldEmp=emps.find(function(e){return e.id===oldEmpId;});
-  var newEmp=emps.find(function(e){return e.id===newSupId;});
-  if(!oldEmp||!newEmp){alert('مشرف غير موجود');return;}
-  // احذف من القديم وأضف للجديد
-  var branch=null;
-  var oldBranches=(oldEmp.branches||[]).filter(function(b){
-    if((b.branchId||b.name)===bid){branch=b;return false;}return true;
-  });
-  if(!branch){alert('الفرع غير موجود');return;}
-  var newBranches=(newEmp.branches||[]).concat([branch]);
-  await fbUp('employees',oldEmpId,{branches:oldBranches});
-  await fbUp('employees',newSupId,{branches:newBranches});
-  oldEmp.branches=oldBranches;newEmp.branches=newBranches;
-  closeM();
-  var body=document.getElementById('branch-eval-body');
-  if(body)renderAdminBranchEvals(body);
-  alert('✓ تم نقل '+branch.name+' إلى '+newEmp.name);
-}
-
 function openBranchEvalTarget(el){
   var empId=el.getAttribute('data-eid');
   var bidx=parseInt(el.getAttribute('data-bidx'));

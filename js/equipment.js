@@ -140,10 +140,14 @@ function eqMoveForm(id){
 async function eqMove(id){
   var e=eqGet(id);if(!e)return;var to=_reqBranchInfo(document.getElementById('eqm-b').value);if(!to){alert('الرجاء اختيار الفرع');return;}
   var now=new Date().toISOString();
-  var mv={from:e.branchId,fromName:e.branchName,to:to.id,toName:to.name,date:document.getElementById('eqm-d').value||eqToday(),at:now,by:eqMe(),byName:eqMeName(),note:(document.getElementById('eqm-n').value||'').trim()};
-  var upd={branchId:to.id,branchName:to.name,ownerId:to.owner||'admin',moves:(e.moves||[]).concat([mv]),updatedAt:now};
+  var to0=e.branchId,mv={from:e.branchId,fromName:e.branchName,to:to.id,toName:to.name,date:document.getElementById('eqm-d').value||eqToday(),at:now,by:eqMe(),byName:eqMeName(),note:(document.getElementById('eqm-n').value||'').trim()};
   document.getElementById('eqm-ok').disabled=true;
-  try{await fbUp('equipment',id,upd);Object.assign(e,upd);eqOpen(id);eqRender();fbToast('تم نقل الجهاز');}
+  try{
+    var d=await fbEdit('equipment',id,function(cur,raw){
+      if((cur.moves||[]).some(function(m){return m.at===now&&m.by===mv.by&&m.to===mv.to;}))return {updatedAt:now}; // انحفظ وانقطع الرد
+      if(cur.branchId!==to0)throw new Error('نُقل الجهاز من جهاز آخر إلى '+(cur.branchName||'فرع ثانٍ')+'. يجب تحديث الصفحة');
+      return {branchId:to.id,branchName:to.name,ownerId:to.owner||'admin',moves:fbKeep(raw,'moves',[mv]),updatedAt:now};});
+    Object.assign(e,d);eqOpen(id);eqRender();fbToast('تم نقل الجهاز');}
   catch(x){alert('تعذّر: '+(x.message||''));document.getElementById('eqm-ok').disabled=false;}
 }
 function eqMaintForm(id,kind){
@@ -157,12 +161,16 @@ function eqMaintForm(id,kind){
     '<div class="fbrow"><button class="fcancel" onclick="eqOpen(\''+id+'\')">رجوع</button><button class="fok" id="eqx-ok" onclick="eqMaintSave(\''+id+'\')">حفظ</button></div>');
 }
 function eqMaintRec(e,o){return {date:o.date||eqToday(),cost:Math.max(0,+o.cost||0),requestId:o.requestId||'',note:o.note||'',kind:o.kind||'repair',branchId:e.branchId,at:new Date().toISOString(),by:eqMe(),byName:eqMeName()};}
+// الصيانة تنضاف على آخر نسخة في الخادم، فما تضيع صيانة سجّلها جوال ثاني في نفس الوقت
+function eqAddMaint(cur,raw,rec){
+  var dup=(cur.maint||[]).some(function(m){return rec.taskId?m.taskId===rec.taskId:m.at===rec.at&&m.by===rec.by;});
+  return dup?{updatedAt:rec.at}:{maint:fbKeep(raw,'maint',[rec]),updatedAt:rec.at};
+}
 async function eqMaintSave(id){
   var e=eqGet(id);if(!e)return;
   var rec=eqMaintRec(e,{date:document.getElementById('eqx-d').value,cost:document.getElementById('eqx-c').value,requestId:(document.getElementById('eqx-r').value||'').trim(),note:(document.getElementById('eqx-n').value||'').trim(),kind:document.getElementById('eqx-k').value});
-  document.getElementById('eqx-ok').disabled=true;
-  var upd={maint:(e.maint||[]).concat([rec]),updatedAt:rec.at};
-  try{await fbUp('equipment',id,upd);Object.assign(e,upd);eqOpen(id);eqRender();fbToast('تم حفظ الصيانة');}
+  var ok=document.getElementById('eqx-ok');ok.disabled=true;rec.at=ok._at=ok._at||rec.at; // نفس الوقت عند الإعادة، فما تتكرر
+  try{Object.assign(e,await fbEdit('equipment',id,function(cur,raw){return eqAddMaint(cur,raw,rec);}));eqOpen(id);eqRender();fbToast('تم حفظ الصيانة');}
   catch(x){alert('تعذّر: '+(x.message||''));document.getElementById('eqx-ok').disabled=false;}
 }
 // مهمة صيانة وقائية خلصت: تنسجل صيانة وقائية على الجهاز (الموعد الجاي يبدأ من اليوم)
@@ -172,9 +180,9 @@ async function eqPrevDone(t){
     var e=await attDoc('equipment',t.source.eqId);if(!e)return;e.id=t.source.eqId;
     if((e.maint||[]).some(function(m){return m.taskId===t.id;}))return;
     var rec=eqMaintRec(e,{kind:'preventive',note:'من مهمة الصيانة الوقائية'});rec.taskId=t.id;
-    await fbUp('equipment',e.id,{maint:(e.maint||[]).concat([rec]),updatedAt:rec.at});
+    await fbEdit('equipment',e.id,function(cur,raw){return eqAddMaint(cur,raw,rec);});
     fbInvalidate('equipment');
-  }catch(x){console.warn('eqPrevDone',x);}
+  }catch(x){console.warn('eqPrevDone',x);alert('أُنجزت المهمة، لكن تعذّر تسجيل الصيانة الوقائية في بطاقة الجهاز. يجب تسجيلها من قسم المعدات: '+(x&&x.message||''));}
 }
 
 // ══ مؤشرات التشغيل (الإضافة 13): الهدر والصيانة لكل فرع وللشهر ══

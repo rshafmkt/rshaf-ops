@@ -86,7 +86,7 @@ function renderSupVisitNotes(){
 // ── نموذج الزيارة ──
 var AV_CK_ADD='إضافة قائمة تقييم الفرع',AV_CK_REMOVE='إزالة قائمة التقييم';
 function openAdminVisitForm(){
-  _avPhotos=[];window._avPhotos=_avPhotos;window._avCheck=false;
+  _avPhotos=[];window._avPhotos=_avPhotos;window._avDraft=null;window._avCheck=false;
   var brs=_bonusBranchList();
   var h='<div class="shtitle">زيارة جديدة — ملاحظات المشرف</div>'+
     '<label class="flbl">الفرع *</label><select class="finp" id="av-br" onchange="_avMarkPrev()"><option value="">— اختيار —</option>'+
@@ -145,11 +145,16 @@ async function saveAdminVisit(){
   try{
     var v={date:date,time:vtime,shift:_avShiftOf(vtime),branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
       checklist:checklist,score:score,total:total,note:note,deduct:deduct,photoCount:_avPhotos.length,createdAt:new Date().toISOString()};
-    var res=await fbAdd('adminVisits',v);
-    v.id=res&&res.name?res.name.split('/').pop():'';
-    for(var i=0;i<_avPhotos.length;i++)await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});
+    // «إعادة المحاولة» بعد فشل صورة تكمّل نفس الزيارة: ما تنضاف زيارة ثانية (ولا خصم ثاني)، والصورة المرفوعة ما تتكرر
+    var dr=window._avDraft;
+    if(dr){delete v.createdAt;await fbUp('adminVisits',dr.id,v);v.createdAt=dr.at;}
+    else{var res=await fbAdd('adminVisits',v);dr=window._avDraft={id:res&&res.name?res.name.split('/').pop():'',at:v.createdAt,up:[]};}
+    v.id=dr.id;
+    for(var j=dr.up.length-1;j>=0;j--)if(_avPhotos.indexOf(dr.up[j].data)<0){await fbDel('adminVisitPhotos',dr.up[j].id);dr.up.splice(j,1);}
+    for(var i=0;i<_avPhotos.length;i++){if(dr.up.some(function(p){return p.data===_avPhotos[i];}))continue;
+      var pr=await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});dr.up.push({data:_avPhotos[i],id:pr&&pr.name?pr.name.split('/').pop():''});}
     if(v.id)_avPhotoCache[v.id]=_avPhotos.slice();
-    if(!_avList.some(function(z){return z.id===v.id;}))_avList.push(v);
+    _avList=_avList.filter(function(z){return z.id!==v.id;}).concat([v]);
     if(deduct)await _avSyncSupNotes(v.supId,v.supName,date);
     var d=new Date(date+'T00:00:00');window._avM={y:d.getFullYear(),m:d.getMonth()+1};
     closeM();renderSupNotes();

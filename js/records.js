@@ -15,17 +15,19 @@ function gdriveSignIn(cb){
 }
 
 // ── Drive helpers ──
+// رد فيه خطأ من Drive يوقف الملف. ولو انتهى الدخول نطلبه من جديد في المحاولة الجاية
+function _gdErr(r,d){if(r.status===401)_gToken=null;if(d&&d.error)throw new Error(d.error.message||'Google Drive');}
 async function gdriveFindFolder(name,parentId){
   var q="name='"+name.replace(/'/g,"\'")+"' and mimeType='application/vnd.google-apps.folder' and trashed=false and '"+parentId+"' in parents";
   var r=await fetch('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent(q)+'&fields=files(id)',{headers:{'Authorization':'Bearer '+_gToken}});
-  var d=await r.json();return d.files&&d.files[0]?d.files[0].id:null;
+  var d=await r.json();_gdErr(r,d);return d.files&&d.files[0]?d.files[0].id:null;
 }
 async function gdriveCreateFolder(name,parentId){
   var r=await fetch('https://www.googleapis.com/drive/v3/files',{
     method:'POST',headers:{'Authorization':'Bearer '+_gToken,'Content-Type':'application/json'},
     body:JSON.stringify({name:name,mimeType:'application/vnd.google-apps.folder',parents:[parentId]})
   });
-  var d=await r.json();return d.id;
+  var d=await r.json();_gdErr(r,d);return d.id;
 }
 async function gdriveGetOrCreate(name,parentId){
   var ex=await gdriveFindFolder(name,parentId);
@@ -47,7 +49,7 @@ async function gdriveUpload(name,html,folderId){
     body:body
   });
   var res=await resp.json();
-  if(res.error)throw new Error(res.error.message);
+  _gdErr(resp,res);
   return res;
 }
 
@@ -145,6 +147,7 @@ function rptBonus(emp,month,year){
 }
 
 // ── الإغلاق الشهري الرئيسي ──
+var _arcDone={}; // الملفات المرفوعة في محاولة ناقصة: الإعادة ترفع الناقص فقط
 async function runMonthlyArchive(month,year,logEl){
   function log(msg,cls){
     if(!logEl)return;
@@ -182,10 +185,11 @@ async function runMonthlyArchive(month,year,logEl){
     log('✓ المجلدات جاهزة','ok');
 
     // توليد تقارير كل مشرف
+    var ak=year+'-'+month,done=_arcDone[ak]=_arcDone[ak]||{},nOk=0,fail=[];
     for(var ei=0;ei<emps.length;ei++){
       var emp=emps[ei];
       log('👤 '+emp.name+'...');
-      var supFolderId=await gdriveGetOrCreate(emp.name,monthFolderId);
+      var supFolderId=null;
       var wSup=getWarehouseSup&&getWarehouseSup();
 
       var reports=[
@@ -225,6 +229,7 @@ async function runMonthlyArchive(month,year,logEl){
           if(Array.isArray(content)&&content.length>1)hasData=true;
           else if(typeof content==='string'&&content.length>50&&!content.includes('لا توجد'))hasData=true;
           if(!hasData){log('  ⏭ '+rpt.name+': لا توجد بيانات');continue;}
+          var dk=emp.id+'|'+rpt.name;if(done[dk]){nOk++;log('  ✓ '+rpt.name+': مرفوع من المحاولة السابقة','ok');continue;}
           var tableHTML='';
           if(Array.isArray(content)){
             var hdr=content[0];
@@ -253,15 +258,24 @@ async function runMonthlyArchive(month,year,logEl){
             tableHTML+
             '<div class="footer">نظام رشف · '+_monthName(month)+' '+year+'</div>'+
             '</body></html>';
+          supFolderId=supFolderId||await gdriveGetOrCreate(emp.name,monthFolderId);
           var sectionFolderId=await gdriveGetOrCreate(rpt.name,supFolderId);
           await gdriveUpload(rpt.name+' - '+_monthName(month)+' '+year,fullHTML,sectionFolderId);
-          log('  ✓ '+rpt.name,'ok');
-        }catch(re){log('  ⚠ '+rpt.name+': '+re.message,'err');}
+          done[dk]=1;nOk++;log('  ✓ '+rpt.name,'ok');
+        }catch(re){fail.push(emp.name+': '+rpt.name);log('  ⚠ '+rpt.name+': '+re.message,'err');}
       }
     }
 
     log('','');
-    log('🎉 اكتمل الأرشيف الشهري بنجاح!','ok');
+    if(fail.length){
+      log('❌ لم يكتمل الأرشيف: رُفع '+nOk+' من '+(nOk+fail.length)+' ملفاً. لم يُرفع:','err');
+      fail.forEach(function(f){log('  • '+f,'err');});
+      log('زر «إغلاق الشهر» يرفع الناقص فقط. لا يُعرض إقفال الشهر قبل اكتمال الرفع.','err');
+      return false;
+    }
+    delete _arcDone[ak];
+    if(!nOk){log('لا توجد بيانات في هذا الشهر، ولم يُرفع أي ملف','err');return false;}
+    log('🎉 اكتمل الأرشيف الشهري بنجاح: '+nOk+' ملفاً','ok');
     log('📂 تحقق من مجلد رشف على Google Drive','ok');
     return true;
 

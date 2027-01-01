@@ -106,18 +106,22 @@ async function incSubmit(){
   if(!Object.keys(pay).length){alert(L('يجب إدخال مبلغ واحد على الأقل','Enter at least one amount'));return;}
   if(!c.photos.foodics.length){alert(L('صورة ورقة إقفال فودكس مطلوبة','Take a photo of the Foodics close report'));return;}
   var base=curBranch.id+'_'+(curBranch.shiftId||'all')+'_'+date,id=base,isSurprise=false;
-  var old=null;try{old=await attDoc('incomeShifts',base);}catch(e){}
+  var old=null,btn=document.getElementById('fok');btn.disabled=true;
+  // ما نحفظ قبل ما نعرف هل فيه إقفال سابق، عشان ما ينستبدل بدون سؤال
+  try{old=await attDoc('incomeShifts',base);}catch(e){btn.disabled=false;alert(L('تعذّر التأكد من وجود إقفال سابق لهذا اليوم، ولم يُحفظ شيء. الرجاء التحقق من الاتصال ثم المحاولة مرة أخرى','Could not check for an earlier report for this day. Nothing was saved. Check the connection and try again'));return;}
+  btn.disabled=false;
   if(old){
     if(old.status==='approved'){if(!confirm(L('إقفال هذا اليوم معتمد. إرساله كجرد مفاجئ؟','This day is already approved. Send this as a surprise audit?')))return;isSurprise=true;}
     else{var rep=confirm(L('يوجد إقفال لليوم والشفت نفسيهما. موافق = استبدال القديم، إلغاء = إرساله كجرد مفاجئ','A report for this day and shift exists. OK = replace it, Cancel = send as a surprise audit'));if(!rep)isSurprise=true;}
-    if(isSurprise)id=base+'_s'+Date.now().toString(36);
+    if(isSurprise){c.sid=c.sid&&c.sid.indexOf(base+'_s')===0?c.sid:base+'_s'+Date.now().toString(36);id=c.sid;} // نفس الرقم عند الإعادة
   }
-  var btn=document.getElementById('fok');btn.disabled=true;btn.textContent=L('جارٍ الحفظ...','Saving...');
+  btn.disabled=true;btn.textContent=L('جارٍ الحفظ...','Saving...');
   try{
-    var ids={foodics:[],cash:[],network:[]};
+    var up=c.up=c.up||{},ids={foodics:[],cash:[],network:[]};
     for(var k in c.photos){for(var i=0;i<c.photos[k].length;i++){
-      var r=await fbAdd('incomePhotos',{shiftDoc:id,branchId:curBranch.id,cat:k,date:date,data:c.photos[k][i],at:attNowIso()});
-      ids[k].push(r&&r.name?r.name.split('/').pop():'');}}
+      var pk=id+'|'+k+'|'+c.photos[k][i]; // الصورة المرفوعة ما تنرفع مرة ثانية عند الإعادة
+      if(!up[pk]){var r=await fbAdd('incomePhotos',{shiftDoc:id,branchId:curBranch.id,cat:k,date:date,data:c.photos[k][i],at:attNowIso()});up[pk]=r&&r.name?r.name.split('/').pop():'';}
+      ids[k].push(up[pk]);}}
     await fbUp('incomeShifts',id,{branchId:curBranch.id,branchName:curBranch.name,shiftId:curBranch.shiftId||'',shiftName:curBranch.shiftName||'',date:date,by:by,payments:pay,total:incSum(pay),
       notes:document.getElementById('ic-notes').value.trim(),photos:ids,status:'new',isSurprise:isSurprise,at:attNowIso(),ai:null,review:null});
     try{var nm=_opsNames().filter(function(x){return x!==by;});nm.unshift(by);localStorage.setItem('opsNames_'+curBranch.id,JSON.stringify(nm.slice(0,8)));}catch(e){}
