@@ -44,6 +44,10 @@ function pvParse(x){
   return F;
 }
 function pvId(n){var a=5381,b=52711,t=xsKey(n);for(var i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0;}return a.toString(36)+b.toString(36);}
+// مقارنة بيانات من قراءتين: قاعدة البيانات قد ترجّع الحقول بترتيب يختلف من قراءة لقراءة، فنرتّبها أول
+function pvJ(v){return JSON.stringify(v,function(k,x){return x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce(function(o,q){o[q]=x[q];return o;},{}):x;});}
+// ما سيُكتب فقط: البطاقة الجديدة كاملة، ومن الموجودة الحقول التي تُحفظ. تغيّر الجوال أو مكان الحضور مثلاً لا يوقف الحفظ
+function pvSig(P){return pvJ([P.say,Object.keys(P.cards).sort().map(function(i){var c=P.cards[i];return P.isNew[i]?c:[i,c.modules||null,c.points||null,c.branches||null];}),P.lic,P.subs,P.smov]);}
 // الملف مع الموجود → الخطة. E: كل البطاقات (ومعها المحذوفة)، L: سجلات التراخيص، S: موظفين الفروع، O: اللي انتهى خروجهم النهائي
 function pvPlan(F,E,L,S,day,O){
   var P={cards:{},isNew:{},say:[],lic:[],moves:[],subs:[],smov:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
@@ -192,12 +196,12 @@ async function pvSave(){
   PV.busy=true;document.getElementById('pv-go').innerHTML='<div class="load-st">جارٍ الحفظ...</div>';
   try{
     var N=await pvLoad(),day=bizDate(),W=[],now=new Date().toISOString();
-    if(JSON.stringify([N.say,N.cards,N.lic,N.subs,N.smov])!==JSON.stringify([P.say,P.cards,P.lic,P.subs,P.smov])){PV.plan=N;throw _xsErr('تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');}
+    if(pvSig(N)!==pvSig(P)){PV.plan=N;throw _xsErr('تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');}
     for(var id in P.cards){
       var c=Object.assign({},P.cards[id]);delete c.id;delete c._createTime;
       if(P.isNew[id]){W.push({col:'employees',id:id,add:Object.assign(c,{createdAt:now,via:'prev'})});continue;}
       var raw=await attRaw('employees',id),o=raw&&_fbDoc(raw),e=emps.find(function(x){return x.id===id;}),d={};if(!o||o.deleted)throw _xsErr('بطاقة «'+c.name+'» لم تعد موجودة في النظام');
-      ['modules','points','branches'].forEach(function(k){if(JSON.stringify(c[k]||null)===JSON.stringify(e[k]||null))return;if(JSON.stringify(o[k]||null)!==JSON.stringify(e[k]||null))throw _xsErr('تغيّرت بطاقة «'+c.name+'» أثناء الحفظ. الرجاء المحاولة مرة أخرى');d[k]=c[k];});
+      ['modules','points','branches'].forEach(function(k){if(pvJ(c[k]||null)===pvJ(e[k]||null))return;if(pvJ(o[k]||null)!==pvJ(e[k]||null))throw _xsErr('تغيّرت بطاقة «'+c.name+'» أثناء الحفظ. الرجاء المحاولة مرة أخرى');d[k]=c[k];});
       if(Object.keys(d).length)W.push({col:'employees',id:id,data:d,raw:raw});
     }
     for(var i=0;i<P.lic.length;i++){var l=P.lic[i];if(!l.has)W.push({col:'branchLicenses',id:l.id,add:Object.assign({branchId:l.bid},l.v)});else{var rl=await attRaw('branchLicenses',l.id);if(!rl||Object.keys(l.v).some(function(k){return _fbDoc(rl)[k];}))throw _xsErr('تغيّر سجل التراخيص أثناء الحفظ. الرجاء المحاولة مرة أخرى');W.push({col:'branchLicenses',id:l.id,data:l.v,raw:rl});}}
