@@ -90,6 +90,11 @@ c.calTaskForm(); assert(/id="ck-b"/.test(html) && /بيرك/.test(html));
 Object.assign(els, { 'ck-t': { value: 'تصوير' }, 'ck-d': { value: '2027-01-04' }, 'ck-x': { value: '' }, 'ck-l': { value: '' }, 'ck-b': { value: 'perk' }, 'ck-ok': {} });
 c._calVals = () => ['G2']; c._taskParseLinks = () => []; c.calTasks = async () => []; c.calRender = () => {}; saved.length = 0;
 await c.calTaskSave(); assert.equal(saved.length, 1); assert.equal(saved[0][2].brand, 'perk');
+// نسخة 112: التسليم في اليوم نفسه حتى نهايته، والماضي مرفوض، ومشرفو الفروع من الغد
+assert.equal(saved[0][2].due, '2027-01-04T17:00'); saved.length = 0; els['ck-d'].value = '2027-01-01'; await c.calTaskSave(); assert.equal(saved[0][2].due, '2027-01-01T23:59');
+els['ck-d'].value = '2026-12-31'; await assert.rejects(c.calTaskSave(), /انتهى موعد/); els['ck-d'].value = '2027-01-01';
+{ const ppl = c.calTaskPeople; c.calTaskPeople = () => [{ id: 'G2', name: 'م', src: 'tasks' }]; await assert.rejects(c.calTaskSave(), /مشرفي الفروع/); c.calTaskPeople = ppl; } assert.equal(saved.length, 1);
+c.calTaskForm('2027-01-01'); assert(/min="2027-01-01" value="2027-01-01"/.test(html));
 c._cal.tasks = ['perk', 'rshaf', ''].map(b => ({ date: '2027-01-04', brand: b })); c._cal.brand = 'perk';
 assert.deepEqual(c.calTasksOn('2027-01-04').map(t => t.brand), ['perk', ''], 'العام يظهر مع أي براند'); c._cal.brand = ''; assert.equal(c.calTasksOn('2027-01-04').length, 3);
 // نسخة 111: المهمة في التقويم بلون براندها، والضغط عليها يفتحها هي
