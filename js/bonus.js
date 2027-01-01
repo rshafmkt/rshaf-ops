@@ -33,7 +33,7 @@ async function initBonusPage(){
 
 // ── حاسبة توزيع البونص: ريال لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع ──
 // نِسب البونص وخصم الملاحظة من الإعدادات ← القوائم ← المبالغ (amt في js/lists.js)، بقيمة الشهر المحسوب
-function _sar(n){return (Math.round((n||0)*100)/100).toLocaleString('ar-SA',{minimumFractionDigits:0,maximumFractionDigits:2})+' ر.س';}
+function _sar(n){return (Math.round((n||0)*100)/100).toLocaleString(RS_LOC,{minimumFractionDigits:0,maximumFractionDigits:2})+' ر.س';}
 // الفروع الأساسية فقط (بدون نسخ «زيارات فقط» المكررة وبدون مدير الجودة)
 function _bonusBranchList(){
   var out=[];
@@ -70,8 +70,8 @@ function calcBonusShares(item,month,year){
 }
 // جدول الحاسبة (للأدمن فقط)
 function bonusCalculatorHtml(list,month,year){
-  var th='padding:6px 5px;font-size:10px;color:#636366;font-weight:700;white-space:nowrap;border-bottom:1px solid #E5E5EA;';
-  var td='padding:6px 5px;font-size:11px;white-space:nowrap;border-bottom:1px solid #F2F2F7;';
+  var th='padding:6px 5px;font-size:12px;color:#636366;font-weight:700;white-space:nowrap;border-bottom:1px solid #E5E5EA;';
+  var td='padding:6px 5px;font-size:12px;white-space:nowrap;border-bottom:1px solid #F2F2F7;';
   var tot={};function add(e,k,v){if(!e||!v)return;(tot[e.id]=tot[e.id]||{name:e.name,primary:0,oversight:0})[k]+=v;}
   var sumEmp=0;
   var h='<div class="bg-surface r-13 bd-1_5-solid-brand p-13 mt-14">';
@@ -146,7 +146,7 @@ function exportBonusCalcPDF(month,year){
     (rows?'<table><tr><th>الفرع</th><th>المبيعات</th><th>البونص</th><th>الموظفون</th><th>نصيب الموظفين</th><th>للموظف</th><th>المشرف</th><th>مدير التشغيل</th></tr>'+rows+'</table>':'<p>لا توجد فروع مستحقة للبونص هذا الشهر.</p>')+
     '<h2>نصيب المشرفين</h2><table><tr><th>المشرف</th><th>من فروعه</th><th>مدير التشغيل</th><th>الملاحظات</th><th>الصافي</th></tr>'+(sups||'<tr><td colspan="5">—</td></tr>')+'</table>'+
     '<div class="tot">إجمالي نصيب الموظفين: <b>'+_sar(sumEmp)+'</b></div>'+
-    '<p class="mt-16">تاريخ الإصدار: '+new Date().toLocaleString('ar-SA')+'</p></body></html>';
+    '<p class="mt-16">تاريخ الإصدار: '+new Date().toLocaleString(RS_LOC)+'</p></body></html>';
   var w=window.open('','_blank');if(!w){alert('يجب السماح بالنوافذ المنبثقة');return;}
   w.document.write(html);w.document.close();setTimeout(function(){w.print();},400);
 }
@@ -376,7 +376,7 @@ function renderBonusResults(){
   h+='<div class="bg-ink r-12 p-13">';
   h+='<div class="fs-13 fw-700 c-fff mb-10">'+ic('bonus')+'النتيجة النهائية</div>';
   if(!qualified.length){
-    h+='<div class="fs-12 c-text-3 ta-center p-8">لا توجد فروع حققت هدف المبيعات هذا الشهر</div>';
+    h+='<div class="fs-12 ta-center p-8" style="color:#DCE6F2">لا توجد فروع حققت هدف المبيعات هذا الشهر</div>';
   } else {
     qualified.forEach(function(item){
       var res=calcBranchBonus(item.branch,item.bid,month,year);
@@ -390,7 +390,7 @@ function renderBonusResults(){
       var pct=res.bonusPct;
       var c2=pct>=80?'#34C759':pct>=50?'#FF9F0A':'#FF453A';
       h+='<div class="d-flex ai-center jc-space-between p-8-0 bdb-1-solid-2c2c2e">';
-      h+='<div class="fs-12 fw-600 c-fff">'+item.branch.name+'<div style="font-size:10px;font-weight:500;color:'+(res.tier<1?'#FF9F0A':'#8E8E93')+';">المبيعات '+res.salesPct+'%'+(res.tier<1?' — يُصرف نصف المبلغ':'')+'</div></div>';
+      h+='<div class="fs-12 fw-600 c-fff">'+item.branch.name+'<div style="font-size:12px;font-weight:500;color:'+(res.tier<1?'#FF9F0A':'#8E8E93')+';">المبيعات '+res.salesPct+'%'+(res.tier<1?' — يُصرف نصف المبلغ':'')+'</div></div>';
       h+='<div class="d-flex ai-center gap-8">';
       h+='<span class="fs-10 c-text-2">'+res.avgPts+'+'+res.satisfactionPts+'+'+s3+'='+total+'</span>';
       h+='<span style="font-size:20px;font-weight:900;color:'+c2+';">'+pct+'%</span></div>';
@@ -500,7 +500,7 @@ function renderSupBonusResults(){
     if(!res.hasData)h+='<span class="fs-11 c-text-3">لم تُرفع نتائج</span>';
     else if(!res.hasTarget)h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
     else if(!res.salesAchieved)h+='<div class="ta-center"><div class="fs-22">'+ic('x',0,1)+'</div><div class="fs-10 c-bad fw-700">لم يحقق الهدف ('+res.salesPct+'%)</div></div>';
-    else h+='<div class="ta-center"><div style="font-size:28px;font-weight:900;color:'+bc+';">'+res.bonusPct+'%</div><div style="font-size:11px;color:'+bc+';">نسبة البونص'+(res.tier<1?' — يُصرف نصف المبلغ (المبيعات '+res.salesPct+'%)':'')+'</div></div>';
+    else h+='<div class="ta-center"><div style="font-size:28px;font-weight:900;color:'+bc+';">'+res.bonusPct+'%</div><div style="font-size:12px;color:'+bc+';">نسبة البونص'+(res.tier<1?' — يُصرف نصف المبلغ (المبيعات '+res.salesPct+'%)':'')+'</div></div>';
     h+='</div>';
 
     var sh=calcBonusShares({emp:curUser,branch:b,bid:bid},month,year);

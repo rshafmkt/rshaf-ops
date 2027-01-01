@@ -57,11 +57,11 @@ function buildLicenseCard(b,lic,supName){
       var diff=Math.ceil((exp-today)/(1000*60*60*24));
       if(diff<0){statusColor='#DC2626';statusText='⚠️ منتهٍ منذ '+arC(Math.abs(diff),'يوم',1);bgColor='#FECACA';}
       else if(diff<=30){statusColor='#DC2626';statusText='⏰ ينتهي خلال '+arC(diff,'يوم',1);bgColor='#FECACA';}
-      else{statusColor='#16A34A';statusText='✓ ينتهي '+exp.toLocaleDateString('ar-SA',{day:'numeric',month:'long',year:'numeric'});bgColor='#F0FDF4';}
+      else{statusColor='#16A34A';statusText='✓ ينتهي '+exp.toLocaleDateString(RS_LOC,{day:'numeric',month:'long',year:'numeric'});bgColor='#F0FDF4';}
     }
     h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:'+bgColor+';border-radius:9px;margin-bottom:6px;">';
     h+='<div><div class="fs-12 fw-600">'+esc(f.label)+'</div>';
-    h+='<div style="font-size:11px;color:'+statusColor+';font-weight:600;margin-top:2px;">'+statusText+'</div></div>';
+    h+='<div style="font-size:12px;color:'+statusColor+';font-weight:600;margin-top:2px;">'+statusText+'</div></div>';
     var _dl=certDaysLeft(val);
     h+='<div class="d-flex ai-center">'+'';
     h+='<button onclick="openLicEditById(this)" data-bid="'+bid+'" data-bn="'+b.name+'" data-fk="'+UI.attr(f.key)+'" data-fl="'+UI.attr(f.label)+'" data-val="'+val+'" ';
@@ -253,7 +253,7 @@ async function licRenderCompany(){
   el.innerHTML=licStats(list.map(function(x){return x.expiry;}))+
     (curRole==='super'?UI.btn({label:'إضافة وثيقة',icon:'plus',variant:'soft',block:true,onclick:"licCoForm('')"}):'')+
     (list.length?list.map(function(x,i){return UI.card(UI.head(esc(x.name),esc(listName('brands',x.brandId)||'')+(x.number?' · '+esc(x.number):''),licStateChip(x.expiry))+
-      UI.meta('تنتهي: <span class="dir-ltr">'+esc(x.expiry||'—')+'</span>'+(x.note?' · '+esc(x.note):''))+
+      UI.meta('تنتهي: '+(x.expiry?rsD(x.expiry):'—')+(x.note?' · '+esc(x.note):''))+
       UI.row((/^https:\/\//i.test(x.link||'')?'<a class="ui-btn ui-btn-ghost ui-sm" href="'+UI.attr(x.link)+'" target="_blank" rel="noopener"><span>الملف</span></a>':'')+
         (curRole==='super'?UI.btn({label:'تعديل',icon:'edit',variant:'ghost',small:true,onclick:"licCoForm('"+x.id+"')"}):'')),{i:i});}).join(''):UI.empty('licenses','لا توجد وثائق مسجّلة'));
 }
@@ -283,7 +283,7 @@ function licRenderStaff(){
   rows.sort(function(a,b){return a.d.localeCompare(b.d);});
   var soon=rows.filter(function(r){var l=licDaysLeft(r.d);return l!=null&&l<=30;});
   el.innerHTML=licStats(rows.map(function(r){return r.d;}))+
-    (soon.length?soon.map(function(r,i){return UI.card(UI.head(esc(r.name),esc(r.label)+(r.sup?' · المشرف: '+esc(r.sup):''),licStateChip(r.d))+UI.meta('تنتهي: <span class="dir-ltr">'+esc(r.d)+'</span>'),{i:i});}).join(''):UI.empty('licenses','لا توجد شهادات منتهية أو تنتهي خلال 30 يوماً'))+
+    (soon.length?soon.map(function(r,i){return UI.card(UI.head(esc(r.name),esc(r.label)+(r.sup?' · المشرف: '+esc(r.sup):''),licStateChip(r.d))+UI.meta('تنتهي: '+rsD(r.d)),{i:i});}).join(''):UI.empty('licenses','لا توجد شهادات منتهية أو تنتهي خلال 30 يوماً'))+
     UI.note('يتم التجديد من «الطلبات» بنوع «رخص ووثائق»، ويُحدَّث تاريخ الشهادة عند اكتمال الطلب.','info');
 }
 
@@ -362,7 +362,7 @@ async function sdSave(id){
 function docAlert(kind,id,date,title,text,open){
   var l=licDaysLeft(date);if(l==null||l>30)return null;
   var st=l<0?'x':l<=7?'7':'30',at=Date.parse(date+'T00:00:00+03:00')+(st==='x'?864e5:-(+st)*864e5);
-  return {k:'doc:'+kind+':'+id+':'+date+':'+st,at:new Date(at).toISOString(),title:title+(l<0?' انتهت من '+_sdDays(-l,1):l===0?' آخر يوم لها اليوم':' تنتهي خلال '+_sdDays(l,1)),text:text+' · '+date,
+  return {k:'doc:'+kind+':'+id+':'+date+':'+st,at:new Date(at).toISOString(),title:title+(l<0?' انتهت من '+_sdDays(-l,1):l===0?' آخر يوم لها اليوم':' تنتهي خلال '+_sdDays(l,1)),text:text+' · '+rsD(date),
     tone:l<=7?'bad':'warn',home:l<0?'late':kind==='co'||l<=7?'wait':'',open:open};
 }
 async function docAlerts(){

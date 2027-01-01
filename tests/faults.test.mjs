@@ -3,7 +3,7 @@ import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
 const D = { faultReports: [{ id: 'f1', branchId: 'b1', branchName: 'فرع ١', title: 'عطل', status: 'new', date: '2026-12-01', at: '2026-12-01T16:30:00.000Z' }, { id: 'f2', branchId: 'b2', title: 'ثاني', status: 'new', date: '2026-12-27', at: '' }],
   waste: [{ id: 'w1', branchId: 'b1', status: 'pending', at: '' }], attLeaves: [{ id: 'l1', supervisorId: 'e1', status: 'pending', name: 'س', days: 2, from: '2027-01-01', at: '' }],
   incomeShifts: [{ id: 'i1', status: 'new', date: '2026-12-27', at: '2026-12-27T10:00:00Z' }, { id: 'i2', status: 'approved', date: '2026-12-27', at: '' }, { id: 'i3', status: 'needs_fix', date: '2026-12-27', at: '' }] };
-const c = vm.createContext({ console, window: {}, document: { addEventListener() {}, hidden: false }, setInterval() {}, curRole: 'supervisor', curUser: { id: 'e1', modules: [] }, BX: { tab: '', from: '' }, went: [], attLvLoad: async () => 'gm', attAll: () => false,
+const c = vm.createContext({ console, window: {}, rsD: x => String(x), document: { addEventListener() {}, hidden: false }, setInterval() {}, curRole: 'supervisor', curUser: { id: 'e1', modules: [] }, BX: { tab: '', from: '' }, went: [], attLvLoad: async () => 'gm', attAll: () => false,
   _isAdmUser: () => false, supType: () => 'branch', _reqBranchInfo: id => ({ id, owner: id === 'b1' ? 'e1' : 'e2' }), opsNow: () => ({ date: '2026-12-27' }),
   opsAddDays: (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), supModById: id => c.went.push(id), modClick: id => c.went.push(id),
   opsQuery: async (col, f) => (D[col] || []).filter(x => f.every(([k, op, v]) => op === 'EQUAL' ? x[k] === v : x[k] >= v)) });

@@ -173,7 +173,7 @@ function uxItemsHtml(id,can){
 function uxBar(){
   document.querySelectorAll('.ux-bar').forEach(function(x){x.remove();});
   var pg=document.querySelector('.pg.on'),b=pg&&pg.querySelector('.body'),id=UX.cur;if(!b||!id||/^x_/.test(id)||pg.id!==UX.pg)return;
-  var h=uxItemsHtml(id)+(curRole==='super'?'<div class="ta-left">'+UI.btn({label:'تعديل الأيقونة',icon:'edit',variant:'ghost',small:true,onclick:"uxEdit('"+id+"')"})+'</div>':'');
+  var h=uxItemsHtml(id);
   if(h)b.insertAdjacentHTML('beforebegin','<div class="ux-bar">'+h+'</div>');
   var t=pg.querySelector('.btitle');if(t&&curRole==='super'&&(uxCfg().names||{})[id])t.textContent=_uxN(id);
 }

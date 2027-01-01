@@ -12,7 +12,7 @@ function renderVisits(){
         var emp=emps.find(function(e){return e.id===r.empId;})||{name:'—'};
         var rid=r._docId||r.id||'';
         bh+='<div class="bg-surface r-9 p-9 mb-7" data-docid="'+rid+'">';
-        bh+='<div class="fs-12 fw-700 mb-3">'+emp.name+' · '+r.date+'</div>';
+        bh+='<div class="fs-12 fw-700 mb-3">'+emp.name+' · '+rsD(r.date)+'</div>';
         bh+='<div class="fs-11 c-text-2 mb-7">'+r.reason+'</div>';
         bh+='<div class="d-flex gap-6">';
         bh+='<button onclick="xApproveById(this)" class="flex-1 p-7 bg-ok-soft c-ok bd-none r-7 fs-11 fw-700 cur-pointer">✓ موافقة</button>';
@@ -89,7 +89,7 @@ function renderVisits(){
       '<span class="fs-10 bg-brand-soft c-brand p-1-5 r-4">'+ic('moon')+_sc.e+'/'+tE+'</span>'+
       (mV+eV>_sc.m+_sc.e?'<span class="fs-9 c-text-3">+'+(mV+eV-_sc.m-_sc.e)+'</span>':'')+
       '</div>')+
-      '<div style="font-size:10px;font-weight:600;color:'+bColor+';">'+(bPct>=100?'✓ مكتمل':counted+'/'+bTarget)+'</div>'+
+      '<div style="font-size:12px;font-weight:600;color:'+bColor+';">'+(bPct>=100?'✓ مكتمل':counted+'/'+bTarget)+'</div>'+
       '</div>';
   });
   h+='</div>';
@@ -101,7 +101,7 @@ function renderVisits(){
       h+='<div class="bg-surface r-10 bd-1-solid-border p-10-12 mb-8 d-flex ai-flex-start gap-9">'+
         '<div class="fs-18">'+(v.time==='morning'?'☀️':'🌙')+'</div>'+
         '<div class="flex-1"><div class="fs-13 fw-600">'+(b?b.name:_branchNameById(v.branchId))+'</div>'+
-        '<div class="fs-11 c-text-3">'+(v.time==='morning'?'صباحي':'مسائي')+' · '+v.date+'</div>'+
+        '<div class="fs-11 c-text-3">'+(v.time==='morning'?'صباحي':'مسائي')+' · '+rsD(v.date)+'</div>'+
         (v.note?'<div class="fs-11 c-brand mt-2">'+v.note+'</div>':'')+
         '</div>'+
         '<div class="d-flex fd-column gap-4">'+
@@ -152,7 +152,7 @@ function _secDetailsHtml(sec,emp,year,month){
     ve.weeks.forEach(function(wk){
       var wc=wk.pct>=90?'#16A34A':wk.pct>=70?'#D97706':wk.pct>=50?'#F97316':'#DC2626';
       h+='<div class="d-flex jc-space-between fs-10 p-2-0 bdb-1-dotted-border">';
-      h+='<span class="c-text-2">'+wk.start+' ← '+wk.end+'</span>';
+      h+='<span class="c-text-2">'+rsD(wk.start)+' ← '+rsD(wk.end)+'</span>';
       h+='<span style="font-weight:700;color:'+wc+';">'+wk.actual+'/'+wk.target+' ('+wk.pct+'%)</span>';
       h+='</div>';
     });
@@ -260,11 +260,11 @@ function renderReview(){
         h+='<div class="flex-1">';
         h+='<div class="d-flex ai-center jc-space-between mb-3">';
         h+='<span class="fs-11 fw-600">'+sec.label+'</span>';
-        h+='<span style="font-size:11px;font-weight:800;color:'+sc+';">'+sec.earned.toFixed(1)+'/'+sec.pts+'</span></div>';
+        h+='<span style="font-size:12px;font-weight:800;color:'+sc+';">'+sec.earned.toFixed(1)+'/'+sec.pts+'</span></div>';
         h+='<div class="h-4 bg-border r-2 of-hidden">';
         h+='<div style="height:100%;width:'+Math.min(100,sec.pct)+'%;background:'+sc+';border-radius:2px;"></div></div></div>';
         h+='<div class="d-flex ai-center gap-6">';
-        h+='<span style="font-size:11px;color:'+sc+';font-weight:700;min-width:36px;text-align:left;">'+sec.pct+'%</span>';
+        h+='<span style="font-size:12px;color:'+sc+';font-weight:700;min-width:36px;text-align:left;">'+sec.pct+'%</span>';
         h+='<span id="arr-'+accId+'" class="fs-11 c-text-3 tr-transform-_2s">▼</span>';
         h+='</div></div>';
         // تفاصيل مخفية
@@ -547,7 +547,7 @@ function ovBranchesSectionHtml(emp,wkSat,wkFri,isAdmin){
       '<div class="fs-12 fw-600 mb-2">'+b.name+'</div>'+
       '<div class="fs-10 c-text-3 mb-3">الأساسي: '+_empName(b._primaryId)+'</div>'+
       '<div class="d-flex gap-4 mb-3"><span class="fs-10 bg-warn-soft c-warn p-1-5 r-4">'+ic('sun')+_sc.m+'/'+tM+'</span><span class="fs-10 bg-brand-soft c-brand p-1-5 r-4">'+ic('moon')+_sc.e+'/'+tE+'</span></div>'+
-      '<div style="font-size:10px;font-weight:600;color:'+(full?'#34C759':'#636366')+';">'+(t?(full?'✓ مكتمل':c+'/'+t):'بدون هدف')+'</div></div>';
+      '<div style="font-size:12px;font-weight:600;color:'+(full?'#34C759':'#636366')+';">'+(t?(full?'✓ مكتمل':c+'/'+t):'بدون هدف')+'</div></div>';
   });
   return h+'</div>';
 }
@@ -671,7 +671,7 @@ function renderSupVisitsPage(body, selectedWeek){
       (b.region?'<div class="fs-10 c-text-3 mb-3">'+b.region+'</div>':'')+
       (b.monthlyTarget?'<div class="fs-9 c-warn bg-warn-soft r-4 p-1-5 d-inline-block mb-3">شهري: '+b.monthlyTarget+'</div>':
       '<div class="d-flex gap-4 mb-3"><span class="fs-10 bg-warn-soft c-warn p-1-5 r-4">'+ic('sun')+_sc.m+'/'+tM+'</span><span class="fs-10 bg-brand-soft c-brand p-1-5 r-4">'+ic('moon')+_sc.e+'/'+tE+'</span></div>')+
-      '<div style="font-size:10px;font-weight:600;color:'+bColor+';">'+(bPct>=100?'✓ مكتمل':counted+'/'+bTarget)+'</div></div>';
+      '<div style="font-size:12px;font-weight:600;color:'+bColor+';">'+(bPct>=100?'✓ مكتمل':counted+'/'+bTarget)+'</div></div>';
   });
   h+='</div>';
   h+=ovBranchesSectionHtml(emp,wkSat,wkFri,curRole==='super');
@@ -682,7 +682,7 @@ function renderSupVisitsPage(body, selectedWeek){
       h+='<div class="bg-surface r-10 bd-1-solid-border p-10-12 mb-8 d-flex ai-flex-start gap-9">'+
         '<div class="fs-18">'+(v.time==='morning'?'☀️':'🌙')+'</div>'+
         '<div class="flex-1"><div class="fs-13 fw-600">'+(b?b.name:_branchNameById(v.branchId))+'</div>'+
-        '<div class="fs-11 c-text-3">'+(v.time==='morning'?'صباحي':'مسائي')+' · '+v.date+'</div>'+
+        '<div class="fs-11 c-text-3">'+(v.time==='morning'?'صباحي':'مسائي')+' · '+rsD(v.date)+'</div>'+
         (v.note?'<div class="fs-11 c-brand mt-2">'+v.note+'</div>':'')+
         '</div><button onclick="delSupVisit(\''+v.id+'\')" class="fs-10 c-bad p-3-8 bg-bad-soft bd-none r-5 cur-pointer">حذف</button></div>';
     });
@@ -1003,5 +1003,5 @@ function getWeekLabelForKey(wk){
   var sat=new Date(parseInt(parts[0]),parseInt(parts[1])-1,parseInt(parts[2]));
   var fri=new Date(sat);fri.setDate(sat.getDate()+6);
   var opts={day:'numeric',month:'long'};
-  return sat.toLocaleDateString('ar-SA',opts)+' — '+fri.toLocaleDateString('ar-SA',opts);
+  return sat.toLocaleDateString(RS_LOC,opts)+' — '+fri.toLocaleDateString(RS_LOC,opts);
 }
