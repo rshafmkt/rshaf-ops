@@ -63,6 +63,14 @@ await c.ttDelOwn('n1'); assert.equal(dels.length, 0, 'بدون تأكيد ما �
 for (const id of ['n2', 'n3', 'n4', 'n5', 'n6', 'nope']) await c.ttDelOwn(id); assert.equal(dels.length, 0);
 await c.ttDelOwn('n1'); assert.deepEqual(dels, ['teamTasks/n1']);
 c.fbDel = async () => { throw new Error('x'); }; await assert.rejects(c.ttDelOwn('n1'), /لم تُحذف المهمة/);
+// نسخة 112: «تم الإنجاز» من المسؤول بس، بدون مرفق، للمراجعة (وليس مكتملة)، وبنفس الحقول المسموحة له في القواعد
+c.ttRender = () => {}; c.ttHomeAlert = () => {}; const fin = { ...T0, id: 'f1', workLinks: ['https://x.sa'] }, list0 = c._tt.list; c._tt.list = [fin, { ...fin, id: 'f2', status: 'review' }, { ...fin, id: 'f3', status: 'done' }];
+saved.length = 0; await c.ttFinish('f1'); assert.equal(saved.length, 0, 'اللي أسندها ما ينجزها بدال المسؤول');
+c.curUser = emps[2]; yes = false; await c.ttFinish('f1'); assert.equal(saved.length, 0, 'بدون تأكيد'); yes = true; await c.ttFinish('f2'); await c.ttFinish('f3'); assert.equal(saved.length, 0);
+c.fbUp = async () => { throw new Error('x'); }; const fb = {}; await assert.rejects(c.ttFinish('f1', fb), /لم تُرسل/); assert(fb.disabled === false && fin.status === 'new'); c.fbUp = async (col, id, d) => { saved.push([col, id, d]); };
+c.ic = () => ''; c._ttFilesOf = async () => []; c._ttDueTxt = () => ''; c._ttBrandChip = () => ''; c.UI.chip = () => ''; c.UI.meta = () => ''; c.ttIsLate = c.ttIsSoon = () => false; await c.ttOpen('f1'); assert(/ttFinish/.test(html) && /ttSubmitForm/.test(html)); await c.ttOpen('f2'); assert(!/ttFinish/.test(html)); saved.length = 0;
+await c.ttFinish('f1'); assert.equal(saved.length, 1); const fd = saved[0][2]; assert.deepEqual(Object.keys(fd).sort(), ['log', 'status', 'submittedAt', 'submittedBy', 'updatedAt']);
+assert(fd.status === 'review' && fd.submittedBy === 'G2' && fd.log.at(-1).act === 'submit' && fin.workLinks.length === 1); c._tt.list = list0; c.curUser = emps[1];
 // مين أسندها لمين
 assert.equal(c._ttFrom({ createdBy: 'G1', createdByName: 'G1', assigneeId: 'G2', assigneeName: 'G2' }), 'G1');
 assert.equal(c._ttFrom({ createdBy: 'G2', createdByName: 'G2', assigneeId: 'G2', assigneeName: 'G2' }), '', 'أسندها لنفسه');
@@ -82,6 +90,11 @@ c.calTaskForm(); assert(/id="ck-b"/.test(html) && /بيرك/.test(html));
 Object.assign(els, { 'ck-t': { value: 'تصوير' }, 'ck-d': { value: '2027-01-04' }, 'ck-x': { value: '' }, 'ck-l': { value: '' }, 'ck-b': { value: 'perk' }, 'ck-ok': {} });
 c._calVals = () => ['G2']; c._taskParseLinks = () => []; c.calTasks = async () => []; c.calRender = () => {}; saved.length = 0;
 await c.calTaskSave(); assert.equal(saved.length, 1); assert.equal(saved[0][2].brand, 'perk');
+// نسخة 112: التسليم في اليوم نفسه حتى نهايته، والماضي مرفوض، ومشرفو الفروع من الغد
+assert.equal(saved[0][2].due, '2027-01-04T17:00'); saved.length = 0; els['ck-d'].value = '2027-01-01'; await c.calTaskSave(); assert.equal(saved[0][2].due, '2027-01-01T23:59');
+els['ck-d'].value = ''; await assert.rejects(c.calTaskSave(), /موعد التسليم مطلوب/); els['ck-d'].value = '2026-12-31'; await assert.rejects(c.calTaskSave(), /انتهى موعد/); els['ck-d'].value = '2027-01-01';
+{ const ppl = c.calTaskPeople; c.calTaskPeople = () => [{ id: 'G2', name: 'م', src: 'tasks' }]; await assert.rejects(c.calTaskSave(), /مشرفي الفروع/); c.calTaskPeople = ppl; } assert.equal(saved.length, 1);
+c.calTaskForm('2027-01-01'); assert(/min="2027-01-01" value="2027-01-01"/.test(html));
 c._cal.tasks = ['perk', 'rshaf', ''].map(b => ({ date: '2027-01-04', brand: b })); c._cal.brand = 'perk';
 assert.deepEqual(c.calTasksOn('2027-01-04').map(t => t.brand), ['perk', ''], 'العام يظهر مع أي براند'); c._cal.brand = ''; assert.equal(c.calTasksOn('2027-01-04').length, 3);
 // نسخة 111: المهمة في التقويم بلون براندها، والضغط عليها يفتحها هي
@@ -89,5 +102,13 @@ const row = c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03'
 assert(!/style="background/.test(c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03', brand: '' })));
 const opened = []; c.window.ibOpenRef = (...a) => opened.push(a.join('/')); c.ibOpenRef = c.window.ibOpenRef; let has = true; c._ibHas = () => has; c.calTaskOpen('team', 'n1'); assert.deepEqual(opened, ['teamTasks/n1']);
 let pg = 0; c.ttOpenPage = () => pg++; has = false; c.calTaskOpen('team', 'n1'); assert(pg === 1 && opened.length === 1, 'حساب بدون القسم: الصفحة كالسابق');
+// نسخة 112: طلبان متزامنان لشريط التقويم في الرئيسية = شريط واحد، ويختفي عند عدم وجود جديد
+const strip = []; const par = { insertBefore: el => { el.parentNode = par; strip.push(el); } }; els.mgrid = { parentNode: par }; let rem = { fresh: [{ id: 'e' }], coming: [] };
+c.calReminders = async () => { await new Promise(r => setTimeout(r, 5)); return rem; };
+c.document.createElement = () => ({ setAttribute() {}, remove() { strip.splice(strip.indexOf(this), 1); } }); const byId = c.document.getElementById; c.document.getElementById = id => id === 'cal-alert' ? strip[0] || null : byId(id);
+c.curRole = 'super'; await Promise.all([c.calHomeAlert(), c.calHomeAlert()]); assert.equal(strip.length, 1, 'بدون تكرار'); await c.calHomeAlert(); assert.equal(strip.length, 1);
+const par2 = { insertBefore: el => { el.parentNode = par2; strip.push(el); } }; els['sup-body'] = { parentNode: par2 }; const late = c.calHomeAlert(); c.curRole = 'supervisor'; rem = { fresh: [{ id: 'x' }, { id: 'y' }], coming: [] }; await Promise.all([late, c.calHomeAlert()]);
+assert(strip.length === 1 && strip[0].parentNode === par2, 'تبديل الحساب: شريط الحساب الحالي فقط'); c.curRole = 'super'; await c.calHomeAlert(); assert(strip.length === 1 && strip[0].parentNode === par);
+rem = { fresh: [], coming: [] }; await Promise.all([c.calHomeAlert(), c.calHomeAlert()]); assert.equal(strip.length, 0); c.document.getElementById = byId;
 c.curRole = 'super'; c.curUser = null; c.supEmps = () => []; assert.deepEqual(c.calTaskPeople().map(p => p.id), ['H'], 'المدير العام: مدراء الأقسام كالعادة');
 console.log('teampeer: كل الاختبارات ناجحة');

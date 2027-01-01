@@ -161,14 +161,14 @@ function calTaskPeople(){
 }
 function calTaskForm(day){
   var pp=calTaskPeople();if(!pp.length){alert('لا يوجد من تُسند إليه المهمة. يجب تفعيل قسم «مهام الفريق» للموظف من بطاقته.');return;}
-  var today=opsNow().date;if(!day||day<=today)day=opsAddDays(today,3);
+  var today=opsNow().date;if(!day||day<today)day=opsAddDays(today,3);
   _tt.newFiles=[]; // المرفقات بنفس أداة «مهام الفريق»
   showM('<div class="shtitle">مهمة جديدة</div>'+
     '<label class="flbl">العنوان</label><input class="finp" id="ck-t" maxlength="140" placeholder="مثال: تجهيز استاند العرض"/>'+
     // البراند لمهام الفريق بس. مهام مشرفين الفروع ما فيها براند
     (pp.some(function(x){return x.src==='team';})?'<label class="flbl" for="ck-b">'+L('البراند','Brand')+(pp.some(function(x){return x.src!=='team';})?L(' (لمهام الأقسام)',' (department tasks)'):'')+'</label><select class="finp" id="ck-b"><option value="">'+L('عام (كل البراندات)','General (all brands)')+'</option>'+
       listItems('brands').filter(function(x){return x.id!=='all';}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(_cal.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>':'')+
-    '<label class="flbl">موعد التسليم</label><input type="date" class="finp" id="ck-d" min="'+opsAddDays(today,1)+'" value="'+day+'"/>'+
+    '<label class="flbl">موعد التسليم</label><input type="date" class="finp" id="ck-d" min="'+today+'" value="'+day+'"/>'+
     '<label class="flbl">المسند إليهم (يمكن اختيار أكثر من شخص، ولكل منهم مهمة)</label><div class="cal-aud open">'+pp.map(function(x){return '<label><input type="checkbox" class="ck-p" value="'+UI.attr(x.id)+'"/> '+esc(x.name)+'</label>';}).join('')+'</div>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ck-x" rows="3"></textarea>'+
     '<label class="flbl">رابط درايف أو أي رابط (اختياري، كل رابط في سطر)</label><textarea class="finp" id="ck-l" rows="2" dir="ltr" placeholder="https://drive.google.com/..."></textarea>'+
@@ -179,16 +179,20 @@ function calTaskForm(day){
 async function calTaskSave(){
   var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date,links=_taskParseLinks(document.getElementById('ck-l').value).slice(0,10),brand=(document.getElementById('ck-b')||{}).value||'';
   if(!t){alert('العنوان مطلوب');return;}
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<=today){alert('المطلوب موعد تسليم من الغد فما بعد');return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){alert(L('موعد التسليم مطلوب','A due date is required'));return;}
+  if(d<today){alert(L('انتهى موعد التسليم. الرجاء اختيار اليوم أو تاريخ لاحق','That date has passed. Please choose today or later'));return;}
   if(!ids.length){alert('يجب اختيار شخص واحد على الأقل');return;}
-  var pp=calTaskPeople().filter(function(p){return ids.indexOf(p.id)>=0;}),b=document.getElementById('ck-ok'),left=[],noFile=[],files=_tt.newFiles.slice();b.disabled=true;
+  var pp=calTaskPeople().filter(function(p){return ids.indexOf(p.id)>=0;}),b=document.getElementById('ck-ok'),left=[],noFile=[],files=_tt.newFiles.slice();
+  // مدة مهام مشرفي الفروع بالأيام وأقلها يوم (js/tasks.js والقواعد)، فما تنحفظ لنفس اليوم
+  if(d===today&&pp.some(function(p){return p.src!=='team';})){alert(L('مهام مشرفي الفروع تبدأ مدتها من يوم واحد. الرجاء اختيار الغد أو تاريخ لاحق لهم: ','Branch supervisor tasks need at least one day. Please choose tomorrow or later for: ')+pp.filter(function(p){return p.src!=='team';}).map(function(p){return p.name;}).join('، '));return;}
+  b.disabled=true;
   var days=Math.round((Date.parse(d)-Date.parse(today))/864e5);
   for(var i=0;i<pp.length;i++){var p=pp[i],now=new Date().toISOString();
     try{
       if(p.src==='team'){
         var e=(emps||[]).find(function(y){return y.id===p.id;});
         var tid=_ttNewId();
-        await fbUp('teamTasks',tid,{title:t,brand:brand,assigneeId:p.id,assigneeName:p.name,dept:p.peer?_ttMyDept():userTypeOf(e).id,due:d+'T17:00',details:x,links:links,updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
+        await fbUp('teamTasks',tid,{title:t,brand:brand,assigneeId:p.id,assigneeName:p.name,dept:p.peer?_ttMyDept():userTypeOf(e).id,due:d+(d===today?'T23:59':'T17:00'),details:x,links:links,updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
         if(files.length)try{_tt.newFiles=files.slice();await _ttSaveFiles(tid,'brief');}catch(fe){noFile.push(p.name);console.warn('cal task files',fe);}
       }else{
         var data={empId:p.id,title:t,description:x,links:links,deadlineDays:days,importance:0,status:'pending',createdAt:now,date:bizDate(),createdBy:'admin'};
@@ -382,9 +386,11 @@ async function calReminders(){
 async function calHomeAlert(){
   var host=curRole==='branch'?document.getElementById('br-body'):curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');
   if(!host||!host.parentNode)return;
-  var old=document.getElementById('cal-alert');
   try{
-    var today=opsNow().date,rm=await calReminders(),fresh=rm.fresh,coming=rm.coming;
+    var role=curRole,usr=curUser&&curUser.id,today=opsNow().date,rm=await calReminders(),fresh=rm.fresh,coming=rm.coming;
+    if(role!==curRole||usr!==(curUser&&curUser.id)||!host.parentNode)return; // تبدّل الحساب وقت الانتظار
+    var old=document.getElementById('cal-alert'); // بعد الانتظار: طلبين مع بعض ما يضيفون شريطين
+    if(old&&old.parentNode!==host.parentNode){old.remove();old=null;} // باقي من صفحة حساب ثاني
     var el=old||document.createElement('div');el.id='cal-alert';
     if(!fresh.length&&!coming.length){if(old)old.remove();return;}
     var when=function(e){return e.date===today?calL('اليوم','Today'):e.date===opsAddDays(today,1)?calL('غداً','Tomorrow'):calL('بعد يومين','In 2 days');};

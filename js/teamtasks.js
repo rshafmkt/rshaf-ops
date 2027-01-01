@@ -302,7 +302,7 @@ async function ttOpen(id){
   var act='';
   var idA=' data-id="'+UI.attr(id)+'"';
   if(mine&&t.status==='new')act+='<button class="fcancel"'+idA+' onclick="ttStart(this.getAttribute(\'data-id\'))">بدء التنفيذ</button>';
-  if(mine&&['new','doing','fix'].indexOf(t.status)!==-1)act+='<button class="fok"'+idA+' onclick="ttSubmitForm(this.getAttribute(\'data-id\'))">إرفاق العمل وإرساله للمراجعة</button>';
+  if(mine&&['new','doing','fix'].indexOf(t.status)!==-1)act+='<button class="fcancel"'+idA+' onclick="ttSubmitForm(this.getAttribute(\'data-id\'))">'+L('إرفاق العمل وإرساله للمراجعة','Attach work and send for review')+'</button><button class="fok"'+idA+' onclick="ttFinish(this.getAttribute(\'data-id\'),this)">'+L('تم الإنجاز','Mark as done')+'</button>';
   if(_ttCanReview(t)&&t.status==='review')act+='<button class="fcancel c-bad"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'fix\')">إرجاع للتعديل</button><button class="fok"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'done\')">اعتماد وإغلاق</button>';
   if(_ttCanReview(t)&&t.status==='done')act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'reopen\')">إعادة فتحها</button>';
   if(_ttCanManage(t))act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'note\')">ملاحظة</button>';
@@ -340,6 +340,14 @@ async function ttSubmit(id){
     await _ttPatch(id,{status:'review',workLinks:links,submittedAt:new Date().toISOString(),submittedBy:_ttMe()},'submit',note);
     closeM();ttRender();ttHomeAlert();
   }catch(e){b.disabled=false;alert('لم تُرسل — '+(e.message||''));}
+}
+// «تم الإنجاز»: المسؤول يرسلها للمراجعة بضغطة، بدون مرفق إجباري. الاعتماد والإغلاق للمراجع كالسابق
+async function ttFinish(id,b){
+  var t=_tt.list.find(function(x){return x.id===id;});if(!t||t.assigneeId!==_ttMe()||['new','doing','fix'].indexOf(t.status)===-1)return;
+  if(!confirm(L('هل أُنجزت المهمة؟ سترسل للمراجعة والاعتماد.','Is the task done? It will be sent for review and approval.')))return;
+  if(b)b.disabled=true;
+  try{await _ttPatch(id,{status:'review',submittedAt:new Date().toISOString(),submittedBy:_ttMe()},'submit');closeM();ttRender();ttHomeAlert();}
+  catch(e){if(b)b.disabled=false;alert(L('لم تُرسل — ','Not sent — ')+(e.message||''));}
 }
 // المراجع: اعتماد، إرجاع للتعديل، ملاحظة، أو فتح من جديد
 async function ttReview(id,kind){
