@@ -17,7 +17,7 @@ function pvParse(x){
   var F={sup:[],mod:[],br:[],lic:[],emp:[],st:[],bad:[]},lic=licFields();
   x.sheets.forEach(function(s){
     var hi=-1,at={},ls=[];
-    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الموظف')]!=null&&(at[pvK('القسم الإداري')]!=null||(at[pvK('الفرع')]!=null&&at[pvK('الشفت')]!=null)))||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
+    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(k===pvK('الوردية'))k=pvK('الشفت');if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الموظف')]!=null&&(at[pvK('القسم الإداري')]!=null||(at[pvK('الفرع')]!=null&&at[pvK('الشفت')]!=null)))||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
     if(hi<0)return;if(s.cut)throw _xsErr('يحتوي الملف على أكثر من '+XS.ROWS+' صف. يجب تقسيمه');
     var c=function(n){return at[pvK(n)];},isMod=c('القسم')!=null,isBr=c('الفرع')!=null;
     s.rows.slice(hi+1).forEach(function(r){
@@ -84,12 +84,12 @@ function pvPlan(F,E,L,S,day,O){
   F.br.forEach(function(r){
     if(twice('b:'+pvK(r.br),r.w,'الفرع «'+r.br+'»'))return;
     var own=null,ix=-1,hit=[],to=r.sup?who(r.sup,r.w,'المشرف',true):null,ov=r.ov?who(r.ov,r.w,'مشرف الإشراف',true):null;if((r.sup&&!to)||(r.ov&&!ov))return;
-    live.forEach(function(e){var c=P.cards[e.id]||e;if(supType(c)==='quality')return;(c.branches||[]).forEach(function(b,i){if(b&&b.name&&!_isOvCopy(b,e))hit.push({e:e,i:i,b:b});});});hit=pvHit(hit,r.br);if(hit.length===1){own=hit[0].e;ix=hit[0].i;if(twice('bm:'+(hit[0].b.branchId||pvK(hit[0].b.name)),r.w,'الفرع «'+hit[0].b.name+'»'))return;}hit=hit.length;
+    live.forEach(function(e){var c=P.cards[e.id]||e;if(supType(c)==='quality')return;(c.branches||[]).forEach(function(b,i){if(b&&b.name&&!_isOvCopy(b,e))hit.push({e:e,i:i,b:b});});});hit=pvHit(hit,r.br);if(hit.length===1){own=hit[0].e;ix=hit[0].i;if(twice('bm:'+pvK(hit[0].b.name),r.w,'الفرع «'+hit[0].b.name+'»'))return;}hit=hit.length;
     if(hit>1){P.bad.push(r.w+'الفرع «'+r.br+'» مكرر في النظام');return;}
     var t=[],c,b;
     if(!hit){
       if(!r.lab||!to){P.bad.push(r.w+'الفرع «'+r.br+'» غير موجود في النظام');return;}
-      c=card(to);b={name:r.br,region:'',targetMorning:0,targetEvening:0,weeklyTarget:0,monthlyTarget:0,branchId:'br_'+pvId(r.br),startDate:day,isLabBranch:true};c.branches=(c.branches||[]).concat(b);own=to;t.push('إضافة المعمل');
+      c=card(to);b={name:r.br.split('/')[0].trim()||r.br,region:'',targetMorning:0,targetEvening:0,weeklyTarget:0,monthlyTarget:0,branchId:'br_'+pvId(r.br),startDate:day,isLabBranch:true};c.branches=(c.branches||[]).concat(b);own=to;t.push('إضافة المعمل');
     }else{
       c=card(own);b=c.branches[ix];
       if(to&&to.id!==own.id){

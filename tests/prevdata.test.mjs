@@ -58,6 +58,8 @@ const dup = go({ ف: [V, ['أول / قديم', 'Haytham', 3, 3], ['أول', 'Old
 const sl = go({ ف: [V, ['النخيل/الشرق', 'Old Sup', 3, 3]] }, [{ ...E[0], branches: [BK('النخيل', 'n1'), BK('النخيل/الشرق', 'n2')] }]); assert.deepEqual(sl.cards.o.branches.map(b => b.targetMorning), [1, 3]);
 const SH = ['الموظف', 'الفرع', 'الشفت', 'المشرف'], ws = go({ ف: [V, ['أول', 'مشرف خطأ', 3, 3]], م: [SH, ['س', 'أول', 'صباحي', 'Haytham'], ['ص', 'أول', 'صباحي / مسائي', ''], ['الإجمالي', 'أول', 'صباحي', ''], ['ع', 'معمل مجهول', '', '']] }, [{ ...E3[0], branches: [...E3[0].branches, { ...BK('معمل', 'lb'), isLabBranch: true }] }, E3[1]]);
 assert.equal(ws.subs.length, 0); assert.equal(ws.bad.length, 4, ws.bad.join('\n')); assert(/مشرف الفرع/.test(ws.bad.join()));
+const nid = go({ ف: [V, ['أول / قديم', 'Haytham', 3, 3], ['أول', 'Haytham', 1, 1], ['معمل / معمل قديم', 'Old Sup', 1, 1, '', '', '', '', '', 'نعم']], م: [['الموظف', 'الفرع', 'الوردية'], ['س', 'معمل', ''], ['ص', 'أول', 'مسائي']] }, [{ ...E[0], branches: [{ name: 'أول', targetMorning: 1 }] }, E3[1]]);
+assert.equal(nid.cards.h.branches[0].targetMorning, 3); assert.equal(nid.bad.length, 1, nid.bad.join()); assert.equal(nid.cards.o.branches[0].name, 'معمل'); assert.deepEqual(nid.subs.map(x => [x.d.supervisorId, !!x.d.isLabEmp, x.d.shift || '']), [['o', true, ''], ['h', false, 'pm']]);
 // عمود «الموظف» زايد في ورقة قديمة ما يغيّر قراءتها
 assert.equal(c.pvParse(sh({ ق: [['المشرف', 'القسم', 'النقاط', 'الموظف'], ['Old Sup', 'البونص', '', '']] })).mod.length, 1); assert.equal(c.pvParse(sh({ ف: [[...V, 'الموظف'], ['أول', 'Old Sup', 2, 2]] })).br.length, 1);
 // من خرج نهائياً: القراءة ما تفرّغ قائمته، فينذكر في المعاينة وما يرجع برقمه
