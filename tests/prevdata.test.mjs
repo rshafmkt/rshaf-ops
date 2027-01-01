@@ -101,6 +101,7 @@ assert.notEqual(P0(E3.map(e => e.id === 'o' ? { ...e, modules: ['bonus'] } : e),
   const rv = await run({ two: { employees: rev(E3), subEmployees: rev(LV), branchLicenses: rev(LC) }, raw: rev }); assert(rv.W, 'ترتيب الحقول لا يوقف الحفظ: ' + rv.msg); assert.equal(rv.W.length, ok.W.length);
   const changed = { 'ترخيص كتبه جهاز آخر': { branchLicenses: [{ ...LC[0], commercial: '2028-01-01' }] }, 'موظف نقله جهاز آخر': { subEmployees: LV.map(s => s.id === 's1' ? { ...s, supervisorId: 'h' } : s) }, 'حساب حضور الموظف تغيّر': { subEmployees: LV.map(s => s.id === 's1' ? { ...s, att: { uid: 'u2' } } : s) }, 'زيارات فرع تغيّرت': { employees: E3.map(e => e.id === 'o' ? { ...e, branches: e.branches.map(b => ({ ...b, targetEvening: 9 })) } : e) } };
   for (const k in changed) for (const day2 of [D, '2027-01-02']) { const x = await run({ two: changed[k], day2 }); assert.equal(x.W, null, k); assert(/تغيّرت البيانات/.test(x.msg), k + ' ' + day2 + ': ' + x.msg); }
-  const nd = await run({ day2: '2027-01-02' }); assert.equal(nd.W, null); assert(/بدأ يوم تشغيل جديد/.test(nd.msg), nd.msg); assert(!/تغيّرت البيانات/.test(nd.msg));
+  let sc = 0; c.document = { getElementById: i => i === 'pv-out' ? { scrollIntoView() { sc++; } } : {} };
+  const nd = await run({ day2: '2027-01-02' }); assert.equal(sc, 1, 'سبب التوقف يظهر في الشاشة'); assert.equal(nd.W, null); assert(/بدأ يوم تشغيل جديد/.test(nd.msg), nd.msg); assert(!/تغيّرت البيانات/.test(nd.msg));
   assert(/باسم آخر[\s\S]*يُكتب «نعم»[\s\S]*عمود «جديد»/.test(ok.html), ok.html); c.PV0 = J(far('نعم')); vm.runInContext('PV.plan=PV0;PV.msg=""', c); c.pvRender(); assert(!/عمود «جديد»/.test(c.PF.body.innerHTML)); }
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');
