@@ -8,7 +8,7 @@ function _isOpsMgr(e){
 }
 function _opsMgrName(){var o=emps.find(_isOpsMgr);return o?o.name:'مدير التشغيل';}
 function _lvDays(s,e){return Math.round((_ymd(e)-_ymd(s))/864e5)+1;}
-function _lvRange(s,e){return '<span dir="ltr">'+s+'</span> ← <span dir="ltr">'+e+'</span> · '+arC(_lvDays(s,e),'يوم');}
+function _lvRange(s,e){return rsD(s)+' ← '+rsD(e)+' · '+arC(_lvDays(s,e),'يوم');}
 function _lvSubName(id){var s=subs.find(function(x){return x.id===id;});return s?s.name:'';}
 // الإجازات المعتمدة/المسجلة لكل الموظفين التي تتداخل مع الفترة (عدا الموظف نفسه)
 function _lvConflicts(subId,s,e){
@@ -40,12 +40,12 @@ function _lvCard(r,mode,i){
   var st=LV_ST[r.status]||LV_ST.pending;
   var who=function(list,key){return list.map(function(x){return esc(x[key]);}).join('، ');};
   var h=UI.head(esc(r.subName||_lvSubName(r.subId)),'المشرف: '+esc(r.supName||_empName(r.supId))+' · رفعها '+esc(r.requestedByName||'')+' · '+String(r.createdAt||'').slice(0,10),UI.chip(st[0],st[1]))+
-    (fxIs(r)?UI.meta('خروج نهائي من '+esc(r.start),'logout'):UI.meta(_lvRange(r.start,r.end),'calendar'))+
+    (fxIs(r)?UI.meta('خروج نهائي من '+rsD(r.start),'logout'):UI.meta(_lvRange(r.start,r.end),'calendar'))+
     (r.note?UI.note(esc(r.note),'neutral','message'):'')+
     (r.status==='rejected'&&r.decisionNote?UI.note('سبب الرفض: '+esc(r.decisionNote),'bad','x'):'');
   if(r.status==='pending'){
     var c=fxIs(r)?[]:_lvConflicts(r.subId,r.start,r.end),po=fxIs(r)?[]:_lvPendingOverlaps(r.id,r.start,r.end);
-    if(c.length)h+=UI.note('تتداخل مع إجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، '),'bad','ban');
+    if(c.length)h+=UI.note('تتداخل مع إجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+rsD(x.start)+' ← '+rsD(x.end)+')';}).join('، '),'bad','ban');
     if(po.length)h+=UI.note('طلبات أخرى بانتظار الاعتماد في نفس الفترة: '+who(po,'subName')+(_att.lvMode==='hr'?'':' — اعتماد واحد منها يمنع البقية'),'warn','alert');
     if(mode==='admin')h+=UI.row(
       UI.btn({label:'اعتماد',icon:'check',variant:'ok',grow:true,disabled:!!c.length&&_att.lvMode!=='hr',onclick:"lvApprove('"+r.id+"')"})+
@@ -102,7 +102,7 @@ function _lvCheck(){
   if(s&&e&&e<s)bad='نهاية الإجازة قبل بدايتها';
   else if(s&&e){
     var c=_lvConflicts(sid,s,e);
-    if(c.length)bad='الفترة محجوزة بإجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، ');
+    if(c.length)bad='الفترة محجوزة بإجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+rsD(x.start)+' ← '+rsD(x.end)+')';}).join('، ');
     else{var po=_lvPendingOverlaps('',s,e).filter(function(r){return r.subId!==sid;});if(po.length)warn='يوجد طلب آخر بانتظار الاعتماد في نفس الفترة ('+po.map(function(r){return esc(r.subName);}).join('، ')+')، المعتمد أولاً يحجز الفترة';}
     if(!bad&&sid&&_lvReqs.some(function(r){return r.subId===sid&&r.status==='pending'&&!fxIs(r)&&r.start<=e&&r.end>=s;}))bad='يوجد طلب لنفس الموظف بانتظار الاعتماد في هذه الفترة';
   }
@@ -157,7 +157,7 @@ async function lvApprove(id){
   var c=_lvConflicts(r.subId,r.start,r.end);
   if(c.length&&_att.lvMode!=='hr'){alert('لا يمكن الاعتماد — الفترة محجوزة لـ '+c.map(function(x){return x.name;}).join('، '));return;}
   if(!subs.some(function(x){return x.id===r.subId;})){alert('الموظف غير موجود');return;}
-  if(!confirm((c.length?'تتعارض هذه الإجازة مع إجازة معتمدة لـ '+c.map(function(x){return x.name;}).join('، ')+'.\n\n':'')+'اعتماد إجازة '+r.subName+' من '+r.start+' إلى '+r.end+'؟'))return;
+  if(!confirm((c.length?'تتعارض هذه الإجازة مع إجازة معتمدة لـ '+c.map(function(x){return x.name;}).join('، ')+'.\n\n':'')+'اعتماد إجازة '+r.subName+' من '+rsD(r.start)+' إلى '+rsD(r.end)+'؟'))return;
   try{
     await _saveSubLeave(r.subId,r.start,r.end);
     var upd={status:'approved',decidedAt:new Date().toISOString()};

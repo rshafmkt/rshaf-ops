@@ -87,7 +87,7 @@ if(typeof IB_SRC!=='undefined'){
       var id=b.branchId||b.name;if(seen[id])return;seen[id]=1;var lic=map[id]||{};
       licFields().forEach(function(f){var d=lic[f.key],l=licDaysLeft(d);if(l==null||l>30||(curRole==='super'&&l>=0&&ntBranchOwned(id)))return;
         out.push({k:'lic:'+id+':'+f.key+':'+d,at:new Date(Date.parse(d+'T00:00:00+03:00')-30*864e5).toISOString(),title:(l<0?'انتهت صلاحية ':'تنتهي صلاحية ')+f.label+(l<0?'':l===0?' اليوم':' خلال '+arC(l,'يوم',1)),
-          text:b.name+' · '+d,tone:l<=7?'bad':'warn',home:l<0?'late':'wait',open:function(){if(curRole==='super')modClick('licenses','تراخيص الفروع','');else supModById('licenses');}});});
+          text:b.name+' · '+rsD(d),tone:l<=7?'bad':'warn',home:l<0?'late':'wait',open:function(){if(curRole==='super')modClick('licenses','تراخيص الفروع','');else supModById('licenses');}});});
     });
     return out;
   };
@@ -97,7 +97,7 @@ if(typeof IB_SRC!=='undefined'){
     var r=await _mkDoc('invReports','current'),d=r.d;if(!d)return [];
     var t=_ivToday(),out=[],open=function(){if(curRole==='super')modClick('inv_reports','تقارير المخزون','');else supModById('inv_reports');};
     (d.places||[]).forEach(function(p){if(ivDue(p,t).k!=='late')return;
-      out.push({k:'inv:cnt:'+p.name+':'+ivDue(p,t).due,at:ivDue(p,t).due+'T09:00:00+03:00',title:'جرد متأخر عن موعده',text:p.name+(p.last?' · آخر جرد '+p.last:''),tone:'bad',home:'late',open:open});});
+      out.push({k:'inv:cnt:'+p.name+':'+ivDue(p,t).due,at:ivDue(p,t).due+'T09:00:00+03:00',title:'جرد متأخر عن موعده',text:p.name+(p.last?' · آخر جرد '+rsD(p.last):''),tone:'bad',home:'late',open:open});});
     var P=(d.pending||[]).filter(function(x){return d.retmFirst||x.sys==='foodics';}).filter(function(x){return _ivDays(x.sent,t)>=7;});
     if(P.length){var o=P.reduce(function(a,x){return !a||x.sent<a.sent?x:a;},null);
       out.push({k:'inv:tr:'+P.length+':'+o.sent,at:o.sent,title:P.length===1?'تحويل مخزون معلّق من أسبوع أو أكثر':'تحويلات مخزون معلّقة من أسبوع أو أكثر: '+P.length,text:(o.from||'')+' ← '+(o.to||''),tone:'warn',home:'wait',open:open});}

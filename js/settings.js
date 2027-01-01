@@ -113,7 +113,7 @@ function _setBranchesHtml(){
         '🌙<input type="number" min="0" class="m-0 p-5 w-56 ta-center finp"'+A+'value="'+(b.qTargetEvening||0)+'" onchange="setBranchField(this,\'qTargetEvening\',Math.max(0,parseInt(this.value)||0))"/></div>';
       h+='</div>';
       h+='<div class="d-flex jc-space-between ai-center mt-10 pt-9 bdt-1-solid-border">';
-      h+='<span style="font-size:10px;color:'+(offs.length?'#D97706':'#8E8E93')+';">'+(offs.length?'موقوف للأساسي: '+offs.join('، '):'كل الصلاحيات مفعّلة للأساسي')+'</span>';
+      h+='<span style="font-size:12px;color:'+(offs.length?'#D97706':'#8E8E93')+';">'+(offs.length?'موقوف للأساسي: '+offs.join('، '):'كل الصلاحيات مفعّلة للأساسي')+'</span>';
       h+='<button'+A+'onclick="openPermMatrix(this)" class="p-6-11 bg-navy c-fff bd-none r-8 fs-11 fw-700 cur-pointer">'+ic('lock')+'الصلاحيات</button></div>';
       h+='</div>';
     });
@@ -343,7 +343,7 @@ function renderFormsPage(body){
       var hc=t.sub?certDaysLeft(t.sub.healthCertExpiry):null;
       var ok=r.done>=r.required;
       h+='<div style="background:#fff;border-radius:11px;border:1.5px solid '+(ok?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">'+
-        '<div style="flex:1;font-size:13px;font-weight:700;'+(hc!==null&&hc<=30?'color:#B91C1C;':'')+'">'+r.name+'<div style="font-size:10px;font-weight:600;color:'+(ok?'#16A34A':'#8E8E93')+';">'+r.done+'/'+r.required+(ok?' ✓':'')+'</div></div>'+
+        '<div style="flex:1;font-size:13px;font-weight:700;'+(hc!==null&&hc<=30?'color:#B91C1C;':'')+'">'+r.name+'<div style="font-size:12px;font-weight:600;color:'+(ok?'#16A34A':'#8E8E93')+';">'+r.done+'/'+r.required+(ok?' ✓':'')+'</div></div>'+
         '<button data-key="'+k+'" data-tid="'+r.id+'" data-tname="'+r.name+'" onclick="openCustomForm(this)" class="p-7-13 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">تعبئة</button></div>';
     });
   });
@@ -352,7 +352,7 @@ function renderFormsPage(body){
 function openCustomForm(el){
   var key=el.getAttribute('data-key'),d=formDef(key);if(!d)return;
   window._cfKey=key;window._cfTid=el.getAttribute('data-tid')||'';window._cfTname=el.getAttribute('data-tname')||'';
-  var h='<div class="shtitle">'+(d.icon||'📝')+' '+d.name+'</div><div class="fs-11 c-text-3 ta-center mb-10">'+window._cfTname+' · '+bizDate()+'</div>';
+  var h='<div class="shtitle">'+(d.icon||'📝')+' '+d.name+'</div><div class="fs-11 c-text-3 ta-center mb-10">'+window._cfTname+' · '+rsD(bizDate())+'</div>';
   var i=0;
   formSections(key).forEach(function(s){
     h+='<div class="bg-surface r-10 p-10 mb-9">'+(s.sec?'<div class="fs-12 fw-700 c-brand mb-6">'+esc(s.sec)+'</div>':'');
@@ -439,7 +439,7 @@ function renderQEmpPage(body){
       h+='<div style="background:#fff;border-radius:11px;border:1.5px solid '+(ok?'#34C759':'#E5E5EA')+';padding:11px;margin-bottom:8px;display:flex;align-items:center;gap:10px;'+(onLeave?'opacity:.6;':'')+(subCertAlert(s)?RED_BOX:'')+'">'+
         '<div class="flex-1"><div style="font-size:13px;font-weight:700;'+(warn?'background:#FEE2E2;color:#B91C1C;border-radius:6px;padding:2px 7px;display:inline-block;':'')+'">'+s.name+(onLeave?' <span class="leavebadge">'+ic('leaves')+'إجازة</span>':'')+'</div>'+
         (warn?'<div class="fs-10 c-bad fw-600">'+ic('stethoscope')+(hc<0?'الشهادة الصحية منتهية':'الشهادة الصحية تنتهي خلال '+arC(hc,'يوم',1))+'</div>':'')+
-        '<div style="font-size:10px;color:'+(ok?'#16A34A':'#8E8E93')+';font-weight:600;">'+done+'/'+per+(ok?' ✓':'')+'</div></div>'+
+        '<div style="font-size:12px;color:'+(ok?'#16A34A':'#8E8E93')+';font-weight:600;">'+done+'/'+per+(ok?' ✓':'')+'</div></div>'+
         '<button onclick="openEvalForm(\''+s.id+'\')" class="p-7-13 bg-navy c-fff bd-none r-8 fs-12 fw-700 cur-pointer">تقييم</button></div>';
     });
   });

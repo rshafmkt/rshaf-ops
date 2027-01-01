@@ -5,7 +5,7 @@ const E = [{ id: 'S1', supType: 'branch', userType: 'branch', name: 'مشرف' }
   { id: 'M1', supType: 'admin', userType: 'mkt', name: 'م1', leaves: [{ start: '2027-02-01', end: '2027-02-10' }] }, { id: 'M2', supType: 'admin', userType: 'mkt', name: 'م2' }, { id: 'A1', supType: 'admin', userType: 'acc', name: 'ح' }];
 const B = [{ id: 'a', name: 'أ', supervisorId: 'S1', leaves: [{ start: '2027-02-08', end: '2027-03-01' }] }, { id: 'b', name: 'ب', supervisorId: 'S1' }, { id: 'c', name: 'ج', supervisorId: 'S2' }];
 let asked = [], alerts = [], said = true;
-const c = vm.createContext({ console, setTimeout, window: {}, document: { getElementById: () => null, addEventListener() {} }, navigator: {}, emps: E, subs: B, ORG: { team: [] }, curRole: 'super', curUser: null, esc: x => String(x), arC: n => n + ' يوم', UI: { chip: x => x }, L: a => a,
+const c = vm.createContext({ console, setTimeout, window: {}, document: { getElementById: () => null, addEventListener() {} }, navigator: {}, emps: E, subs: B, ORG: { team: [] }, curRole: 'super', curUser: null, esc: x => String(x), rsD: x => String(x), arC: n => n + ' يوم', UI: { chip: x => x }, L: a => a,
   confirm: q => { asked.push(q); return said; }, alert: q => alerts.push(q), acRo: () => false, _ciDeptOf: e => e.userType, orgUnder: () => false, orgUnderSub: s => c.curUser && s.supervisorId === c.curUser.id, fxSubs: () => B });
 const pick = (f, n) => { const s = src(f), a = s.indexOf('function ' + n + '('), l = s.indexOf('\n', a), one = s.slice(a, l); return /\}\s*$/.test(one) && one.split('{').length === one.split('}').length ? one : s.slice(a, s.indexOf('\n}', a) + 2); };
 vm.runInContext(pick('js/employees.js', 'subLeaves') + '\n' + pick('js/leaves.js', '_lvConflicts') + '\n' + src('js/att.js'), c);

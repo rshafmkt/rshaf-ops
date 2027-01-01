@@ -281,7 +281,7 @@ function _reqAgeTxt(r){
 function _reqFmtDT(iso){
   if(!iso)return '';
   var d=new Date(iso);if(isNaN(d))return iso;
-  return d.toLocaleDateString('ar-SA',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
+  return d.toLocaleDateString(RS_LOC,{day:'numeric',month:'short'})+' '+d.toLocaleTimeString(RS_LOC,{hour:'2-digit',minute:'2-digit'});
 }
 function _reqLog(r,act,note){
   var log=Array.isArray(r.log)?r.log.slice():[];
@@ -391,13 +391,13 @@ function _reqCard(r,me){
   h+='<div class="fs-10 c-text-3 ws-nowrap">#'+(r.no||'')+'</div></div>';
   h+='<div class="fs-11 c-text-2 mt-3">'+ic('branch')+esc(r.branchName||'عام')+' · '+esc(r.typeName||'')+' · '+(REQ_PRI[r.priority]?REQ_PRI[r.priority].n:'')+'</div>';
   h+='<div class="d-flex wrap-wrap gap-5 ai-center mt-7">';
-  h+='<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;background:'+st.bg+';color:'+st.c+';">'+st.n+'</span>';
+  h+='<span style="font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:'+st.bg+';color:'+st.c+';">'+st.n+'</span>';
   var who=_reqCurrentWho(r);
   if(who&&(REQ_ST[r.status]||{}).open||r.status==='done')h+='<span class="fs-10 c-text-2">عند: <b>'+esc(who===me?'أنت':who===r.requesterId?r.requesterName||'':who===(r.executor||{}).who?r.executor.name||'':_reqWhoName(who))+'</b></span>';
   if(od)h+='<span class="fs-10 fw-700 c-bad">'+ic('clock')+'متأخر</span>';
   if(_reqCmtUnreadFor(r,me))h+='<span class="fs-10 fw-800 p-3-8 r-6 bg-dc2626 c-fff">'+ic('message')+'تعليق جديد</span>';
   else if((r.comments||[]).length)h+='<span class="fs-10 c-text-2">'+ic('message')+r.comments.length+'</span>';
-  if(lv)h+='<span style="font-size:10px;padding:2px 6px;border-radius:5px;border:1px solid '+lv.color+';color:'+lv.color+';">'+esc(lv.name)+'</span>';
+  if(lv)h+='<span style="font-size:12px;padding:2px 6px;border-radius:5px;border:1px solid '+lv.color+';color:'+lv.color+';">'+esc(lv.name)+'</span>';
   h+='<span class="fs-10 c-text-3 ms-auto">'+_reqAgeTxt(r)+'</span>';
   h+='</div></div></div></div>';
   return h;
@@ -722,7 +722,7 @@ async function renderSupExpiring(){
         '<span class="fs-18">'+(it.kind==='lic'?'📄':'🩺')+'</span>'+
         '<div class="flex-1 minw-0"><div class="fs-12 fw-700">'+esc(it.label)+' — '+esc(it.who)+'</div>'+
         '<div class="fs-10 c-bad fw-600">'+(it.days<0?'منتهية منذ '+arC(-it.days,'يوم',1):it.days===0?'تنتهي اليوم':'تنتهي خلال '+arC(it.days,'يوم',1))+' · '+esc(it.date||'')+'</div></div>'+
-        (open?'<button onclick="openRequest(\''+open.id+'\')" style="padding:6px 10px;background:'+(st.bg||'#F2F2F7')+';color:'+(st.c||'#636366')+';border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">#'+open.no+' '+(st.n||'')+'</button>'
+        (open?'<button onclick="openRequest(\''+open.id+'\')" style="padding:6px 10px;background:'+(st.bg||'#F2F2F7')+';color:'+(st.c||'#636366')+';border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">#'+open.no+' '+(st.n||'')+'</button>'
           :'<button data-i="'+i+'" onclick="supRaiseExpiring(this)" class="p-7-14 bg-dc2626 c-fff bd-none r-8 fs-12 fw-800 cur-pointer">رفع</button>')+
         '</div>';
     });

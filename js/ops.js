@@ -136,7 +136,7 @@ function opsAnimateCard(el){
   var v=el.querySelector('.val');if(v){var off=v.getAttribute('data-off');if(reduce)v.style.transition='none';requestAnimationFrame(function(){requestAnimationFrame(function(){v.setAttribute('stroke-dashoffset',off);});});}
 }
 function opsBar(d,t){var w=t?Math.round(d*100/t):0;return '<div class="pbar" title="'+d+' من '+t+'"><i style="width:'+w+'%"></i></div>';}
-function opsChip(st){var c=OPS_ST[st];return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+L(c[0],OPS_ST_EN[st])+'</span>';}
+function opsChip(st){var c=OPS_ST[st];return '<span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;color:'+c[1]+';background:'+c[2]+';white-space:nowrap;">'+L(c[0],OPS_ST_EN[st])+'</span>';}
 function opsPct(done,missed){return done+missed?Math.round(done/(done+missed)*100)+'%':'—';}
 
 // ══ صفحة المدير ══
@@ -190,7 +190,7 @@ async function opsShowRun(id){
   showM('<div class="shtitle">'+r.listName+'</div><div class="load-st">جارٍ التحميل...</div>');
   var photos=[];try{photos=await opsQuery('opsPhotos',[['runId','EQUAL',id]]);}catch(e){}
   var ph={};photos.forEach(function(p){ph[p.id]=p.data;});
-  var h='<div class="shtitle">'+r.listName+'</div><div class="fs-12 c-text-2 mb-10">'+r.branchName+' · '+r.date+(r.by?' · نفّذها: '+r.by:'')+(r.shiftName?' · شفت '+r.shiftName:'')+(r.doneAt?' · '+new Date(r.doneAt).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Riyadh'}):'')+'</div>';
+  var h='<div class="shtitle">'+r.listName+'</div><div class="fs-12 c-text-2 mb-10">'+r.branchName+' · '+rsD(r.date)+(r.by?' · نفّذها: '+r.by:'')+(r.shiftName?' · شفت '+r.shiftName:'')+(r.doneAt?' · '+new Date(r.doneAt).toLocaleTimeString(RS_LOC,{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Riyadh'}):'')+'</div>';
   (list.steps||[]).forEach(function(st){
     var a=(r.answers||{})[st.id]||{},v=a.v;
     h+='<div class="p-8-0 bdt-1-solid-border"><div class="fs-12 fw-700 mb-4">'+st.name+'</div>';
@@ -583,7 +583,7 @@ async function opsBranchInit(keep){
     if(curBranch.shiftId)items=items.filter(function(x){return !x.s.shiftId||x.s.shiftId===curBranch.shiftId;});
     _ops.branchItems=items;
     var td=items.filter(function(x){return x.date===now.date;}),bd=td.filter(function(x){return x.status==='done';}).length,bo=items.filter(function(x){return x.status==='open';}).length;
-    var h='<div class="bg-surface r-14 sh-0-1-3-rgba-0-0-0-_06 p-13 mb-12 bsum"><div class="d-flex jc-space-between ai-center mb-8"><b class="fs-15">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' <span class="fw-500 c-text-2 fs-13">'+now.date+'</span></b>'+
+    var h='<div class="bg-surface r-14 sh-0-1-3-rgba-0-0-0-_06 p-13 mb-12 bsum"><div class="d-flex jc-space-between ai-center mb-8"><b class="fs-15">'+L(OPS_DAYS[opsDow(now.date)],OPS_DAYS_EN[opsDow(now.date)])+' <span class="fw-500 c-text-2 fs-13">'+rsD(now.date)+'</span></b>'+
       '<span class="fs-13 fw-700 c-ok">'+L('اكتملت '+bd+' من '+td.length,'Done '+bd+' of '+td.length)+'</span></div>'+opsBar(bd,td.length)+
       (bo?'<div class="fs-12 c-brand fw-700 mt-8">'+L('👇 المهام المتاحة حالياً للبدء: '+bo,'👇 '+bo+' task'+(bo>1?'s':'')+' open now. Tap to start')+'</div>':'')+'</div>';
     if(!items.length)h+='<div class="empty-st">'+L('لا توجد مهام اليوم','No tasks today')+'</div>';

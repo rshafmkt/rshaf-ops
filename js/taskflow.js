@@ -154,7 +154,7 @@ function tfDetails(id){
     h+='<div class="d-flex gap-4 mb-6">'+TASK_STEPS.map(function(s,i){return '<div class="flex-1 r-5" style="height:6px;background:'+(i<=idx?(TASK_ST[s[0]]||{}).c:'#E5E5EA')+';"></div>';}).join('')+'</div>'+
       '<div class="d-flex gap-4 mb-10">'+TASK_STEPS.map(function(s,i){return '<div class="flex-1 ta-center fs-10'+(i===idx?' fw-800 c-text':' c-text-3')+'">'+s[1]+'</div>';}).join('')+'</div>';
   }
-  h+='<div class="mb-8"><span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;background:'+((TASK_ST[t.status]||{}).bg||'#F2F2F7')+';color:'+((TASK_ST[t.status]||{}).c||'#636366')+';">'+((TASK_ST[t.status]||{}).n||t.status)+'</span></div>';
+  h+='<div class="mb-8"><span style="font-size:12px;font-weight:700;padding:4px 9px;border-radius:6px;background:'+((TASK_ST[t.status]||{}).bg||'#F2F2F7')+';color:'+((TASK_ST[t.status]||{}).c||'#636366')+';">'+((TASK_ST[t.status]||{}).n||t.status)+'</span></div>';
   h+=tfReasonHtml(t);
   if(tfEscalated(t))h+='<div class="mt-7 r-8 p-7-10 fs-11 bg-bad-soft c-bad"><b>تم تصعيدها تلقائياً</b> — تجاوزت موعدها بأكثر من '+arC(_tfGraceH(),'ساعة',1)+(t.escalatedTo?'، ووصل تنبيه لـ'+esc(_tfWho(t.escalatedTo)||'المدير'):'، ويصل التنبيه إلى مدير المسؤول')+'.</div>';
   if(t.source&&t.source.type==='visit')h+='<div class="mt-7 fs-11 c-text-2">من تقييم '+esc(t.branchName||'')+' — البند: '+esc(t.source.item||'')+'</div>';

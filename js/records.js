@@ -138,7 +138,7 @@ function rptBonus(emp,month,year){
     var total=r.avgPts+r.satisfactionPts+srvPts;
     var pct=r.salesAchieved?Math.min(100,Math.round(total/3)):0;
     rows.push([b.name,r.salesAchieved?'حقق':'لم يحقق',
-      r.actualSales!==null?Number(r.actualSales).toLocaleString('ar-SA'):'—',
+      r.actualSales!==null?Number(r.actualSales).toLocaleString(RS_LOC):'—',
       r.satisfactionPts+'/100',srvPts+'/100',pct+'%']);
   });
   return rows;

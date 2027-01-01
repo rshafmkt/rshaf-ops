@@ -128,7 +128,7 @@ function empForm(e){
   h+='<div class="fgrid"><div><label class="flbl">انتهاء التثقيف</label><input class="mb-0 finp" id="m-hedu" type="date" value="'+(e?e.healthEduExpiry||'':'')+'"/></div>';
   h+='<div><label class="flbl">انتهاء الشهادة</label><input class="mb-0 finp" id="m-hcert" type="date" value="'+(e?e.healthCertExpiry||'':'')+'"/></div></div>';
   h+='<div class="mt-11">'+pcField('m-pin',{label:'كلمة السر',ph:e&&e.authUid?'فارغة = تبقى الحالية':'',phones:[e&&e.phone]})+'</div>';
-  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:11px;color:#002A52;line-height:1.7;">'+ic('search')+'لمدير الجودة دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. الأقسام الإضافية بالأسفل. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
+  h+='<div id="m-qnote" style="display:'+(st==='quality'?'block':'none')+';padding:9px 11px;background:#F3F7FC;border-radius:9px;margin-bottom:11px;font-size:12px;color:#002A52;line-height:1.7;">'+ic('search')+'لمدير الجودة دائماً: تقييم الموظفين، تقييم الفروع، الزيارات الأسبوعية، التقييم الشهري، التراخيص. الأقسام الإضافية بالأسفل. نقاطه من التقييم الشهري ← «'+ic('settings')+'نقاط الأقسام».</div>';
   h+='<label id="m-opswrap" class="d-flex ai-center gap-8 p-9-11 bg-warn-soft r-9 mb-11 fs-12 fw-600 c-warn cur-pointer" style="display:'+(st==='admin'?'none':'')+'"><input type="checkbox" id="m-opsmgr"'+(_isOpsMgr(e)?' checked':'')+' class="w-17 h-17"/> '+ic('leaves')+'مدير التشغيل (يرفع إجازات موظفي كل الفروع)</label>';
   h+='<label class="d-flex ai-center gap-8 p-9-11 bg-brand-tint r-9 mb-11 fs-12 fw-600 c-brand cur-pointer"><input type="checkbox" id="m-depthead"'+(e&&e.deptHead===true?' checked':'')+' class="w-17 h-17"/> '+ic('employees')+'مدير القسم (يطلع على كل طلبات موظفي قسمه ومراسلاتهم)</label>';
   // الإضافة 3: المدير المباشر (يوصله تنبيه التصعيد). فاضي = مدير القسم للأقسام الإدارية، وإلا المدير العام
@@ -339,7 +339,7 @@ async function saveLeave(id){
   document.getElementById('fok').disabled=true;
   if(e<s){alert('نهاية الإجازة قبل بدايتها');document.getElementById('fok').disabled=false;return;}
   var cf=_lvConflicts(id,s,e);
-  if(cf.length&&!confirm('⚠️ الفترة تتداخل مع إجازة: '+cf.map(function(x){return x.name+' ('+x.start+' ← '+x.end+')';}).join('، ')+'\nتسجيلها مع ذلك؟')){document.getElementById('fok').disabled=false;return;}
+  if(cf.length&&!confirm('⚠️ الفترة تتداخل مع إجازة: '+cf.map(function(x){return x.name+' ('+rsD(x.start)+' ← '+rsD(x.end)+')';}).join('، ')+'\nتسجيلها مع ذلك؟')){document.getElementById('fok').disabled=false;return;}
   await _saveSubLeave(id,s,e);
   closeM();renderSubs();if(curEmp)openDet(curEmp);
 }
@@ -352,7 +352,7 @@ async function cancelLeave(id){
 function initMonthSel(){
   var sel=document.getElementById('rev-month');if(!sel||sel.options.length>0)return;
   var n=new Date();
-  for(var i=0;i<6;i++){var d=new Date(n.getFullYear(),n.getMonth()-i,1);var v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');var l=d.toLocaleDateString('ar',{year:'numeric',month:'long'});var o=document.createElement('option');o.value=v;o.textContent=l;sel.appendChild(o);}
+  for(var i=0;i<6;i++){var d=new Date(n.getFullYear(),n.getMonth()-i,1);var v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');var l=d.toLocaleDateString(RS_LOC,{year:'numeric',month:'long'});var o=document.createElement('option');o.value=v;o.textContent=l;sel.appendChild(o);}
 }
 
 // ── SUPERVISOR HOME ──
@@ -450,7 +450,7 @@ function prevPeriod(p){var d=new Date(p.start);d.setDate(d.getDate()-1);return p
 function nextPeriod(p){var d=new Date(p.end);d.setDate(d.getDate()+1);return periodOf(_fmt(d));}
 function periodLabel(p){
   var o={day:'numeric',month:'short'};
-  return p.start.toLocaleDateString('ar',o)+' ← '+p.end.toLocaleDateString('ar',o)+(p.days<7?' ('+arC(p.days,'يوم')+')':'');
+  return p.start.toLocaleDateString(RS_LOC,o)+' ← '+p.end.toLocaleDateString(RS_LOC,o)+(p.days<7?' ('+arC(p.days,'يوم')+')':'');
 }
 function periodSelectorHtml(curKey,changeFn,shiftFn,selId){
   var cur=periodOf(bizDate()),p=cur,opts='',found=false;
@@ -460,7 +460,7 @@ function periodSelectorHtml(curKey,changeFn,shiftFn,selId){
     p=prevPeriod(p);
   }
   if(!found){var q=periodFromKey(curKey);opts+='<option value="'+q.key+'" selected>'+periodLabel(q)+'</option>';}
-  var btn='padding:8px 12px;background:#F2F2F7;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;';
+  var btn='min-width:44px;padding:8px 12px;background:#F2F2F7;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;';
   return '<div class="d-flex gap-6 ai-center mb-12">'+
     '<button onclick="'+shiftFn+'(-1)" style="'+btn+'" title="السابق">→</button>'+
     '<select class="m-0 flex-1 finp"'+(selId?' id="'+selId+'"':'')+' onchange="'+changeFn+'(this.value)">'+opts+'</select>'+

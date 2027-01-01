@@ -88,4 +88,20 @@ assert.deepEqual(ol.smov.map(x => x.id), ['o1', 'o2']); assert.equal(ol.subs.len
 const PW = [{ id: 'w1', name: 'عامل w1', branchId: 'b1', branchName: 'أول', shift: 'am', supervisorId: 'o' }], rev = v => Array.isArray(v) ? v.map(rev) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).reverse().map(k => [k, rev(v[k])])) : v, P0 = (e, s) => c.pvSig(c.pvPlan(c.pvParse(sh({ ف: [V, ['أول', 'Haytham', 3, 3], ['ثاني', '', 2, 2]] })), e, [], s, D));
 assert.notEqual(JSON.stringify(rev(E3)), JSON.stringify(E3)); assert.equal(P0(rev(E3), rev(PW)), P0(E3, PW)); assert.equal(P0(E3.map(e => ({ ...e, phone: 'x' })), PW), P0(E3, PW));
 assert.notEqual(P0(E3.map(e => e.id === 'o' ? { ...e, modules: ['bonus'] } : e), PW), P0(E3, PW)); assert.notEqual(P0(E3, []), P0(E3, PW));
+// نسخة 117: الحفظ نفسه (pvSave) بقراءتين مختلفتين، وسبب التوقف، وطريقة إضافة الموظف الجديد
+{ const LC = [{ id: 'L2', branchId: 'b2', safety: '2027-01-01' }], F7 = { ...FH, ت: [['الفرع', 'السجل التجاري'], ['فرع ثاني', '2027-07-25']] };
+  // one: القراءة الأولى (المعاينة)، two: القراءة الثانية (الحفظ)، day2: يوم التشغيل وقت الحفظ
+  const run = async ({ two = {}, day2 = D, raw = x => x } = {}) => {
+    let n = 0, W = null; const db = { employees: E3, subEmployees: LV, branchLicenses: LC }, at = { ...db, ...two };
+    Object.assign(c, { curRole: 'super', emps: E3, _subsOut: [], bizDate: () => n ? day2 : D, UI: new Proxy({}, { get: (_, k) => t => k === 'note' ? t : '' }), PF: { body: {} }, F7: c.pvParse(sh(F7)), fbTx: async w => { W = w; },
+      fbGet: async k => J((n ? at : db)[k] || []), attRaw: async (k, id) => k === 'roles' ? { supervisorId: 'o' } : raw(J(at[k].find(x => x.id === id))), _fbDoc: x => x });
+    await vm.runInContext('(async()=>{PV={f:F7,plan:null,msg:"",busy:false,left:[]};PV.plan=await pvLoad();})()', c); c.pvRender(); const html = c.PF.body.innerHTML; n = 1;
+    await vm.runInContext('pvSave()', c); return { W, html, msg: vm.runInContext('PV.msg', c) }; };
+  const ok = await run(); assert(ok.W && ok.W.length, ok.msg); assert(ok.W.some(w => w.col === 'branchLicenses'));
+  const rv = await run({ two: { employees: rev(E3), subEmployees: rev(LV), branchLicenses: rev(LC) }, raw: rev }); assert(rv.W, 'ترتيب الحقول لا يوقف الحفظ: ' + rv.msg); assert.equal(rv.W.length, ok.W.length);
+  const changed = { 'ترخيص كتبه جهاز آخر': { branchLicenses: [{ ...LC[0], commercial: '2028-01-01' }] }, 'موظف نقله جهاز آخر': { subEmployees: LV.map(s => s.id === 's1' ? { ...s, supervisorId: 'h' } : s) }, 'حساب حضور الموظف تغيّر': { subEmployees: LV.map(s => s.id === 's1' ? { ...s, att: { uid: 'u2' } } : s) }, 'زيارات فرع تغيّرت': { employees: E3.map(e => e.id === 'o' ? { ...e, branches: e.branches.map(b => ({ ...b, targetEvening: 9 })) } : e) } };
+  for (const k in changed) for (const day2 of [D, '2027-01-02']) { const x = await run({ two: changed[k], day2 }); assert.equal(x.W, null, k); assert(/تغيّرت البيانات/.test(x.msg), k + ' ' + day2 + ': ' + x.msg); }
+  let sc = 0; c.document = { getElementById: i => i === 'pv-out' ? { scrollIntoView() { sc++; } } : {} };
+  const nd = await run({ day2: '2027-01-02' }); assert.equal(sc, 1, 'سبب التوقف يظهر في الشاشة'); assert.equal(nd.W, null); assert(/بدأ يوم تشغيل جديد/.test(nd.msg), nd.msg); assert(!/تغيّرت البيانات/.test(nd.msg));
+  assert(/باسم آخر[\s\S]*يُكتب «نعم»[\s\S]*عمود «جديد»/.test(ok.html), ok.html); c.PV0 = J(far('نعم')); vm.runInContext('PV.plan=PV0;PV.msg=""', c); c.pvRender(); assert(!/عمود «جديد»/.test(c.PF.body.innerHTML)); }
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');
