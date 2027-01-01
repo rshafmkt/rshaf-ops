@@ -48,14 +48,14 @@ function _lvCard(r,mode,i){
     if(c.length)h+=UI.note('تتداخل مع إجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، '),'bad','ban');
     if(po.length)h+=UI.note('طلبات أخرى بانتظار الاعتماد في نفس الفترة: '+who(po,'subName')+' — اعتماد واحد منها يمنع البقية','warn','alert');
     if(mode==='admin')h+=UI.row(
-      UI.btn({label:'اعتماد',icon:'check',variant:'ok',grow:true,disabled:!!c.length,onclick:"lvApprove('"+r.id+"')"})+
+      UI.btn({label:'اعتماد',icon:'check',variant:'ok',grow:true,disabled:!!c.length&&_att.lvMode!=='hr',onclick:"lvApprove('"+r.id+"')"})+
       UI.btn({label:'رفض',icon:'x',variant:'danger-soft',grow:true,onclick:"lvReject('"+r.id+"')"}));
     else h+=UI.row(UI.btn({label:'سحب الطلب',variant:'ghost',small:true,onclick:"lvCancelReq('"+r.id+"')"}));
   }
   return UI.card(h,{i:i||0,tone:r.status==='pending'&&!fxIs(r)&&_lvConflicts(r.subId,r.start,r.end).length?'bad':''});
 }
 async function _lvLoad(){
-  var r=await fbGet('leaveRequests',{fresh:true});
+  var r=(await Promise.all([fbGet('leaveRequests',{fresh:true}),attLvLoad()]))[0];
   _lvReqs=(r||[]).sort(function(a,b){return (b.createdAt||'')>(a.createdAt||'')?1:-1;});
   return _lvReqs;
 }
@@ -64,7 +64,7 @@ async function _lvLoad(){
 async function renderLvOps(body){
   body=body||document.getElementById('sup-mod-body');
   body.innerHTML='<div class="load-st">جارٍ التحميل...</div>';
-  try{await _lvLoad();await attLvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
+  try{await _lvLoad();}catch(e){body.innerHTML='<div class="empty-st">تعذّر التحميل — '+esc(e.message||'')+'</div>';return;}
   var mine=_lvReqs.filter(function(r){return r.requestedBy===curUser.id;});
   var h='<div class="greet"><div class="gname">إجازات الموظفين</div><div class="gsub">رفع طلب لأي موظف في كل الفروع، '+(_lvHr('')?'ويمر على مدير القسم ثم الموارد البشرية':'وتعتمده الإدارة')+'</div></div>'+
     UI.btn({label:'طلب إجازة لموظف',icon:'plus',block:true,onclick:'openLvForm()'})+'<div class="mt-8 mb-8">'+UI.btn({label:'خروج نهائي لموظف',icon:'logout',variant:'danger-soft',block:true,onclick:'fxForm()'})+'</div>'+
@@ -144,7 +144,7 @@ function renderLeavesAdmin(){
   var pend=_lvReqs.filter(function(r){return r.status==='pending';}).sort(function(a,b){return a.start<b.start?-1:1;});
   var done=_lvReqs.filter(function(r){return r.status!=='pending';});
   var cards=function(list){return list.map(function(r,i){return _lvCard(r,'admin',i);}).join('');};
-  var h='<div class="ui-hint">يرفع '+esc(_opsMgrName())+' (مدير التشغيل) الإجازات، وعند اعتمادك تُسجَّل للموظف، ولا يمكن اعتماد إجازة لموظف آخر تتداخل مع فترة معتمدة.</div>'+
+  var h='<div class="ui-hint">يرفع '+esc(_opsMgrName())+' (مدير التشغيل) الإجازات، وعند اعتمادك تُسجَّل للموظف، '+(_att.lvMode==='hr'?'ويظهر التعارض مع أي إجازة أخرى قبل قرارك':'ولا يمكن اعتماد إجازة لموظف آخر تتداخل مع فترة معتمدة')+'.</div>'+
     UI.tabs([['pending','بانتظار الاعتماد ('+pend.length+')'],['booked','المحجوزة'],['exits','الخروج النهائي'],['history','السجل']],_lvTab,'lvSetTab');
   if(_lvTab==='pending')h+=pend.length?cards(pend):UI.empty('leaves','لا توجد طلبات بانتظار الاعتماد');
   else if(_lvTab==='booked')h+=_lvBookedHtml();
@@ -155,9 +155,9 @@ function renderLeavesAdmin(){
 async function lvApprove(id){
   var r=_lvReqs.find(function(x){return x.id===id;});if(!r)return;if(fxIs(r))return fxApprove(r);
   var c=_lvConflicts(r.subId,r.start,r.end);
-  if(c.length){alert('لا يمكن الاعتماد — الفترة محجوزة لـ '+c.map(function(x){return x.name;}).join('، '));return;}
+  if(c.length&&_att.lvMode!=='hr'){alert('لا يمكن الاعتماد — الفترة محجوزة لـ '+c.map(function(x){return x.name;}).join('، '));return;}
   if(!subs.some(function(x){return x.id===r.subId;})){alert('الموظف غير موجود');return;}
-  if(!confirm('اعتماد إجازة '+r.subName+' من '+r.start+' إلى '+r.end+'؟'))return;
+  if(!confirm((c.length?'تتعارض هذه الإجازة مع إجازة معتمدة لـ '+c.map(function(x){return x.name;}).join('، ')+'.\n\n':'')+'اعتماد إجازة '+r.subName+' من '+r.start+' إلى '+r.end+'؟'))return;
   try{
     await _saveSubLeave(r.subId,r.start,r.end);
     var upd={status:'approved',decidedAt:new Date().toISOString()};

@@ -933,8 +933,9 @@ async function trRecs(branchId,fromId,toId,toName,day){
       var hEvals=await fbGet('housingEvals');
       var hToUp=hEvals.filter(function(e){return e.branchId===branchId&&e.supervisorId===fromId&&(e.date||'')>=day;});
       for(var h2=0;h2<hToUp.length;h2++){await fbUp('housingEvals',hToUp[h2].id,{supervisorId:toId,supervisorName:toName});}
-    }catch(err){console.warn('Transfer records update error:',err);}
+    }catch(err){console.warn('Transfer records update error:',err);return false;}
   }
+  return true;
 }
 
 async function doTransferBranch(fromEmpId,branchIdx){

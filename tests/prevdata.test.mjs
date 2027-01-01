@@ -1,9 +1,9 @@
 // نقل بيانات النظام السابق: قراءة الأوراق، والخطة، وإن المكتوب ما يتغير والمرة الثانية ما تكرر.  node tests/prevdata.test.mjs
 import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
 const LIC = [{ id: 'commercial', name: 'السجل التجاري' }, { id: 'safety', name: 'رخصة السلامة' }];
-const c = vm.createContext({ console, window: {}, esc: String, TextDecoder, licFields: () => LIC.map(x => ({ key: x.id, label: x.name })), licField: k => LIC.filter(x => x.id === k).map(x => ({ key: x.id, label: x.name }))[0],
+const c = vm.createContext({ console, window: {}, esc: String, TextDecoder, licFields: () => LIC.map(x => ({ key: x.id, label: x.name })), isAdminKind: e => e.supType === 'admin', licField: k => LIC.filter(x => x.id === k).map(x => ({ key: x.id, label: x.name }))[0],
   listItems: () => [{ id: 'branch', name: 'مشرف فروع', kind: 'branch' }], SUP_TYPES: { branch: 'مشرف فروع' }, supType: e => e.supType || 'branch', uxName: (i, n) => n, _acList: e => Array.isArray(e.acts) ? e.acts : null, _isOvCopy: () => false,
-  MODS: [{ id: 'visits', n: 'الزيارات الأسبوعية', pts: true }, { id: 'housing', n: 'تقرير السكن', pts: true }, { id: 'bonus', n: 'البونص', pts: false }] });
+  MODS: [{ id: 'visits', n: 'الزيارات الأسبوعية', pts: true }, { id: 'housing', n: 'تقرير السكن', pts: true }, { id: 'bonus', n: 'البونص', pts: false }, { id: 'org', n: 'الهيكلة', adminOnly: true }] });
 for (const f of ['xlsxsafe', 'prevdata']) vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), c);
 const sh = o => ({ d1904: false, sheets: Object.keys(o).map(n => ({ name: n, cut: false, rows: o[n].map((r, j) => Object.assign([...r], { n: j + 1 })) })) }), J = x => JSON.parse(JSON.stringify(x)), D = '2027-01-01';
 const V = ['الفرع', 'المشرف', 'زيارات الصباح', 'زيارات المساء', 'تقييم الصباح', 'تقييم المساء', 'مشرف الإشراف', 'إشراف الصباح', 'إشراف المساء', 'معمل'];
@@ -23,4 +23,7 @@ const E2 = [O, { ...N, id: Object.keys(P.isNew)[0] }]; assert.equal(c.pvPlan(F, 
 assert(c.pvPlan(F, [E[0], { id: E2[1].id, name: 'مشرف جديد', deleted: true }], [], [], D).bad.some(b => /محذوف من النظام/.test(b)));
 // صلاحيات من الأدوار ما تتغير من هنا، والملف الغلط يوقف
 assert(c.pvPlan(F, [{ ...E[0], acts: ['visits:R'] }], [], [], D).bad.some(b => /من الأدوار/.test(b))); assert.throws(() => c.pvParse(sh({ أ: [['شيء'], [1]] })), /لا توجد في الملف/);
+// الفرع مرتين في الملف: الأول بس. والفرع ما يروح لحساب قسم ولا للجودة، وقسم الرئيس التنفيذي ما ينعطى
+const two = c.pvPlan(c.pvParse(sh({ ف: [V, ['أول', 'Old Sup', 2, 2], ['فرع أول', 'حساب قسم', 5, 5], ['ثالث', 'حساب قسم', 1, 1]], ق: [['المشرف', 'القسم', 'النقاط'], ['Old Sup', 'الهيكلة', '']] })), [...E, { id: 'ad', name: 'حساب قسم', supType: 'admin' }], [], [], D);
+assert.equal(two.n, 1); assert.equal(two.moves.length, 0); assert.equal(two.bad.filter(b => /مكرر في الملف|ليس مشرف فروع|للرئيس التنفيذي فقط/.test(b)).length, 3, two.bad.join());
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');

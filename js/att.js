@@ -79,20 +79,21 @@ function attDirect(s){return curRole==='super'||(!!s&&!!curUser&&(s.emp?orgUnder
 //   وفي 'hr' استثناءين يروحون للرئيس التنفيذي (قرار الإدارة 1 يناير 2027): إجازة تتعارض مع إجازة مرفوعة قبلها (attClash)، والخروج النهائي (js/finalexit.js).
 async function attLvLoad(){try{_att.lvMode=((await attDoc('appConfig','orgLeave'))||{}).mode==='hr'?'hr':'gm';}catch(e){_att.lvMode='gm';}return _att.lvMode;}
 // الإجازات اللي سبقت هذا الطلب وتتداخل معه: موظف الفرع مع باقي موظفين الفروع (نفس قاعدة _lvConflicts)، والإداري مع قسمه.
-// open: الطلبات اللي ما انقرر فيها. المرفوع قبله هو اللي يحجز، والمعتمد من البطاقات.
-function attClash(x,open){
-  if(!x||!x.from||!x.to)return [];
-  var adm=String(x.subId).indexOf('emp_')===0,me=adm?(emps||[]).concat(ORG.team).find(function(e){return 'emp_'+e.id===x.subId;}):null,dep=me?_ciDeptOf(me):'',out=[],
+// open: الطلبات. اللي ينتظر يحجز لو ارتفع قبله، والمعتمد يحجز دايم (من الطلبات ومن البطاقات). people: البطاقات لو غير المحمّلة.
+// إجازة راحت وسجّلها مديره بعدين ما فيها تعارض ينقرر.
+function attClash(x,open,people){
+  if(!x||!x.from||!x.to||(x.addBy&&x.to<String(x.at||'').slice(0,10)))return [];
+  var EM=people||emps||[],adm=String(x.subId).indexOf('emp_')===0,me=adm?EM.concat(ORG.team).find(function(e){return 'emp_'+e.id===x.subId;}):null,dep=me?_ciDeptOf(me):'',out=[],
     add=function(id,n,a,b,w){if(a<=x.to&&b>=x.from&&!out.some(function(o){return o.id===id&&o.start===a;}))out.push({id:id,name:n,start:a,end:b,wait:w});},
-    same=function(id){if(!adm)return id.indexOf('emp_')!==0;if(id===x.subId)return true;var e=(emps||[]).find(function(y){return 'emp_'+y.id===id;});return !!(e&&dep&&_ciDeptOf(e)===dep);};
-  (adm?(emps||[]).filter(function(e){return !e.deleted&&same('emp_'+e.id);}).map(function(e){return ['emp_'+e.id,e];}):(subs||[]).map(function(s){return [s.id,s];})).forEach(function(p){
+    same=function(id){if(!adm)return id.indexOf('emp_')!==0;if(id===x.subId)return true;var e=EM.find(function(y){return 'emp_'+y.id===id;});return !!(e&&dep&&_ciDeptOf(e)===dep);};
+  (adm?EM.filter(function(e){return !e.deleted&&same('emp_'+e.id);}).map(function(e){return ['emp_'+e.id,e];}):(subs||[]).map(function(s){return [s.id,s];})).forEach(function(p){
     subLeaves(p[1]).forEach(function(l){add(p[0],p[1].name||'',l.start,l.end,false);});});
   (open||_att.lvAll||_att.leaves||[]).forEach(function(y){
-    if(y.id!==x.id&&(y.status==='pending'||y.status==='hr')&&String(y.at||'')<String(x.at||'')&&same(String(y.subId)))add(y.subId,y.name||'',y.from,y.to,true);});
+    if(y.id!==x.id&&(y.status==='approved'||((y.status==='pending'||y.status==='hr')&&String(y.at||'')<String(x.at||'')))&&same(String(y.subId)))add(y.subId,y.name||'',y.from,y.to,y.status!=='approved');});
   return out;
 }
 // تعارض يغيّر المسار: في مسار الموارد البشرية بس
-function attLvGm(x,open){return _att.lvMode==='hr'&&(x.status==='pending'||x.status==='hr')&&attClash(x,open).length>0;}
+function attLvGm(x,open,people){return _att.lvMode==='hr'&&(x.status==='pending'||x.status==='hr')&&attClash(x,open,people).length>0;}
 // أقدر أقرر في هذا الطلب الحين؟ '' لا، 'head' موافقة أولى، 'final' نهائية
 function attCanLeave(x){
   var s=attFind(x.subId),st=x.status;if(st!=='pending'&&st!=='hr')return '';
@@ -510,7 +511,7 @@ function attLeaveType(k){return listName('leaveTypes',k);}
 function attDays(a,b){return Math.round((new Date(b+'T12:00:00Z')-new Date(a+'T12:00:00Z'))/864e5)+1;}
 async function attLoadLeaves(){
   try{var all;
-    if(_isAdmUser()&&!attAll())all=[].concat.apply([],await Promise.all(ORG.team.map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id]]);})));
+    if(_isAdmUser()&&!attAll())all=[].concat.apply([],await Promise.all([curUser].concat(ORG.team).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id]]);})));
     else all=await fbGet('attLeaves',{fresh:true});
     _att.lvAll=all||[];var ids={};attScopeSubs().forEach(function(x){ids[x.id]=1;});
     _att.leaves=(all||[]).filter(function(x){return curRole==='super'||ids[x.subId];}).sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});}
@@ -518,7 +519,7 @@ async function attLoadLeaves(){
 }
 // سطر التعارض. الأسماء للرئيس التنفيذي والموارد البشرية بس
 function attClashHtml(x){
-  var c=attLvGm(x)||curRole==='super'?attClash(x):[];if(!c.length)return '';
+  var c=attLvGm(x)?attClash(x):[];if(!c.length)return '';
   return '<div class="fs-12 c-bad mt-4">'+(curRole==='super'||attAll()?'تتعارض مع: '+c.map(function(o){return esc(o.name)+' ('+o.start+' ← '+o.end+(o.wait?'، بانتظار القرار':'')+')';}).join('، '):'تتعارض مع إجازة مرفوعة قبلها')+'</div>';
 }
 function attRenderLeaves(){
@@ -536,7 +537,13 @@ async function attDecide(id,status){
   var x=(_att.leaves||[]).find(function(l){return l.id===id;});var can=x&&attCanLeave(x);if(!can)return;
   var q=(status==='approved'?'موافقة على ':'رفض ')+'إجازة '+x.name+' ('+arC(x.days,'يوم')+')؟';
   // ما تتداخل إجازتين معتمدتين (نفس قاعدة «إجازات الموظفين»)، إلا بقرار الرئيس التنفيذي بعد ما يشوف التعارض
-  if(status==='approved'&&curRole==='super'){var gc=attClash(x);if(gc.length)q='تتعارض هذه الإجازة مع:\n'+gc.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')'+(c.wait?' بانتظار القرار':'');}).join('\n')+'\n\n'+q;}
+  if(status==='approved'&&_att.lvMode==='hr'){
+    // القرار على آخر وضع: ممكن جهاز ثاني اعتمد إجازة تتعارض معها بعد ما انفتحت الشاشة
+    try{await attLoadLeaves();await attLvLoad();if(!_isAdmUser()||attAll())subs=await fbGet('subEmployees',{fresh:true});if(attAll()||curRole==='super')emps=await fbGet('employees',{fresh:true});}catch(e){alert('تعذّر التحقق من الإجازات: '+(e&&e.message||''));return;}
+    x=(_att.leaves||[]).find(function(l){return l.id===id;})||x;can=attCanLeave(x);
+    if(!can){alert('تغيّرت حالة الطلب: '+attLvAt(x));attRender();return;}
+  }
+  if(status==='approved'&&curRole==='super'&&_att.lvMode==='hr'){var gc=attClash(x);if(gc.length)q='تتعارض هذه الإجازة مع:\n'+gc.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')'+(c.wait?' بانتظار القرار':'');}).join('\n')+'\n\n'+q;}
   else if(status==='approved'&&String(x.subId).indexOf('emp_')!==0&&typeof _lvConflicts==='function'){
     if(!subs||!subs.length){try{subs=await fbGet('subEmployees');}catch(e){}}
     var cf=_lvConflicts(x.subId,x.from,x.to);

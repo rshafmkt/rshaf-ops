@@ -31,9 +31,12 @@ function pvParse(x){
 function pvId(n){var a=5381,b=52711,t=xsKey(n);for(var i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0;}return a.toString(36)+b.toString(36);}
 // الملف مع الموجود → الخطة. E: كل البطاقات (ومعها المحذوفة)، L: سجلات التراخيص، S: موظفين الفروع
 function pvPlan(F,E,L,S,day){
-  var P={cards:{},isNew:{},say:[],lic:[],moves:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},cl=function(o){return JSON.parse(JSON.stringify(o));};
+  var P={cards:{},isNew:{},say:[],lic:[],moves:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
   var say=function(id,t){var s=P.say.find(function(q){return q.id===id;});if(!s)P.say.push(s={id:id,t:[]});s.t.push(t);P.n++;};
   var find=function(n){var k=xsKey(al[xsKey(n)]||n),a=live.filter(function(e){return xsKey(e.name)===k;});return a.length===1?a[0]:a.length?'dup':null;};
+  // الاسم → بطاقته، أو يكتب السبب ويرجّع null. br: لازم يكون ممن يمسكون الفروع
+  var who=function(n,w,nm,br){var e=find(n);if(!e||e==='dup'){P.bad.push(w+(e?'يوجد أكثر من بطاقة باسم «'+n+'»':nm+' «'+n+'» غير موجود'));return null;}if(br&&(isAdminKind(e)||supType(e)==='quality')){P.bad.push(w+'«'+e.name+'» ليس مشرف فروع، ولا تُسند إليه الفروع');return null;}return e;};
+  var twice=function(k,w,t){if(seen[k]){P.bad.push(w+t+' مكرر في الملف، ويؤخذ الأول');return true;}seen[k]=1;return false;};
   var card=function(e){return P.cards[e.id]||(P.cards[e.id]=cl(e));};
   // المشرفين
   F.sup.forEach(function(s){
@@ -43,23 +46,25 @@ function pvPlan(F,E,L,S,day){
     var id='pv'+pvId(s.name),old=E.find(function(q){return q.id===id;});if(old){P.bad.push(s.w+'«'+s.name+'» محذوف من النظام');return;}
     var kind=/جوده/.test(xsKey(s.type))?'quality':/تشغيل/.test(xsKey(s.type))?'branch_oversight':'branch',ut=listItems('userTypes').find(function(u){return u.id===kind;})||listItems('userTypes').find(function(u){return u.kind===kind;});
     e={id:id,name:s.name,role:s.role||'مشرف',phone:'',healthEduExpiry:'',healthCertExpiry:'',pin:'',modules:[],points:{},supType:kind,userType:ut?ut.id:kind,bonusSet:true,deptHead:false,managerId:'',opsMgr:false,branches:[]};
-    live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+(SUP_TYPES[kind]||''));
+    live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+(SUP_TYPES[kind]||'')+(E.some(function(q){return q.deleted&&xsKey(q.name)===xsKey(s.name);})?' (يوجد بالاسم نفسه بطاقة محذوفة)':''));
   });
   // الأقسام والنقاط: تنضاف وما ينشال شي
   F.mod.forEach(function(m){
-    var e=find(m.sup);if(!e||e==='dup'){P.bad.push(m.w+'المشرف «'+m.sup+'» غير موجود');return;}
+    var e=who(m.sup,m.w,'المشرف');if(!e)return;
     var k=xsKey(m.mod),d=MODS.find(function(q){return q.id===m.mod||xsKey(q.n)===k||xsKey(uxName(q.id,q.n))===k;})||(k===xsKey('تقييم الفروع (الجودة)')?{id:'q_branch_eval',n:m.mod,q:1}:k===xsKey('تقييم الموظفين (الجودة)')?{id:'q_emp_eval',n:m.mod,q:1}:null);
     if(!d){P.bad.push(m.w+'القسم «'+m.mod+'» غير معروف');return;}
+    if(d.adminOnly){P.bad.push(m.w+'القسم «'+m.mod+'» للرئيس التنفيذي فقط');return;}
+    if(d.id==='income'){P.bad.push(m.w+'قسم «'+m.mod+'» يُضاف من بطاقة الموظف');return;}
+    if(twice('m:'+e.id+':'+d.id,m.w,'القسم «'+m.mod+'» للمشرف نفسه'))return;
     var c=card(e),has=(c.modules||[]).indexOf(d.id)>=0;
     if(!d.q&&!d.always&&!has){if(_acList(c)){P.bad.push(m.w+'صلاحيات «'+c.name+'» من الأدوار، ويُضاف القسم من هناك');return;}c.modules=(c.modules||[]).concat(d.id);say(c.id,'يُضاف قسم «'+d.n+'»');}
     if(m.pts!=null&&(d.pts||d.q)){var o=(c.points||{})[d.id];if(o!==m.pts){c.points=Object.assign({},c.points);c.points[d.id]=m.pts;say(c.id,'نقاط «'+d.n+'»: '+(o==null?m.pts:'من '+o+' إلى '+m.pts));}}
   });
   // الفروع والزيارات والنقل بين المشرفين
   F.br.forEach(function(r){
-    var own=null,ix=-1,hit=0,to=r.sup?find(r.sup):null,ov=r.ov?find(r.ov):null;
+    if(twice('b:'+pvK(r.br),r.w,'الفرع «'+r.br+'»'))return;
+    var own=null,ix=-1,hit=0,to=r.sup?who(r.sup,r.w,'المشرف',true):null,ov=r.ov?who(r.ov,r.w,'مشرف الإشراف',true):null;if((r.sup&&!to)||(r.ov&&!ov))return;
     live.forEach(function(e){var c=P.cards[e.id]||e;if(supType(c)==='quality')return;(c.branches||[]).forEach(function(b,i){if(b&&b.name&&pvK(b.name)===pvK(r.br)&&!_isOvCopy(b,e)){hit++;own=e;ix=i;}});});
-    if(r.sup&&(!to||to==='dup')){P.bad.push(r.w+'المشرف «'+r.sup+'» غير موجود');return;}
-    if(r.ov&&(!ov||ov==='dup')){P.bad.push(r.w+'مشرف الإشراف «'+r.ov+'» غير موجود');return;}
     if(hit>1){P.bad.push(r.w+'الفرع «'+r.br+'» مكرر في النظام');return;}
     var t=[],c,b;
     if(!hit){
@@ -83,7 +88,8 @@ function pvPlan(F,E,L,S,day){
   // التراخيص: الناقص بس
   var BR=[];live.forEach(function(e){((P.cards[e.id]||e).branches||[]).forEach(function(b){if(b&&b.name&&b.branchId&&!_isOvCopy(b,e))BR.push(b);});});
   F.lic.forEach(function(r){
-    var b=BR.filter(function(q){return pvK(q.name)===pvK(r.br);});if(b.length!==1){P.bad.push(r.w+'الفرع «'+r.br+'» غير موجود في النظام');return;}
+    if(twice('l:'+pvK(r.br),r.w,'الفرع «'+r.br+'»'))return;
+    var b=BR.filter(function(q){return pvK(q.name)===pvK(r.br);});if(b.length!==1){P.bad.push(r.w+'الفرع «'+r.br+'» '+(b.length?'مكرر':'غير موجود')+' في النظام');return;}
     b=b[0];var d=(L||[]).find(function(q){return q.branchId===b.branchId;}),n={},t=[],k=[];
     Object.keys(r.v).forEach(function(f){var nm=(licField(f)||{}).label||f;if(d&&d[f]){if(d[f]!==r.v[f])k.push(nm+' مسجّل '+d[f]);return;}n[f]=r.v[f];t.push(nm+' '+r.v[f]);});
     if(k.length)P.bad.push(r.w+'لا يتغير المسجّل: '+k.join('، '));
@@ -110,7 +116,7 @@ function pvRender(){
     [['','المشرفون'],['b:','الفروع والزيارات'],['l:','تراخيص الفروع']].forEach(function(g){
       var L=P.say.filter(function(s){return g[0]?s.id.indexOf(g[0])===0:!/^[bl]:/.test(s.id);});if(!L.length)return;
       h+='<div class="sechd">'+g[1]+' ('+L.length+')</div>'+L.map(function(s){var c=P.cards[s.id],nm=g[0]?s.id.split(':').slice(2).join(':'):c?c.name:'';return '<div class="card mb-8"><div class="d-flex jc-space-between ai-center gap-8"><b class="fs-14">'+esc(nm)+'</b>'+(P.isNew[s.id]?UI.chip('جديد','ok'):'')+'</div><div class="fs-12 c-text-2 lh-1_7 mt-4">'+s.t.map(esc).join('<br>')+'</div></div>';}).join('');});
-    h+='<div class="mt-10" id="pv-go">'+(P.n?UI.btn({label:'حفظ كل التغييرات ('+P.n+')',icon:'check',block:true,onclick:'pvSave()'}):UI.note('كل بيانات الملف محفوظة في النظام، ولا يوجد تغيير جديد.','ok'))+'</div>';
+    h+='<div class="mt-10" id="pv-go">'+(P.n?UI.btn({label:'حفظ كل التغييرات ('+P.n+')',icon:'check',block:true,onclick:'pvSave()'}):UI.note(P.bad.length?'لا يوجد تغيير جديد للحفظ. تبقى السطور التي تحتاج مراجعة أعلاه.':'كل بيانات الملف محفوظة في النظام، ولا يوجد تغيير جديد.',P.bad.length?'info':'ok'))+'</div>';
   }
   b.innerHTML=h;
 }
@@ -123,7 +129,7 @@ async function pvPick(inp){
 }
 async function pvSave(){
   var P=PV.plan;if(curRole!=='super'||PV.busy||!P||!P.n)return;
-  if(!confirm('حفظ '+arC(P.n,'تغيير')+' من بيانات النظام السابق؟'))return;
+  if(!confirm('حفظ '+arC(P.n,'تغيير',1)+' من بيانات النظام السابق؟'))return;
   PV.busy=true;document.getElementById('pv-go').innerHTML='<div class="load-st">جارٍ الحفظ...</div>';
   try{
     var N=await pvLoad(),day=bizDate(),W=[],now=new Date().toISOString();
@@ -135,12 +141,24 @@ async function pvSave(){
       ['modules','points','branches'].forEach(function(k){if(JSON.stringify(c[k]||null)===JSON.stringify(e[k]||null))return;if(JSON.stringify(o[k]||null)!==JSON.stringify(e[k]||null))throw _xsErr('تغيّرت بطاقة «'+c.name+'» أثناء الحفظ. الرجاء المحاولة مرة أخرى');d[k]=c[k];});
       if(Object.keys(d).length)W.push({col:'employees',id:id,data:d,raw:raw});
     }
-    for(var i=0;i<P.lic.length;i++){var l=P.lic[i];if(!l.has)W.push({col:'branchLicenses',id:l.id,add:Object.assign({branchId:l.bid},l.v)});else{var rl=await attRaw('branchLicenses',l.id);if(!rl)throw _xsErr('تغيّر سجل التراخيص أثناء الحفظ. الرجاء المحاولة مرة أخرى');W.push({col:'branchLicenses',id:l.id,data:l.v,raw:rl});}}
-    P.moves.forEach(function(m){var b=(P.cards[m.to].branches||[]).find(function(x){return x.branchId===m.bid;});W.push({col:'branchTransferLog',id:m.bid+'_'+day+'_'+m.to,add:{branchId:m.bid,branchName:b.name,branchData:b,fromEmpId:m.from,fromEmpName:m.fromName,toEmpId:m.to,toEmpName:m.toName,date:day,ts:Date.now()}});});
-    await fbTx(W);
-    for(var j=0;j<P.moves.length;j++){var q=P.moves[j];await trRecs(q.bid,q.from,q.to,q.toName,day);}
-    fbInvalidate();try{window._branchTransferLog=await fbGet('branchTransferLog');}catch(_){}
-    PV.plan=await pvLoad();PV.busy=false;PV.msg=UI.note('تم حفظ '+arC(P.n,'تغيير')+'. كلمة السر لكل مشرف جديد من زر «كلمة السر» في القائمة.','ok');
-  }catch(e){PV.busy=false;PV.msg=UI.note(esc(e.xs?e.message:e&&e.conflict?'عدّل جهاز آخر البيانات في اللحظة نفسها، ولم يُحفظ شيء. الرجاء الحفظ مرة أخرى':'لم يُحفظ شيء: '+(e&&e.message||'')),'bad');}
+    for(var i=0;i<P.lic.length;i++){var l=P.lic[i];if(!l.has)W.push({col:'branchLicenses',id:l.id,add:Object.assign({branchId:l.bid},l.v)});else{var rl=await attRaw('branchLicenses',l.id);if(!rl||Object.keys(l.v).some(function(k){return _fbDoc(rl)[k];}))throw _xsErr('تغيّر سجل التراخيص أثناء الحفظ. الرجاء المحاولة مرة أخرى');W.push({col:'branchLicenses',id:l.id,data:l.v,raw:rl});}}
+    P.moves.forEach(function(m){var b=(P.cards[m.to].branches||[]).find(function(x){return x.branchId===m.bid;});W.push({col:'branchTransferLog',id:m.bid+'_'+Date.now(),add:{branchId:m.bid,branchName:b.name,branchData:b,fromEmpId:m.from,fromEmpName:m.fromName,toEmpId:m.to,toEmpName:m.toName,date:day,ts:Date.now()}});});
+    try{await fbTx(W);}catch(e){
+      // الرد ضاع بعد الحفظ؟ نقرا من جديد: لو ما بقى تغيير فهو محفوظ
+      if(e&&(e.conflict||e.status))throw e;var z=null;try{z=await pvLoad();}catch(_){}
+      if(!z)throw _xsErr('انقطع الاتصال، ولم نتأكد من الحفظ. الرجاء رفع الملف مرة أخرى لمعرفة المتبقي');if(z.n)throw e;
+    }
+    PV.left=P.moves.map(function(m){return Object.assign({day:day},m);});PV.saved=P.n;PV.plan=null;
+  }catch(e){PV.busy=false;PV.msg=UI.note(esc(e.xs?e.message:e&&e.conflict?'عدّل جهاز آخر البيانات في اللحظة نفسها، ولم يُحفظ شيء. الرجاء الحفظ مرة أخرى':'لم يُحفظ شيء: '+(e&&e.message||'')),'bad');pvRender();return;}
+  PV.busy=false;await pvAfter();
+}
+// بعد الحفظ: سجلات اليوم للفروع المنقولة تروح للمشرف الجديد. لو انقطعت تبقى في القائمة وزرها يكمّلها
+async function pvAfter(){
+  if(PV.busy)return;PV.busy=true;var L=PV.left||[],bad=[];
+  for(var j=0;j<L.length;j++)if(!await trRecs(L[j].bid,L[j].from,L[j].to,L[j].toName,L[j].day))bad.push(L[j]);
+  PV.left=bad;fbInvalidate();
+  try{window._branchTransferLog=await fbGet('branchTransferLog');PV.plan=await pvLoad();}catch(e){PV.plan=null;}
+  PV.busy=false;PV.msg=UI.note('تم حفظ '+arC(PV.saved,'تغيير',1)+'. كلمة السر لكل مشرف جديد من زر «كلمة السر» في القائمة.','ok')+
+    (bad.length?UI.note('لم تنتقل زيارات اليوم وتقييماته للفروع المنقولة ('+bad.length+').','warn')+'<div class="mb-10">'+UI.btn({label:'إكمال نقل سجلات اليوم',variant:'soft',block:true,onclick:'pvAfter()'})+'</div>':'');
   pvRender();
 }
