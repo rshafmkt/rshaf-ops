@@ -8,6 +8,7 @@ const c = vm.createContext({
   L: (a) => a, esc: x => String(x), UI: { attr: x => x }, isAdminKind: e => e.supType === 'admin', _isAdmUser: () => c.curUser.supType === 'admin',
   userTypeOf: e => ({ id: (e && (e.userType || e.supType)) || 'branch' }),
   opsQuery: async (col, f) => { assert.equal(col, 'employees'); assert.deepEqual(f, [['userType', 'EQUAL', 'mkt']]); return emps.filter(e => e.userType === 'mkt'); },
+  _acList: e => (e && Array.isArray(e.acts) ? e.acts : null),
   orgCard: id => emps.find(e => e.id === id) || null, orgHeads: () => emps.filter(e => e.deptHead),
   opsNow: () => ({ date: '2027-01-01' }), opsAddDays: (d, n) => '2027-01-0' + (1 + n),
   document: { getElementById: id => els[id] || null }, alert: m => { throw new Error('alert: ' + m); },
@@ -33,20 +34,25 @@ await assert.rejects(c.ttSave('old1'), /لمدير القسم/);
 assert.equal(saved.length, 1);
 // نسخة 110: اللي أسندها يعدّلها وهي «جديدة» بس، بدون تغيير الحالة ولا القسم ولا صاحبها
 const T0 = { id: 'n1', title: 'قديم', brand: '', dept: 'mkt', assigneeId: 'G2', assigneeName: 'G2', due: '2027-01-02T17:00', status: 'new', seen: true, createdBy: 'G1', log: [{ act: 'create' }] };
-c._tt.list = [T0, { ...T0, id: 'n2', status: 'doing' }, { ...T0, id: 'n3', createdBy: 'G2', assigneeId: 'G1' }, { ...T0, id: 'n4', assigneeId: 'G1' }, { ...T0, id: 'n5', dept: 'acc' }];
+c._tt.list = [T0, { ...T0, id: 'n2', status: 'doing' }, { ...T0, id: 'n3', createdBy: 'G2', assigneeId: 'G1' }, { ...T0, id: 'n4', assigneeId: 'G1' }, { ...T0, id: 'n5', dept: 'acc' }, { ...T0, id: 'n6', assigneeId: 'H' }];
 assert.deepEqual(c._tt.list.filter(c._ttCanEdit).map(t => t.id), ['n1']);
 els['tt-a'].value = 'G2'; saved.length = 0;
 await c.ttSave('n1');
 assert.equal(saved.length, 1); const e1 = saved[0][2];
 assert.equal(saved[0][1], 'n1'); assert.equal(e1.title, 'تصميم بوست'); assert.equal(e1.seen, false, 'ترجع جديدة عند المسؤول'); assert.equal(e1.log.length, 2); assert.equal(e1.log[1].act, 'edit'); assert.equal(e1.log[1].by, 'G1');
 assert(!('status' in e1) && !('createdBy' in e1) && !('createdAt' in e1)); assert.equal(e1.dept, 'mkt');
-for (const id of ['n2', 'n3', 'n4', 'n5']) await assert.rejects(c.ttSave(id), /لمدير القسم/, id);
+for (const [x, ok] of [[{ modules: ['team_tasks'], acts: ['team_tasks:o'] }, false], [{ modules: ['team_tasks'], acts: ['team_tasks:c'] }, true], [{ acts: [] }, true], [{ viewMods: ['team_tasks'] }, false]]) { c.curUser = { ...emps[1], ...x }; assert.equal(c._ttCanEdit(T0), ok, 'الزر مثل القاعدة: ' + JSON.stringify(x)); } c.curUser = emps[1];
+for (const id of ['n2', 'n3', 'n4', 'n5', 'n6']) await assert.rejects(c.ttSave(id), /لمدير القسم/, id);
 assert.equal(saved.length, 1);
 // نموذج التعديل: يفتح لصاحبها بدون زر الحذف، وما يفتح بعد بدء التنفيذ. ومدير القسم كالسابق
 let html = ''; c.showM = h => { html = h; }; c.listItemsFor = () => []; c.orgHeadHint = () => ''; c.RS_FILE_TXT = ''; c.UI.icon = () => '';
 c.ttEdit('n1'); assert(/تعديل المهمة/.test(html) && !/ttDelete/.test(html));
+assert(/<option value="">عام/.test(html), 'المهمة العامة تبقى عامة'); assert(!/— اختيار —/.test(html));
+c.listItemsFor = () => [{ id: 'rshaf', name: 'رشف' }, { id: 'all', name: 'عام' }]; c.ttEdit('n1'); assert(/value="all" selected/.test(html) && !/<option value="">عام/.test(html)); c.listItemsFor = () => [];
+// فشل رفع الملف بعد الحفظ: رسالته غير رسالة فشل الحفظ
+c._ttSaveFiles = async () => { throw new Error('x'); }; await assert.rejects(c.ttSave('n1'), /تم حفظ المهمة/); c._ttSaveFiles = async () => {}; saved.length = 1;
 html = ''; c.ttEdit('n2'); assert.equal(html, '');
-c.curUser = emps[0]; c.ORG.team = [emps[1], emps[2]]; c.ttEdit('n2'); assert(/ttDelete/.test(html), 'مدير القسم يعدّل ويحذف كالسابق'); c.curUser = emps[1]; c.ORG.team = [];
+c.curUser = emps[0]; c.ORG.team = [emps[1], emps[2]]; c.ttEdit('n2'); assert(/ttDelete/.test(html), 'مدير القسم يعدّل ويحذف كالسابق'); c._tt.list.push({ ...T0, id: 'n7', assigneeId: 'ZZ' }); c.ttEdit('n7'); assert(/— اختيار —/.test(html), 'المسؤول غير الموجود ما ينتقل لغيره بصمت'); c.curUser = emps[1]; c.ORG.team = [];
 // مين أسندها لمين
 assert.equal(c._ttFrom({ createdBy: 'G1', createdByName: 'G1', assigneeId: 'G2', assigneeName: 'G2' }), 'G1');
 assert.equal(c._ttFrom({ createdBy: 'G2', createdByName: 'G2', assigneeId: 'G2', assigneeName: 'G2' }), '', 'أسندها لنفسه');

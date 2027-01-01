@@ -543,7 +543,7 @@ service cloud.firestore {
       allow read: if ttSees(resource.data);
       allow create: if ttMgr(request.resource.data) && noRo('team_tasks') && act('team_tasks', 'c') && newMine('createdBy') && request.resource.data.get('status', '') == 'new'
         && ttTo(request.resource.data.get('assigneeId', '')) && lnNew() && isoNow(request.resource.data.createdAt) && nmOk(request.resource.data.get('createdByName', myCard().get('name', '')), myCard().get('name', ''));
-      // موظف القسم الإداري (مو مدير القسم) يسند لزميل من قسمه بس: مهمة جديدة باسمه هو، بالحقول المعروفة بس. تعديلها ومراجعتها لمدير القسم
+      // موظف القسم الإداري (مو مدير القسم) يسند لزميل من قسمه بس: مهمة جديدة باسمه هو، بالحقول المعروفة بس. يعدّلها وهي «جديدة» (القاعدة تحت)، ومراجعتها لمدير القسم
       allow create: if isAdmKind() && !isDeptHead() && myDept() != '' && request.resource.data.get('dept', '') == myDept() && noRo('team_tasks') && act('team_tasks', 'c')
         && request.resource.data.keys().hasOnly(['title', 'brand', 'assigneeId', 'assigneeName', 'dept', 'due', 'details', 'links', 'updatedAt', 'status', 'seen', 'createdBy', 'createdByName', 'createdAt', 'log'])
         && newMine('createdBy') && request.resource.data.get('status', '') == 'new' && request.resource.data.get('seen', false) == false
@@ -572,7 +572,7 @@ service cloud.firestore {
         && resource.data.createdBy != resource.data.assigneeId && request.resource.data.log != resource.data.get('log', [])
         && onlyKeys(['title', 'brand', 'assigneeId', 'assigneeName', 'due', 'details', 'links', 'seen', 'log', 'updatedAt'])
         && isAdmKind() && !isDeptHead() && keepMine('createdBy') && resource.data.dept == myDept()
-        && noRo('team_tasks') && act('team_tasks', 'c') && lnMe('log') && ttPeer(request.resource.data.assigneeId);
+        && noRo('team_tasks') && act('team_tasks', 'c') && lnMe('log') && empCard(resource.data.assigneeId).get('deptHead', false) != true && ttPeer(request.resource.data.assigneeId);
       allow delete: if ttMgr(resource.data) && noRo('team_tasks') && act('team_tasks', 'd');
     }
     // ملفات المهمة: يشوفها ويرفقها اللي يشوف المهمة نفسها بس

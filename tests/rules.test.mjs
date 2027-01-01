@@ -276,6 +276,7 @@ for (const s of ['review', 'fix', 'done']) await Q('18 ولا وهي ' + s, 'Q_'
 await Q('19 ولا مهمة أضافها غيره', 'Q3', {}, false);
 await Q('20 ولا مهمة انتقلت له', 'Q4', {}, false);
 await Q('21 ولا مهمة باسم قسم ثاني', 'Q5', { dept: 'acc' }, false);
+await t('110-21ب ولا مهمة أخذها مدير القسم', (async () => { await env.withSecurityRulesDisabled(c => _setDoc(doc(c.firestore(), 'teamTasks/Q6'), { dept: 'mkt', assigneeId: 'TH', assigneeName: 'th', status: 'new', seen: true, createdBy: 'T1', createdByName: 't1', title: 'x', log: [{ act: 'create' }] })); return updateDoc(D(t1, 'teamTasks/Q6'), QE()); })(), false);
 await t('110-22 وما يحذفها', deleteDoc(D(t1, 'teamTasks/Q1')), false);
 await Q('23 مدير القسم يعدّلها كالسابق', 'Q2', { log: [{ act: 'create' }, { act: 'edit', by: 'TH', byName: 'th' }] }, true, th);
 // بطاقة مرتبطة بدور، وسجل طويل: مع «إنشاء» يعدّل مهمته، وبدونها لا. (وتتأكد إن القاعدة تحت حد 1000 خطوة)

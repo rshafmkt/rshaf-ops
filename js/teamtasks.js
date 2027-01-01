@@ -30,7 +30,9 @@ function _ttCanReview(t){
 }
 function _ttCanManage(t){return curRole==='super'||(_ttIsMgr()&&t.dept===_ttMyDept());}
 // الموظف اللي أسند مهمة لزميله يعدّلها وهي «جديدة» بس (نفس القاعدة في firestore.rules). الحذف والملاحظة والاعتماد لمدير القسم
-function _ttOwnNew(t){return !!t&&curRole==='supervisor'&&!_ttIsMgr()&&_ttCanPeer()&&t.status==='new'&&t.createdBy===_ttMe()&&t.assigneeId!==_ttMe()&&t.dept===_ttMyDept();}
+function _ttOwnNew(t){return !!t&&curRole==='supervisor'&&!_ttIsMgr()&&_ttCanPeer()&&t.status==='new'&&t.createdBy===_ttMe()&&_tt.peers.some(function(e){return e.id===t.assigneeId;})&&t.dept===_ttMyDept()&&_ttActC();}
+// نفس noRo و act في القواعد: البطاقة بدون acts، أو القسم مو مكتوب فيها، زي ما كانت
+function _ttActC(){var u=curUser,m='team_tasks';return (u.viewMods||[]).indexOf(m)<0&&(!_acList(u)||(u.modules||[]).indexOf(m)<0||u.acts.indexOf(m+':c')>=0);}
 function _ttCanEdit(t){return _ttCanManage(t)||_ttOwnNew(t);}
 // زملاء القسم: الموظف في قسم إداري يسند لزميل من قسمه (مو مدير القسم ولا نفسه). القائمة من بطاقات قسمه اللي يقدر يقراها
 async function _ttLoadPeers(){
@@ -183,12 +185,14 @@ function ttEdit(id){
   var people=_ttPeople([t.assigneeId]);
   if(!people.length){if(curRole==='super'){if(confirm('لا يوجد مدير قسم محدد، والقائمة فارغة. فتح «الهيكلة» لتحديد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('لا يوجد موظفون تابعون لك في «الهيكلة». يربطهم الرئيس التنفيذي.');return;}
   _tt.newFiles=[];
+  // مهمة «عام» تبقى عام: بدون هذا يختار المتصفح أول براند، ويتغيّر البراند مع أي حفظ
+  var br=t.brand||(id?'all':''),brs=listItemsFor('brands',function(x){return x.id===br;}),noBr=id&&!brs.some(function(x){return x.id===br;}),noA=!people.some(function(e){return e.id===t.assigneeId;});
   var due=t.due||opsAddDays(opsNow().date,2)+'T17:00';
   showM('<div class="shtitle">'+(id?'تعديل المهمة':'مهمة جديدة')+'</div>'+
     '<label class="flbl">العنوان</label><input class="finp" id="tt-t" maxlength="140" value="'+UI.attr(t.title)+'" placeholder="مثال: تصميم بوست عرض الجمعة"/>'+
     '<div class="d-grid cols-minmax-0-1fr-minmax-0-1fr gap-8"><div><label class="flbl">البراند</label><select class="finp" id="tt-b">'+
-      listItemsFor('brands',function(x){return x.id===t.brand;}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(t.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>'+
-    '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(id?'':'<option value="">— اختيار —</option>')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+(_ttIsMgr()?orgHeadHint():'<div class="cal-sub mb-8">'+L('تظهر المهمة لمدير القسم، ومعها اسمك واسم المسؤول، ويراجعها ويعتمدها هو.','The department head sees this task with your name and the assignee, and reviews it.')+'</div>')+
+      (noBr?'<option value="">'+L('عام (كل البراندات)','General (all brands)')+'</option>':'')+brs.map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(br===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>'+
+    '<div><label class="flbl">'+(curRole==='super'?'مدير القسم':'المسؤول')+'</label><select class="finp" id="tt-a">'+(noA?'<option value="">— اختيار —</option>':'')+people.map(function(e){return '<option value="'+UI.attr(e.id)+'"'+(t.assigneeId===e.id?' selected':'')+'>'+esc(e.name)+(curRole==='super'?' · '+esc(userTypeName(e)):'')+'</option>';}).join('')+'</select></div></div>'+(_ttIsMgr()?orgHeadHint():'<div class="cal-sub mb-8">'+L('تظهر المهمة لمدير القسم، ومعها اسمك واسم المسؤول، ويراجعها ويعتمدها هو.','The department head sees this task with your name and the assignee, and reviews it.')+'</div>')+
     '<label class="flbl">موعد التسليم</label><input type="datetime-local" class="finp" id="tt-d" value="'+UI.attr(due)+'"/>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
@@ -212,6 +216,7 @@ async function ttSave(id){
   var old=_tt.list.find(function(x){return x.id===id;});
   if(old&&curRole!=='super'&&old.assigneeId===_ttMe()&&aid!==old.assigneeId){btn.disabled=false;alert('المهمة مسندة لك. تحويلها من الإدارة فقط، حتى لا يعتمد أحد عمله بنفسه.');return;}
   var data={title:title,brand:g('tt-b'),assigneeId:aid,assigneeName:a.name,dept:curRole==='super'?userTypeOf(a).id:_ttMyDept(),due:due.slice(0,16),details:g('tt-x').trim(),links:_ttLinks(g('tt-l')),updatedAt:new Date().toISOString()};
+  var saved=false;
   try{
     if(old){
       if(peer||old.assigneeId!==aid){data.seen=false;}
@@ -222,9 +227,10 @@ async function ttSave(id){
       Object.assign(data,{status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:new Date().toISOString(),log:[_ttLog('create')]});
       await fbUp('teamTasks',id,data);
     }
+    saved=true;fbInvalidate('teamTasks');
     await _ttSaveFiles(id,'brief');
-    fbInvalidate('teamTasks');closeM();await ttInit(_tt.el);
-  }catch(e){btn.disabled=false;alert('لم تُحفظ — '+(peer&&old?L('قد يكون المسؤول بدأ التنفيذ. الرجاء تحديث الصفحة. ','The assignee may have started. Please refresh. '):'')+(e.message||''));}
+    closeM();await ttInit(_tt.el);
+  }catch(e){btn.disabled=false;if(saved){closeM();alert(L('تم حفظ المهمة، ولم يُرفع الملف. يمكن إضافته من «تعديل».','The task was saved, but the file was not uploaded. Add it from Edit.'));ttInit(_tt.el);return;}alert('لم تُحفظ — '+(peer&&old?L('قد يكون المسؤول بدأ التنفيذ. الرجاء تحديث الصفحة. ','The assignee may have started. Please refresh. '):'')+(e.message||''));}
 }
 async function ttDelete(id){
   if(!confirm('حذف المهمة نهائياً؟'))return;
