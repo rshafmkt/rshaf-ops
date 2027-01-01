@@ -50,7 +50,7 @@ function pvJ(v){return JSON.stringify(v,function(k,x){return x&&typeof x==='obje
 function pvSig(P){return pvJ([P.say,Object.keys(P.cards).sort().map(function(i){var c=P.cards[i];return P.isNew[i]?c:[i,c.modules||null,c.points||null,c.branches||null];}),P.lic,P.subs,P.smov]);}
 // الملف مع الموجود → الخطة. E: كل البطاقات (ومعها المحذوفة)، L: سجلات التراخيص، S: موظفين الفروع، O: اللي انتهى خروجهم النهائي
 function pvPlan(F,E,L,S,day,O){
-  var P={cards:{},isNew:{},say:[],lic:[],moves:[],subs:[],smov:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
+  var P={cards:{},isNew:{},say:[],lic:[],moves:[],subs:[],smov:[],bad:F.bad.slice(),n:0,day:day,near:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
   var say=function(id,t){var s=P.say.find(function(q){return q.id===id;});if(!s)P.say.push(s={id:id,t:[]});s.t.push(t);P.n++;};
   var find=function(n){var k=xsKey(al[xsKey(n)]||n),a=live.filter(function(e){return xsKey(e.name)===k;});return a.length===1?a[0]:a.length?'dup':null;};
   // الاسم → بطاقته، أو يكتب السبب ويرجّع null. br: لازم يكون ممن يمسكون الفروع
@@ -141,7 +141,7 @@ function pvPlan(F,E,L,S,day,O){
     var id='pv'+pvId(r.name);if((S||[]).some(function(x){return x.id===id;})||(O||[]).some(function(x){return x.id===id;})){P.bad.push(r.w+'«'+r.name+'» محذوف من النظام أو سُجّل خروجه النهائي');return;}
     // قد يكون هو نفسه باسم مكتوب بشكل مختلف: موظف في الفرع نفسه أو بدون فرع أو باسم قريب، وليس في الملف. يُضاف فقط بعمود «جديد» = نعم
     var tw=r.nw?[]:on.filter(function(x){return !inF[xsKey(x.name)]&&(at(x)||(!x.isLabEmp&&!bzOf(x).name)||pvNear(x.name,r.name));});
-    if(tw.length){P.bad.push(r.w+'«'+r.name+'» لم يُضف: قد يكون مسجّلاً باسم آخر ('+tw.slice(0,4).map(function(x){return '«'+x.name+'»';}).join(' أو ')+')');return;}
+    if(tw.length){P.near++;P.bad.push(r.w+'«'+r.name+'» لم يُضف: قد يكون مسجّلاً باسم آخر ('+tw.slice(0,4).map(function(x){return '«'+x.name+'»';}).join(' أو ')+')');return;}
     var e=drv?sp:m[0].e;
     var d={name:r.name,role:r.role||'',phone:'',healthEduExpiry:'',healthCertExpiry:'',supervisorId:e?e.id:'',supervisorName:e?e.name:''},b=drv?null:m[0].b;
     if(!drv&&!b.branchId){card(e);b=P.cards[e.id].branches.find(function(x){return x&&x.name===b.name;});b.branchId='br_'+pvId(b.name);}
@@ -164,7 +164,7 @@ function pvPlan(F,E,L,S,day,O){
 async function pvLoad(){
   await loadLists();
   var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('branchLicenses',{fresh:true}),fbGet('subEmployees',{fresh:true})]);
-  emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];subs=r[2].filter(function(s){return !s.deleted;});return pvPlan(PV.f,r[0],r[1],r[2],bizDate(),typeof _subsOut!=='undefined'?_subsOut:[]);
+  emps=r[0].filter(function(e){return !e.deleted;});PV.E=r[0];PV.L=r[1];PV.S=r[2];subs=r[2].filter(function(s){return !s.deleted;});return pvPlan(PV.f,r[0],r[1],r[2],bizDate(),typeof _subsOut!=='undefined'?_subsOut:[]);
 }
 // ── الشاشة ──
 function pvOpen(){if(curRole!=='super')return;PV={f:null,plan:null,msg:'',busy:false,left:PV.left||[]};pvRender();}
@@ -175,7 +175,7 @@ function pvRender(){
     '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">المشرفون وفروعهم وزياراتهم ونقاطهم، وموظفو الفروع والأقسام الإدارية، وتواريخ تراخيص الفروع. الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. لا يحتوي الملف على كلمات سر.</div>'+
     '<label class="ui-btn ui-btn-soft w-100p cur-pointer mb-10">'+UI.icon('upload',16)+'<span>'+(P?'اختيار ملف آخر':'اختيار الملف (‎.xlsx)')+'</span><input type="file" id="pv-f" accept=".xlsx" style="display:none" onchange="pvPick(this)"/></label><div id="pv-out" aria-live="polite">'+PV.msg+'</div>'+((PV.left||[]).length&&!PV.busy?UI.note('لم تنتقل زيارات اليوم وتقييماته للفروع المنقولة ('+PV.left.length+').','warn')+'<div class="mb-10">'+UI.btn({label:'إكمال نقل سجلات اليوم',variant:'soft',block:true,onclick:'pvAfter()'})+'</div>':'');
   if(P){
-    if(P.bad.length)h+=UI.note('<b>للمراجعة، ولا يُحفظ ('+P.bad.length+')</b><br>'+P.bad.map(esc).join('<br>'),'warn');
+    if(P.bad.length)h+=UI.note('<b>للمراجعة، ولا يُحفظ ('+P.bad.length+')</b><br>'+P.bad.map(esc).join('<br>')+(P.near?'<br><b>إذا كان الموظف نفسه:</b> يُكتب اسمه في الملف كما هو مسجّل في النظام.<br><b>إذا كان موظفاً جديداً فعلاً:</b> يُكتب «نعم» أمام اسمه في عمود «جديد» بورقة الموظفين، ويُضاف العمود إذا لم يكن موجوداً، ثم يُرفع الملف مرة أخرى.':''),'warn');
     [['','المشرفون وموظفو الأقسام'],['b:','الفروع والزيارات'],['s:','موظفو الفروع'],['l:','تراخيص الفروع']].forEach(function(g){
       var L=P.say.filter(function(s){return g[0]?s.id.indexOf(g[0])===0:!/^[bls]:/.test(s.id);});if(!L.length)return;
       h+='<div class="sechd">'+g[1]+' ('+L.length+')</div>'+L.map(function(s){var c=P.cards[s.id],nm=g[0]?s.id.split(':').slice(2).join(':'):c?c.name:'';return '<div class="card mb-8"><div class="d-flex jc-space-between ai-center gap-8"><b class="fs-14">'+esc(nm)+'</b>'+(P.isNew[s.id]?UI.chip('جديد','ok'):'')+'</div><div class="fs-12 c-text-2 lh-1_7 mt-4">'+s.t.map(esc).join('<br>')+'</div></div>';}).join('');});
@@ -196,7 +196,11 @@ async function pvSave(){
   PV.busy=true;document.getElementById('pv-go').innerHTML='<div class="load-st">جارٍ الحفظ...</div>';
   try{
     var N=await pvLoad(),day=bizDate(),W=[],now=new Date().toISOString();
-    if(pvSig(N)!==pvSig(P)){PV.plan=N;throw _xsErr('تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');}
+    if(pvSig(N)!==pvSig(P)){
+      // بدأ يوم تشغيل جديد بعد المعاينة ولم يتغير شيء آخر؟ نقول السبب بدل «تغيّرت البيانات»
+      var nd=N.day!==P.day&&pvSig(pvPlan(PV.f,PV.E,PV.L,PV.S,P.day,typeof _subsOut!=='undefined'?_subsOut:[]))===pvSig(P);
+      PV.plan=N;throw _xsErr(nd?'بدأ يوم تشغيل جديد بعد فتح القائمة، فتحدّثت التواريخ فقط. الرجاء مراجعة القائمة ثم الحفظ':'تغيّرت البيانات في النظام أثناء المراجعة. الرجاء مراجعة القائمة ثم الحفظ');
+    }
     for(var id in P.cards){
       var c=Object.assign({},P.cards[id]);delete c.id;delete c._createTime;
       if(P.isNew[id]){W.push({col:'employees',id:id,add:Object.assign(c,{createdAt:now,via:'prev'})});continue;}
@@ -220,7 +224,7 @@ async function pvSave(){
       if(!z)throw _xsErr('انقطع الاتصال، ولم نتأكد من الحفظ. الرجاء رفع الملف مرة أخرى لمعرفة المتبقي');if(z.n)throw e;
     }
     PV.left=(PV.left||[]).concat(P.moves.map(function(m){return Object.assign({day:day},m);}));PV.saved=P.n;PV.plan=null;
-  }catch(e){PV.busy=false;PV.msg=UI.note(esc(e.xs?e.message:e&&e.conflict?'عدّل جهاز آخر البيانات في اللحظة نفسها، ولم يُحفظ شيء. الرجاء الحفظ مرة أخرى':'لم يُحفظ شيء: '+(e&&e.message||'')),'bad');pvRender();return;}
+  }catch(e){PV.busy=false;PV.msg=UI.note(esc(e.xs?e.message:e&&e.conflict?'عدّل جهاز آخر البيانات في اللحظة نفسها، ولم يُحفظ شيء. الرجاء الحفظ مرة أخرى':'لم يُحفظ شيء: '+(e&&e.message||'')),'bad');pvRender();var o=document.getElementById('pv-out');if(o&&o.scrollIntoView)o.scrollIntoView({block:'center'});return;}
   PV.busy=false;await pvAfter();
 }
 // بعد الحفظ: سجلات اليوم للفروع المنقولة تروح للمشرف الجديد. لو انقطعت تبقى في القائمة وزرها يكمّلها
