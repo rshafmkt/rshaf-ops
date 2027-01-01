@@ -566,7 +566,7 @@ service cloud.firestore {
             && request.resource.data.get('submittedBy', '') == resource.data.get('submittedBy', ''))
           || (resource.data.get('status', '') in ['new', 'doing', 'fix'] && request.resource.data.get('status', '') == 'review'
             && request.resource.data.get('submittedBy', '') == myEmp()));
-      // الموظف اللي أسند المهمة لزميله: يعدّل محتواها أو ينقلها لزميل ثاني وهي «جديدة» بس، بسطر باسمه في السجل. بدون حالة ولا قسم ولا حذف
+      // الموظف اللي أسند المهمة لزميله: يعدّل محتواها أو ينقلها لزميل ثاني وهي «جديدة» بس، بسطر باسمه في السجل. بدون حالة ولا قسم
       // الفحوص الرخيصة أول، وبعد قاعدة المسؤول، لأن فايربيس يوقف القاعدة بعد 1000 خطوة
       allow update: if resource.data.status == 'new' && request.resource.data.status == 'new' && request.resource.data.seen == false
         && resource.data.createdBy != resource.data.assigneeId && request.resource.data.log != resource.data.get('log', [])
@@ -574,6 +574,10 @@ service cloud.firestore {
         && isAdmKind() && !isDeptHead() && keepMine('createdBy') && resource.data.dept == myDept()
         && noRo('team_tasks') && act('team_tasks', 'c') && lnMe('log') && empCard(resource.data.assigneeId).get('deptHead', false) != true && ttPeer(request.resource.data.assigneeId);
       allow delete: if ttMgr(resource.data) && noRo('team_tasks') && act('team_tasks', 'd');
+      // واللي أسندها لزميله يحذفها وهي «جديدة» بس (أخطأ في الإسناد). بعد بدء التنفيذ الحذف لمدير القسم
+      allow delete: if resource.data.status == 'new' && resource.data.createdBy == myEmp() && resource.data.assigneeId != myEmp()
+        && isAdmKind() && !isDeptHead() && resource.data.dept == myDept() && noRo('team_tasks') && act('team_tasks', 'c')
+        && empCard(resource.data.assigneeId).get('deptHead', false) != true;
     }
     // ملفات المهمة: يشوفها ويرفقها اللي يشوف المهمة نفسها بس
     match /teamTaskFiles/{docId} {

@@ -112,7 +112,7 @@ body{background:#F2F2F7;min-height:100vh;direction:rtl;}
 </style>
 <link rel="stylesheet" href="design.css">
 <link rel="stylesheet" href="util.css">
-<script>(function(){try{var t=localStorage.getItem('rs_theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script>(function(){try{var t=localStorage.getItem('rs_theme')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>

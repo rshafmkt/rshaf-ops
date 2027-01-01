@@ -241,7 +241,7 @@ await t('107-12 واللي أسندها يقراها (استعلام)', getDocs(
 await t('107-13 مدير القسم يشوفها مع مهام قسمه', getDoc(D(th, 'teamTasks/P0')), true);
 await t('107-14 المسؤول يشوفها ويبدأها', updateDoc(D(t2, 'teamTasks/P0'), { status: 'doing', log: [{ act: 'start' }] }), true);
 await t('107-15 اللي أسندها ما يعدّلها', updateDoc(D(t1, 'teamTasks/P0'), { due: '2030-02-01T17:00' }), false);
-await t('107-16 ولا يحذفها', deleteDoc(D(t1, 'teamTasks/P0')), false);
+await t('107-16 ولا يحذفها بعد بدء التنفيذ', deleteDoc(D(t1, 'teamTasks/P0')), false);
 await t('107-17 ولا يعتمدها', updateDoc(D(t1, 'teamTasks/P0'), { status: 'done' }), false);
 await t('107-18 اللي أسندها يرفق ملف المهمة باسمه', addDoc(collection(t1, 'teamTaskFiles'), { taskId: 'P0', by: 'T1', kind: 'brief' }), true);
 await t('107-19 مدير القسم يرجّعها للتعديل بعد تسليمها', (async () => { await env.withSecurityRulesDisabled(async c => { await _updateDoc(doc(c.firestore(), 'teamTasks/P0'), { status: 'review', submittedBy: 'T2' }); }); return updateDoc(D(th, 'teamTasks/P0'), { status: 'fix', log: [{ act: 'start' }, { act: 'fix' }] }); })(), true);
@@ -277,7 +277,17 @@ await Q('19 ولا مهمة أضافها غيره', 'Q3', {}, false);
 await Q('20 ولا مهمة انتقلت له', 'Q4', {}, false);
 await Q('21 ولا مهمة باسم قسم ثاني', 'Q5', { dept: 'acc' }, false);
 await t('110-21ب ولا مهمة أخذها مدير القسم', (async () => { await env.withSecurityRulesDisabled(c => _setDoc(doc(c.firestore(), 'teamTasks/Q6'), { dept: 'mkt', assigneeId: 'TH', assigneeName: 'th', status: 'new', seen: true, createdBy: 'T1', createdByName: 't1', title: 'x', log: [{ act: 'create' }] })); return updateDoc(D(t1, 'teamTasks/Q6'), QE()); })(), false);
-await t('110-22 وما يحذفها', deleteDoc(D(t1, 'teamTasks/Q1')), false);
+// نسخة 111 (بطلب صاحبة المشروع): اللي أسندها يحذفها وهي «جديدة» بس. كانت 110-22 تتأكد إنه ما يحذفها
+const QD = (n, id, ok, w) => t('111-' + n, deleteDoc(D(w || t1, 'teamTasks/' + id)), ok);
+await QD('1 ما يحذفها بعد بدء التنفيذ', 'Q2', false);
+for (const s of ['review', 'fix', 'done']) await QD('2 ولا وهي ' + s, 'Q_' + s, false);
+await QD('3 ولا مهمة أضافها غيره', 'Q3', false);
+await QD('4 ولا مهمة انتقلت له', 'Q4', false);
+await QD('5 ولا مهمة باسم قسم ثاني', 'Q5', false);
+await QD('6 ولا مهمة أخذها مدير القسم', 'Q6', false);
+await QD('7 المسؤول ما يحذفها', 'Q1', false, t2);
+await QD('8 حساب بدون دخول ما يحذفها', 'Q1', false, env.unauthenticatedContext().firestore());
+await QD('9 اللي أسندها يحذفها وهي جديدة', 'Q1', true);
 await Q('23 مدير القسم يعدّلها كالسابق', 'Q2', { log: [{ act: 'create' }, { act: 'edit', by: 'TH', byName: 'th' }] }, true, th);
 // بطاقة مرتبطة بدور، وسجل طويل: مع «إنشاء» يعدّل مهمته، وبدونها لا. (وتتأكد إن القاعدة تحت حد 1000 خطوة)
 await env.withSecurityRulesDisabled(async c => {
@@ -290,6 +300,8 @@ await env.withSecurityRulesDisabled(async c => {
 const QA = (e, u) => updateDoc(D(db(u), 'teamTasks/Q' + e), QE({ log: [...Array.from({ length: 15 }, () => ({ act: 'edit', by: 'T1', byName: 't1' })), { act: 'edit', by: e, byName: e }] }));
 await t('110-24 دور فيه «إنشاء» يعدّل مهمته', QA('T5', 'U_t5'), true);
 await t('110-25 ودور بدون «إنشاء» ما يعدّلها', QA('T6', 'U_t6'), false);
+await QD('10 دور بدون «إنشاء» ما يحذفها', 'QT6', false, db('U_t6'));
+await QD('11 ودور فيه «إنشاء» يحذف مهمته', 'QT5', true, db('U_t5'));
 // ── 15/12: حسابات القسم الإداري (تسويق...) ما تورث صلاحيات مشرف الفروع ──
 await env.withSecurityRulesDisabled(async c => {
   const d = c.firestore(); const S = (p, v) => setDoc(doc(d, p), v);

@@ -16,4 +16,7 @@ for (const p of ['index.html', 'setup.html', 'trial/index.html', 'ads/index.html
   for (const m of L) try { new vm.Script(m[1]); } catch (e) { assert.fail(at(m) + e.message); }
   for (const m of t.replace(/<script[\s\S]*?<\/script>/g, x => x.replace(/[^\n]/g, ' ')).matchAll(/<[a-z][^<>]*?\son[a-z]+="([^"]*)"/g)) try { new Function('event', m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')); } catch (e) { assert.fail(at(m) + m[1].slice(0, 80) + ': ' + e.message); }
 }
+// الوضع: فاتح لمن لم يختر (حتى لو الجهاز داكن)، ويبقى اختيار من بدّله من زر الشمس والقمر
+{ const js = [...html.matchAll(/<script>([^<]*rs_theme[^<]*)<\/script>/g)][0][1];
+  for (const [saved, want] of [[null, 'light'], ['dark', 'dark'], ['light', 'light']]) { let got = ''; vm.runInNewContext(js, { localStorage: { getItem: () => saved }, matchMedia: () => ({ matches: true }), document: { documentElement: { setAttribute: (k, v) => { got = v; } } } }); assert.equal(got, want); } }
 console.log('قائمة الملفات في sw.js: كاملة');
