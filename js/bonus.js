@@ -351,7 +351,7 @@ function renderBonusResults(){
     h+='<div class="d-flex gap-5 wrap-wrap fs-10">';
     h+='<span class="bg-bad-soft c-bad p-3-7 r-5">سلبي: '+res.gmapNeg+'</span>';
     h+='<span class="bg-ok-soft c-ok p-3-7 r-5">إيجابي: '+res.gmapPos+'</span>';
-    if(res.netNeg>0)h+='<span class="bg-bad-soft c-bad p-3-7 r-5">خصم: −'+(res.netNeg*10)+'</span>';
+    if(res.netNeg>0)h+='<span class="bg-bad-soft c-bad p-3-7 r-5">خصم: −'+(res.netNeg*5)+'</span>';
     if(!_bonusHas(d.gmapNeg))h+='<span class="bg-warn-soft c-warn p-3-7 r-5">'+ic('alert')+'لم تُكتب تقييمات قوقل بعد</span>';
     h+='</div></div>';
   });
@@ -446,10 +446,9 @@ async function _saveBonusData(bid,bname,month,year,updates){
   var key=(bid||bname)+'_'+year+'_'+month;
   var existing=_bonusData[key];
   var merged=Object.assign({},existing||{branchId:bid,branchName:bname,month:month,year:year},updates);
-  _bonusData[key]=merged;
   var exId=existing&&(existing._docId||existing.id);
   if(exId){
-    await fbUp('bonusData',exId,updates);
+    await fbUp('bonusData',exId,updates);_bonusData[key]=merged; // بعد نجاح الحفظ فقط
   } else {
     var res=await fbAdd('bonusData',merged);
     merged._docId=res&&res.name?res.name.split('/').pop():'';

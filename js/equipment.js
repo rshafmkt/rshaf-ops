@@ -211,7 +211,8 @@ function invCostKeep(before,out){
   var now=new Date().toISOString();
   out.forEach(function(x){
     var b=before.find(function(y){return y.id===x.id;});if(!b)return;
-    var L=(b.costLog||[]).slice();if(+b.cost>0&&+b.cost!==(+x.cost||0))L.push({to:now,c:+b.cost});
+    var L=(b.costLog||[]).slice(),fix=L.length&&Date.now()-Date.parse(L[L.length-1].to)<864e5; // تعديل خلال يوم من التعديل السابق = تصحيح خطأ كتابة
+    if(!fix&&+b.cost>0&&+b.cost!==(+x.cost||0))L.push({to:now,c:+b.cost});
     if(L.length)x.costLog=L;
   });
   return out;
@@ -238,7 +239,7 @@ function kpiHtml(m,waste,reqs,eqs){
   if(!keys.length)return h+UI.empty('chart','لا يوجد هدر أو صيانة في هذا الشهر');
   h+='<table class="w-100p fs-12"><tr><th class="ta-right">الفرع</th><th>الهدر</th><th>تكلفته</th><th>بلاغات الصيانة</th><th>صيانات مسجّلة</th><th>تكلفتها</th></tr>'+
     keys.map(function(k){var p=per[k];return '<tr><td>'+esc(p.name)+'</td><td class="ta-center">'+p.wn+'</td><td class="ta-center">'+wcTxt(p)+'</td><td class="ta-center">'+p.rn+'</td><td class="ta-center">'+p.mn+'</td><td class="ta-center">'+(p.mn?eqMoney(p.mc):'—')+'</td></tr>';}).join('')+'</table>';
-  h+=UI.note('تكلفة الهدر من «تكلفة الوحدة» في الإعدادات ← القوائم ← مواد المخزون، وقت تسجيل الحالة. تغيير التكلفة لا يغيّر الأشهر السابقة. وتكلفة الصيانة من الصيانات المسجّلة على المعدات.','info','info');
+  h+=UI.note('تكلفة الهدر من «تكلفة الوحدة» في الإعدادات ← القوائم ← مواد المخزون، وقت تسجيل الحالة. تغيير التكلفة لا يغيّر الحالات المسجّلة قبله، إلا التصحيح خلال 24 ساعة. وتكلفة الصيانة من الصيانات المسجّلة على المعدات.','info','info');
   return h;
 }
 
