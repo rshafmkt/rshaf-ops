@@ -84,4 +84,8 @@ assert.deepEqual(ol.smov.map(x => x.id), ['o1', 'o2']); assert.equal(ol.subs.len
   fbGet: async k => J(k === 'employees' ? E3 : k === 'subEmployees' ? LV : []), FHX: c.pvParse(sh(FH)) });
   await vm.runInContext('(async()=>{PV={f:FHX,plan:null,msg:"",busy:false,left:[]};PV.plan=await pvLoad();await pvSave();})()', c);
   assert.deepEqual(W.filter(w => ['subEmployees', 'roles', 'subTransferLog'].includes(w.col) && !(w.add || {}).via).map(w => [w.col, w.data ? w.data.supervisorId : w.add.toSupId]), [['subEmployees', 'h'], ['roles', 'h'], ['subTransferLog', 'h'], ['subEmployees', 'h'], ['subTransferLog', 'h']]); }
+// نسخة 115: المعاينة والحفظ قراءتان. ترتيب الحقول المختلف ليس تغييراً، والقيمة المختلفة فيما سيُحفظ تغيير
+const PW = [{ id: 'w1', name: 'عامل w1', branchId: 'b1', branchName: 'أول', shift: 'am', supervisorId: 'o' }], rev = v => Array.isArray(v) ? v.map(rev) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).reverse().map(k => [k, rev(v[k])])) : v, P0 = (e, s) => c.pvSig(c.pvPlan(c.pvParse(sh({ ف: [V, ['أول', 'Haytham', 3, 3], ['ثاني', '', 2, 2]] })), e, [], s, D));
+assert.notEqual(JSON.stringify(rev(E3)), JSON.stringify(E3)); assert.equal(P0(rev(E3), rev(PW)), P0(E3, PW)); assert.equal(P0(E3.map(e => ({ ...e, phone: 'x' })), PW), P0(E3, PW));
+assert.notEqual(P0(E3.map(e => e.id === 'o' ? { ...e, modules: ['bonus'] } : e), PW), P0(E3, PW)); assert.notEqual(P0(E3, []), P0(E3, PW));
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');
