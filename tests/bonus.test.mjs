@@ -35,7 +35,10 @@ el['bde-srv'].value = '0'; await c.saveBonusEntry(2, 2027); assert.equal(saved[0
   ed([{ id: 'i', name: 'م', cost: 12 }]); assert.equal(items[0].costLog.length, 1, 'بدون تغيير ما يزيد سطر'); ed([{ id: 'i', name: 'م', cost: null }]); assert.equal(k(now), null); assert.equal(k(old), 50); ed([{ id: 'i', name: 'م', cost: 20 }]); assert.equal(k(old), 50); assert.equal(k(now), 100);
   // خطأ كتابة انصلح في نفس اليوم ما يثبت. وبعد يوم التغيير ينحسب تغيير جديد
   items = [{ id: 'i', name: 'م', cost: 20 }]; ed([{ id: 'i', name: 'م', cost: 2000 }]); ed([{ id: 'i', name: 'م', cost: 22 }]); assert.equal(items[0].costLog.length, 1); assert.equal(k(old), 100); assert.equal(k(now), 110);
-  items[0].costLog[0].to = '2026-12-20T00:00:00Z'; ed([{ id: 'i', name: 'م', cost: 30 }]); assert.equal(items[0].costLog.length, 2); assert.equal(k(old), 100); assert.equal(k({ ...old, at: '2026-12-25T00:00:00Z' }), 110); }
+  items[0].costLog[0].to = '2026-12-20T00:00:00Z'; items[0].costAt = '2026-12-20T00:00:00Z'; ed([{ id: 'i', name: 'م', cost: 30 }]); assert.equal(items[0].costLog.length, 2); assert.equal(k(old), 100); assert.equal(k({ ...old, at: '2026-12-25T00:00:00Z' }), 110);
+  // تغيير، ثم خطأ بعد 23 ساعة، ثم تصحيحه بعد 25: الخطأ ما يثبت
+  const H = h => new Date(Date.now() - h * 36e5).toISOString(); items = [{ id: 'i', name: 'م', cost: 15, costAt: H(23), costLog: [{ to: H(23), c: 10 }] }]; ed([{ id: 'i', name: 'م', cost: 2000 }]); items[0].costLog[0].to = H(25); items[0].costAt = H(2); ed([{ id: 'i', name: 'م', cost: 15 }]);
+  assert.equal(k({ ...old, at: H(30) }), 50); assert.equal(k({ ...old, at: H(10) }), 75); assert.equal(k(now), 75); }
 // فشل الحفظ ما يظهر كأنه انحفظ
 set(100000, 31, 30, null); { const a = c.fbAdd; c.fbAdd = async () => { throw new Error('x'); }; await assert.rejects(c._saveBonusData('b', 'ف', 2, 2027, Z)); assert.equal(c.calcBranchBonus(B, 'b', 2, 2027).incomplete, true); c.fbAdd = a; }
 console.log('البونص وتكلفة الهدر: كل الفحوصات نجحت');

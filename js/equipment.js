@@ -211,8 +211,9 @@ function invCostKeep(before,out){
   var now=new Date().toISOString();
   out.forEach(function(x){
     var b=before.find(function(y){return y.id===x.id;});if(!b)return;
-    var L=(b.costLog||[]).slice(),fix=L.length&&Date.now()-Date.parse(L[L.length-1].to)<864e5; // تعديل خلال يوم من التعديل السابق = تصحيح خطأ كتابة
-    if(!fix&&+b.cost>0&&+b.cost!==(+x.cost||0))L.push({to:now,c:+b.cost});
+    var L=(b.costLog||[]).slice(),ch=(+b.cost||0)!==(+x.cost||0),fix=b.costAt&&Date.now()-Date.parse(b.costAt)<864e5; // تعديل خلال يوم من التعديل السابق = تصحيح خطأ كتابة
+    if(ch&&!fix&&+b.cost>0)L.push({to:now,c:+b.cost});
+    if(ch||b.costAt)x.costAt=ch?now:b.costAt;
     if(L.length)x.costLog=L;
   });
   return out;
