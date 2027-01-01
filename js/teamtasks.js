@@ -28,7 +28,10 @@ function _ttCanReview(t){
   if(curRole==='super')return true;
   return _ttIsMgr()&&t.dept===_ttMyDept()&&t.assigneeId!==_ttMe()&&(t.submittedBy||'')!==_ttMe();
 }
-function _ttCanEdit(t){return curRole==='super'||(_ttIsMgr()&&t.dept===_ttMyDept());}
+function _ttCanManage(t){return curRole==='super'||(_ttIsMgr()&&t.dept===_ttMyDept());}
+// الموظف اللي أسند مهمة لزميله يعدّلها وهي «جديدة» بس (نفس القاعدة في firestore.rules). الحذف والملاحظة والاعتماد لمدير القسم
+function _ttOwnNew(t){return !!t&&curRole==='supervisor'&&!_ttIsMgr()&&_ttCanPeer()&&t.status==='new'&&t.createdBy===_ttMe()&&t.assigneeId!==_ttMe()&&t.dept===_ttMyDept();}
+function _ttCanEdit(t){return _ttCanManage(t)||_ttOwnNew(t);}
 // زملاء القسم: الموظف في قسم إداري يسند لزميل من قسمه (مو مدير القسم ولا نفسه). القائمة من بطاقات قسمه اللي يقدر يقراها
 async function _ttLoadPeers(){
   var me=curUser&&curUser.id,dp=_ttMyDept();_tt.peers=[];
@@ -175,7 +178,7 @@ function _ttSummaryHtml(base){
 
 // ══ إضافة وتعديل مهمة (المدير، والموظف يضيف لزميله بس) ══
 function ttEdit(id){
-  if(!_ttIsMgr()&&(id||!_ttCanPeer()))return;
+  if(!_ttIsMgr()&&(id?!_ttOwnNew(_tt.list.find(function(x){return x.id===id;})):!_ttCanPeer()))return;
   var t=_tt.list.find(function(x){return x.id===id;})||{title:'',brand:'',assigneeId:'',due:'',details:'',links:[]};
   var people=_ttPeople([t.assigneeId]);
   if(!people.length){if(curRole==='super'){if(confirm('لا يوجد مدير قسم محدد، والقائمة فارغة. فتح «الهيكلة» لتحديد مدراء الأقسام؟'))modClick('org','الهيكلة','');}else alert('لا يوجد موظفون تابعون لك في «الهيكلة». يربطهم الرئيس التنفيذي.');return;}
@@ -190,7 +193,8 @@ function ttEdit(id){
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
     _ttFilePickHtml()+
-    '<div class="fbrow">'+(id?'<button class="fcancel c-bad" data-id="'+UI.attr(id)+'" onclick="ttDelete(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
+    (id&&!_ttIsMgr()?'<div class="cal-sub mb-8">'+L('يمكن التعديل ما دامت المهمة جديدة. وبعد بدء التنفيذ يعدّلها مدير القسم.','You can edit while the task is new. After work starts, the department head edits it.')+'</div>':'')+
+    '<div class="fbrow">'+(id&&_ttIsMgr()?'<button class="fcancel c-bad" data-id="'+UI.attr(id)+'" onclick="ttDelete(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
     '<button class="fok" id="tt-save" data-id="'+UI.attr(id||'')+'" onclick="ttSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
 }
 function _ttLinks(txt){return String(txt||'').split(/\s+/).map(function(s){return s.trim();}).filter(function(s){return /^https?:\/\/\S+$/i.test(s);}).slice(0,10);}
@@ -202,7 +206,7 @@ async function ttSave(id){
   if(!title){alert('عنوان المهمة مطلوب');return;}
   if(!due){alert('موعد التسليم مطلوب');return;}
   if(due.slice(0,16)!==((_tt.list.find(function(x){return x.id===id;})||{}).due||'')&&due.slice(0,10)<opsNow().date){alert('انتهى موعد التسليم. الرجاء اختيار اليوم أو تاريخ لاحق');return;}
-  var peer=!_ttIsMgr();if(peer&&id){alert(L('تعديل المهمة لمدير القسم','Only the department head can edit this task'));return;}
+  var peer=!_ttIsMgr();if(peer&&id&&!_ttOwnNew(_tt.list.find(function(x){return x.id===id;}))){alert(L('تعديل المهمة لمدير القسم','Only the department head can edit this task'));return;}
   var a=peer?_tt.peers.find(function(e){return e.id===aid;}):orgCard(aid);if(!a){alert(curRole==='super'?'الرجاء اختيار مدير القسم':'الرجاء اختيار المسؤول');return;}
   var btn=document.getElementById('tt-save');btn.disabled=true;
   var old=_tt.list.find(function(x){return x.id===id;});
@@ -210,7 +214,7 @@ async function ttSave(id){
   var data={title:title,brand:g('tt-b'),assigneeId:aid,assigneeName:a.name,dept:curRole==='super'?userTypeOf(a).id:_ttMyDept(),due:due.slice(0,16),details:g('tt-x').trim(),links:_ttLinks(g('tt-l')),updatedAt:new Date().toISOString()};
   try{
     if(old){
-      if(old.assigneeId!==aid){data.seen=false;}
+      if(peer||old.assigneeId!==aid){data.seen=false;}
       data.log=(old.log||[]).concat([_ttLog('edit',old.assigneeId!==aid?'المسؤول الجديد: '+a.name:'')]);
       await fbUp('teamTasks',id,data);
     }else{
@@ -220,7 +224,7 @@ async function ttSave(id){
     }
     await _ttSaveFiles(id,'brief');
     fbInvalidate('teamTasks');closeM();await ttInit(_tt.el);
-  }catch(e){btn.disabled=false;alert('لم تُحفظ — '+(e.message||''));}
+  }catch(e){btn.disabled=false;alert('لم تُحفظ — '+(peer&&old?L('قد يكون المسؤول بدأ التنفيذ. الرجاء تحديث الصفحة. ','The assignee may have started. Please refresh. '):'')+(e.message||''));}
 }
 async function ttDelete(id){
   if(!confirm('حذف المهمة نهائياً؟'))return;
@@ -288,8 +292,9 @@ async function ttOpen(id){
   if(mine&&['new','doing','fix'].indexOf(t.status)!==-1)act+='<button class="fok"'+idA+' onclick="ttSubmitForm(this.getAttribute(\'data-id\'))">إرفاق العمل وإرساله للمراجعة</button>';
   if(_ttCanReview(t)&&t.status==='review')act+='<button class="fcancel c-bad"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'fix\')">إرجاع للتعديل</button><button class="fok"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'done\')">اعتماد وإغلاق</button>';
   if(_ttCanReview(t)&&t.status==='done')act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'reopen\')">إعادة فتحها</button>';
-  if(_ttCanEdit(t))act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'note\')">ملاحظة</button><button class="fcancel"'+idA+' onclick="ttEdit(this.getAttribute(\'data-id\'))">تعديل</button>';
-  h+=(_ttCanReview(t)&&(t.status==='review'||t.status==='done')||_ttCanEdit(t)?'<label class="flbl mt-10">ملاحظتك (مطلوبة عند الإرجاع للتعديل)</label><textarea class="finp" id="tt-rn" rows="2"></textarea>':'');
+  if(_ttCanManage(t))act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'note\')">ملاحظة</button>';
+  if(_ttCanEdit(t))act+='<button class="fcancel"'+idA+' onclick="ttEdit(this.getAttribute(\'data-id\'))">تعديل</button>';
+  h+=(_ttCanReview(t)&&(t.status==='review'||t.status==='done')||_ttCanManage(t)?'<label class="flbl mt-10">ملاحظتك (مطلوبة عند الإرجاع للتعديل)</label><textarea class="finp" id="tt-rn" rows="2"></textarea>':'');
   h+='<div class="fbrow wrap-wrap">'+act+'<button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(h);
   ttRender();

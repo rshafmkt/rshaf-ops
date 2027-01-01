@@ -245,6 +245,50 @@ await t('107-16 ولا يحذفها', deleteDoc(D(t1, 'teamTasks/P0')), false);
 await t('107-17 ولا يعتمدها', updateDoc(D(t1, 'teamTasks/P0'), { status: 'done' }), false);
 await t('107-18 اللي أسندها يرفق ملف المهمة باسمه', addDoc(collection(t1, 'teamTaskFiles'), { taskId: 'P0', by: 'T1', kind: 'brief' }), true);
 await t('107-19 مدير القسم يرجّعها للتعديل بعد تسليمها', (async () => { await env.withSecurityRulesDisabled(async c => { await _updateDoc(doc(c.firestore(), 'teamTasks/P0'), { status: 'review', submittedBy: 'T2' }); }); return updateDoc(D(th, 'teamTasks/P0'), { status: 'fix', log: [{ act: 'start' }, { act: 'fix' }] }); })(), true);
+// ── نسخة 110: اللي أسندها يعدّلها وهي «جديدة» بس ──
+await env.withSecurityRulesDisabled(async c => {
+  const d = c.firestore(); const S = (p, v) => setDoc(doc(d, p), v);
+  const q = (id, x) => S('teamTasks/' + id, { dept: 'mkt', assigneeId: 'T2', assigneeName: 't2', status: 'new', seen: true, createdBy: 'T1', createdByName: 't1', title: 'x', due: '2030-01-03T17:00', log: [{ act: 'create' }], ...x });
+  await S('employees/T4', { name: 't4', modules: [], supType: 'admin', userType: 'mkt' });
+  await q('Q1'); await q('Q2', { status: 'doing' }); await q('Q3', { createdBy: 'TH', createdByName: 'th' }); await q('Q4', { assigneeId: 'T1', assigneeName: 't1' }); await q('Q5', { dept: 'acc' });
+  for (const s of ['review', 'fix', 'done']) await q('Q_' + s, { status: s });
+});
+const QL = [{ act: 'create' }, { act: 'edit', by: 'T1', byName: 't1' }], QE = (x) => ({ title: 'y', due: '2030-02-01T17:00', details: 'd', links: [], brand: '', dept: 'mkt', assigneeId: 'T2', assigneeName: 't2', seen: false, updatedAt: 'n', log: QL, ...x });
+const Q = (n, id, x, ok, w) => t('110-' + n, updateDoc(D(w || t1, 'teamTasks/' + id), QE(x)), ok);
+await Q('1 بدون سطر في السجل ما ينحفظ', 'Q1', { log: [{ act: 'create' }] }, false);
+await Q('2 ولا بسطر باسم غيره', 'Q1', { log: [{ act: 'create' }, { act: 'edit', by: 'TH', byName: 'th' }] }, false);
+await Q('3 ولا يغيّر الحالة', 'Q1', { status: 'done' }, false);
+await Q('4 ولا يبدأها عن المسؤول', 'Q1', { status: 'doing' }, false);
+await Q('5 ولا ينقلها لمدير القسم', 'Q1', { assigneeId: 'TH', assigneeName: 'th' }, false);
+await Q('6 ولا لقسم ثاني', 'Q1', { assigneeId: 'C', assigneeName: 'c' }, false);
+await Q('7 ولا لنفسه', 'Q1', { assigneeId: 'T1', assigneeName: 't1' }, false);
+await Q('8 ولا لزميل محذوف', 'Q1', { assigneeId: 'T3', assigneeName: 't3' }, false);
+await Q('9 ولا يغيّر صاحبها', 'Q1', { createdBy: 'T2' }, false);
+await Q('10 ولا قسمها', 'Q1', { dept: 'acc' }, false);
+await Q('11 ولا بحقل زيادة', 'Q1', { workLinks: ['https://x.co'] }, false);
+await Q('12 ولا تبقى مقروءة عند المسؤول', 'Q1', { seen: true }, false);
+await Q('13 المسؤول ما يعدّل تفاصيلها', 'Q1', { log: [{ act: 'create' }, { act: 'edit', by: 'T2', byName: 't2' }] }, false, t2);
+await Q('14 حساب بدون دخول ما يعدّلها', 'Q1', {}, false, env.unauthenticatedContext().firestore());
+await Q('15 اللي أسندها يعدّلها وهي جديدة', 'Q1', {}, true);
+await Q('16 وينقلها لزميل ثاني في قسمه', 'Q1', { assigneeId: 'T4', assigneeName: 't4', log: [...QL, QL[1]] }, true);
+await Q('17 بعد بدء التنفيذ ما يعدّلها', 'Q2', {}, false);
+for (const s of ['review', 'fix', 'done']) await Q('18 ولا وهي ' + s, 'Q_' + s, {}, false);
+await Q('19 ولا مهمة أضافها غيره', 'Q3', {}, false);
+await Q('20 ولا مهمة انتقلت له', 'Q4', {}, false);
+await Q('21 ولا مهمة باسم قسم ثاني', 'Q5', { dept: 'acc' }, false);
+await t('110-22 وما يحذفها', deleteDoc(D(t1, 'teamTasks/Q1')), false);
+await Q('23 مدير القسم يعدّلها كالسابق', 'Q2', { log: [{ act: 'create' }, { act: 'edit', by: 'TH', byName: 'th' }] }, true, th);
+// بطاقة مرتبطة بدور، وسجل طويل: مع «إنشاء» يعدّل مهمته، وبدونها لا. (وتتأكد إن القاعدة تحت حد 1000 خطوة)
+await env.withSecurityRulesDisabled(async c => {
+  const d = c.firestore(), L = Array.from({ length: 15 }, () => ({ act: 'edit', by: 'T1', byName: 't1' })), M = ['team_tasks', 'complaints', 'adv_codes', 'mkt_dash'];
+  for (const [e, u, a] of [['T5', 'U_t5', ['team_tasks:o', 'team_tasks:c']], ['T6', 'U_t6', ['team_tasks:o']]]) {
+    await setDoc(doc(d, 'employees/' + e), { name: e, modules: M, modSet: true, acts: a, supType: 'admin', userType: 'mkt' }); await setDoc(doc(d, 'roles/' + u), { role: 'supervisor', empId: e });
+    await setDoc(doc(d, 'teamTasks/Q' + e), { dept: 'mkt', assigneeId: 'T2', assigneeName: 't2', status: 'new', seen: true, createdBy: e, createdByName: e, title: 'x', log: L });
+  }
+});
+const QA = (e, u) => updateDoc(D(db(u), 'teamTasks/Q' + e), QE({ log: [...Array.from({ length: 15 }, () => ({ act: 'edit', by: 'T1', byName: 't1' })), { act: 'edit', by: e, byName: e }] }));
+await t('110-24 دور فيه «إنشاء» يعدّل مهمته', QA('T5', 'U_t5'), true);
+await t('110-25 ودور بدون «إنشاء» ما يعدّلها', QA('T6', 'U_t6'), false);
 // ── 15/12: حسابات القسم الإداري (تسويق...) ما تورث صلاحيات مشرف الفروع ──
 await env.withSecurityRulesDisabled(async c => {
   const d = c.firestore(); const S = (p, v) => setDoc(doc(d, p), v);

@@ -566,6 +566,13 @@ service cloud.firestore {
             && request.resource.data.get('submittedBy', '') == resource.data.get('submittedBy', ''))
           || (resource.data.get('status', '') in ['new', 'doing', 'fix'] && request.resource.data.get('status', '') == 'review'
             && request.resource.data.get('submittedBy', '') == myEmp()));
+      // الموظف اللي أسند المهمة لزميله: يعدّل محتواها أو ينقلها لزميل ثاني وهي «جديدة» بس، بسطر باسمه في السجل. بدون حالة ولا قسم ولا حذف
+      // الفحوص الرخيصة أول، وبعد قاعدة المسؤول، لأن فايربيس يوقف القاعدة بعد 1000 خطوة
+      allow update: if resource.data.status == 'new' && request.resource.data.status == 'new' && request.resource.data.seen == false
+        && resource.data.createdBy != resource.data.assigneeId && request.resource.data.log != resource.data.get('log', [])
+        && onlyKeys(['title', 'brand', 'assigneeId', 'assigneeName', 'due', 'details', 'links', 'seen', 'log', 'updatedAt'])
+        && isAdmKind() && !isDeptHead() && keepMine('createdBy') && resource.data.dept == myDept()
+        && noRo('team_tasks') && act('team_tasks', 'c') && lnMe('log') && ttPeer(request.resource.data.assigneeId);
       allow delete: if ttMgr(resource.data) && noRo('team_tasks') && act('team_tasks', 'd');
     }
     // ملفات المهمة: يشوفها ويرفقها اللي يشوف المهمة نفسها بس

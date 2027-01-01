@@ -31,6 +31,22 @@ assert.equal(d.dept, 'mkt'); assert.equal(d.createdBy, 'G1'); assert.equal(d.ass
 els['tt-a'].value = 'H'; await assert.rejects(c.ttSave(''), /المسؤول/);
 await assert.rejects(c.ttSave('old1'), /لمدير القسم/);
 assert.equal(saved.length, 1);
+// نسخة 110: اللي أسندها يعدّلها وهي «جديدة» بس، بدون تغيير الحالة ولا القسم ولا صاحبها
+const T0 = { id: 'n1', title: 'قديم', brand: '', dept: 'mkt', assigneeId: 'G2', assigneeName: 'G2', due: '2027-01-02T17:00', status: 'new', seen: true, createdBy: 'G1', log: [{ act: 'create' }] };
+c._tt.list = [T0, { ...T0, id: 'n2', status: 'doing' }, { ...T0, id: 'n3', createdBy: 'G2', assigneeId: 'G1' }, { ...T0, id: 'n4', assigneeId: 'G1' }, { ...T0, id: 'n5', dept: 'acc' }];
+assert.deepEqual(c._tt.list.filter(c._ttCanEdit).map(t => t.id), ['n1']);
+els['tt-a'].value = 'G2'; saved.length = 0;
+await c.ttSave('n1');
+assert.equal(saved.length, 1); const e1 = saved[0][2];
+assert.equal(saved[0][1], 'n1'); assert.equal(e1.title, 'تصميم بوست'); assert.equal(e1.seen, false, 'ترجع جديدة عند المسؤول'); assert.equal(e1.log.length, 2); assert.equal(e1.log[1].act, 'edit'); assert.equal(e1.log[1].by, 'G1');
+assert(!('status' in e1) && !('createdBy' in e1) && !('createdAt' in e1)); assert.equal(e1.dept, 'mkt');
+for (const id of ['n2', 'n3', 'n4', 'n5']) await assert.rejects(c.ttSave(id), /لمدير القسم/, id);
+assert.equal(saved.length, 1);
+// نموذج التعديل: يفتح لصاحبها بدون زر الحذف، وما يفتح بعد بدء التنفيذ. ومدير القسم كالسابق
+let html = ''; c.showM = h => { html = h; }; c.listItemsFor = () => []; c.orgHeadHint = () => ''; c.RS_FILE_TXT = ''; c.UI.icon = () => '';
+c.ttEdit('n1'); assert(/تعديل المهمة/.test(html) && !/ttDelete/.test(html));
+html = ''; c.ttEdit('n2'); assert.equal(html, '');
+c.curUser = emps[0]; c.ORG.team = [emps[1], emps[2]]; c.ttEdit('n2'); assert(/ttDelete/.test(html), 'مدير القسم يعدّل ويحذف كالسابق'); c.curUser = emps[1]; c.ORG.team = [];
 // مين أسندها لمين
 assert.equal(c._ttFrom({ createdBy: 'G1', createdByName: 'G1', assigneeId: 'G2', assigneeName: 'G2' }), 'G1');
 assert.equal(c._ttFrom({ createdBy: 'G2', createdByName: 'G2', assigneeId: 'G2', assigneeName: 'G2' }), '', 'أسندها لنفسه');
@@ -44,5 +60,13 @@ c.curUser = emps[1]; await c._ttLoadPeers();
 vm.runInContext(fs.readFileSync('js/cal.js', 'utf8'), c);
 assert.deepEqual(c.calTaskPeople().map(p => [p.id, p.src, p.peer]), [['G2', 'team', true]]);
 assert(/من غادة/.test(c.calTaskRow({ src: 'team', title: 'x', date: '2027-01-03', who: 'طيف', by: 'غادة', mine: false })));
+// نسخة 110: البراند في مهمة التقويم، وفلتر البراند يشملها
+c.listItems = () => [{ id: 'rshaf', name: 'رشف' }, { id: 'perk', name: 'بيرك' }]; c._listAll = c.listItems; c.opsAddDays = () => '2027-01-04';
+c.calTaskForm(); assert(/id="ck-b"/.test(html) && /بيرك/.test(html));
+Object.assign(els, { 'ck-t': { value: 'تصوير' }, 'ck-d': { value: '2027-01-04' }, 'ck-x': { value: '' }, 'ck-l': { value: '' }, 'ck-b': { value: 'perk' }, 'ck-ok': {} });
+c._calVals = () => ['G2']; c._taskParseLinks = () => []; c.calTasks = async () => []; c.calRender = () => {}; saved.length = 0;
+await c.calTaskSave(); assert.equal(saved.length, 1); assert.equal(saved[0][2].brand, 'perk');
+c._cal.tasks = ['perk', 'rshaf', ''].map(b => ({ date: '2027-01-04', brand: b })); c._cal.brand = 'perk';
+assert.deepEqual(c.calTasksOn('2027-01-04').map(t => t.brand), ['perk', ''], 'العام يظهر مع أي براند'); c._cal.brand = ''; assert.equal(c.calTasksOn('2027-01-04').length, 3);
 c.curRole = 'super'; c.curUser = null; c.supEmps = () => []; assert.deepEqual(c.calTaskPeople().map(p => p.id), ['H'], 'المدير العام: مدراء الأقسام كالعادة');
 console.log('teampeer: كل الاختبارات ناجحة');
