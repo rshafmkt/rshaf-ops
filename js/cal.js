@@ -382,9 +382,9 @@ async function calReminders(){
 async function calHomeAlert(){
   var host=curRole==='branch'?document.getElementById('br-body'):curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');
   if(!host||!host.parentNode)return;
-  var old=document.getElementById('cal-alert');
   try{
     var today=opsNow().date,rm=await calReminders(),fresh=rm.fresh,coming=rm.coming;
+    var old=document.getElementById('cal-alert'); // بعد الانتظار: طلبين مع بعض ما يضيفون شريطين
     var el=old||document.createElement('div');el.id='cal-alert';
     if(!fresh.length&&!coming.length){if(old)old.remove();return;}
     var when=function(e){return e.date===today?calL('اليوم','Today'):e.date===opsAddDays(today,1)?calL('غداً','Tomorrow'):calL('بعد يومين','In 2 days');};

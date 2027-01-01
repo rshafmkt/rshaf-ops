@@ -97,5 +97,11 @@ const row = c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03'
 assert(!/style="background/.test(c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03', brand: '' })));
 const opened = []; c.window.ibOpenRef = (...a) => opened.push(a.join('/')); c.ibOpenRef = c.window.ibOpenRef; let has = true; c._ibHas = () => has; c.calTaskOpen('team', 'n1'); assert.deepEqual(opened, ['teamTasks/n1']);
 let pg = 0; c.ttOpenPage = () => pg++; has = false; c.calTaskOpen('team', 'n1'); assert(pg === 1 && opened.length === 1, 'حساب بدون القسم: الصفحة كالسابق');
+// نسخة 112: طلبان متزامنان لشريط التقويم في الرئيسية = شريط واحد، ويختفي عند عدم وجود جديد
+const strip = []; const par = { insertBefore: el => strip.push(el) }; els.mgrid = { parentNode: par }; let rem = { fresh: [{ id: 'e' }], coming: [] };
+c.calReminders = async () => { await new Promise(r => setTimeout(r, 5)); return rem; };
+c.document.createElement = () => ({ setAttribute() {}, remove() { strip.splice(strip.indexOf(this), 1); } }); const byId = c.document.getElementById; c.document.getElementById = id => id === 'cal-alert' ? strip[0] || null : byId(id);
+c.curRole = 'super'; await Promise.all([c.calHomeAlert(), c.calHomeAlert()]); assert.equal(strip.length, 1, 'بدون تكرار'); await c.calHomeAlert(); assert.equal(strip.length, 1);
+rem = { fresh: [], coming: [] }; await Promise.all([c.calHomeAlert(), c.calHomeAlert()]); assert.equal(strip.length, 0); c.document.getElementById = byId;
 c.curRole = 'super'; c.curUser = null; c.supEmps = () => []; assert.deepEqual(c.calTaskPeople().map(p => p.id), ['H'], 'المدير العام: مدراء الأقسام كالعادة');
 console.log('teampeer: كل الاختبارات ناجحة');
