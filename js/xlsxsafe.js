@@ -106,4 +106,4 @@ function xsNum(v){
   return /^\d+(\.\d+)?$/.test(s)?+s:null;
 }
 // توحيد الكتابة للمقارنة: المسافات والهمزات والتاء المربوطة
-function xsKey(s){return String(s==null?'':s).toLowerCase().replace(/[\u064b-\u0652\u0640\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[<>"'\\`\u2039\u203A\u201D\u2019\u2216\u02CB]/g,'').replace(/\s+/g,' ').trim();}
+function xsKey(s){return String(s==null?'':s).toLowerCase().replace(/[\u064b-\u0652\u0640\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[<>"'\\`\u2039\u203A\u201D\u2019\u2216\u02CB]/g,'').replace(/\s+/g,' ').trim();}

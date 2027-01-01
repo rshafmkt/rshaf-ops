@@ -40,4 +40,15 @@ assert.equal(Object.keys(c.siFx({ fx: T })).length, 0); assert(c.siWarn({ ...w, 
 assert(J(c.siParse(sh(base, use, [Q, ['عامل أول', '2026-05-22', '2026-05-31', 'صح', '2026-12-30']]), '2026-12-15')).rows[0].warn.some(x => /غير معروفة/.test(x)));
 assert.deepEqual(Object.keys(c.siFx({ fx: '2027-02-08' })), ['finalExitDate', 'finalExitAt', 'finalExitNote']); assert.equal(Object.keys(c.siFx({})).length, 0);
 const oneK = [{ pid: 'k', name: 'سالم', o: {} }], roK = [{ name: 'سالم', lv: [], bad: [], warn: [] }, { name: 'سالم', sys: 'سالم', lv: [], bad: [], warn: [] }]; roK.forEach(x => c.siMatch([x], oneK, {})); assert(!roK[0].card && roK[0].like.length === 1, 'اسم من كلمة وحدة ينسأل عنه'); assert.equal(roK[1].card.pid, 'k', 'المكتوب في «الاسم في النظام» ما ينسأل عنه');
+// نفس البداية: الأطول يبقى مهما كان ترتيب الملفات، والسلسلة ما يضيع منها شي
+const QQ = (...L) => L.map(([a, b]) => [Q, ['عامل أول', a, b, 'نعم', '']]), two1 = ['2026-05-01', '2026-05-10'], two2 = ['2026-05-01', '2026-05-05'];
+for (const L of [[two1, two2], [two2, two1]]) assert.equal(c.siUsed(J(c.siParse(sh(base, use, ...QQ(...L)), T)).rows[0], '2026-11-30'), 20);
+assert.equal(c.siUsed(J(c.siParse(sh(base, use, ...QQ(['2026-05-01', '2026-05-10'], ['2026-05-08', '2026-05-20'], ['2026-05-15', '2026-05-24'])), T)).rows[0], '2026-11-30'), 30);
+// موجود وله إجازة مسجّلة: المعاينة = اللي يطلع بعد الحفظ، والمتداخلة بتاريخ مختلف تنذكر وما تُنقل
+for (const [hv, l, used] of [[['2026-11-25', '2026-12-02'], { start: '2026-11-25', end: '2026-12-10', cut: true }, 10], [['2026-12-01', '2026-12-20'], null, 30], [['2026-12-28', '2026-12-31'], { start: '2026-12-28', end: '2027-01-20' }, 10], [['2026-12-01', '2026-12-05'], { start: '2026-12-01', end: '2026-12-05' }, 10]]) {
+  const o = { leaves: [{ start: hv[0], end: hv[1] }] }, cd = { pid: 'y', col: 'subEmployees', o }, p = { ...J(w), fx: undefined, iq: '', used, lv: l ? [l] : [], card: cd, like: [] }; S.docs = { y: { vals: {} } };
+  const f = c.siFill(p, cd), after = c.lbCalc(f.lv, c.lbSubLeaves({ leaves: [...o.leaves, ...J(f.lvs)] }), [], T); assert.equal(c.siBal(p).left, after.left);
+  const part = !!l && (l.start !== hv[0] || l.end !== hv[1]); assert.equal(c.siWarn(p).some(x => /تتداخل مع إجازة مسجّلة في النظام/.test(x)), part); assert(!part || !c.siWarn(p).some(x => /تلقائياً/.test(x))); assert.equal(after.left < 0, c.siWarn(p).includes('الرصيد سالب'));
+}
+assert(c.siWarn({ ...J(in1), start: '2026-12-15', card: null, like: [] }).some(x => /لا تُحسب/.test(x)));
 console.log('رفع ملف الموظفين: كل الفحوصات نجحت');

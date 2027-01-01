@@ -19,7 +19,7 @@ function pvParse(x){
     s.rows.slice(hi+1).forEach(function(r){
       var g=function(n){var j=c(n),v=j==null?'':r[j];return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);},w='ورقة «'+(s.name||'')+'» صف '+r.n+': ';
       var num=function(n){var t=g(n);if(t==='')return null;var v=xsNum(t);if(v==null||v<0||v>999||v%1){F.bad.push(w+'رقم غير صحيح في «'+n+'»');return null;}return v;};
-      if(c('القسم الإداري')!=null){if(!g('الموظف')&&!g('القسم الإداري'))return;if(!g('الموظف')||!g('القسم الإداري')){F.bad.push(w+(g('الموظف')?'القسم الإداري غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.emp.push({name:g('الموظف'),dept:g('القسم الإداري'),role:g('المسمى'),w:w});return;}
+      if(c('القسم الإداري')!=null){if(!g('الموظف')&&!g('القسم الإداري')&&!g('المسمى'))return;if(!g('الموظف')||!g('القسم الإداري')){F.bad.push(w+(g('الموظف')?'القسم الإداري غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.emp.push({name:g('الموظف'),dept:g('القسم الإداري'),role:g('المسمى'),w:w});return;}
       if(isMod){if(g('المشرف')&&g('القسم'))F.mod.push({sup:g('المشرف'),mod:g('القسم'),pts:num('النقاط'),w:w});return;}
       if(!isBr){if(g('المشرف'))F.sup.push({name:g('المشرف'),sys:g('الاسم في النظام'),type:g('النوع'),role:g('المسمى'),w:w});return;}
       if(!g('الفرع'))return;
@@ -161,7 +161,7 @@ async function pvSave(){
     try{await fbTx(W);}catch(e){
       // الرد ضاع بعد الحفظ؟ نقرا من جديد: لو ما بقى تغيير فهو محفوظ
       var cf=e&&(e.conflict||e.status===409);if(e&&e.status&&!cf)throw e;var z=null;try{z=await pvLoad();}catch(_){}
-      if(!z&&cf)throw e;if(!z)throw _xsErr('انقطع الاتصال، ولم نتأكد من الحفظ. الرجاء رفع الملف مرة أخرى لمعرفة المتبقي');if(z.n)throw e;
+      if(!z)throw _xsErr('انقطع الاتصال، ولم نتأكد من الحفظ. الرجاء رفع الملف مرة أخرى لمعرفة المتبقي');if(z.n)throw e;
     }
     PV.left=(PV.left||[]).concat(P.moves.map(function(m){return Object.assign({day:day},m);}));PV.saved=P.n;PV.plan=null;
   }catch(e){PV.busy=false;PV.msg=UI.note(esc(e.xs?e.message:e&&e.conflict?'عدّل جهاز آخر البيانات في اللحظة نفسها، ولم يُحفظ شيء. الرجاء الحفظ مرة أخرى':'لم يُحفظ شيء: '+(e&&e.message||'')),'bad');pvRender();return;}
