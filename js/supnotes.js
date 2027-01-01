@@ -151,17 +151,18 @@ async function saveAdminVisit(){
     if(!dr.saved||dr.again)await fbUp('adminVisits',dr.id,v);
     dr.saved=dr.again=1;v.id=dr.id;
     _avList=_avList.filter(function(z){return z.id!==v.id;}).concat([v]);
-    var was=dr.ded;dr.ded=deduct?[v.supId,v.supName,date]:null;
-    if(was&&String(was)!==String(dr.ded))await _avSyncSupNotes(was[0],was[1],was[2]); // غيّر المشرف أو التاريخ أو الخصم قبل الإعادة
-    if(deduct)await _avSyncSupNotes(v.supId,v.supName,date);
+    // الخصم ينحسب للمشرف الحالي، ولأي مشرف أو شهر سبق اختياره قبل الإعادة. فشله ما يوقف الصور، والإعادة تكمله
+    var dq=dr.ded=dr.ded||[],de=null,now=[v.supId,v.supName,date];
+    if(deduct&&!dq.some(function(q){return String(q)===String(now);}))dq.push(now);
+    for(var q=dq.length-1;q>=0;q--)try{await _avSyncSupNotes(dq[q][0],dq[q][1],dq[q][2]);}catch(x){de=x;}
     for(var j=dr.up.length-1;j>=0;j--)if(_avPhotos.indexOf(dr.up[j].data)<0){await fbDel('adminVisitPhotos',dr.up[j].id);dr.up.splice(j,1);}
     for(var i=0;i<_avPhotos.length;i++){if(dr.up.some(function(p){return p.data===_avPhotos[i];}))continue;
       var pr=await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});dr.up.push({data:_avPhotos[i],id:pr&&pr.name?pr.name.split('/').pop():''});}
-    _avPhotoCache[v.id]=_avPhotos.slice();
+    _avPhotoCache[v.id]=_avPhotos.slice();if(de)throw de;
     var d=new Date(date+'T00:00:00');window._avM={y:d.getFullYear(),m:d.getMonth()+1};
     closeM();renderSupNotes();
   }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';if(!(window._avDraft&&window._avDraft.saved))throw e;
-    alert('حُفظت الزيارة، ولم يكتمل رفع الصور: '+(e&&e.message||'')+'. زر «إعادة المحاولة» يكمل الزيارة نفسها بدون تكرار.');renderSupNotes();}
+    alert('حُفظت الزيارة، ولم يكتمل حفظ الصور أو الخصم: '+(e&&e.message||'')+'. زر «إعادة المحاولة» يكمل الزيارة نفسها بدون تكرار.');renderSupNotes();}
 }
 async function _avToggleDeduct(id){
   var v=_avList.find(function(x){return x.id===id;});if(!v)return;

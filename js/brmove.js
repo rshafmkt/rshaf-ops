@@ -31,11 +31,16 @@ async function brMove(from,to,b){
   var bid=tr.bid,ov=_isOvCopy(b,from),day=bizDate(); // بدون معرّف لا يمكن تتبع الملكية
   var same=function(x){return !!x&&(x.branchId?x.branchId===bid:!b.branchId&&x.name===b.name);};
   for(var i=0;;i++){
-    var R=await Promise.all([attRaw('employees',from.id),attRaw('employees',to.id),tr.sent?attDoc('branchTransferLog',tr.id):null]);
+    var R;try{R=await Promise.all([attRaw('employees',from.id),attRaw('employees',to.id),tr.sent?attDoc('branchTransferLog',tr.id):null]);}
+    catch(e){if(tr.sent)e.unsure=true;throw e;} // أرسلنا قبل وما عرفنا النتيجة
     if(!R[0]||!R[1])throw new Error('بطاقة أحد المشرفين لم تعد موجودة');
     var F=_fbDoc(R[0]).branches||[],T=_fbDoc(R[1]).branches||[];
-    if(R[2]){delete _brTry[key];return _brApply(R[2],F,T);} // انحفظ في محاولة سابقة وانقطع الرد
     var at=F.findIndex(function(x){return same(x)&&_isOvCopy(x,from)===ov;});
+    if(R[2]){
+      // انحفظ في محاولة سابقة وانقطع الرد: ينحسب بس لو الفرع لسه عند الجديد. لو رجّعه أحد بعدها فهذا نقل جديد برقم جديد
+      if(at<0&&T.some(function(x){return same(x)&&_isOvCopy(x,to)===ov;})){delete _brTry[key];return _brApply(R[2],F,T);}
+      tr=_brTry[key]={id:_auId(),bid:bid};
+    }
     if(at<0){delete _brTry[key];throw new Error('تغيّر توزيع الفروع من جهاز آخر. يجب تحديث الصفحة ثم المحاولة مرة أخرى');}
     var rec=Object.assign({},F[at],{branchId:bid});F.splice(at,1);
     T=T.filter(function(x){return !(same(x)&&_isOvCopy(x,to)===ov);}).concat([rec]);

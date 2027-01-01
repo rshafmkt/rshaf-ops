@@ -53,6 +53,9 @@ for (const how of [0, 1]) {
   c = move(how); let k = 2; c.pre = ws => { if (ws[0].col === 'visits2' && k-- > 0) off(); }; await c.go(); assert.equal(c.asks.length, 2); assert.match(c.msgs[0], /^✓/); assert.equal(c.all('visits2')[0].empId, 'B');
   c = move(how); c.pre = ws => ws[0].col === 'visits2' && off(); c.yes = () => false; await c.go(); assert.match(c.msgs[0], /ما زالت باسم أ/); assert.doesNotMatch(c.msgs[0], /✓/);
 }
+for (const how of [0, 1]) { // انحفظ وانقطع النت، ثم رجّعه جهاز ثاني: النقل الجديد ينحفظ فعلاً. والضغط بدون نت ما يقول «لم يتغير شيء»
+  const c = move(how), raw = c.attRaw; c.post = () => { c.post = null; c.attRaw = off; off(); }; await c.go(); await c.go(); assert.equal(c.msgs.length, 2); c.msgs.forEach(m => assert.match(m, /قبل التأكد/)); c.attRaw = raw;
+  c.put('employees', 'A', { branches: [{ branchId: 'b1', name: 'فرع' }] }); c.put('employees', 'B', { branches: [] }); await c.go(); assert.match(c.msgs[2], /^✓/); assert.equal(c.own(), 'B'); assert.equal(c.all('branchTransferLog').length, 2); }
 { // عند ب الفرع مرتين (زيارات فقط ثم الأساسي): ينتقل اللي اختاره
   const c = move(1); await c.go(); c.emps.push({ id: 'C', name: 'ج', branches: [] }); c.put('employees', 'C', { name: 'ج', branches: [] }); c.el['tb-branch'].value = '1|B'; c.el['tb-sup'].value = 'C'; await c.go();
   assert.equal(c.own(), 'C'); assert.deepEqual(c.all('employees').find(e => e.id === 'B').branches.map(b => !!b.visitsOnly), [true]); }
@@ -64,7 +67,7 @@ for (const how of [0, 1]) {
   c._avSyncSupNotes = async () => { c.syncs = c._avList.filter(v => v.deduct).length; };
   Object.assign(c.el, { 'av-br': { value: '0' }, 'av-deduct': { checked: true }, 'av-note': { value: 'ملاحظة' } });
   let k = 0; c.pre = ws => { if (ws[0].col === 'adminVisitPhotos' && ++k === 2) off(); };
-  await c.saveAdminVisit(); assert.match(c.msgs[0], /حُفظت الزيارة، ولم يكتمل رفع الصور/); assert.equal(c.syncs, 1); c.el['av-note'].value = 'ملاحظة معدلة'; c._avPhotos = ['p2', 'p3']; await c.saveAdminVisit();
+  await c.saveAdminVisit(); assert.match(c.msgs[0], /حُفظت الزيارة، ولم يكتمل حفظ الصور أو الخصم/); assert.equal(c.syncs, 1); c.el['av-note'].value = 'ملاحظة معدلة'; c._avPhotos = ['p2', 'p3']; await c.saveAdminVisit();
   const v = c.all('adminVisits'); assert.equal(v.length, 1, 'زيارة واحدة'); assert.equal(v[0].note, 'ملاحظة معدلة'); assert(v[0].createdAt);
   assert.deepEqual(c.all('adminVisitPhotos').map(p => [p.data, p.visitId === v[0].id]), [['p2', true], ['p3', true]]); assert.equal(c.syncs, 1, 'خصم واحد');
 }
@@ -72,6 +75,13 @@ for (const how of [0, 1]) {
   const c = world(fn('supnotes', 'saveAdminVisit'), { _avList: [], _avPhotos: [], _avPhotoCache: {}, _avDraft: null, _avShiftOf: () => 'm', renderSupNotes() {}, _avSyncSupNotes: async () => {}, _avBranches: [{ bid: 'b', branch: { name: 'فرع' }, emp: { id: 'A', name: 'أ' } }] });
   Object.assign(c.el, { 'av-br': { value: '0' }, 'av-deduct': { checked: true }, 'av-note': { value: '1' } }); c.post = () => { c.post = null; off(); };
   await assert.rejects(c.saveAdminVisit()); c.el['av-note'].value = '2'; await c.saveAdminVisit(); assert.deepEqual(c.all('adminVisits').map(v => v.note), ['2']);
+}
+{ // غيّر المشرف قبل الإعادة، وفشل حفظ خصم القديم مرة: الصور تنرفع، والإعادة تصحح الاثنين
+  const c = world(fn('supnotes', 'saveAdminVisit'), { _avList: [], _avPhotos: ['p'], _avPhotoCache: {}, _avDraft: null, _avShiftOf: () => 'm', renderSupNotes() {}, n: {}, bad: 0, _avBranches: ['A', 'B'].map(i => ({ bid: 'b' + i, branch: { name: 'ف' }, emp: { id: i, name: i } })) });
+  c._avSyncSupNotes = async id => { if (id === 'A' && c.bad-- > 0) off(); c.n[id] = c._avList.filter(v => v.supId === id && v.deduct).length; };
+  Object.assign(c.el, { 'av-br': { value: '0' }, 'av-deduct': { checked: true }, 'av-note': { value: '1' } }); let k = 1; c.pre = ws => { if (ws[0].col === 'adminVisitPhotos' && k-- > 0) off(); };
+  await c.saveAdminVisit(); assert.equal(c.n.A, 1); c.el['av-br'].value = '1'; c.bad = 1; await c.saveAdminVisit(); assert.equal(c.all('adminVisitPhotos').length, 1); await c.saveAdminVisit();
+  assert.deepEqual({ ...c.n }, { A: 0, B: 1 }); assert.equal(c.all('adminVisits').length, 1); assert.equal(c.all('adminVisitPhotos').length, 1);
 }
 // ══ الدخل اليومي ══
 {
