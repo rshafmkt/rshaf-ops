@@ -17,6 +17,8 @@ function pvNear(a,b){
   a=a.replace(/ /g,'');b=b.replace(/ /g,'');var n=Math.min(a.length,b.length),mx=n>=7?2:n>=4?1:0;if(Math.abs(a.length-b.length)>mx)return false;
   var p=[];for(var j=0;j<=b.length;j++)p[j]=j;for(var i=1;i<=a.length;i++){var c=[i];for(j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[b.length]<=mx;
 }
+// الموظف على هالفرع؟ برقم الفرع، والبطاقة القديمة اللي رقم فرعها فاضي أو هو الاسم نفسه تتطابق بالاسم
+function pvOn(s,b){if(s.isLabEmp||b.isLabBranch)return !!s.isLabEmp&&!!b.isLabBranch;var q=bzOf(s);return q.bid&&q.bid===b.branchId?true:(!q.bid||pvK(q.bid)===pvK(q.name))&&!!q.name&&pvK(q.name)===pvK(b.name);}
 function pvYes(v){return /^(نعم|yes|1|✓)$/.test(xsKey(v));}
 // الأوراق → {sup:{اسم:{name,sys,type,role}}, mod:[{sup,mod,pts}], br:[...], lic:[{br,name,vals}], bad:[]}
 function pvParse(x){
@@ -104,7 +106,7 @@ function pvPlan(F,E,L,S,day,O){
       if(to&&to.id!==own.id){
         if(!b.branchId)b.branchId='br_'+pvId(r.br);
         c.branches.splice(ix,1);var fr=own;c=card(to);c.branches=(c.branches||[]).concat(b);own=to;t.push('ينتقل من '+fr.name+' إلى '+to.name);
-        var ns=(S||[]).filter(function(s){var q=bzOf(s);return !s.deleted&&!bzGone(s,day)&&s.supervisorId===fr.id&&(s.isLabEmp?!!b.isLabBranch:q.bid?q.bid===b.branchId:!!q.name&&pvK(q.name)===pvK(b.name));});ns.forEach(function(s){follow(s,to);});if(ns.length)t.push('ينتقل معه موظفوه ('+ns.length+'): '+ns.map(function(s){return s.name;}).join(' و'));
+        var al0=(S||[]).filter(function(s){return !s.deleted&&!bzGone(s,day)&&pvOn(s,b);}),ns=al0.filter(function(s){return !s.supervisorId||s.supervisorId===fr.id;});if(!b.isLabBranch)al0.forEach(function(s){if(s.supervisorId&&s.supervisorId!==fr.id&&s.supervisorId!==to.id&&!inF[xsKey(s.name)])P.bad.push(r.w+'«'+s.name+'» في الفرع «'+b.name+'» ومسجّل لدى مشرف آخر، ولا يتغير من هنا');});ns.forEach(function(s){follow(s,to);});if(ns.length)t.push('ينتقل معه موظفوه ('+ns.length+'): '+ns.map(function(s){return s.name;}).join(' و'));
         P.moves.push({bid:b.branchId,from:fr.id,fromName:fr.name,to:to.id,toName:to.name});
       }
     }
@@ -121,10 +123,10 @@ function pvPlan(F,E,L,S,day,O){
     live.forEach(function(e){var c=P.cards[e.id]||e;if(isAdminKind(c)||supType(c)==='quality')return;(c.branches||[]).forEach(function(b){if(b&&b.name&&!_isOvCopy(b,e)&&lab===!!b.isLabBranch)m.push({e:e,b:b});});});if(!lab||!/^(ال)?معمل$/.test(xsKey(r.br)))m=pvHit(m,r.br);
     var sp=r.sup?who(r.sup,r.w,'المشرف',true):null;if(r.sup&&!sp)return;
     if(sp&&!drv&&m.length===1&&m[0].e.id!==sp.id){P.bad.push(r.w+'«'+r.name+'»: مشرف الفرع «'+m[0].b.name+'» هو '+m[0].e.name+'، وفي الملف '+sp.name);return;}
-    var on=(S||[]).filter(function(x){return !x.deleted&&!bzGone(x,day);}),at=function(x){var q=bzOf(x);return drv?q.bid===BZ_DRV:lab?!!x.isLabEmp:m.length===1&&!x.isLabEmp&&(q.bid?q.bid===m[0].b.branchId:!!q.name&&pvK(q.name)===pvK(m[0].b.name));},hs=on.filter(function(x){return xsKey(x.name)===k;}),h=hs.filter(at)[0]||hs[0];
+    var on=(S||[]).filter(function(x){return !x.deleted&&!bzGone(x,day);}),at=function(x){return drv?bzOf(x).bid===BZ_DRV:lab?!!x.isLabEmp:m.length===1&&pvOn(x,m[0].b);},hs=on.filter(function(x){return xsKey(x.name)===k;}),h=hs.filter(at)[0]||hs[0];
     if(h){
       if(hs.length>1)P.bad.push(r.w+'يوجد أكثر من موظف باسم «'+r.name+'» في النظام');
-      else if(!drv&&!lab&&m.length!==1)P.bad.push(r.w+'«'+r.name+'» موجود في النظام، والفرع «'+r.br+'» '+(m.length?'مكرر':'غير موجود'));
+      else if(!drv&&m.length!==1)P.bad.push(r.w+'«'+r.name+'» موجود في النظام، والفرع «'+r.br+'» '+(m.length?'مكرر':'غير موجود'));
       else if(!at(h)||(!drv&&!lab&&sh&&bzOf(h).sh!==sh))P.bad.push(r.w+'«'+r.name+'» موجود في النظام بفرع أو شفت مختلف ('+(h.isLabEmp?'المعمل':bzTxt(bzOf(h)))+')، ولا يتغير من هنا');
       else if(!drv&&m.length===1&&h.supervisorId!==m[0].e.id&&!P.smov.some(function(x){return x.id===h.id;})){follow(h,m[0].e);say('s:'+(lab?'lab':m[0].b.branchId)+':'+m[0].b.name+' · '+m[0].e.name,h.name+': ينتقل إلى '+m[0].e.name);}
       return;

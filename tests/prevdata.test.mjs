@@ -76,6 +76,9 @@ const lt = go({ م: FH.م.slice(0, 2) }, E3.map(e => fh.cards[e.id] || e), LV.sl
 // نفس الفرع باسم بعيد يوقف، وعمود «جديد» يضيفه. وموجود في فرع غير معروف ينذكر وما يُسكت عنه
 const far = nw => go({ م: [['الموظف', 'الفرع', 'الشفت', 'جديد'], ['كريم', 'أول', 'صباحي', nw]] }, E3, [SV('s9', 'Abdul', 'b1', 'أول', 'am')]); assert.equal(far('').subs.length, 0); assert.equal(far('').bad.length, 1); assert.equal(far('نعم').subs.length, 1);
 assert(/غير موجود/.test(go({ م: [SH, ['سالم', 'مجهول', 'صباحي', '']] }, E3, LV).bad.join())); assert(c.pvNear('خالد منصور', 'خالد منصول')); assert(!c.pvNear('سالم', 'كريم')); assert(!c.pvNear('خالد سعد', 'خالد ماهر'));
+// بطاقة قديمة رقم فرعها هو اسمه: تنتقل مع الفرع وتوقف التكرار. ومن مشرفه شخص ثالث ينذكر، والفاضي ينتقل
+const nb = [{ ...E[0], branches: [{ name: 'أول', targetMorning: 1 }] }, E3[1]], ol = go({ ف: [V, ['أول', 'Haytham', 3, 3]], م: [SH, ['كريم', 'أول', 'صباحي', '']] }, nb, [SV('o1', 'Abdul', 'أول', 'أول', 'am'), SV('o2', 'سعيد', '', 'أول', 'pm', { supervisorId: '' }), SV('o3', 'ماهر', 'أول', 'أول', 'pm', { supervisorId: 'zz' })]);
+assert.deepEqual(ol.smov.map(x => x.id), ['o1', 'o2']); assert.equal(ol.subs.length, 0); assert(/ماهر.*مشرف آخر/.test(ol.bad.join())); assert(/كريم.*باسم آخر/.test(ol.bad.join()));
 // الحفظ: مشرف الموظف وحسابه وسجل نقله في الحفظ نفسه
 { let W; const B = { s1: LV[0], s2: LV[1], u1: { supervisorId: 'o' } }; Object.assign(c, { curRole: 'super', emps: E3, confirm: () => true, arC: n => n, UI: new Proxy({}, { get: () => () => '' }), PF: { body: {} }, esc: String, document: { getElementById: () => ({}) }, attRaw: async (k, id) => ({ ...(k === 'employees' ? E3.find(e => e.id === id) : B[id]) }), _fbDoc: x => x, fbTx: async w => { W = w; }, trRecs: async () => true, fbInvalidate() {}, _subsOut: [],
   fbGet: async k => J(k === 'employees' ? E3 : k === 'subEmployees' ? LV : []), FHX: c.pvParse(sh(FH)) });
