@@ -2,7 +2,7 @@
 import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
 const LIC = [{ id: 'commercial', name: 'السجل التجاري' }, { id: 'safety', name: 'رخصة السلامة' }];
 const c = vm.createContext({ console, window: {}, esc: String, TextDecoder, licFields: () => LIC.map(x => ({ key: x.id, label: x.name })), isAdminKind: e => e.supType === 'admin', licField: k => LIC.filter(x => x.id === k).map(x => ({ key: x.id, label: x.name }))[0],
-  listItems: () => [{ id: 'branch', name: 'مشرف فروع', kind: 'branch' }], SUP_TYPES: { branch: 'مشرف فروع' }, supType: e => e.supType || 'branch', uxName: (i, n) => n, _acList: e => Array.isArray(e.acts) ? e.acts : null, _isOvCopy: () => false,
+  listItems: () => [{ id: 'branch', name: 'مشرف فروع', kind: 'branch' }, { id: 'acc', name: 'الحسابات', kind: 'admin' }], orgDept: e => e.userType || e.supType || 'branch', SUP_TYPES: { branch: 'مشرف فروع' }, supType: e => e.supType || 'branch', uxName: (i, n) => n, _acList: e => Array.isArray(e.acts) ? e.acts : null, _isOvCopy: () => false,
   MODS: [{ id: 'visits', n: 'الزيارات الأسبوعية', pts: true }, { id: 'housing', n: 'تقرير السكن', pts: true }, { id: 'bonus', n: 'البونص', pts: false }, { id: 'org', n: 'الهيكلة', adminOnly: true }] });
 for (const f of ['xlsxsafe', 'prevdata']) vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), c);
 const sh = o => ({ d1904: false, sheets: Object.keys(o).map(n => ({ name: n, cut: false, rows: o[n].map((r, j) => Object.assign([...r], { n: j + 1 })) })) }), J = x => JSON.parse(JSON.stringify(x)), D = '2027-01-01';
@@ -26,4 +26,16 @@ assert(c.pvPlan(F, [{ ...E[0], acts: ['visits:R'] }], [], [], D).bad.some(b => /
 // الفرع مرتين في الملف: الأول بس. والفرع ما يروح لحساب قسم ولا للجودة، وقسم الرئيس التنفيذي ما ينعطى
 const two = c.pvPlan(c.pvParse(sh({ ف: [V, ['أول', 'Old Sup', 2, 2], ['فرع أول', 'حساب قسم', 5, 5], ['ثالث', 'حساب قسم', 1, 1]], ق: [['المشرف', 'القسم', 'النقاط'], ['Old Sup', 'الهيكلة', '']] })), [...E, { id: 'ad', name: 'حساب قسم', supType: 'admin' }], [], [], D);
 assert.equal(two.n, 1); assert.equal(two.moves.length, 0); assert.equal(two.bad.filter(b => /مكرر في الملف|ليس مشرف فروع|للرئيس التنفيذي فقط/.test(b)).length, 3, two.bad.join());
+// موظفو الأقسام: بطاقة إدارية في قسمها ومعها أيقونتها، والمرة الثانية ما تكرر، والقسم الغريب أو قسم الفروع ما يضيف أحد
+const EX = { م: [['الموظف', 'القسم الإداري', 'المسمى'], ['موظف حسابات', 'الحسابات', 'محاسب'], ['موظف ثاني', 'قسم غير موجود', ''], ['موظف ثالث', 'مشرف فروع', ''], ['موظف فرع', 'الحسابات', ''], ['موظف حسابات', 'الحسابات', '']], ق: [['المشرف', 'القسم', 'النقاط'], ['موظف حسابات', 'تقرير السكن', '']], ف: [V, ['أول', 'موظف حسابات', 1, 1]] };
+const ep = c.pvPlan(c.pvParse(sh(EX)), E, [], [{ id: 's1', name: 'موظف فرع' }], D), eid = Object.keys(ep.isNew);
+assert.equal(eid.length, 1); const ec = J(ep.cards[eid[0]]); assert.deepEqual([ec.supType, ec.userType, ec.role, ec.modules, ec.branches, ec.pin, ec.deptHead, ec.opsMgr], ['admin', 'acc', 'محاسب', ['housing'], [], '', false, false]);
+assert.equal(ep.bad.filter(b => /غير موجود\. يجب الضغط على «مطابقة|ليس قسماً إدارياً|مسجّل بين موظفي الفروع|مكرر في الملف|ليس مشرف فروع/.test(b)).length, 5, ep.bad.join('\n'));
+assert.equal(c.pvPlan(c.pvParse(sh(EX)), [...E, ec], [], [{ id: 's1', name: 'موظف فرع' }], D).n, 0);
+assert(c.pvPlan(c.pvParse(sh(EX)), [...E, { ...ec, userType: 'x' }], [], [], D).bad.some(b => /مسجّل في قسم آخر/.test(b)));
+assert(c.pvPlan(c.pvParse(sh(EX)), [...E, { ...ec, deleted: true }], [], [], D).bad.some(b => /محذوف من النظام/.test(b)));
+// اسم محذوف أو خرج يُذكر في المعاينة، والمسمى المختلف والصف الناقص ينذكرون
+const E1 = r => ({ م: [['الموظف', 'القسم الإداري', 'المسمى'], ...r] }), one = ['موظف حسابات', 'الحسابات', 'محاسب'], sy = (...a) => c.pvPlan(c.pvParse(sh(E1([one]))), ...a).say[0].t.join();
+assert(/بطاقة محذوفة/.test(sy([...E, { id: 'm1', name: 'موظف حسابات', deleted: true }], [], [], D))); assert(/بطاقة محذوفة/.test(sy(E, [], [{ id: 's9', name: 'موظف حسابات', deleted: true }], D))); assert(/سُجّل خروجه النهائي/.test(sy(E, [], [], D, [{ id: 's8', name: 'موظف حسابات' }]))); assert(!/يوجد بالاسم/.test(sy(E, [], [], D)));
+const nt = c.pvPlan(c.pvParse(sh(E1([['موظف\u200c حسابات', 'الحسابات', 'مدير'], ['', 'الحسابات', ''], ['شخص', '', '']]))), [...E, ec], [], [], D); assert.equal(nt.n, 0); assert.equal(nt.bad.filter(b => /ولا يتغير من هنا|اسم الموظف غير مكتوب|القسم الإداري غير مكتوب/.test(b)).length, 3, nt.bad.join());
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');
