@@ -136,7 +136,7 @@ async function bxSweetsForm(){
   try{ex=await attDoc('sweetsOrders',id);}catch(e){}
   var got={};(ex&&ex.items||[]).forEach(function(i){got[i.productId]=i.qty;});
   var locked=ex&&ex.status&&ex.status!=='submitted';
-  showM('<div class="shtitle">'+L('طلب الحلويات من المعمل','Sweets order from the lab')+' · '+n.date+'</div>'+
+  showM('<div class="shtitle">'+L('طلب الحلويات من المعمل','Sweets order from the lab')+' · '+rsD(n.date)+'</div>'+
     (ex?UI.note(locked?L('بدأ المعمل تجهيز الطلب، ولا يمكن تعديله','The lab started preparing your order; it can no longer be changed'):L('تم إرسال طلب اليوم، ويمكن تعديله حتى بدء المعمل','You sent today’s order; you can edit it until the lab starts'),locked?'warn':'ok'):'')+
     bxNameField()+
     listItems('labProducts').map(function(p){
@@ -187,7 +187,7 @@ async function bxFetch(col){
   var r=await opsQuery(col,[['date','GREATER_THAN_OR_EQUAL',BX.from],['date','LESS_THAN_OR_EQUAL',BX.to]]);
   return r.sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});
 }
-function bxWhen(x){return esc(x.date)+' · '+esc(attRiyadhHM(x.at))+(x.shiftName?' · '+esc(x.shiftName):'');}
+function bxWhen(x){return rsD(x.date)+' · '+esc(attRiyadhHM(x.at))+(x.shiftName?' · '+esc(x.shiftName):'');}
 async function bxShowPhoto(id){
   if(!id){alert('لا توجد صورة');return;}
   showM('<div class="load-st">جارٍ تحميل الصورة...</div>');

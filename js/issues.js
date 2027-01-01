@@ -60,7 +60,7 @@ function _renderIssueCard(r,isAdmin){
   h+='<div class="fs-13 fw-600 c-text mb-3">'+r.issue+'</div>';
   // سبب الخصم
   if(r.reason)h+='<div class="fs-11 c-text-2 mb-3">'+ic('pin')+r.reason+'</div>';
-  h+='<div class="fs-10 c-text-3">'+r.date+'</div>';
+  h+='<div class="fs-10 c-text-3">'+rsD(r.date)+'</div>';
   h+='</div>';
   h+='<div class="ta-center shrink-0">';
   h+='<div class="fs-18 fw-800 c-bad">−'+deduct+'</div>';
@@ -204,4 +204,4 @@ function _monthName(m){
   return ['يناير','فبراير','مارس','أبريل','مايو','يونيو',
           'يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][m-1]||'';
 }
-function _fmtNum(n){ return n?Number(n).toLocaleString('ar-SA'):'—'; }
+function _fmtNum(n){ return n?Number(n).toLocaleString(RS_LOC):'—'; }

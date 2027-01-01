@@ -36,6 +36,12 @@ var UI=(function(){
   function row(inner){return '<div class="ui-actions">'+inner+'</div>';}
   return {attr:attr,icon:icon,btn:btn,chip:chip,note:note,empty:empty,stats:stats,tabs:tabs,monthNav:monthNav,card:card,head:head,meta:meta,row:row};
 })();
+// التاريخ في كل الشاشات: ميلادي وبأرقام 123 مهما كانت إعدادات الجوال. rsD('2026-12-30') = 30 ديسمبر 2026 (يرجع نصاً آمناً للعرض)
+var RS_LOC='ar-SA-u-ca-gregory-nu-latn';
+function rsD(s){
+  s=s==null?'':String(s);var d=/^\d{4}-\d{2}-\d{2}$/.test(s)?new Date(s+'T00:00:00Z'):null;if(!d||isNaN(d))return esc(s);
+  return new Intl.DateTimeFormat(typeof rsEn==='function'&&rsEn()?'en-GB':RS_LOC,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(d);
+}
 // أيقونة صغيرة داخل سطر نص (بدل الإيموجي)
 function ic(name,size,solo){return '<span class="ic'+(solo?' ic-solo':'')+'">'+UI.icon(name,size||15)+'</span>';}
 // تمييز العدد: arC(5,'يوم') = 5 أيام، arC(12,'يوم') = 12 يوماً. الثالث = 1 بعد حرف جر أو في موضع نصب (يومين).

@@ -14,7 +14,7 @@ function renderAdminDailyHome(body){
   } else {
     h+='<div class="sechd">التقارير المحفوظة ('+savedReports.length+')</div>';
     savedReports.forEach(function(r){
-      var dateLabel=_ymd(r.date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+      var dateLabel=_ymd(r.date).toLocaleDateString(RS_LOC,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
       var isToday=r.date===today;
       var isLate=!isReportOnTime(r.date,reportUploadTime(r));
       h+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+(isToday?'#003B72':isLate?'#DC2626':'#E5E5EA')+';padding:13px;margin-bottom:10px;">'+
@@ -40,16 +40,16 @@ function refreshAdminDailyList(){
   var reportsHtml='<div class="sechd">التقارير المحفوظة ('+savedReports.length+')</div>';
   if(!savedReports.length)reportsHtml='<div class="p-20 empty-st"><div class="fs-13 c-text-3">لا توجد تقارير محفوظة</div></div>';
   else savedReports.forEach(function(r){
-    var dateLabel=_ymd(r.date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+    var dateLabel=_ymd(r.date).toLocaleDateString(RS_LOC,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
     var upT=reportUploadTime(r);
     var onT=isReportOnTime(r.date,upT);
-    var savedTime=upT?new Date(upT).toLocaleString('ar',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
+    var savedTime=upT?new Date(upT).toLocaleString(RS_LOC,{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
     var borderColor=r.date===today?'#003B72':onT?'#E5E5EA':'#DC2626';
     var statusBadge=onT?'<span class="c-ok fs-12">'+ic('check')+'في الوقت</span>':'<span class="c-bad fs-11 fw-600">'+ic('alert')+'متأخر</span>';
     reportsHtml+='<div style="background:#fff;border-radius:12px;border:1.5px solid '+borderColor+';padding:13px;margin-bottom:10px;">'+
       '<div class="d-flex ai-center jc-space-between mb-4">'+
       '<div class="fs-13 fw-700">'+dateLabel+'</div>'+statusBadge+'</div>'+
-      (savedTime?'<div style="font-size:10px;color:'+(onT?'#8E8E93':'#DC2626')+';margin-bottom:6px;">رُفع: '+savedTime+(onT?'':' — آخر موعد: '+reportDeadline(r.date).toLocaleString('ar',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})+' (لا يُحتسب)')+'</div>':'')+
+      (savedTime?'<div style="font-size:12px;color:'+(onT?'#8E8E93':'#DC2626')+';margin-bottom:6px;">رُفع: '+savedTime+(onT?'':' — آخر موعد: '+reportDeadline(r.date).toLocaleString(RS_LOC,{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})+' (لا يُحتسب)')+'</div>':'')+
       '<div class="d-grid cols-1fr-1fr gap-8">'+
       '<button onclick="openExistingAdminReport(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-brand-tint c-brand bd-none r-8 fs-12 fw-600 cur-pointer">عرض/تعديل</button>'+
       '<button onclick="exportAdminReportByDate(\''+r.empId+'\',\''+r.date+'\')" class="p-9 bg-surface-2 c-text bd-none r-8 fs-12 fw-600 cur-pointer">'+ic('printer')+'PDF</button>'+
@@ -147,7 +147,7 @@ function exportAdminReport(){
   var emp=emps.find(function(e){return e.id===empId;})||curUser;
   var rptKey=empId+'_'+date+'_rpt';var report=dailyReports[rptKey]||{};
   var dayVisits=visitsList.filter(function(v){return v.empId===empId&&v.date===date;});
-  var dateLabel=new Date(date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  var dateLabel=new Date(date).toLocaleDateString(RS_LOC,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   var branchRows=visited.map(function(obj){
     var b=obj.b,i=obj.i;var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var hasMorn=brV.some(function(v){return v.time==='morning';});var hasEve=brV.some(function(v){return v.time==='evening';});
@@ -210,7 +210,7 @@ async function loadAndRenderDaily(){
   h+='<button onclick="exportAdminReport()" class="p-13 bg-navy c-fff bd-none r-11 fs-14 fw-700 cur-pointer">'+ic('printer')+'PDF</button>';
   h+='</div>';
   var saved=existRpt.savedAt?true:false;
-  if(saved){h+='<div class="ta-center p-10 bg-ok-soft r-10 mb-10 cur-pointer" onclick="exportAdminReport()">'+ic('check')+'تم الحفظ · '+new Date(existRpt.savedAt).toLocaleDateString('ar')+'<br><small>فتح PDF</small></div>';}
+  if(saved){h+='<div class="ta-center p-10 bg-ok-soft r-10 mb-10 cur-pointer" onclick="exportAdminReport()">'+ic('check')+'تم الحفظ · '+new Date(existRpt.savedAt).toLocaleDateString(RS_LOC)+'<br><small>فتح PDF</small></div>';}
   window._rptEmpId=empId;window._rptDate=date;window._rptVisited=visitedList;
   el.innerHTML=h;
 }
@@ -293,7 +293,7 @@ function exportSupReport(){
   var emp=emps.find(function(e){return e.id===empId;})||curUser;
   var rptKey=empId+'_'+date+'_rpt';var report=dailyReports[rptKey]||{};
   var dayVisits=visitsList.filter(function(v){return v.empId===empId&&v.date===date;});
-  var dateLabel=new Date(date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  var dateLabel=new Date(date).toLocaleDateString(RS_LOC,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   var brRows=visited.map(function(obj){var b=obj.b,i=obj.i;var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     var notes=brV.filter(function(v){return v.note;}).map(function(v){return(v.time==='morning'?'☀':'🌙')+' '+v.note;}).join(' | ');
     return '<tr><td class="p-7-10 bdb-1-solid-border fw-700">'+b.name+'</td><td class="p-7-10 bdb-1-solid-border ta-center">'+brV.length+'</td><td class="p-7-10 bdb-1-solid-border fs-11 c-brand">'+notes+'</td></tr>';
@@ -323,7 +323,7 @@ function sendReportWhatsApp(){
   var emp=emps.find(function(e){return e.id===empId;})||curUser;
   var rptKey=empId+'_'+date+'_rpt';var report=dailyReports[rptKey]||{};
   var dayVisits=visitsList.filter(function(v){return v.empId===empId&&v.date===date;});
-  var dateLabel=new Date(date).toLocaleDateString('ar',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  var dateLabel=new Date(date).toLocaleDateString(RS_LOC,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   var msg='📋 *التقرير اليومي*\n👤 '+emp.name+'\n📅 '+dateLabel+'\n━━━━━━━━━━━━\n\n🏪 *الفروع التي تمت زيارتها*\n';
   visited.forEach(function(obj){var b=obj.b,i=obj.i;var brV=dayVisits.filter(function(v){return vMatchBranch(v,b&&b.branchId||'',i);});
     msg+='• '+b.name+' — '+arC(brV.length,'زيارة')+'\n';
@@ -338,7 +338,7 @@ function sendReportWhatsApp(){
 function printMonthlyReview(empId,monthStr){
   var emp=emps.find(function(e){return e.id===empId;});if(!emp)return;
   var parts=monthStr.split('-');var year=parseInt(parts[0]),month=parseInt(parts[1])-1;
-  var monthLabel=new Date(year,month,1).toLocaleDateString('ar',{year:'numeric',month:'long'});
+  var monthLabel=new Date(year,month,1).toLocaleDateString(RS_LOC,{year:'numeric',month:'long'});
   var visitEval=evalVisits(emp,year,month);var avg=visitEval.avg;
   var c=avg>=90?'#16A34A':avg>=70?'#D97706':avg>=50?'#F97316':'#DC2626';
   var weekRows=visitEval.weeks.map(function(wk){var wc=wk.pct>=90?'#16A34A':wk.pct>=70?'#D97706':wk.pct>=50?'#F97316':'#DC2626';
@@ -527,7 +527,7 @@ function renderSupReview(body){
   var emp=curUser;
   var sel='<label class="flbl">الشهر</label>'+
     '<select class="finp" id="sup-rev-month" onchange="refreshSupReview()">'+
-    (function(){var opts='',n=new Date();for(var i=0;i<6;i++){var d=new Date(n.getFullYear(),n.getMonth()-i,1);var v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');var l=d.toLocaleDateString('ar',{year:'numeric',month:'long'});opts+='<option value="'+v+'">'+l+'</option>';}return opts;})();
+    (function(){var opts='',n=new Date();for(var i=0;i<6;i++){var d=new Date(n.getFullYear(),n.getMonth()-i,1);var v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');var l=d.toLocaleDateString(RS_LOC,{year:'numeric',month:'long'});opts+='<option value="'+v+'">'+l+'</option>';}return opts;})();
   sel+='</select>';
   var monthSelEl=body.querySelector&&body.querySelector('#sup-rev-month');
   var monthStr=monthSelEl?monthSelEl.value:'';
@@ -653,12 +653,12 @@ function renderSupReview(body){
     h+='<div class="d-flex ai-center p-11 cur-pointer gap-8 wk-acc-hd" data-wid="'+wid+'">';
     h+='<div class="flex-1">';
     h+='<div class="d-flex ai-center jc-space-between mb-5">';
-    h+='<div class="fs-11 c-text-3">'+wk.start+' ← '+wk.end+(wk.fullWeek?'':' ('+arC(wk.workDays,'يوم')+')')+'</div>';
+    h+='<div class="fs-11 c-text-3">'+rsD(wk.start)+' ← '+rsD(wk.end)+(wk.fullWeek?'':' ('+arC(wk.workDays,'يوم')+')')+'</div>';
     h+='<div style="font-size:13px;font-weight:700;color:'+wc+';">'+wk.pct+'%</div></div>';
     h+='<div class="d-flex ai-center gap-8">';
     h+='<div class="flex-1 h-5 bg-border r-3 of-hidden">';
     h+='<div style="height:100%;width:'+wk.pct+'%;background:'+wc+';border-radius:3px;"></div></div>';
-    h+='<div style="font-size:11px;color:'+wc+';font-weight:600;">'+wk.actual+'/'+wk.target+'</div></div>';
+    h+='<div style="font-size:12px;color:'+wc+';font-weight:600;">'+wk.actual+'/'+wk.target+'</div></div>';
     h+='</div>';
     h+='<span id="arr-'+wid+'" class="fs-11 c-text-3 tr-transform-_2s">▼</span>';
     h+='</div>';
@@ -679,7 +679,7 @@ function renderSupReview(body){
         if(bObj) bname=bObj.name;
         h+='<div class="d-flex jc-space-between fs-10 p-3-0 bdb-1-dotted-border">';
         h+='<span>'+(v.time==='morning'?'☀️':'🌙')+' '+bname+'</span>';
-        h+='<span class="c-text-3">'+v.date+'</span>';
+        h+='<span class="c-text-3">'+rsD(v.date)+'</span>';
         h+='</div>';
       });
     } else {
@@ -705,7 +705,7 @@ function reportDeadline(reportDate){
 }
 function rptStatusBadge(r){
   var up=reportUploadTime(r),ok=isReportOnTime(r.date,up);
-  var t=up?new Date(up).toLocaleString('ar',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
+  var t=up?new Date(up).toLocaleString(RS_LOC,{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
   return ok?'<span class="c-ok fs-12">'+ic('check')+'في الوقت</span>'
     :'<span class="c-bad fs-11 fw-700">'+ic('alert')+'متأخر'+(t?' · '+t:'')+'</span>';
 }
@@ -727,7 +727,7 @@ function dailyMissingHtml(de){
     h+='<div class="bdt-1-dotted-border p-4-0 fs-10">';
     h+='<div class="d-flex jc-space-between"><span class="c-text-2">'+lbl(w.start)+' ← '+lbl(w.end)+(w.days<7?' ('+arC(w.days,'يوم')+' من الأسبوع)':'')+'</span><b style="color:'+(ok?'#16A34A':'#DC2626')+';">'+w.done+'/'+w.required+(ok?' ✓':'')+'</b></div>';
     if(missing.length)h+='<div style="color:'+(ok?'#8E8E93':'#DC2626')+';">بدون تقرير: '+missing.map(function(d){return lbl(d.date);}).join('، ')+(ok?' (يوم راحة)':'')+'</div>';
-    if(late.length)h+='<div class="c-warn">'+ic('alert')+'متأخر: '+late.map(function(d){return lbl(d.date)+(d.uploadedAt?' (رُفع '+new Date(d.uploadedAt).toLocaleString('ar',{weekday:'short',hour:'2-digit',minute:'2-digit'})+')':'');}).join('، ')+'</div>';
+    if(late.length)h+='<div class="c-warn">'+ic('alert')+'متأخر: '+late.map(function(d){return lbl(d.date)+(d.uploadedAt?' (رُفع '+new Date(d.uploadedAt).toLocaleString(RS_LOC,{weekday:'short',hour:'2-digit',minute:'2-digit'})+')':'');}).join('، ')+'</div>';
     h+='</div>';
   });
   return h;
@@ -889,7 +889,7 @@ async function drPlatTasks(empId,date){
   var r=dailyReports[empId+'_'+date+'_rpt'];if(!r)return;
   await loadTasks();
   var rows=platList(r).filter(function(p){return (r[pltKey(p)]||'').trim();});
-  var h='<div class="shtitle">ملاحظات المنصات ← مهمة</div><div class="fs-11 c-text-3 mb-8">'+esc(date)+' · يمكن تحويل كل ملاحظة إلى مهمة للمشرف، ومتابعتها من «المهام».</div>';
+  var h='<div class="shtitle">ملاحظات المنصات ← مهمة</div><div class="fs-11 c-text-3 mb-8">'+rsD(date)+' · يمكن تحويل كل ملاحظة إلى مهمة للمشرف، ومتابعتها من «المهام».</div>';
   rows.forEach(function(p){var k=pltKey(p),id='plat_'+r.id+'_'+k,done=_tasks.some(function(t){return t.id===id;});
     h+='<div class="ui-card mb-8" style="padding:10px 12px"><div class="fw-700 fs-13">'+esc(p.name)+'</div><div class="fs-12 lh-1_8 mb-6">'+esc(r[k])+'</div>'+
       (done?UI.chip('تحوّلت إلى مهمة','ok'):'<label class="flbl">المدة (أيام)</label><input class="finp" type="number" min="1" max="30" value="3" id="dpt-d-'+k+'"/>'+UI.btn({label:'تحويل إلى مهمة',block:true,onclick:"drPlatToTask('"+empId+"','"+date+"','"+k+"',this)"}))+'</div>';});

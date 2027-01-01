@@ -171,6 +171,7 @@ function renderSettings(){
   else if(tab==='requests')h+=_setReqsHtml();
   else if(tab==='lists')h+=_setListsHtml();
   else h+=_setReportsHtml();
+  if(!solo&&curRole==='super')h+='<div class="mt-14">'+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'ghost',block:true,onclick:'uxOpen()'})+'</div>';
   body.innerHTML=h;
 }
 function _refreshSettingsIfOpen(){var pg=document.getElementById('pg-settings');if(pg&&pg.classList.contains('on'))renderSettings();}

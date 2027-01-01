@@ -195,7 +195,7 @@ function _fbQuotaResetTxt(){
   try{
     var pt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',timeZoneName:'short'}).format(new Date());
     var off=/PDT/.test(pt)?7:8,d=new Date();d.setUTCHours(off,0,0,0);if(d<=new Date())d.setUTCDate(d.getUTCDate()+1);
-    return d.toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'});
+    return d.toLocaleTimeString(RS_LOC,{hour:'numeric',minute:'2-digit'});
   }catch(e){return '11 صباحاً';}
 }
 // ── وقت الخادم ── ساعة الجوال ممكن تكون غلط، والأجهزة الثانية تسأل عن «اللي تعدّل بعد كذا». فختم التعديل من وقت الخادم:

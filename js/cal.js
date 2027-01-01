@@ -13,7 +13,7 @@ function calBrand(id){if(!id||id==='all')return null;var x=_listAll('brands').fi
   return x?{id:id,name:x.name,color:/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#64748B'}:null;}
 function calBrandOk(e){return !_cal.brand||!e.brand||e.brand==='all'||e.brand===_cal.brand;}
 function calBrandSet(v){_cal.brand=v;calRender();}
-function calBrandTag(e){var b=calBrand(e.brand);return b?'<span class="ui-chip" style="background:'+b.color+';color:#fff;margin-inline-start:6px;font-size:10px;padding:1px 7px">'+esc(b.name)+'</span>':'';}
+function calBrandTag(e){var b=calBrand(e.brand);return b?'<span class="ui-chip" style="background:'+b.color+';color:#fff;margin-inline-start:6px;font-size:12px;padding:1px 7px">'+esc(b.name)+'</span>':'';}
 // أنواع التقويم تتدار من الإعدادات ← القوائم (js/lists.js). calKind يرجّع [الاسم، English، اللون] ويشمل المحذوف.
 function calKind(k){var all=_listAll('calKinds'),x=all.find(function(i){return i.id===k;})||all[0]||LISTS.calKinds.defaults[0];
   return [x.name,x.nameEn||x.name,/^#[0-9a-fA-F]{6}$/.test(x.color||'')?x.color:'#003B72'];}
