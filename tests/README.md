@@ -186,3 +186,5 @@ node tests/teampeer.test.mjs
 node tests/leaveclash.test.mjs
 node tests/prevdata.test.mjs
 ```
+
+ويشمل (نسخة 113): موظفو الفروع في ملف النقل نفسه (مشرف الفرع بعد النقل، والشفت، والمعمل، والسائقون، وعدم التكرار)، وزيارات الجودة لكل شفت، والفرع المكتوب باسمين.
