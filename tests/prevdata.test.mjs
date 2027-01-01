@@ -65,4 +65,20 @@ assert.equal(c.pvParse(sh({ ق: [['المشرف', 'القسم', 'النقاط', 
 // من خرج نهائياً: القراءة ما تفرّغ قائمته، فينذكر في المعاينة وما يرجع برقمه
 const pid = sp.subs[0].id; Object.assign(c, { loadLists: async () => {}, _subsOut: [{ id: pid, name: 'عامل أ', finalExitDate: '2026-12-01' }, { id: 'zz', name: 'عامل ب', finalExitDate: '2026-12-01' }], fxSplit: l => { c._subsOut = []; return l; }, fbGet: async k => k === 'employees' ? JSON.parse(JSON.stringify(E3)) : [] });
 c.SXF = c.pvParse(sh(SX)); const pl = J(await vm.runInContext('PV.f=SXF,pvLoad()', c)); assert(!pl.subs.some(s => s.id === pid)); assert(/عامل أ.*خروجه النهائي/.test(pl.bad.join())); assert(/عامل ب[^،]*خروجه النهائي/.test(JSON.stringify(pl.say)));
+// الموظف الموجود يتبع فرعه لمشرفه الجديد، والاسم القريب يوقف بدل ما يتكرر (نسخة 114)
+const FH = { ف: [V, ['أول', 'Haytham', 3, 3]], م: [SH, ['سالم', 'أول', 'صباحي', 'Haytham'], ['نور حسين', 'أول', 'مسائي', 'Haytham'], ['فهد', 'فرع ثاني', 'صباحي', '']] }, SV = (id, name, bid, bn, shift, x) => ({ id, name, supervisorId: 'o', supervisorName: 'Old Sup', branchId: bid, branchName: bn, shift, ...x });
+const LV = [SV('s1', 'سالم', 'b1', 'أول', 'am', { att: { uid: 'u1' } }), SV('s2', 'نور حسن', 'b1', 'أول', 'pm'), SV('s3', 'خرج', 'b1', 'أول', 'pm', { finalExitDate: '2026-01-01' })], fh = go(FH, E3, LV);
+assert.deepEqual(fh.smov.map(x => [x.id, x.from, x.to, x.uid]), [['s1', 'o', 'h', 'u1'], ['s2', 'o', 'h', '']]); assert.deepEqual(fh.subs.map(x => x.d.name), ['فهد']);
+assert.equal(fh.bad.length, 1, fh.bad.join('\n')); assert(/نور حسين.*قد يكون مسجّلاً باسم آخر \(«نور حسن»\)/.test(fh.bad[0])); assert(/ينتقل معه موظفوه \(2\)/.test(JSON.stringify(fh.say)));
+const af = go(FH, E3.map(e => fh.cards[e.id] || e), LV.map(s => s.supervisorId && fh.smov.some(x => x.id === s.id) ? { ...s, supervisorId: 'h' } : s)); assert.equal(af.smov.length, 0);
+// الفرع منقول من قبل وموظفه باقٍ عند السابق: ينتقل مشرفه بس. والمختلف بالشفت ما يتغير
+const lt = go({ م: FH.م.slice(0, 2) }, E3.map(e => fh.cards[e.id] || e), LV.slice(0, 1)); assert.equal(lt.n, 1); assert.deepEqual(lt.smov.map(x => x.to), ['h']);
+// نفس الفرع باسم بعيد يوقف، وعمود «جديد» يضيفه. وموجود في فرع غير معروف ينذكر وما يُسكت عنه
+const far = nw => go({ م: [['الموظف', 'الفرع', 'الشفت', 'جديد'], ['كريم', 'أول', 'صباحي', nw]] }, E3, [SV('s9', 'Abdul', 'b1', 'أول', 'am')]); assert.equal(far('').subs.length, 0); assert.equal(far('').bad.length, 1); assert.equal(far('نعم').subs.length, 1);
+assert(/غير موجود/.test(go({ م: [SH, ['سالم', 'مجهول', 'صباحي', '']] }, E3, LV).bad.join())); assert(c.pvNear('خالد منصور', 'خالد منصول')); assert(!c.pvNear('سالم', 'كريم')); assert(!c.pvNear('خالد سعد', 'خالد ماهر'));
+// الحفظ: مشرف الموظف وحسابه وسجل نقله في الحفظ نفسه
+{ let W; const B = { s1: LV[0], s2: LV[1], u1: { supervisorId: 'o' } }; Object.assign(c, { curRole: 'super', emps: E3, confirm: () => true, arC: n => n, UI: new Proxy({}, { get: () => () => '' }), PF: { body: {} }, esc: String, document: { getElementById: () => ({}) }, attRaw: async (k, id) => ({ ...(k === 'employees' ? E3.find(e => e.id === id) : B[id]) }), _fbDoc: x => x, fbTx: async w => { W = w; }, trRecs: async () => true, fbInvalidate() {}, _subsOut: [],
+  fbGet: async k => J(k === 'employees' ? E3 : k === 'subEmployees' ? LV : []), FHX: c.pvParse(sh(FH)) });
+  await vm.runInContext('(async()=>{PV={f:FHX,plan:null,msg:"",busy:false,left:[]};PV.plan=await pvLoad();await pvSave();})()', c);
+  assert.deepEqual(W.filter(w => ['subEmployees', 'roles', 'subTransferLog'].includes(w.col) && !(w.add || {}).via).map(w => [w.col, w.data ? w.data.supervisorId : w.add.toSupId]), [['subEmployees', 'h'], ['roles', 'h'], ['subTransferLog', 'h'], ['subEmployees', 'h'], ['subTransferLog', 'h']]); }
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');
