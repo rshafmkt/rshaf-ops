@@ -9,8 +9,8 @@ const ver = n => { put('sw.js', `var CACHE='rshaf-shell-v${n}';\n`); put('js/upd
 const save = m => { git('add', '-A'); git('commit', '-qm', m); return git('rev-parse', 'HEAD').trim(); };
 
 git('init', '-q'); git('checkout', '-qB', 'main');
-ver(1); put('js/a.js', 'old\n'); put('js/removed.js', 'r\n'); put('firestore.rules', 'r1\n'); put('ads/x.gs', 'g1\n'); put('tests/a.test.mjs', 't1\n'); put('tests/rules.test.mjs', 'q1\n'); const v1 = save('v1');
-ver(2); put('js/a.js', 'new\n'); fs.rmSync(path.join(d, 'js/removed.js')); put('js/اسم جديد.js', 'n\n'); put('firestore.rules', 'r2\n'); put('ads/x.gs', 'g2\n'); put('tests/a.test.mjs', 't2\n'); put('tests/new.test.mjs', 'n\n'); put('tests/rules.test.mjs', 'q2\n'); save('v2');
+ver(1); put('js/a.js', 'old\n'); put('js/removed.js', 'r\n'); put('firestore.rules', 'r1\n'); put('ads/x.gs', 'g1\n'); put('tests/a.test.mjs', 't1\n'); put('tests/rules.test.mjs', 'q1\n'); put('tests/gs.test.mjs', 'x.gs 1\n'); const v1 = save('v1');
+ver(2); put('js/a.js', 'new\n'); fs.rmSync(path.join(d, 'js/removed.js')); put('js/اسم جديد.js', 'n\n'); put('firestore.rules', 'r2\n'); put('ads/x.gs', 'g2\n'); put('tests/a.test.mjs', 't2\n'); put('tests/new.test.mjs', 'n\n'); put('tests/rules.test.mjs', 'q2\n'); put('tests/gs.test.mjs', 'x.gs 2\n'); put('tests/cols.test.mjs', 'firestore.rules\n'); save('v2');
 
 let r = run(v1); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /تجربة فقط/); assert.match(r.stdout, /firestore\.rules/); assert.equal(get('js/a.js'), 'new\n');
 r = run(v1, '--apply'); assert.equal(r.status, 1); assert.match(r.stderr, /main/);
@@ -22,6 +22,11 @@ r = run(v1, '--apply'); assert.equal(r.status, 0, r.stderr);
 assert.equal(get('js/a.js'), 'old\n'); assert.equal(get('js/removed.js'), 'r\n'); assert.ok(!has('js/اسم جديد.js'));
 assert.match(get('sw.js'), /rshaf-shell-v3/); assert.match(get('js/update.js'), /RS_VER=3/);
 assert.equal(get('firestore.rules'), 'r2\n'); assert.equal(get('ads/x.gs'), 'g2\n'); assert.equal(get('tests/a.test.mjs'), 't1\n'); assert.ok(!has('tests/new.test.mjs')); assert.equal(get('tests/rules.test.mjs'), 'q2\n');
+assert.equal(get('tests/gs.test.mjs'), 'x.gs 2\n'); assert.ok(has('tests/cols.test.mjs'));
 assert.equal(git('rev-parse', 'HEAD'), head, 'بدون commit');
+// commit ليس من تاريخ الفرع، وفرع متأخر عن المنشور
+git('reset', '-q', '--hard'); git('checkout', '-qb', 'feat', 'main'); ver(9); put('js/a.js', 'unreviewed\n'); save('feat'); git('checkout', '-q', 'claude/back');
+assert.match(run('feat').stderr, /ليس من تاريخ/);
+git('update-ref', 'refs/remotes/origin/main', git('rev-parse', 'feat').trim()); assert.match(run(v1).stderr, /متأخر/);
 fs.rmSync(d, { recursive: true, force: true });
 console.log('أداة الرجوع: كل الفحوصات نجحت');
