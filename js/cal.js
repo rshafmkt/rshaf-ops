@@ -138,11 +138,11 @@ async function calTasks(){
   }
   try{(await _ttFetch(_ttMe(),_ttMyDept())).forEach(function(t){
     if(t.status==='done'||t.status==='review'||!t.due)return;
-    out.push({src:'team',id:t.id,title:t.title||'',date:t.due.slice(0,10),who:t.assigneeName||'',by:_ttFrom(t),mine:t.assigneeId===me,soon:ttIsSoon(t)});});}catch(e){console.warn('cal team tasks',e);}
+    out.push({src:'team',brand:t.brand||'',id:t.id,title:t.title||'',date:t.due.slice(0,10),who:t.assigneeName||'',by:_ttFrom(t),mine:t.assigneeId===me,soon:ttIsSoon(t)});});}catch(e){console.warn('cal team tasks',e);}
   return out;
 }
-function calTasksOn(d){return (_cal.tasks||[]).filter(function(t){return t.date===d;});}
-function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'))"><span class="cal-bar cal-tbar"></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b><div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+(t.by?' · من '+esc(t.by):'')+'</div></div></div>';}
+function calTasksOn(d){return (_cal.tasks||[]).filter(function(t){return t.date===d&&calBrandOk(t);});}
+function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'))"><span class="cal-bar cal-tbar"></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b>'+calBrandTag(t)+'<div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+(t.by?' · من '+esc(t.by):'')+'</div></div></div>';}
 function calTaskOpen(src){
   closeM();
   if(src==='team'){ttOpenPage();return;}
@@ -163,6 +163,9 @@ function calTaskForm(day){
   _tt.newFiles=[]; // المرفقات بنفس أداة «مهام الفريق»
   showM('<div class="shtitle">مهمة جديدة</div>'+
     '<label class="flbl">العنوان</label><input class="finp" id="ck-t" maxlength="140" placeholder="مثال: تجهيز استاند العرض"/>'+
+    // البراند لمهام الفريق بس. مهام مشرفين الفروع ما فيها براند
+    (pp.some(function(x){return x.src==='team';})?'<label class="flbl" for="ck-b">'+L('البراند','Brand')+(pp.some(function(x){return x.src!=='team';})?L(' (لمهام الأقسام)',' (department tasks)'):'')+'</label><select class="finp" id="ck-b"><option value="">'+L('عام (كل البراندات)','General (all brands)')+'</option>'+
+      listItems('brands').filter(function(x){return x.id!=='all';}).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(_cal.brand===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>':'')+
     '<label class="flbl">موعد التسليم</label><input type="date" class="finp" id="ck-d" min="'+opsAddDays(today,1)+'" value="'+day+'"/>'+
     '<label class="flbl">المسند إليهم (يمكن اختيار أكثر من شخص، ولكل منهم مهمة)</label><div class="cal-aud open">'+pp.map(function(x){return '<label><input type="checkbox" class="ck-p" value="'+UI.attr(x.id)+'"/> '+esc(x.name)+'</label>';}).join('')+'</div>'+
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="ck-x" rows="3"></textarea>'+
@@ -172,7 +175,7 @@ function calTaskForm(day){
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="ck-ok" onclick="calTaskSave()">حفظ</button></div>');
 }
 async function calTaskSave(){
-  var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date,links=_taskParseLinks(document.getElementById('ck-l').value).slice(0,10);
+  var t=document.getElementById('ck-t').value.trim(),d=document.getElementById('ck-d').value,x=document.getElementById('ck-x').value.trim(),ids=_calVals('ck-p'),today=opsNow().date,links=_taskParseLinks(document.getElementById('ck-l').value).slice(0,10),brand=(document.getElementById('ck-b')||{}).value||'';
   if(!t){alert('العنوان مطلوب');return;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<=today){alert('المطلوب موعد تسليم من الغد فما بعد');return;}
   if(!ids.length){alert('يجب اختيار شخص واحد على الأقل');return;}
@@ -183,7 +186,7 @@ async function calTaskSave(){
       if(p.src==='team'){
         var e=(emps||[]).find(function(y){return y.id===p.id;});
         var tid=_ttNewId();
-        await fbUp('teamTasks',tid,{title:t,brand:'',assigneeId:p.id,assigneeName:p.name,dept:p.peer?_ttMyDept():userTypeOf(e).id,due:d+'T17:00',details:x,links:links,updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
+        await fbUp('teamTasks',tid,{title:t,brand:brand,assigneeId:p.id,assigneeName:p.name,dept:p.peer?_ttMyDept():userTypeOf(e).id,due:d+'T17:00',details:x,links:links,updatedAt:now,status:'new',seen:false,createdBy:_ttMe(),createdByName:_ttMeName(),createdAt:now,log:[_ttLog('create')]});
         if(files.length)try{_tt.newFiles=files.slice();await _ttSaveFiles(tid,'brief');}catch(fe){noFile.push(p.name);console.warn('cal task files',fe);}
       }else{
         var data={empId:p.id,title:t,description:x,links:links,deadlineDays:days,importance:0,status:'pending',createdAt:now,date:bizDate(),createdBy:'admin'};
@@ -227,7 +230,7 @@ function calRender(){
     return '<div class="cal-row'+(calIsNew(e)?' unseen':'')+'" data-id="'+esc(e.id)+'" onclick="calSeenRow(this.getAttribute(\'data-id\'))"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+(calIsNew(e)?'<span class="cal-new">'+calL('جديد','New')+'</span>':'')+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+calRepTag(e)+'</div>'+calAudTag(e)+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+calExtra(e)+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('')
     :'<div class="p-14 empty-st">'+calL('لا توجد فعاليات أو عروض لهذا الشهر','No events or offers this month')+'</div>';
-  var mt=(_cal.tasks||[]).filter(function(t){return calYm(t.date)===ym;}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  var mt=(_cal.tasks||[]).filter(function(t){return calYm(t.date)===ym&&calBrandOk(t);}).sort(function(a,b){return a.date.localeCompare(b.date);});
   if(mt.length)h+='<div class="mt-16 sechd">'+(curRole==='super'||_ttIsMgr()?'مهام الشهر المفتوحة':'مهامي هذا الشهر')+'</div>'+mt.map(calTaskRow).join('');
   if(_cal.edit||_cal.doc.notes)h+='<div class="sechd">'+calL('ملاحظات الشهر','Month notes')+'</div>';
   if(_cal.edit)h+='<textarea class="finp" id="cal-notes" rows="4" placeholder="مثال: كل العروض تبدأ 12 ظهراً، ويُكتب الكود على الفاتورة">'+esc(_cal.doc.notes||'')+'</textarea><button class="w-100p mb-10 fok" id="cal-nsave" onclick="calSaveNotes()">حفظ الملاحظات</button>';
