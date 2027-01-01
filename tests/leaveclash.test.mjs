@@ -28,11 +28,14 @@ assert.equal(ids(c.attClash(R('m', 'a', '2027-02-10', '2027-02-11'))), 'a'); ass
 // الأسماء للرئيس التنفيذي والموارد البشرية بس
 assert.match(c.attClashHtml(hit), /أ \(/); as('S1'); assert(/إجازة مرفوعة قبلها/.test(c.attClashHtml(hit)) && !/أ \(/.test(c.attClashHtml(hit))); assert.equal(c.attClashHtml(free), '');
 // قرار الرئيس التنفيذي: يشوف التعارض ويقرر، والمدير في المسار الأصلي يبقى ممنوع
-let done = [], more = []; c.attLoadLeaves = async () => { c._att.lvAll = [...c._att.leaves, ...more]; }; c.attLvLoad = async () => c._att.lvMode; c._isAdmUser = () => c.curRole === 'supervisor' && c.curUser.supType === 'admin'; c.fbGet = async k => k === 'employees' ? E : B; c.attDecideGo = async (x, s, k) => { done.push([x.id, s, k]); }; c.attRender = () => {}; c._att.leaves = [hit]; as('');
+let done = [], more = []; c.attLoadLeaves = async () => { c._att.lvAll = [...c._att.leaves]; }; c.attLvLoad = async () => c._att.lvMode; c._isAdmUser = () => c.curRole === 'supervisor' && c.curUser.supType === 'admin'; c.fbGet = async k => k === 'employees' ? E : B.map(x => x.id === 'c' && more.length ? { ...x, leaves: more } : x); c.attDecideGo = async (x, s, k) => { done.push([x.id, s, k]); }; c.attRender = () => {}; c._att.leaves = [hit]; as('');
 await c.attDecide('r2', 'approved'); assert(/تتعارض هذه الإجازة مع/.test(asked[0])); assert.deepEqual(done, [['r2', 'approved', 'final']]);
 // الموارد البشرية وشاشتها قديمة: جهاز ثاني اعتمد إجازة تتعارض بعد ما فتحتها، فما تنعتمد
-const h1 = R('h1', 'b', '2027-06-01', '2027-06-05', { status: 'hr' }); c._att.leaves = [h1]; c._att.lvAll = [h1]; as('HR'); assert.equal(can(h1), 'final'); more = [R('h0', 'c', '2027-06-04', '2027-06-08', { status: 'approved', at: '2027-01-09T00:00:00' })];
-done = []; await c.attDecide('h1', 'approved'); assert.equal(done.length, 0); assert.match(alerts.pop(), /لدى الرئيس التنفيذي/); more = []; c._att.lvAll = [h1]; await c.attDecide('h1', 'approved'); assert.equal(done.length, 1);
+const h1 = R('h1', 'b', '2027-06-01', '2027-06-05', { status: 'hr' }); c._att.leaves = [h1]; c._att.lvAll = [h1]; as('HR'); assert.equal(can(h1), 'final'); more = [{ start: '2027-06-04', end: '2027-06-08' }];
+done = []; await c.attDecide('h1', 'approved'); assert.equal(done.length, 0); assert.match(alerts.pop(), /لدى الرئيس التنفيذي/); more = []; c.subs = B; c._att.lvAll = [h1]; await c.attDecide('h1', 'approved'); assert.equal(done.length, 1);
+// قرر فيه غيره: الرسالة تقول مين، وفشل القراءة يوقف القرار
+c._att.leaves = [h1]; c._att.lvAll = [h1]; const ll = c.attLoadLeaves; c.attLoadLeaves = async () => { c._att.leaves = [{ ...h1, status: 'rejected' }]; }; await c.attDecide('h1', 'approved'); assert.match(alerts.pop(), /تم رفضها من مسؤول آخر/);
+c._att.leaves = [h1]; c.attLoadLeaves = async () => { c._att.lvErr = new Error('net'); }; done = []; await c.attDecide('h1', 'approved'); assert.equal(done.length, 0); assert.match(alerts.pop(), /تعذّر التحقق/); c._att.lvErr = null; c.attLoadLeaves = ll;
 // إجازة أخذها وسجّلها مديره بعدين: ما فيها قرار تعارض
 assert.equal(c.attClash(R('z', 'b', '2027-02-10', '2027-02-11', { addBy: 'S1', at: '2027-02-20T08:00:00' })).length, 0); assert.equal(c.attClash(R('z', 'b', '2027-02-10', '2027-02-11', { addBy: 'S1' })).length, 1);
 // المسار الأصلي: الرئيس التنفيذي ممنوع من التداخل مثل أول

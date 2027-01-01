@@ -46,7 +46,7 @@ function _lvCard(r,mode,i){
   if(r.status==='pending'){
     var c=fxIs(r)?[]:_lvConflicts(r.subId,r.start,r.end),po=fxIs(r)?[]:_lvPendingOverlaps(r.id,r.start,r.end);
     if(c.length)h+=UI.note('تتداخل مع إجازة معتمدة: '+c.map(function(x){return esc(x.name)+' ('+x.start+' ← '+x.end+')';}).join('، '),'bad','ban');
-    if(po.length)h+=UI.note('طلبات أخرى بانتظار الاعتماد في نفس الفترة: '+who(po,'subName')+' — اعتماد واحد منها يمنع البقية','warn','alert');
+    if(po.length)h+=UI.note('طلبات أخرى بانتظار الاعتماد في نفس الفترة: '+who(po,'subName')+(_att.lvMode==='hr'?'':' — اعتماد واحد منها يمنع البقية'),'warn','alert');
     if(mode==='admin')h+=UI.row(
       UI.btn({label:'اعتماد',icon:'check',variant:'ok',grow:true,disabled:!!c.length&&_att.lvMode!=='hr',onclick:"lvApprove('"+r.id+"')"})+
       UI.btn({label:'رفض',icon:'x',variant:'danger-soft',grow:true,onclick:"lvReject('"+r.id+"')"}));

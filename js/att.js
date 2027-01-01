@@ -77,9 +77,9 @@ function attDirect(s){return curRole==='super'||(!!s&&!!curUser&&(s.emp?orgUnder
 //   'hr': المدير يوافق أول (status = 'hr')، وبعده الموارد البشرية (قسم «دوام كل الموظفين») توافق نهائي وتنضاف الإجازة.
 //   المدير العام يقرر في أي طلب في الحالتين. واللي ما فوقه مدير، وإجازة الموارد البشرية نفسها، عند المدير العام.
 //   وفي 'hr' استثناءين يروحون للرئيس التنفيذي (قرار الإدارة 1 يناير 2027): إجازة تتعارض مع إجازة مرفوعة قبلها (attClash)، والخروج النهائي (js/finalexit.js).
-async function attLvLoad(){try{_att.lvMode=((await attDoc('appConfig','orgLeave'))||{}).mode==='hr'?'hr':'gm';}catch(e){_att.lvMode='gm';}return _att.lvMode;}
+async function attLvLoad(){try{_att.lvMode=((await attDoc('appConfig','orgLeave'))||{}).mode==='hr'?'hr':'gm';}catch(e){_att.lvMode=_att.lvMode||'gm';}return _att.lvMode;}
 // الإجازات اللي سبقت هذا الطلب وتتداخل معه: موظف الفرع مع باقي موظفين الفروع (نفس قاعدة _lvConflicts)، والإداري مع قسمه.
-// open: الطلبات. اللي ينتظر يحجز لو ارتفع قبله، والمعتمد يحجز دايم (من الطلبات ومن البطاقات). people: البطاقات لو غير المحمّلة.
+// open: الطلبات. اللي ينتظر يحجز لو ارتفع قبله، والمعتمد من البطاقات (تنكتب مع القرار، ولو انلغت الإجازة تنشال منها). people: البطاقات لو غير المحمّلة.
 // إجازة راحت وسجّلها مديره بعدين ما فيها تعارض ينقرر.
 function attClash(x,open,people){
   if(!x||!x.from||!x.to||(x.addBy&&x.to<String(x.at||'').slice(0,10)))return [];
@@ -89,7 +89,7 @@ function attClash(x,open,people){
   (adm?EM.filter(function(e){return !e.deleted&&same('emp_'+e.id);}).map(function(e){return ['emp_'+e.id,e];}):(subs||[]).map(function(s){return [s.id,s];})).forEach(function(p){
     subLeaves(p[1]).forEach(function(l){add(p[0],p[1].name||'',l.start,l.end,false);});});
   (open||_att.lvAll||_att.leaves||[]).forEach(function(y){
-    if(y.id!==x.id&&(y.status==='approved'||((y.status==='pending'||y.status==='hr')&&String(y.at||'')<String(x.at||'')))&&same(String(y.subId)))add(y.subId,y.name||'',y.from,y.to,y.status!=='approved');});
+    if(y.id!==x.id&&(y.status==='pending'||y.status==='hr')&&String(y.at||'')<String(x.at||'')&&same(String(y.subId)))add(y.subId,y.name||'',y.from,y.to,true);});
   return out;
 }
 // تعارض يغيّر المسار: في مسار الموارد البشرية بس
@@ -510,12 +510,13 @@ async function attPunch(){
 function attLeaveType(k){return listName('leaveTypes',k);}
 function attDays(a,b){return Math.round((new Date(b+'T12:00:00Z')-new Date(a+'T12:00:00Z'))/864e5)+1;}
 async function attLoadLeaves(){
+  _att.lvErr=null;
   try{var all;
-    if(_isAdmUser()&&!attAll())all=[].concat.apply([],await Promise.all([curUser].concat(ORG.team).map(function(e){return opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id]]);})));
+    if(_isAdmUser()&&!attAll())all=[].concat.apply([],await Promise.all([curUser].concat(ORG.team).map(function(e,i){var r=opsQuery('attLeaves',[['subId','EQUAL','emp_'+e.id]]);return i?r:r.catch(function(){return [];});})));
     else all=await fbGet('attLeaves',{fresh:true});
     _att.lvAll=all||[];var ids={};attScopeSubs().forEach(function(x){ids[x.id]=1;});
     _att.leaves=(all||[]).filter(function(x){return curRole==='super'||ids[x.subId];}).sort(function(a,b){return (b.at||'').localeCompare(a.at||'');});}
-  catch(e){_att.leaves=[];_att.lvAll=[];}
+  catch(e){_att.leaves=[];_att.lvAll=[];_att.lvErr=e;}
 }
 // سطر التعارض. الأسماء للرئيس التنفيذي والموارد البشرية بس
 function attClashHtml(x){
@@ -539,9 +540,9 @@ async function attDecide(id,status){
   // ما تتداخل إجازتين معتمدتين (نفس قاعدة «إجازات الموظفين»)، إلا بقرار الرئيس التنفيذي بعد ما يشوف التعارض
   if(status==='approved'&&_att.lvMode==='hr'){
     // القرار على آخر وضع: ممكن جهاز ثاني اعتمد إجازة تتعارض معها بعد ما انفتحت الشاشة
-    try{await attLoadLeaves();await attLvLoad();if(!_isAdmUser()||attAll())subs=await fbGet('subEmployees',{fresh:true});if(attAll()||curRole==='super')emps=await fbGet('employees',{fresh:true});}catch(e){alert('تعذّر التحقق من الإجازات: '+(e&&e.message||''));return;}
-    x=(_att.leaves||[]).find(function(l){return l.id===id;})||x;can=attCanLeave(x);
-    if(!can){alert('تغيّرت حالة الطلب: '+attLvAt(x));attRender();return;}
+    try{await attLoadLeaves();if(_att.lvErr)throw _att.lvErr;await attLvLoad();if(!_isAdmUser()||attAll())subs=await fbGet('subEmployees',{fresh:true});if(attAll()||curRole==='super')emps=await fbGet('employees',{fresh:true});}catch(e){alert('تعذّر التحقق من الإجازات: '+(e&&e.message||''));await attLoadLeaves();attRender();return;}
+    x=(_att.leaves||[]).find(function(l){return l.id===id;});can=x&&attCanLeave(x);
+    if(!can){alert(!x?'تم حذف الطلب':x.status==='approved'?'تمت الموافقة عليها من مسؤول آخر':x.status==='rejected'?'تم رفضها من مسؤول آخر':'تغيّرت حالة الطلب: '+attLvAt(x));attRender();return;}
   }
   if(status==='approved'&&curRole==='super'&&_att.lvMode==='hr'){var gc=attClash(x);if(gc.length)q='تتعارض هذه الإجازة مع:\n'+gc.map(function(c){return '• '+c.name+' ('+c.start+' → '+c.end+')'+(c.wait?' بانتظار القرار':'');}).join('\n')+'\n\n'+q;}
   else if(status==='approved'&&String(x.subId).indexOf('emp_')!==0&&typeof _lvConflicts==='function'){

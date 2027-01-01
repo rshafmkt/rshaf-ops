@@ -104,13 +104,13 @@ async function pvLoad(){
   emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];return pvPlan(PV.f,r[0],r[1],r[2],bizDate());
 }
 // ── الشاشة ──
-function pvOpen(){if(curRole!=='super')return;PV={f:null,plan:null,msg:'',busy:false};pvRender();}
+function pvOpen(){if(curRole!=='super')return;PV={f:null,plan:null,msg:'',busy:false,left:PV.left||[]};pvRender();}
 function pvBack(){if(PV.busy)return;PV.f=PV.plan=null;pfInit(PF.body);}
 function pvRender(){
   var b=PF.body,P=PV.plan;if(!b)return;
   var h='<div class="mb-10">'+UI.btn({label:'رجوع إلى القائمة',variant:'ghost',small:true,onclick:'pvBack()'})+'</div><b class="fs-16">نقل بيانات النظام السابق</b>'+
     '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">المشرفون وفروعهم وزياراتهم ونقاطهم، وتواريخ تراخيص الفروع. الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. لا يحتوي الملف على كلمات سر.</div>'+
-    '<label class="ui-btn ui-btn-soft w-100p cur-pointer mb-10">'+UI.icon('upload',16)+'<span>'+(P?'اختيار ملف آخر':'اختيار الملف (‎.xlsx)')+'</span><input type="file" id="pv-f" accept=".xlsx" style="display:none" onchange="pvPick(this)"/></label><div id="pv-out" aria-live="polite">'+PV.msg+'</div>';
+    '<label class="ui-btn ui-btn-soft w-100p cur-pointer mb-10">'+UI.icon('upload',16)+'<span>'+(P?'اختيار ملف آخر':'اختيار الملف (‎.xlsx)')+'</span><input type="file" id="pv-f" accept=".xlsx" style="display:none" onchange="pvPick(this)"/></label><div id="pv-out" aria-live="polite">'+PV.msg+'</div>'+((PV.left||[]).length&&!PV.busy?UI.note('لم تنتقل زيارات اليوم وتقييماته للفروع المنقولة ('+PV.left.length+').','warn')+'<div class="mb-10">'+UI.btn({label:'إكمال نقل سجلات اليوم',variant:'soft',block:true,onclick:'pvAfter()'})+'</div>':'');
   if(P){
     if(P.bad.length)h+=UI.note('<b>للمراجعة، ولا يُحفظ ('+P.bad.length+')</b><br>'+P.bad.map(esc).join('<br>'),'warn');
     [['','المشرفون'],['b:','الفروع والزيارات'],['l:','تراخيص الفروع']].forEach(function(g){
@@ -157,8 +157,7 @@ async function pvAfter(){
   if(PV.busy)return;PV.busy=true;var L=PV.left||[],bad=[];
   for(var j=0;j<L.length;j++)if(!await trRecs(L[j].bid,L[j].from,L[j].to,L[j].toName,L[j].day))bad.push(L[j]);
   PV.left=bad;fbInvalidate();
-  try{window._branchTransferLog=await fbGet('branchTransferLog');PV.plan=await pvLoad();}catch(e){PV.plan=null;}
-  PV.busy=false;PV.msg=UI.note('تم حفظ '+arC(PV.saved,'تغيير',1)+'. كلمة السر لكل مشرف جديد من زر «كلمة السر» في القائمة.','ok')+
-    (bad.length?UI.note('لم تنتقل زيارات اليوم وتقييماته للفروع المنقولة ('+bad.length+').','warn')+'<div class="mb-10">'+UI.btn({label:'إكمال نقل سجلات اليوم',variant:'soft',block:true,onclick:'pvAfter()'})+'</div>':'');
+  try{window._branchTransferLog=await fbGet('branchTransferLog');if(PV.f)PV.plan=await pvLoad();}catch(e){PV.plan=null;}
+  PV.busy=false;PV.msg=bad.length&&!PV.saved?'':UI.note(!PV.saved?'تم نقل سجلات اليوم.':'تم حفظ '+arC(PV.saved,'تغيير',1)+'. كلمة السر لكل مشرف جديد من زر «كلمة السر» في القائمة.','ok');PV.saved=0;
   pvRender();
 }
