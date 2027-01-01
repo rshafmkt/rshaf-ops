@@ -30,7 +30,7 @@ function acNorm(m,s){
 }
 // أزرار الشغل في كل قسم والصلاحية اللي تفتحها (أي حرف منها يكفي). الحماية نفسها في القواعد، وهذا عشان ما يضغط زر ما يشتغل
 var AC_ACT={complaints:{"cmForm('')":'c',cmForm:'ce',cmSave:'ce',cmSet:'oe',cmResolveForm:'oe'},circulars:{ciForm:'c',ciSave:'c',ciArchive:'e',ciRemind:'e'},equipment:{"eqForm('')":'c',eqForm:'ce',eqMaintForm:'e',eqMoveForm:'m',eqxForm:'c'},
-  team_tasks:{"ttEdit('')":'c',ttEdit:'ce',ttDelete:'d',ttReview:'a',ttStart:'Roe',ttSubmit:'Roe',ttSubmitForm:'Roe'},purchasing_mgr:{purQuoteForm:'ce',purRecvForm:'e',purSet:'e',suplForm:'ce'},housing:{_housingBtn:'c',saveHousingEval:'c'},warehouse:{openWarehouseEval:'c',saveWarehouseEval:'c'},
+  team_tasks:{"ttEdit('')":'c',ttEdit:'ce',ttDelete:'d',ttReview:'a',ttStart:'Roe',ttSubmit:'Roe',ttSubmitForm:'Roe',ttFinish:'Roe'},purchasing_mgr:{purQuoteForm:'ce',purRecvForm:'e',purSet:'e',suplForm:'ce'},housing:{_housingBtn:'c',saveHousingEval:'c'},warehouse:{openWarehouseEval:'c',saveWarehouseEval:'c'},
   income:{incDecide:'a',incApproveMatched:'a'},daily:{openNewSupReportMod:'c',saveSupReport:'ce'},visits:{adjVisit:'ce',saveSupVisitCounts:'ce',delSupVisit:'d',openExemptRequestFn:'c',handleBranchClick:'ce'},emp_rating:{_openEvalSub:'c',saveEvalForm:'c'},branch_rate:{_branchEvalBtn:'c',saveBranchEvalForm:'c'},lab:{openLabEval:'c',_openEvalSub:'c',saveLabEval:'c'},
   branch_ops:{bxFaultToReq:'e',bxFaultClose:'e',bxWasteReg:'a',bxWasteReject:'a',bxSweetsSt:'e'},tasks:{supConfirmTask:'o',tfSet:'o',tfProofForm:'o'},employees:{supEditSub:'e',bzReport:'x',bzXls:'x',omMove:'m'},att_all:{sdForm:'e'}};
 function _acList(e){return e&&Array.isArray(e.acts)?e.acts:null;}

@@ -63,6 +63,14 @@ await c.ttDelOwn('n1'); assert.equal(dels.length, 0, 'بدون تأكيد ما �
 for (const id of ['n2', 'n3', 'n4', 'n5', 'n6', 'nope']) await c.ttDelOwn(id); assert.equal(dels.length, 0);
 await c.ttDelOwn('n1'); assert.deepEqual(dels, ['teamTasks/n1']);
 c.fbDel = async () => { throw new Error('x'); }; await assert.rejects(c.ttDelOwn('n1'), /لم تُحذف المهمة/);
+// نسخة 112: «تم الإنجاز» من المسؤول بس، بدون مرفق، للمراجعة (وليس مكتملة)، وبنفس الحقول المسموحة له في القواعد
+c.ttRender = () => {}; c.ttHomeAlert = () => {}; const fin = { ...T0, id: 'f1', workLinks: ['https://x.sa'] }, list0 = c._tt.list; c._tt.list = [fin, { ...fin, id: 'f2', status: 'review' }, { ...fin, id: 'f3', status: 'done' }];
+saved.length = 0; await c.ttFinish('f1'); assert.equal(saved.length, 0, 'اللي أسندها ما ينجزها بدال المسؤول');
+c.curUser = emps[2]; yes = false; await c.ttFinish('f1'); assert.equal(saved.length, 0, 'بدون تأكيد'); yes = true; await c.ttFinish('f2'); await c.ttFinish('f3'); assert.equal(saved.length, 0);
+c.fbUp = async () => { throw new Error('x'); }; const fb = {}; await assert.rejects(c.ttFinish('f1', fb), /لم تُرسل/); assert(fb.disabled === false && fin.status === 'new'); c.fbUp = async (col, id, d) => { saved.push([col, id, d]); };
+c.ic = () => ''; c._ttFilesOf = async () => []; c._ttDueTxt = () => ''; c._ttBrandChip = () => ''; c.UI.chip = () => ''; c.UI.meta = () => ''; c.ttIsLate = c.ttIsSoon = () => false; await c.ttOpen('f1'); assert(/ttFinish/.test(html) && /ttSubmitForm/.test(html)); await c.ttOpen('f2'); assert(!/ttFinish/.test(html)); saved.length = 0;
+await c.ttFinish('f1'); assert.equal(saved.length, 1); const fd = saved[0][2]; assert.deepEqual(Object.keys(fd).sort(), ['log', 'status', 'submittedAt', 'submittedBy', 'updatedAt']);
+assert(fd.status === 'review' && fd.submittedBy === 'G2' && fd.log.at(-1).act === 'submit' && fin.workLinks.length === 1); c._tt.list = list0; c.curUser = emps[1];
 // مين أسندها لمين
 assert.equal(c._ttFrom({ createdBy: 'G1', createdByName: 'G1', assigneeId: 'G2', assigneeName: 'G2' }), 'G1');
 assert.equal(c._ttFrom({ createdBy: 'G2', createdByName: 'G2', assigneeId: 'G2', assigneeName: 'G2' }), '', 'أسندها لنفسه');
