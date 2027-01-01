@@ -1,6 +1,7 @@
 // ══ نقل بيانات النظام السابق ══ داخل «بيانات الموظفين»، للرئيس التنفيذي بس.
 // ملف Excel ينقرا في متصفحه هو (js/xlsxsafe.js) وما ينرفع لأي مكان: المشرفين وأقسامهم ونقاطهم، وفروعهم وعدد زياراتها، وتواريخ التراخيص.
 // أوراقه تنعرف من عناوينها: «المشرف» مع «القسم»، «الفرع» مع «المشرف»، «الفرع» مع أسماء التراخيص، «المشرف» مع «النوع».
+// وورقة «الموظف» مع «القسم الإداري»: بطاقة لموظف القسم (المحاسب، أمين المستودع...)، وأيقوناته من ورقة الأقسام نفسها.
 // كل تغيير ينعرض قبل الحفظ (من كذا إلى كذا). ما ينشال قسم من أحد، والترخيص المكتوب في النظام ما يتغير، والملف مرة ثانية ما يكرر شي.
 // ينحفظ كله سوا أو ما ينحفظ شي، وبشرط إن ما غيّر أحد البطاقات بعد المعاينة. كلمة السر من زر «كلمة السر» بعدها.
 var PV={f:null,plan:null,msg:'',busy:false};
@@ -9,15 +10,16 @@ function pvK(v){return xsKey(v).replace(/^فرع /,'').replace(/[\s\-–]+/g,' '
 function pvYes(v){return /^(نعم|yes|1|✓)$/.test(xsKey(v));}
 // الأوراق → {sup:{اسم:{name,sys,type,role}}, mod:[{sup,mod,pts}], br:[...], lic:[{br,name,vals}], bad:[]}
 function pvParse(x){
-  var F={sup:[],mod:[],br:[],lic:[],bad:[]},lic=licFields();
+  var F={sup:[],mod:[],br:[],lic:[],emp:[],bad:[]},lic=licFields();
   x.sheets.forEach(function(s){
     var hi=-1,at={},ls=[];
-    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
+    for(var i=0;i<Math.min(s.rows.length,15)&&hi<0;i++){at={};ls=[];s.rows[i].forEach(function(v,j){var k=pvK(v);if(!k)return;if(at[k]==null)at[k]=j;var f=lic.find(function(l){return pvK(l.label)===k;});if(f)ls.push([f.key,j]);});if(at[pvK('المشرف')]!=null||(at[pvK('الموظف')]!=null&&at[pvK('القسم الإداري')]!=null)||(at[pvK('الفرع')]!=null&&ls.length))hi=i;}
     if(hi<0)return;if(s.cut)throw _xsErr('يحتوي الملف على أكثر من '+XS.ROWS+' صف. يجب تقسيمه');
     var c=function(n){return at[pvK(n)];},isMod=c('القسم')!=null,isBr=c('الفرع')!=null;
     s.rows.slice(hi+1).forEach(function(r){
       var g=function(n){var j=c(n),v=j==null?'':r[j];return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);},w='ورقة «'+(s.name||'')+'» صف '+r.n+': ';
       var num=function(n){var t=g(n);if(t==='')return null;var v=xsNum(t);if(v==null||v<0||v>999||v%1){F.bad.push(w+'رقم غير صحيح في «'+n+'»');return null;}return v;};
+      if(c('القسم الإداري')!=null){if(g('الموظف'))F.emp.push({name:g('الموظف'),dept:g('القسم الإداري'),role:g('المسمى'),w:w});return;}
       if(isMod){if(g('المشرف')&&g('القسم'))F.mod.push({sup:g('المشرف'),mod:g('القسم'),pts:num('النقاط'),w:w});return;}
       if(!isBr){if(g('المشرف'))F.sup.push({name:g('المشرف'),sys:g('الاسم في النظام'),type:g('النوع'),role:g('المسمى'),w:w});return;}
       if(!g('الفرع'))return;
@@ -25,7 +27,7 @@ function pvParse(x){
       if(ls.length){var L={br:g('الفرع'),v:{},w:w};ls.forEach(function(z){var v=r[z[1]];if(v==null||v===''||/^[-–—]$/.test(String(v).trim()))return;var d=xsDate(v,x.d1904);if(d&&d>='2015-01-01'&&d<='2060-01-01')L.v[z[0]]=d;else F.bad.push(w+'تاريخ غير صحيح');});F.lic.push(L);}
     });
   });
-  if(!F.sup.length&&!F.mod.length&&!F.br.length&&!F.lic.length)throw _xsErr('لا توجد في الملف أوراق المشرفين أو الفروع أو التراخيص');
+  if(!F.sup.length&&!F.emp.length&&!F.mod.length&&!F.br.length&&!F.lic.length)throw _xsErr('لا توجد في الملف أوراق المشرفين أو الموظفين أو الفروع أو التراخيص');
   return F;
 }
 function pvId(n){var a=5381,b=52711,t=xsKey(n);for(var i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0;}return a.toString(36)+b.toString(36);}
@@ -47,6 +49,18 @@ function pvPlan(F,E,L,S,day){
     var kind=/جوده/.test(xsKey(s.type))?'quality':/تشغيل/.test(xsKey(s.type))?'branch_oversight':'branch',ut=listItems('userTypes').find(function(u){return u.id===kind;})||listItems('userTypes').find(function(u){return u.kind===kind;});
     e={id:id,name:s.name,role:s.role||'مشرف',phone:'',healthEduExpiry:'',healthCertExpiry:'',pin:'',modules:[],points:{},supType:kind,userType:ut?ut.id:kind,bonusSet:true,deptHead:false,managerId:'',opsMgr:false,branches:[]};
     live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+(SUP_TYPES[kind]||'')+(E.some(function(q){return q.deleted&&xsKey(q.name)===xsKey(s.name);})?' (يوجد بالاسم نفسه بطاقة محذوفة)':''));
+  });
+  // موظفو الأقسام الإدارية: بطاقة جديدة في قسمهم. الموجود ما يتغير قسمه
+  F.emp.forEach(function(s){
+    if(twice('e:'+xsKey(s.name),s.w,'الموظف «'+s.name+'»'))return;var e=find(s.name),k=xsKey(s.dept);
+    if(e==='dup'){P.bad.push(s.w+'يوجد أكثر من بطاقة باسم «'+s.name+'»');return;}
+    var D=listItems('userTypes').filter(function(u){return xsKey(u.name)===k;}),d=D[0];
+    if(D.length!==1||(d.kind||'admin')!=='admin'){P.bad.push(s.w+(D.length>1?'يوجد أكثر من قسم باسم «'+s.dept+'»':d?'«'+s.dept+'» ليس قسماً إدارياً':'القسم «'+s.dept+'» غير موجود. يجب الضغط على «مطابقة الأقسام مع الهيكل الإداري» من «الهيكلة» أولاً'));return;}
+    if(e){if(orgDept(e)!==d.id)P.bad.push(s.w+'«'+e.name+'» مسجّل في قسم آخر، ولا يتغير قسمه من هنا');return;}
+    if((S||[]).some(function(q){return !q.deleted&&xsKey(q.name)===xsKey(s.name);})){P.bad.push(s.w+'«'+s.name+'» مسجّل بين موظفي الفروع');return;}
+    var id='pv'+pvId(s.name);if(E.some(function(q){return q.id===id;})){P.bad.push(s.w+'«'+s.name+'» محذوف من النظام');return;}
+    e={id:id,name:s.name,role:s.role||'موظف',phone:'',pin:'',modules:[],points:{},supType:'admin',userType:d.id,bonusSet:true,deptHead:false,managerId:'',opsMgr:false,branches:[]};
+    live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+e.role+'، قسم '+d.name);
   });
   // الأقسام والنقاط: تنضاف وما ينشال شي
   F.mod.forEach(function(m){
@@ -109,11 +123,11 @@ function pvBack(){if(PV.busy)return;PV.f=PV.plan=null;pfInit(PF.body);}
 function pvRender(){
   var b=PF.body,P=PV.plan;if(!b)return;
   var h='<div class="mb-10">'+UI.btn({label:'رجوع إلى القائمة',variant:'ghost',small:true,onclick:'pvBack()'})+'</div><b class="fs-16">نقل بيانات النظام السابق</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">المشرفون وفروعهم وزياراتهم ونقاطهم، وتواريخ تراخيص الفروع. الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. لا يحتوي الملف على كلمات سر.</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">المشرفون وفروعهم وزياراتهم ونقاطهم، وموظفو الأقسام الإدارية، وتواريخ تراخيص الفروع. الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. لا يحتوي الملف على كلمات سر.</div>'+
     '<label class="ui-btn ui-btn-soft w-100p cur-pointer mb-10">'+UI.icon('upload',16)+'<span>'+(P?'اختيار ملف آخر':'اختيار الملف (‎.xlsx)')+'</span><input type="file" id="pv-f" accept=".xlsx" style="display:none" onchange="pvPick(this)"/></label><div id="pv-out" aria-live="polite">'+PV.msg+'</div>'+((PV.left||[]).length&&!PV.busy?UI.note('لم تنتقل زيارات اليوم وتقييماته للفروع المنقولة ('+PV.left.length+').','warn')+'<div class="mb-10">'+UI.btn({label:'إكمال نقل سجلات اليوم',variant:'soft',block:true,onclick:'pvAfter()'})+'</div>':'');
   if(P){
     if(P.bad.length)h+=UI.note('<b>للمراجعة، ولا يُحفظ ('+P.bad.length+')</b><br>'+P.bad.map(esc).join('<br>'),'warn');
-    [['','المشرفون'],['b:','الفروع والزيارات'],['l:','تراخيص الفروع']].forEach(function(g){
+    [['','المشرفون وموظفو الأقسام'],['b:','الفروع والزيارات'],['l:','تراخيص الفروع']].forEach(function(g){
       var L=P.say.filter(function(s){return g[0]?s.id.indexOf(g[0])===0:!/^[bl]:/.test(s.id);});if(!L.length)return;
       h+='<div class="sechd">'+g[1]+' ('+L.length+')</div>'+L.map(function(s){var c=P.cards[s.id],nm=g[0]?s.id.split(':').slice(2).join(':'):c?c.name:'';return '<div class="card mb-8"><div class="d-flex jc-space-between ai-center gap-8"><b class="fs-14">'+esc(nm)+'</b>'+(P.isNew[s.id]?UI.chip('جديد','ok'):'')+'</div><div class="fs-12 c-text-2 lh-1_7 mt-4">'+s.t.map(esc).join('<br>')+'</div></div>';}).join('');});
     h+='<div class="mt-10" id="pv-go">'+(P.n?UI.btn({label:'حفظ كل التغييرات ('+P.n+')',icon:'check',block:true,onclick:'pvSave()'}):UI.note(P.bad.length?'لا يوجد تغيير جديد للحفظ. تبقى السطور التي تحتاج مراجعة أعلاه.':'كل بيانات الملف محفوظة في النظام، ولا يوجد تغيير جديد.',P.bad.length?'info':'ok'))+'</div>';

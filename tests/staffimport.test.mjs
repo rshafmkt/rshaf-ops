@@ -2,7 +2,7 @@
 import fs from 'fs'; import vm from 'vm'; import assert from 'assert';
 const add = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), T = '2026-12-29';
 const c = vm.createContext({ console, window: {}, opsAddDays: add, opsNow: () => ({ date: T }), _appCfg: {}, L: a => a, esc: String, TextDecoder, attDays: (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1,
-  listItems: () => [{ id: 'natId', kind: 'هوية أو جواز' }], subLeaves: s => s.leaves || [] });
+  arC: (n, w) => n + ' ' + w, listItems: () => [{ id: 'natId', kind: 'هوية أو جواز' }], subLeaves: s => s.leaves || [] });
 for (const f of ['xlsxsafe', 'leavebal', 'staffimport']) vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), c);
 vm.runInContext(fs.readFileSync('js/profiles.js', 'utf8').match(/function _pfNum[^\n]*/)[0], c);
 const A = ['الاسم عربي', 'رقم الاقامة', 'رقم الجوال', 'رقم الآيبان', 'رقم الجواز', 'تاريخ الالتحاق بالعمل', 'الراتب', 'أيام الخدمة'], B = ['الاسم', 'رقم الإقامة', 'الإجازة المستخدمة'], C = ['الاسم', 'رقم الاقامة', 'بداية الاجازة 1', 'عودة الاجازة 1', 'بداية الاجازة ٢', 'نهاية الاجازة ٢'];
@@ -23,4 +23,12 @@ const S = c.SI; S.asOf = r.asOf; S.docs = { a: { vals: { natId: '2000000008' }, 
 const q = J(c.siParse(sh([A, ['عامل 2000 000 009', 2000000009, '', '', '', '2025-01-01 00:00:00', '', '']]), T)).rows[0]; assert.ok(/رقم طويل/.test(q.bad[0])); assert.ok(!/2000/.test(q.name)); assert.equal(q.start, '2025-01-01');
 const one = [{ name: 'عامل', start: '2025-01-01', iq: '', lv: [], bad: [], warn: [] }]; c.siMatch(one, cards, {}); assert.equal(one[0].card, null); assert.equal(one[0].like[0].pid, 'a');
 assert.equal(c.siId({ name: 'أحمد علي', start: '2025-01-01', iq: '1' }), c.siId({ name: 'احمد  على', start: '2025-01-01', iq: '2' })); assert.notEqual(c.siId({ name: 'أحمد علي', start: '2025-01-01' }), c.siId({ name: 'أحمد علي', start: '2025-01-02' }));
+// خروج نهائي قادم ينكتب مع الحفظ وبتأكيد، والماضي ينذكر بس. والإجازة الناقصة تزيد على «المستخدم» مرة وحدة، والمتداخلة ما تُنقل
+const Q = ['الاسم', 'بداية الاجازة', 'نهاية الاجازة', 'تُخصم من الرصيد', 'خروج نهائي'], base = [A, ['عامل أول', 2000000001, '', '', '', '2025-11-30', '', 365]], use = [B, ['عامل أول', 2000000001, 10]], old = [C, ['عامل أول', 2000000001, '2026-03-01', '2026-03-11']];
+const w = J(c.siParse(sh(base, use, old, [Q, ['عامل أول', '2026-05-22', '2026-05-31', 'نعم', '2027-02-08']]), T)).rows[0];
+assert.equal(w.used, 20); assert.equal(w.fx, '2027-02-08'); assert(!w.lv.some(l => 'cut' in l)); assert.equal(c.lbCalc(c.siLv(w, '2026-11-30'), w.lv, [], T).used, 20); assert(!w.warn.some(x => /مجموع الإجازات/.test(x)), w.warn.join()); assert(c.siWarn({ ...w, like: [] , card: null }).some(x => /خروج نهائي من 2027-02-08/.test(x)));
+const w2 = J(c.siParse(sh(base, use, old, [Q, ['عامل أول', '2026-03-05', '2026-03-20', 'نعم', '2026-12-01']]), T)).rows[0]; assert.equal(w2.used, 10); assert.equal(w2.lv.length, 1); assert(!w2.fx); assert(w2.warn.some(x => /تتداخل/.test(x)) && w2.warn.some(x => /مضى/.test(x)));
+assert.equal(J(c.siParse(sh(base, use, old, [Q, ['عامل أول', '2026-12-10', '2026-12-12', 'نعم', '']]), T)).rows[0].used, 10, 'اللي بعد «محسوبة حتى» تنخصم لحالها');
+assert.deepEqual(Object.keys(c.siFx({ fx: '2027-02-08' })), ['finalExitDate', 'finalExitAt', 'finalExitNote']); assert.equal(Object.keys(c.siFx({})).length, 0);
+const oneK = [{ pid: 'k', name: 'سالم', o: {} }], roK = [{ name: 'سالم', lv: [], bad: [], warn: [] }, { name: 'سالم', sys: 'سالم', lv: [], bad: [], warn: [] }]; roK.forEach(x => c.siMatch([x], oneK, {})); assert(!roK[0].card && roK[0].like.length === 1, 'اسم من كلمة وحدة ينسأل عنه'); assert.equal(roK[1].card.pid, 'k', 'المكتوب في «الاسم في النظام» ما ينسأل عنه');
 console.log('رفع ملف الموظفين: كل الفحوصات نجحت');
