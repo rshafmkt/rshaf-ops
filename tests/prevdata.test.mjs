@@ -34,4 +34,8 @@ assert.equal(ep.bad.filter(b => /غير موجود\. يجب الضغط على «
 assert.equal(c.pvPlan(c.pvParse(sh(EX)), [...E, ec], [], [{ id: 's1', name: 'موظف فرع' }], D).n, 0);
 assert(c.pvPlan(c.pvParse(sh(EX)), [...E, { ...ec, userType: 'x' }], [], [], D).bad.some(b => /مسجّل في قسم آخر/.test(b)));
 assert(c.pvPlan(c.pvParse(sh(EX)), [...E, { ...ec, deleted: true }], [], [], D).bad.some(b => /محذوف من النظام/.test(b)));
+// اسم محذوف أو خرج يُذكر في المعاينة، والمسمى المختلف والصف الناقص ينذكرون
+const E1 = r => ({ م: [['الموظف', 'القسم الإداري', 'المسمى'], ...r] }), one = ['موظف حسابات', 'الحسابات', 'محاسب'], sy = (...a) => c.pvPlan(c.pvParse(sh(E1([one]))), ...a).say[0].t.join();
+assert(/بطاقة محذوفة/.test(sy([...E, { id: 'm1', name: 'موظف حسابات', deleted: true }], [], [], D))); assert(/بطاقة محذوفة/.test(sy(E, [], [{ id: 's9', name: 'موظف حسابات', deleted: true }], D))); assert(/سُجّل خروجه النهائي/.test(sy(E, [], [], D, [{ id: 's8', name: 'موظف حسابات' }]))); assert(!/يوجد بالاسم/.test(sy(E, [], [], D)));
+const nt = c.pvPlan(c.pvParse(sh(E1([['موظف\u200c حسابات', 'الحسابات', 'مدير'], ['', 'الحسابات', ''], ['شخص', '', '']]))), [...E, ec], [], [], D); assert.equal(nt.n, 0); assert.equal(nt.bad.filter(b => /ولا يتغير من هنا|اسم الموظف غير مكتوب|القسم الإداري غير مكتوب/.test(b)).length, 3, nt.bad.join());
 console.log('نقل بيانات النظام السابق: كل الفحوصات نجحت');

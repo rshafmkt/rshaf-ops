@@ -19,7 +19,7 @@ function pvParse(x){
     s.rows.slice(hi+1).forEach(function(r){
       var g=function(n){var j=c(n),v=j==null?'':r[j];return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);},w='ورقة «'+(s.name||'')+'» صف '+r.n+': ';
       var num=function(n){var t=g(n);if(t==='')return null;var v=xsNum(t);if(v==null||v<0||v>999||v%1){F.bad.push(w+'رقم غير صحيح في «'+n+'»');return null;}return v;};
-      if(c('القسم الإداري')!=null){if(g('الموظف'))F.emp.push({name:g('الموظف'),dept:g('القسم الإداري'),role:g('المسمى'),w:w});return;}
+      if(c('القسم الإداري')!=null){if(!g('الموظف')&&!g('القسم الإداري'))return;if(!g('الموظف')||!g('القسم الإداري')){F.bad.push(w+(g('الموظف')?'القسم الإداري غير مكتوب':'اسم الموظف غير مكتوب'));return;}F.emp.push({name:g('الموظف'),dept:g('القسم الإداري'),role:g('المسمى'),w:w});return;}
       if(isMod){if(g('المشرف')&&g('القسم'))F.mod.push({sup:g('المشرف'),mod:g('القسم'),pts:num('النقاط'),w:w});return;}
       if(!isBr){if(g('المشرف'))F.sup.push({name:g('المشرف'),sys:g('الاسم في النظام'),type:g('النوع'),role:g('المسمى'),w:w});return;}
       if(!g('الفرع'))return;
@@ -31,13 +31,14 @@ function pvParse(x){
   return F;
 }
 function pvId(n){var a=5381,b=52711,t=xsKey(n);for(var i=0;i<t.length;i++){a=(a*33^t.charCodeAt(i))>>>0;b=(b*31+t.charCodeAt(i))>>>0;}return a.toString(36)+b.toString(36);}
-// الملف مع الموجود → الخطة. E: كل البطاقات (ومعها المحذوفة)، L: سجلات التراخيص، S: موظفين الفروع
-function pvPlan(F,E,L,S,day){
+// الملف مع الموجود → الخطة. E: كل البطاقات (ومعها المحذوفة)، L: سجلات التراخيص، S: موظفين الفروع، O: اللي انتهى خروجهم النهائي
+function pvPlan(F,E,L,S,day,O){
   var P={cards:{},isNew:{},say:[],lic:[],moves:[],bad:F.bad.slice(),n:0},live=E.filter(function(e){return !e.deleted;}),al={},seen={},cl=function(o){return JSON.parse(JSON.stringify(o));};
   var say=function(id,t){var s=P.say.find(function(q){return q.id===id;});if(!s)P.say.push(s={id:id,t:[]});s.t.push(t);P.n++;};
   var find=function(n){var k=xsKey(al[xsKey(n)]||n),a=live.filter(function(e){return xsKey(e.name)===k;});return a.length===1?a[0]:a.length?'dup':null;};
   // الاسم → بطاقته، أو يكتب السبب ويرجّع null. br: لازم يكون ممن يمسكون الفروع
   var who=function(n,w,nm,br){var e=find(n);if(!e||e==='dup'){P.bad.push(w+(e?'يوجد أكثر من بطاقة باسم «'+n+'»':nm+' «'+n+'» غير موجود'));return null;}if(br&&(isAdminKind(e)||supType(e)==='quality')){P.bad.push(w+'«'+e.name+'» ليس مشرف فروع، ولا تُسند إليه الفروع');return null;}return e;};
+  var gone=function(n){var k=xsKey(n),q=function(x){return xsKey(x.name)===k;};return E.concat(S||[]).some(function(x){return x.deleted&&q(x);})?' (يوجد بالاسم نفسه بطاقة محذوفة)':(O||[]).some(q)?' (يوجد بالاسم نفسه موظف سُجّل خروجه النهائي)':'';};
   var twice=function(k,w,t){if(seen[k]){P.bad.push(w+t+' مكرر في الملف، ويؤخذ الأول');return true;}seen[k]=1;return false;};
   var card=function(e){return P.cards[e.id]||(P.cards[e.id]=cl(e));};
   // المشرفين
@@ -48,7 +49,7 @@ function pvPlan(F,E,L,S,day){
     var id='pv'+pvId(s.name),old=E.find(function(q){return q.id===id;});if(old){P.bad.push(s.w+'«'+s.name+'» محذوف من النظام');return;}
     var kind=/جوده/.test(xsKey(s.type))?'quality':/تشغيل/.test(xsKey(s.type))?'branch_oversight':'branch',ut=listItems('userTypes').find(function(u){return u.id===kind;})||listItems('userTypes').find(function(u){return u.kind===kind;});
     e={id:id,name:s.name,role:s.role||'مشرف',phone:'',healthEduExpiry:'',healthCertExpiry:'',pin:'',modules:[],points:{},supType:kind,userType:ut?ut.id:kind,bonusSet:true,deptHead:false,managerId:'',opsMgr:false,branches:[]};
-    live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+(SUP_TYPES[kind]||'')+(E.some(function(q){return q.deleted&&xsKey(q.name)===xsKey(s.name);})?' (يوجد بالاسم نفسه بطاقة محذوفة)':''));
+    live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+(SUP_TYPES[kind]||'')+gone(s.name));
   });
   // موظفو الأقسام الإدارية: بطاقة جديدة في قسمهم. الموجود ما يتغير قسمه
   F.emp.forEach(function(s){
@@ -56,11 +57,11 @@ function pvPlan(F,E,L,S,day){
     if(e==='dup'){P.bad.push(s.w+'يوجد أكثر من بطاقة باسم «'+s.name+'»');return;}
     var D=listItems('userTypes').filter(function(u){return xsKey(u.name)===k;}),d=D[0];
     if(D.length!==1||(d.kind||'admin')!=='admin'){P.bad.push(s.w+(D.length>1?'يوجد أكثر من قسم باسم «'+s.dept+'»':d?'«'+s.dept+'» ليس قسماً إدارياً':'القسم «'+s.dept+'» غير موجود. يجب الضغط على «مطابقة الأقسام مع الهيكل الإداري» من «الهيكلة» أولاً'));return;}
-    if(e){if(orgDept(e)!==d.id)P.bad.push(s.w+'«'+e.name+'» مسجّل في قسم آخر، ولا يتغير قسمه من هنا');return;}
+    if(e){if(orgDept(e)!==d.id)P.bad.push(s.w+'«'+e.name+'» مسجّل في قسم آخر، ولا يتغير قسمه من هنا');else if(s.role&&xsKey(e.role)!==xsKey(s.role))P.bad.push(s.w+'مسمى «'+e.name+'» في النظام «'+(e.role||'')+'»، ولا يتغير من هنا');return;}
     if((S||[]).some(function(q){return !q.deleted&&xsKey(q.name)===xsKey(s.name);})){P.bad.push(s.w+'«'+s.name+'» مسجّل بين موظفي الفروع');return;}
     var id='pv'+pvId(s.name);if(E.some(function(q){return q.id===id;})){P.bad.push(s.w+'«'+s.name+'» محذوف من النظام');return;}
     e={id:id,name:s.name,role:s.role||'موظف',phone:'',pin:'',modules:[],points:{},supType:'admin',userType:d.id,bonusSet:true,deptHead:false,managerId:'',opsMgr:false,branches:[]};
-    live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+e.role+'، قسم '+d.name);
+    live.push(e);P.isNew[id]=1;card(e);say(id,'بطاقة جديدة: '+e.role+'، قسم '+d.name+gone(s.name));
   });
   // الأقسام والنقاط: تنضاف وما ينشال شي
   F.mod.forEach(function(m){
@@ -115,7 +116,7 @@ function pvPlan(F,E,L,S,day){
 async function pvLoad(){
   await loadLists();
   var r=await Promise.all([fbGet('employees',{fresh:true}),fbGet('branchLicenses',{fresh:true}),fbGet('subEmployees',{fresh:true})]);
-  emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];return pvPlan(PV.f,r[0],r[1],r[2],bizDate());
+  emps=r[0].filter(function(e){return !e.deleted;});PV.L=r[1];PV.S=r[2];return pvPlan(PV.f,r[0],r[1],r[2],bizDate(),typeof _subsOut!=='undefined'?_subsOut:[]);
 }
 // ── الشاشة ──
 function pvOpen(){if(curRole!=='super')return;PV={f:null,plan:null,msg:'',busy:false,left:PV.left||[]};pvRender();}
@@ -159,8 +160,8 @@ async function pvSave(){
     P.moves.forEach(function(m){var b=(P.cards[m.to].branches||[]).find(function(x){return x.branchId===m.bid;});W.push({col:'branchTransferLog',id:m.bid+'_'+Date.now(),add:{branchId:m.bid,branchName:b.name,branchData:b,fromEmpId:m.from,fromEmpName:m.fromName,toEmpId:m.to,toEmpName:m.toName,date:day,ts:Date.now()}});});
     try{await fbTx(W);}catch(e){
       // الرد ضاع بعد الحفظ؟ نقرا من جديد: لو ما بقى تغيير فهو محفوظ
-      if(e&&(e.conflict||e.status))throw e;var z=null;try{z=await pvLoad();}catch(_){}
-      if(!z)throw _xsErr('انقطع الاتصال، ولم نتأكد من الحفظ. الرجاء رفع الملف مرة أخرى لمعرفة المتبقي');if(z.n)throw e;
+      var cf=e&&(e.conflict||e.status===409);if(e&&e.status&&!cf)throw e;var z=null;try{z=await pvLoad();}catch(_){}
+      if(!z&&cf)throw e;if(!z)throw _xsErr('انقطع الاتصال، ولم نتأكد من الحفظ. الرجاء رفع الملف مرة أخرى لمعرفة المتبقي');if(z.n)throw e;
     }
     PV.left=(PV.left||[]).concat(P.moves.map(function(m){return Object.assign({day:day},m);}));PV.saved=P.n;PV.plan=null;
   }catch(e){PV.busy=false;PV.msg=UI.note(esc(e.xs?e.message:e&&e.conflict?'عدّل جهاز آخر البيانات في اللحظة نفسها، ولم يُحفظ شيء. الرجاء الحفظ مرة أخرى':'لم يُحفظ شيء: '+(e&&e.message||'')),'bad');pvRender();return;}
@@ -172,6 +173,6 @@ async function pvAfter(){
   for(var j=0;j<L.length;j++)if(!await trRecs(L[j].bid,L[j].from,L[j].to,L[j].toName,L[j].day))bad.push(L[j]);
   PV.left=bad;fbInvalidate();
   try{window._branchTransferLog=await fbGet('branchTransferLog');if(PV.f)PV.plan=await pvLoad();}catch(e){PV.plan=null;}
-  PV.busy=false;PV.msg=bad.length&&!PV.saved?'':UI.note(!PV.saved?'تم نقل سجلات اليوم.':'تم حفظ '+arC(PV.saved,'تغيير',1)+'. كلمة السر لكل مشرف جديد من زر «كلمة السر» في القائمة.','ok');PV.saved=0;
+  PV.busy=false;PV.msg=bad.length&&!PV.saved?'':UI.note(!PV.saved?'تم نقل سجلات اليوم.':'تم حفظ '+arC(PV.saved,'تغيير',1)+'. كلمة السر لكل بطاقة جديدة من زر «كلمة السر» في القائمة.','ok');PV.saved=0;
   pvRender();
 }

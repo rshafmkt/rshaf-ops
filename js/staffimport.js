@@ -55,14 +55,13 @@ function siParse(x,today){
       }
       if(at.used!=null&&p.used==null){var u=g('used');if(u!==''){u=xsNum(u);if(u==null||u<0||u>900)p.warn.push('أيام الإجازة المستخدمة غير مقروءة');else p.used=Math.round(u*100)/100;}}
       ['br','sh','role','sys'].forEach(function(k){var v=String(g(k)).trim().slice(0,60);if(v&&!p[k])p[k]=v;else if(v&&xsKey(v)!==xsKey(p[k]))p.warn.push({br:'الفرع',sh:'الشفت',role:'المسمى',sys:'الاسم في النظام'}[k]+' مختلف بين أوراق الملف: «'+p[k]+'» و«'+v+'»، ويؤخذ الأول');});
-      [['hc','الشهادة الصحية'],['he','التثقيف الصحي'],['fx','الخروج النهائي']].forEach(function(k){var v=g(k[0]);if(v==='')return;var z=xsDate(v,d4);if(p[k[0]]){if(z&&z!==p[k[0]])p.warn.push('تاريخ '+k[1]+' مختلف بين أوراق الملف: '+p[k[0]]+' و'+z+'، ويؤخذ الأول');return;}if(!z||z<'2015-01-01'||z>opsAddDays(today,3650))p.warn.push('تاريخ '+k[1]+' غير صحيح، ولا يُنقل');else if(k[0]==='fx'&&z<=today)p.warn.push('خروجه النهائي بتاريخ '+z+' مضى، ولا يُنقل. يُسجَّل من «إجازات الموظفين»');else p[k[0]]=z;});
+      [['hc','الشهادة الصحية'],['he','التثقيف الصحي'],['fx','الخروج النهائي']].forEach(function(k){var v=g(k[0]);if(v==='')return;var z=xsDate(v,d4);if(p[k[0]]){if(z&&z!==p[k[0]])p.warn.push('تاريخ '+k[1]+' مختلف بين أوراق الملف: '+p[k[0]]+' و'+z+'، ويؤخذ الأول');return;}if(!z||z<'2015-01-01'||z>opsAddDays(today,3650))p.warn.push('تاريخ '+k[1]+' غير صحيح، ولا يُنقل');else if(k[0]==='fx'&&z<=today)p.warn.push(siFxOld(z));else p[k[0]]=z;});
       q.h.lv.forEach(function(c){
         var a=r[c.s],b=r[c.e];if((a==null||a==='')&&(b==null||b===''))return;
         var s=xsDate(a==null?'':a,d4),e=xsDate(b==null?'':b,d4);if(e&&c.back)e=opsAddDays(e,-1); // «عودة» = يوم رجوعه، فآخر يوم إجازة قبله
         if(!s||!e||e<s||s<'1990-01-01'||e>opsAddDays(today,400)){p.warn.push('إجازة تاريخها غير مكتمل أو غير صحيح، ولا تُنقل');return;}
-        if(p.lv.some(function(l){return l.start===s&&l.end===e;}))return;var cut=/^(نعم|yes|1|✓)$/.test(xsKey(g('cut')));
-        if(cut&&p.lv.some(function(l){return l.start<=e&&l.end>=s;})){p.warn.push('إجازة من '+s+' إلى '+e+' تتداخل مع إجازة في الملف، ولا تُنقل');return;}
-        p.lv.push({start:s,end:e,cut:cut});
+        var cv=xsKey(g('cut')),l={start:s,end:e};if(/^(نعم|yes|1|✓)$/.test(cv))l.cut=true;else if(cv&&!/^(لا|no|0|[-–—])$/.test(cv))p.warn.push('قيمة «تُخصم من الرصيد» غير معروفة، وتُقرأ «لا». المطلوب «نعم» أو «لا»');
+        if(!p.lv.some(function(o){return o.start===s&&o.end===e&&!o.cut===!l.cut;}))p.lv.push(l);
       });
     });
   });
@@ -70,8 +69,8 @@ function siParse(x,today){
   var asOf=Object.keys(as).sort(function(a,b){return as[b]-as[a]||(a<b?1:-1);})[0]||'';
   P.forEach(function(p){
     p.lv.sort(function(a,b){return a.start<b.start?-1:1;});
-    // اللي انتهت قبل «محسوبة حتى» بس: اللي بعدها تنخصم لحالها
-    p.lv.forEach(function(l){var n=attDays(l.start,l.end);if(l.cut&&p.used!=null&&asOf&&l.end<=asOf){p.used=Math.round((p.used+n)*100)/100;p.warn.push('أُضيفت إلى المستخدم إجازة من '+l.start+' إلى '+l.end+' ('+arC(n,'يوم')+')');}delete l.cut;});
+    // بعد قراءة كل الأوراق، فما يفرق ترتيب الملفات: إجازة «تُخصم» تتداخل مع مكتوبة في الملف محسوبة في «المستخدم» من قبل
+    p.lv=p.lv.filter(function(l,i){if(!l.cut||!p.lv.some(function(o,j){return o!==l&&(!o.cut||j<i)&&o.start<=l.end&&o.end>=l.start;}))return true;p.warn.push('إجازة من '+l.start+' إلى '+l.end+' تتداخل مع إجازة أخرى في الملف، ولا تُضاف ولا تُخصم مرة أخرى');return false;});
     if(!p.start)p.bad.push(p.badStart?'تاريخ المباشرة غير صحيح':'تاريخ المباشرة غير مكتوب');
     if(p.iq&&!/^[12]\d{9}$/.test(p.iq)){p.warn.push('رقم الإقامة غير صحيح، ولا يُحفظ');p.iq='';p.iqBad=1;}
     if(!p.iq&&!p.iqBad)p.warn.push('رقم الإقامة غير مكتوب');
@@ -79,16 +78,20 @@ function siParse(x,today){
       var n=attDays(l.start,l.end),o=p.lv[i+1];
       if(o&&o.start<=l.end)p.warn.push('إجازتان متداخلتان: من '+l.start+' إلى '+l.end+'، ومن '+o.start+' إلى '+o.end);
       if(n>SI_LONG)p.warn.push('إجازة طويلة بدون نوع: '+arC(n,'يوم')+' من '+l.start);
+      if(p.fx&&l.end>p.fx)p.warn.push('إجازة تنتهي بعد خروجه النهائي: '+l.end);
       if(p.start&&l.start<p.start)p.warn.push('إجازة قبل تاريخ المباشرة: '+l.start);
     });
-    var t=p.lv.reduce(function(a,l){return a+(!asOf||l.end<=asOf?attDays(l.start,l.end):0);},0);
+    var t=p.lv.reduce(function(a,l){return a+(!l.cut&&(!asOf||l.end<=asOf)?attDays(l.start,l.end):0);},0);
     if(p.used!=null&&Math.abs(t-p.used)>0.5)p.warn.push('مجموع الإجازات المكتوبة '+arC(t,'يوم')+'، والمستخدم في الملف '+lbN(p.used));
     if(p.used==null&&p.start)p.warn.push('أيام الإجازة المستخدمة غير مكتوبة');
   });
   return {rows:P,asOf:asOf};
 }
 // رصيده بعد الحفظ. الإجازات القديمة داخلة في «المستخدم» لين asOf، فما تنخصم مرتين
-function siLv(p,asOf){var u=p.used||0,a=p.used!=null&&asOf&&asOf>=p.start&&(u||p.lv.length)?asOf:'';return {start:p.start,annual:lbCfg().annual,used0:a?u:0,asOf:a,adj:[]};}
+// إجازات «تُخصم من الرصيد»: أيامها لين asOf تنضاف على «المستخدم»، واللي بعده ينخصم لحاله. تنحسب من جديد مع كل تغيير للتاريخ
+function siCut(p,asOf){return p.used==null||!asOf?[]:p.lv.filter(function(l){return l.cut&&l.start<=asOf;}).map(function(l){return {start:l.start,end:l.end,n:attDays(l.start,l.end<asOf?l.end:asOf)};});}
+function siUsed(p,asOf){return p.used==null?null:Math.round(siCut(p,asOf).reduce(function(a,l){return a+l.n;},p.used)*100)/100;}
+function siLv(p,asOf){var u=siUsed(p,asOf)||0,a=p.used!=null&&asOf&&asOf>=p.start&&(u||p.lv.length)?asOf:'';return {start:p.start,annual:lbCfg().annual,used0:a?u:0,asOf:a,adj:[]};}
 // مين الموجود: نفس رقم الإقامة، أو نفس الاسم بالضبط. ولو الاسم يشبه (مثل الاسم الأول بس) نسأل
 function siMatch(rows,cards,docs){
   var fid=siIqField(),iqOf=function(c){var v=docs[c.pid]&&docs[c.pid].vals;return v&&fid?siDig(v[fid]||''):'';};
@@ -113,14 +116,14 @@ function siFill(p,c){
   var d=SI.docs[c.pid]||{},o={note:[]},f=siIqField(),have=lbSubLeaves(c.o),old=(d.vals||{})[f];
   if(!d.lv||!d.lv.start)o.lv=siLv(p,SI.asOf);
   else if(d.lv.start!==p.start)o.note.push('تاريخ المباشرة في النظام '+d.lv.start+'، وفي الملف '+p.start+'. لا يتغير المسجّل');
-  else if(p.used!=null&&Math.abs((+d.lv.used0||0)-p.used)>0.5)o.note.push('الإجازات المستخدمة المسجّلة '+lbN(+d.lv.used0||0)+'، وفي الملف '+lbN(p.used)+'. لا يتغير المسجّل');
+  else if(p.used!=null&&Math.abs((+d.lv.used0||0)-siUsed(p,SI.asOf))>0.5)o.note.push('الإجازات المستخدمة المسجّلة '+lbN(+d.lv.used0||0)+'، وفي الملف '+lbN(siUsed(p,SI.asOf))+'. لا يتغير المسجّل');
   if(p.iq&&f){if(!old)o.iq=p.iq;else if(siDig(old)!==p.iq)o.note.push('رقم الإقامة المسجّل مختلف عن الملف. لا يتغير المسجّل');}
   var skip=0;o.lvs=p.lv.filter(function(l){
     if(have.some(function(h){return h&&h.start<=l.end&&h.end>=l.start;}))return false;
-    if(!o.lv&&!(l.end<d.lv.start||(d.lv.asOf&&l.end<=d.lv.asOf))){skip++;return false;}return true;});
+    if(!o.lv&&(l.cut||!(l.end<d.lv.start||(d.lv.asOf&&l.end<=d.lv.asOf)))){skip++;return false;}return true;});
   if(skip)o.note.push('إجازات لم تُنقل لأن رصيده مسجّل من قبل: '+skip);
   ['hc','he'].forEach(function(k){var f2=k==='hc'?'healthCertExpiry':'healthEduExpiry';if(!p[k])return;if(!c.o[f2])(o.ct=o.ct||{})[f2]=p[k];else if(c.o[f2]!==p[k])o.note.push((k==='hc'?'الشهادة الصحية':'التثقيف الصحي')+' في النظام '+c.o[f2]+'، وفي الملف '+p[k]+'. لا يتغير المسجّل');});
-  if(p.fx){if(c.col!=='subEmployees')o.note.push('الخروج النهائي '+p.fx+' لا يُنقل لموظفي الأقسام');else if(!c.o.finalExitDate)o.fx=p.fx;else if(c.o.finalExitDate!==p.fx)o.note.push('الخروج النهائي في النظام '+c.o.finalExitDate+'، وفي الملف '+p.fx+'. لا يتغير المسجّل');}
+  if(p.fx){if(c.col!=='subEmployees')o.note.push('الخروج النهائي '+p.fx+' لا يُنقل لموظفي الأقسام');else if(!c.o.finalExitDate){if(siFxOn(p))o.fx=p.fx;}else if(c.o.finalExitDate!==p.fx)o.note.push('الخروج النهائي في النظام '+c.o.finalExitDate+'، وفي الملف '+p.fx+'. لا يتغير المسجّل');}
   o.any=!!(o.lv||o.iq||o.lvs.length||o.ct||o.fx);return o;
 }
 // حالة الصف: del بطاقته نفسها محذوفة أو خرج نهائي (ما ينحفظ، والباقي ينحفظ)، bad ناقص، ask تعارض، need ينتظر الفرع، new جديد، fill موجود ويكتمل، same موجود
@@ -134,7 +137,14 @@ function siSt(p){
 // تنبيهات الصف ومعها الرصيد السالب، ويتغير مع تاريخ «محسوبة حتى»
 function siBal(p){if(p.bad.length)return null;var c=siCard(p);if(c&&!siFill(p,c).lv)return null;return lbCalc(siLv(p,SI.asOf),p.lv,[],opsNow().date);}
 // والاسم المحذوف ينقرا من آخر قراءة للموجود، فينذكر حتى لو انحذف بعد فتح المعاينة
-function siWarn(p){var b=siBal(p),w=p.warn;if(!p.card&&(p.lost||(SI.gone||[]).indexOf(xsKey(p.name))>=0))w=w.concat('يوجد موظف بالاسم نفسه حُذف من النظام أو سُجّل خروجه النهائي');if(p.fx&&(!p.card||!p.card.o.finalExitDate))w=w.concat('خروج نهائي من '+p.fx+'، ويُسجَّل مع الحفظ');return b&&b.left<0?w.concat('الرصيد سالب'):w;}
+function siWarn(p){
+  var b=siBal(p),c=siCard(p),w=p.warn;
+  if(!p.card&&(p.lost||(SI.gone||[]).indexOf(xsKey(p.name))>=0))w=w.concat('يوجد موظف بالاسم نفسه حُذف من النظام أو سُجّل خروجه النهائي');
+  if(b)siCut(p,SI.asOf).forEach(function(l){w=w.concat('تُضاف إلى المستخدم إجازة من '+l.start+' إلى '+l.end+' ('+arC(l.n,'يوم')+(l.end>SI.asOf?' حتى '+SI.asOf+'، والباقي يُخصم تلقائياً':'')+')');});
+  if(p.fx&&!siFxOn(p)){if(!c||!c.o.finalExitDate)w=w.concat(siFxOld(p.fx));}
+  else if(p.fx&&(c?siFill(p,c).fx:!p.like.length||p.pick==='new'))w=w.concat('خروج نهائي من '+p.fx+'، ويُسجَّل مع الحفظ');
+  return b&&b.left<0?w.concat('الرصيد سالب'):w;
+}
 function siOk(p){var s=siSt(p);return (s==='new'||s==='fill')&&(!siWarn(p).length||p.ok===true);}
 var SI_T={del:['محذوف سابقاً','bad'],bad:['ناقص','bad'],ask:['تعارض','warn'],need:['جديد، المطلوب الفرع والشفت','warn'],'new':['جديد','ok'],fill:['موجود، يُستكمل','info'],same:['موجود ومكتمل','neutral'],done:['تم الحفظ','ok']};
 function siBranches(){
@@ -159,7 +169,7 @@ function siBack(){if(SI.busy)return;SI.rows=[];SI.docs={};SI.cards=[];pfInit(PF.
 function siRender(){
   var b=PF.body;if(!b)return;
   var h='<div class="mb-10">'+UI.btn({label:'رجوع إلى القائمة',variant:'ghost',small:true,onclick:'siBack()'})+'</div><b class="fs-16">رفع ملف الموظفين</b>'+
-    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. يؤخذ منه الاسم وتاريخ المباشرة والإجازات ورقم الإقامة، والفرع والشفت والمسمى وتواريخ الشهادات إذا كانت موجودة. يمكن اختيار أكثر من ملف معاً (حتى 3)، وتندمج بالاسم. لا يُقرأ الراتب ولا الآيبان ولا رقم الجواز.</div>'+
+    '<div class="fs-12 c-text-2 lh-1_7 mb-10 mt-4">الملف يُقرأ في جهازك فقط، ولا يُحفظ شيء قبل المراجعة. يؤخذ منه الاسم وتاريخ المباشرة والإجازات ورقم الإقامة، والفرع والشفت والمسمى وتواريخ الشهادات والخروج النهائي القادم إذا كانت موجودة. يمكن اختيار أكثر من ملف معاً (حتى 3)، وتندمج بالاسم. لا يُقرأ الراتب ولا الآيبان ولا رقم الجواز.</div>'+
     '<label class="ui-btn ui-btn-soft w-100p cur-pointer mb-10">'+UI.icon('upload',16)+'<span>'+(SI.rows.length?'اختيار ملف آخر':'اختيار الملف (‎.xlsx حتى 3 ميجا)')+'</span><input type="file" id="si-f" accept=".xlsx" multiple style="display:none" onchange="siPick(this)"/></label><div id="si-out" aria-live="polite">'+(SI.msg||'')+'</div>';
   if(SI.rows.length){
     h+='<label class="flbl" for="si-as">الإجازات المستخدمة في الملف محسوبة حتى يوم</label><input class="finp" type="date" id="si-as" max="'+opsNow().date+'" value="'+UI.attr(SI.asOf)+'" onchange="siAs(this.value)"/>'+
@@ -167,7 +177,9 @@ function siRender(){
   }
   b.innerHTML=h;if(SI.rows.length)siPaint();
 }
-function siAs(v){if(/^\d{4}-\d\d-\d\d$/.test(v)&&v<=opsNow().date)SI.asOf=v;siPaint();}
+// تغيّر تنبيه الصف بعد تأكيده: التأكيد السابق ما يكفي
+function siAgain(L,fn){var t=function(p){return siWarn(p).join('|');},was=L.map(t);fn();L.forEach(function(p,i){if(p.ok&&t(p)!==was[i])p.ok=false;});siPaint();}
+function siAs(v){siAgain(SI.rows,function(){if(/^\d{4}-\d\d-\d\d$/.test(v)&&v<=opsNow().date)SI.asOf=v;});}
 function siPaint(){
   var n={},ready=0;SI.rows.forEach(function(p){var s=siSt(p);n[s]=(n[s]||0)+1;if(siOk(p))ready++;});
   document.getElementById('si-sum').innerHTML=UI.stats([{value:(n['new']||0)+(n.need||0),label:'جديد',tone:'info'},{value:(n.fill||0)+(n.same||0)+(n.done||0),label:'موجود',tone:'ok'},{value:n.bad||0,label:'ناقص',tone:n.bad?'bad':'ok'},{value:(n.ask||0)+(n.del||0),label:'تعارض',tone:n.ask||n.del?'warn':'ok'}]);
@@ -196,7 +208,7 @@ function siRowHtml(p,i){
   return h+'</div>';
 }
 function siSupName(id){var e=emps.find(function(x){return x.id===id;});return e?e.name||'':'';}
-function siSet(i,k,v){var p=SI.rows[i];if(!p||SI.busy)return;p[k]=k==='bi'?(v===''?null:+v):v;if(k==='bi'&&(SI.brs[p.bi]||{}).nosh)p.shv='';siPaint();}
+function siSet(i,k,v){var p=SI.rows[i];if(!p||SI.busy)return;if(k==='ok'){p.ok=v;siPaint();return;}siAgain([p],function(){p[k]=k==='bi'?(v===''?null:+v):v;if(k==='bi'&&(SI.brs[p.bi]||{}).nosh)p.shv='';});}
 function siPre(p){ // الفرع والشفت من الملف
   var k=function(v){return xsKey(v).replace(/^فرع /,'');},m=p.br?SI.brs.map(function(b,j){return j;}).filter(function(j){return k(SI.brs[j].name)===k(p.br);}):[];
   p.bi=m.length===1?m[0]:null;if(p.br&&p.bi==null&&/^(ال)?سا[ئي]ق/.test(k(p.br)))p.bi=SI.brs.length-1;
@@ -221,7 +233,9 @@ function siNew(p){
   return Object.assign(d,siLeaves([],p.lv));
 }
 // خروج نهائي قادم (نفس حقول fxSet في js/finalexit.js): يبقى في القوائم لين يومه. الموجود له خروج ما يتغير
-function siFx(p){return p.fx?{finalExitDate:p.fx,finalExitAt:new Date().toISOString(),finalExitNote:'من ملف الموظفين'}:{};}
+function siFxOn(p){return !!p.fx&&p.fx>opsNow().date;} // وصل يومه والمعاينة مفتوحة: ما يُسجَّل من هنا
+function siFxOld(d){return 'خروجه النهائي بتاريخ '+d+' ليس تاريخاً قادماً، ولا يُنقل. يُسجَّل من «إجازات الموظفين»';}
+function siFx(p){return siFxOn(p)?{finalExitDate:p.fx,finalExitAt:new Date().toISOString(),finalExitNote:'من ملف الموظفين'}:{};}
 // الإجازات بتواريخها في سجل البطاقة نفسه، وبدون نوع لأن الملف ما يذكره. واللي ما خلصت للحين تصير إجازته الحالية
 function siLeaves(old,add){
   if(!add.length)return {};
