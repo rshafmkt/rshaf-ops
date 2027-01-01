@@ -200,11 +200,27 @@ async function kpiInit(body){
   catch(e){KPI.body.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   KPI.body.innerHTML=kpiHtml(m,res[0],res[1],res[2]);
 }
+// تكلفة المادة وقت تسجيل التالف: لو تغيّرت بعدها، السجل costLog يحفظ القديمة ووقت نهايتها {to,c}
+function invCostAt(it,w){
+  if(!it)return 0;var at=Date.parse(w.at||'')||Date.parse((w.date||'')+'T12:00:00+03:00')||Date.now();
+  var old=(it.costLog||[]).filter(function(x){return at<Date.parse(x.to);}).sort(function(a,b){return Date.parse(a.to)-Date.parse(b.to);})[0];
+  return old?+old.c||0:+it.cost||0;
+}
+// عند حفظ قائمة المواد: التكلفة القديمة تنزل في السجل، وما يضيع السجل السابق
+function invCostKeep(before,out){
+  var now=new Date().toISOString();
+  out.forEach(function(x){
+    var b=before.find(function(y){return y.id===x.id;});if(!b)return;
+    var L=(b.costLog||[]).slice();if(+b.cost>0&&+b.cost!==(+x.cost||0))L.push({to:now,c:+b.cost});
+    if(L.length)x.costLog=L;
+  });
+  return out;
+}
 function kpiItemCost(w){
   var items=_listAll('inventoryItems'),it=null;
   if(w.itemId)it=items.find(function(x){return x.id===w.itemId;});
   if(!it&&w.itemName)it=items.find(function(x){return x.name===w.itemName;});
-  var c=it&&+it.cost||0,q=w.qty==null?NaN:+w.qty;
+  var c=invCostAt(it,w),q=w.qty==null?NaN:+w.qty;
   return c>0&&q>=0?c*q:null;
 }
 function kpiHtml(m,waste,reqs,eqs){
@@ -222,7 +238,7 @@ function kpiHtml(m,waste,reqs,eqs){
   if(!keys.length)return h+UI.empty('chart','لا يوجد هدر أو صيانة في هذا الشهر');
   h+='<table class="w-100p fs-12"><tr><th class="ta-right">الفرع</th><th>الهدر</th><th>تكلفته</th><th>بلاغات الصيانة</th><th>صيانات مسجّلة</th><th>تكلفتها</th></tr>'+
     keys.map(function(k){var p=per[k];return '<tr><td>'+esc(p.name)+'</td><td class="ta-center">'+p.wn+'</td><td class="ta-center">'+wcTxt(p)+'</td><td class="ta-center">'+p.rn+'</td><td class="ta-center">'+p.mn+'</td><td class="ta-center">'+(p.mn?eqMoney(p.mc):'—')+'</td></tr>';}).join('')+'</table>';
-  h+=UI.note('تكلفة الهدر من «تكلفة الوحدة» في الإعدادات ← القوائم ← مواد المخزون. وتكلفة الصيانة من الصيانات المسجّلة على المعدات.','info','info');
+  h+=UI.note('تكلفة الهدر من «تكلفة الوحدة» في الإعدادات ← القوائم ← مواد المخزون، وقت تسجيل الحالة. تغيير التكلفة لا يغيّر الأشهر السابقة. وتكلفة الصيانة من الصيانات المسجّلة على المعدات.','info','info');
   return h;
 }
 

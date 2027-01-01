@@ -223,7 +223,7 @@ function exportBonusExcel(month,year){
       targetAvg||'—',
       actualAvg||'—',
       actualAvg&&targetAvg?avgPct+'%':'—',
-      sec1,sec2,sec3,total
+      sec1,bonus.need.indexOf('تقييمات قوقل')>=0?'غير متوفر':sec2,bonus.need.indexOf('شكاوى الخدمة')>=0?'غير متوفر':sec3,bonus.incomplete?'غير مكتمل':total
     ]);
   });
 

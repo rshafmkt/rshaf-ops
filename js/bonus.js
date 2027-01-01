@@ -80,11 +80,12 @@ function bonusCalculatorHtml(list,month,year){
   h+='<div class="fs-10 c-text-3 mb-10 lh-1_7">لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ر.س (تُقسم بالتساوي)، المشرف '+amt('bonusSup',year,month)+' ر.س، مدير التشغيل '+amt('bonusOps',year,month)+' ر.س. يُدخل عدد موظفي كل فرع، وعدد ملاحظات كل مشرف خلال الشهر (كل ملاحظة تخصم '+amt('noteDeduct',year,month)+' ر.س من نصيبه).</div>';
   h+='<div class="ofx-auto"><table class="w-100p bc-collapse ta-center"><tr>'+
     ['الفرع','المبيعات','البونص','الموظفون','نصيب الموظفين','للموظف','المشرف','مدير التشغيل'].map(function(x){return '<th style="'+th+'">'+x+'</th>';}).join('')+'</tr>';
-  var shown=0;
+  var shown=0,inc=[];
   list.forEach(function(item){
     var sh=calcBonusShares(item,month,year),r=sh.res;
     var on=r.salesAchieved&&sh.sales>0;
     if(!on)return; // الجدول للفروع المستحقة فقط
+    if(r.incomplete){inc.push(item.branch.name+' ('+r.need.join('، ')+')');return;}
     shown++;
     add(item.emp,'primary',sh.primary);add(sh.ovEmp,'oversight',sh.oversight);sumEmp+=sh.empPool;
     h+='<tr style="'+(on?'':'opacity:.5;')+'"><td style="'+td+'text-align:right;font-weight:700;">'+item.branch.name+'<div class="fs-9 c-text-3 fw-500">'+item.emp.name+(sh.ovEmp?' · مدير التشغيل: '+sh.ovEmp.name:'')+'</div></td>'+
@@ -97,7 +98,8 @@ function bonusCalculatorHtml(list,month,year){
       '<td style="'+td+'">'+(on&&sh.ovEmp?_sar(sh.oversight):'—')+'</td></tr>';
   });
   h+='</table></div>';
-  if(!shown)h+='<div class="fs-12 c-text-3 ta-center p-12">لا توجد فروع مستحقة للبونص هذا الشهر</div>';
+  if(!shown&&!inc.length)h+='<div class="fs-12 c-text-3 ta-center p-12">لا توجد فروع مستحقة للبونص هذا الشهر</div>';
+  if(inc.length)h+=UI.note('غير مكتمل، ولم يُحسب له مبلغ حتى تُكتب البيانات الناقصة: '+inc.map(esc).join('، '),'warn','alert');
   h+='<div class="fs-12 fw-700 m-12-0-6">نصيب المشرفين</div>';
   var ids=Object.keys(tot);
   if(!ids.length)h+='<div class="fs-11 c-text-3">لا يوجد استحقاق هذا الشهر</div>';
@@ -125,11 +127,12 @@ async function saveSupNotes(el,month,year){
 }
 // تصدير الحاسبة PDF (نافذة طباعة → حفظ كـ PDF)
 function exportBonusCalcPDF(month,year){
-  var rows='',tot={},sumEmp=0;
+  var rows='',tot={},sumEmp=0,inc=[];
   function add(e,k,v){if(!e||!v)return;(tot[e.id]=tot[e.id]||{name:e.name,primary:0,oversight:0})[k]+=v;}
   _bonusBranchList().forEach(function(item){
     var sh=calcBonusShares(item,month,year),r=sh.res;
     if(!(r.salesAchieved&&sh.sales>0))return;
+    if(r.incomplete){inc.push(item.branch.name+' ('+r.need.join('، ')+')');return;}
     add(item.emp,'primary',sh.primary);add(sh.ovEmp,'oversight',sh.oversight);sumEmp+=sh.empPool;
     rows+='<tr><td class="ta-right"><b>'+esc(item.branch.name)+'</b><br><small>'+esc(item.emp.name)+(sh.ovEmp?' · مدير التشغيل: '+esc(sh.ovEmp.name):'')+'</small></td>'+
       '<td>'+_fmtNum(sh.sales)+'</td><td>'+r.bonusPct+'%'+(r.tier===0.5?'<br><small>× نصف المبلغ</small>':'')+'</td><td>'+(sh.empCount||'—')+'</td>'+
@@ -143,7 +146,8 @@ function exportBonusCalcPDF(month,year){
     'h2{font-size:15px;margin:10px 0 6px;}.tot{font-size:13px;}@media print{body{padding:8px;}}</style></head><body>'+
     '<h1>'+ic('calculator')+'حاسبة توزيع البونص — '+_monthName(month)+' '+year+'</h1>'+
     '<p>لكل 1000 ريال من المبيعات × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ر.س، المشرف '+amt('bonusSup',year,month)+' ر.س، مدير التشغيل '+amt('bonusOps',year,month)+' ر.س. فروع 95%–99.99% يُصرف لها نصف المبلغ. كل ملاحظة على المشرف خلال الشهر تخصم '+amt('noteDeduct',year,month)+' ر.س من نصيبه.</p>'+
-    (rows?'<table><tr><th>الفرع</th><th>المبيعات</th><th>البونص</th><th>الموظفون</th><th>نصيب الموظفين</th><th>للموظف</th><th>المشرف</th><th>مدير التشغيل</th></tr>'+rows+'</table>':'<p>لا توجد فروع مستحقة للبونص هذا الشهر.</p>')+
+    (rows?'<table><tr><th>الفرع</th><th>المبيعات</th><th>البونص</th><th>الموظفون</th><th>نصيب الموظفين</th><th>للموظف</th><th>المشرف</th><th>مدير التشغيل</th></tr>'+rows+'</table>':inc.length?'':'<p>لا توجد فروع مستحقة للبونص هذا الشهر.</p>')+
+    (inc.length?'<p><b>غير مكتمل، ولم يُحسب له مبلغ:</b> '+inc.map(esc).join('، ')+'</p>':'')+
     '<h2>نصيب المشرفين</h2><table><tr><th>المشرف</th><th>من فروعه</th><th>مدير التشغيل</th><th>الملاحظات</th><th>الصافي</th></tr>'+(sups||'<tr><td colspan="5">—</td></tr>')+'</table>'+
     '<div class="tot">إجمالي نصيب الموظفين: <b>'+_sar(sumEmp)+'</b></div>'+
     '<p class="mt-16">تاريخ الإصدار: '+new Date().toLocaleString(RS_LOC)+'</p></body></html>';
@@ -157,9 +161,10 @@ async function saveBonusEmpCount(el,month,year){
 }
 // ما يراه المشرف: استحقاقه من فروعه ومن فروع مدير التشغيل
 function supBonusEntitlementHtml(emp,month,year){
-  var mine=0,ov=0,ovRows='';
+  var mine=0,ov=0,ovRows='',inc=0;
   _bonusBranchList().forEach(function(item){
     var sh=calcBonusShares(item,month,year);if(!sh.res.salesAchieved||!sh.sales)return;
+    if(sh.res.incomplete){if(item.emp.id===emp.id||(sh.ovEmp&&sh.ovEmp.id===emp.id))inc++;return;}
     if(item.emp.id===emp.id)mine+=sh.primary;
     else if(sh.ovEmp&&sh.ovEmp.id===emp.id){ov+=sh.oversight;ovRows+='<div class="d-flex jc-space-between fs-11 p-3-0"><span>'+ic('eye')+item.branch.name+' ('+sh.res.bonusPct+'%)</span><b>'+_sar(sh.oversight)+'</b></div>';}
   });
@@ -167,10 +172,13 @@ function supBonusEntitlementHtml(emp,month,year){
   var h='<div class="bg-ink c-fff r-13 p-13 mb-12">'+
     '<div class="fs-12 c-text-3">استحقاقك من البونص هذا الشهر</div><div class="fs-26 fw-900 c-ok">'+_sar(nt.net)+'</div>'+
     '<div class="fs-11 c-text-3">من فروعك '+_sar(mine)+(ov?' · مدير التشغيل '+_sar(ov):'')+(nt.notes?' · <span class="c-bad">'+arC(nt.notes,'ملاحظة')+' −'+_sar(nt.deduction)+'</span>':'')+'</div>';
+  if(inc)h+='<div class="fs-11 mt-4" style="color:#FF9F0A">لم يُحسب بعد: '+arC(inc,'فرع')+' بانتظار إدخال البيانات</div>';
   if(ovRows)h+='<div class="mt-8 bdt-1-solid-2c2c2e pt-6">'+ovRows+'</div>';
   return h+'</div>';
 }
 
+// رقم مكتوب فعلاً (والصفر رقم)
+function _bonusHas(v){return v!==undefined&&v!==null&&v!=='';}
 // ── حساب بونص فرع ──
 function calcBranchBonus(branch,bid,month,year){
   var key=(bid||branch.name)+'_'+year+'_'+month;
@@ -207,18 +215,22 @@ function calcBranchBonus(branch,bid,month,year){
   var gmapNeg=parseInt(data.gmapNeg)||0;   // تقييمات سلبية — خصم 5 لكل
   var excelNeg=parseInt(data.excelNeg)||0;  // شكاوى الخدمة — خصم 5 لكل
   var totalNeg=gmapNeg+excelNeg;
-  var satisfactionPts=Math.max(0,100-gmapNeg*5);
+  // اللي ما انكتب غير الصفر: بدون رقم لقوقل وشكاوى الخدمة البونص «غير مكتمل»، وما ينحسب له مبلغ حتى ينكتبان (والصفر ينكتب صراحة)
+  var need=[];if(!_bonusHas(data.gmapNeg))need.push('تقييمات قوقل');if(!_bonusHas(data.excelNeg))need.push('شكاوى الخدمة');
+  var satisfactionPts=_bonusHas(data.gmapNeg)?Math.max(0,100-gmapNeg*5):0;
   var gmapPos=0; var excelPos=0; var totalPos=0; var netNeg=gmapNeg;
 
   // بند 4: الخدمة وجودة التحضير — إدخال يدوي (100 نقطة)
-  var servicePts=Math.max(0,100-excelNeg*5);
+  var servicePts=_bonusHas(data.excelNeg)?Math.max(0,100-excelNeg*5):0;
+  var incomplete=salesAchieved&&need.length>0;
 
   var totalPts=salesAchieved?avgPts+satisfactionPts+servicePts:0;
   // النسبة تُحسب عادي، ونصف البونص (95%–99.99%) يُطبَّق على المبلغ النهائي في الحاسبة
-  var bonusPctFull=salesAchieved?Math.min(100,Math.round(totalPts/3)):0;
+  var bonusPctFull=salesAchieved&&!incomplete?Math.min(100,Math.round(totalPts/3)):0;
   var bonusPct=bonusPctFull;
 
   return{
+    incomplete:incomplete,need:need,
     salesAchieved:salesAchieved,hasTarget:hasTarget,hasData:hasData,tier:tier,salesPct:Math.round(salesPct*10)/10,bonusPctFull:bonusPctFull,
     actualSales:actualSales,targetSales:targetSales,
     actualAvg:actualAvg,targetAvg:targetAvg,prevAvg:prevAvg,
@@ -340,7 +352,7 @@ function renderBonusResults(){
     h+='<span class="bg-bad-soft c-bad p-3-7 r-5">سلبي: '+res.gmapNeg+'</span>';
     h+='<span class="bg-ok-soft c-ok p-3-7 r-5">إيجابي: '+res.gmapPos+'</span>';
     if(res.netNeg>0)h+='<span class="bg-bad-soft c-bad p-3-7 r-5">خصم: −'+(res.netNeg*10)+'</span>';
-    if(!d.gmapNeg&&!d.gmapPos)h+='<span class="bg-warn-soft c-warn p-3-7 r-5">'+ic('alert')+'لم تُسحب بيانات قوقل</span>';
+    if(!_bonusHas(d.gmapNeg))h+='<span class="bg-warn-soft c-warn p-3-7 r-5">'+ic('alert')+'لم تُكتب تقييمات قوقل بعد</span>';
     h+='</div></div>';
   });
   h+='</div>';
@@ -355,7 +367,7 @@ function renderBonusResults(){
     var d=_bonusData[key]||{};
     var excelNeg=parseInt(d.excelNeg)||0;
     var excelPos=parseInt(d.excelPos)||0;
-    var pts=Math.max(0,100-excelNeg*5);
+    var pts=res.servicePts;
     var c2=pts>=80?'#16A34A':pts>=50?'#D97706':'#DC2626';
     h+='<div class="bg-surface r-10 bd-1-solid-border p-11 mb-7">';
     h+='<div class="d-flex ai-center jc-space-between mb-7">';
@@ -367,7 +379,7 @@ function renderBonusResults(){
     h+='<div class="d-flex gap-5 wrap-wrap fs-10">';
     h+='<span class="bg-bad-soft c-bad p-3-7 r-5">شكاوى: '+excelNeg+' (−'+(excelNeg*5)+')</span>';
     h+='<span class="bg-ok-soft c-ok p-3-7 r-5">إيجابي: '+excelPos+'</span>';
-
+    if(!_bonusHas(d.excelNeg))h+='<span class="bg-warn-soft c-warn p-3-7 r-5">'+ic('alert')+'لم تُكتب شكاوى الخدمة بعد</span>';
     h+='</div></div>';
   });
   h+='</div>';
@@ -380,18 +392,13 @@ function renderBonusResults(){
   } else {
     qualified.forEach(function(item){
       var res=calcBranchBonus(item.branch,item.bid,month,year);
-      var key=(item.bid||item.branch.name)+'_'+year+'_'+month;
-      var d=_bonusData[key]||{};
-      var excelNeg=parseInt(d.excelNeg)||0;
-      var s3=Math.max(0,100-excelNeg*5);
-      var s3excelNeg=parseInt(d.excelNeg)||0;
-    var s3=Math.max(0,100-s3excelNeg*5);
-    var total=res.avgPts+res.satisfactionPts+s3;
+      var s3=res.servicePts,total=res.avgPts+res.satisfactionPts+s3;
       var pct=res.bonusPct;
       var c2=pct>=80?'#34C759':pct>=50?'#FF9F0A':'#FF453A';
       h+='<div class="d-flex ai-center jc-space-between p-8-0 bdb-1-solid-2c2c2e">';
       h+='<div class="fs-12 fw-600 c-fff">'+item.branch.name+'<div style="font-size:12px;font-weight:500;color:'+(res.tier<1?'#FF9F0A':'#8E8E93')+';">المبيعات '+res.salesPct+'%'+(res.tier<1?' — يُصرف نصف المبلغ':'')+'</div></div>';
       h+='<div class="d-flex ai-center gap-8">';
+      if(res.incomplete){h+='<span class="fs-12 fw-700" style="color:#FF9F0A">غير مكتمل<div class="fs-10">ينقص: '+res.need.join('، ')+'</div></span></div></div>';return;}
       h+='<span class="fs-10 c-text-2">'+res.avgPts+'+'+res.satisfactionPts+'+'+s3+'='+total+'</span>';
       h+='<span style="font-size:20px;font-weight:900;color:'+c2+';">'+pct+'%</span></div>';
       h+='</div>';
@@ -500,14 +507,15 @@ function renderSupBonusResults(){
     if(!res.hasData)h+='<span class="fs-11 c-text-3">لم تُرفع نتائج</span>';
     else if(!res.hasTarget)h+='<span class="fs-11 c-text-3">لا يوجد هدف</span>';
     else if(!res.salesAchieved)h+='<div class="ta-center"><div class="fs-22">'+ic('x',0,1)+'</div><div class="fs-10 c-bad fw-700">لم يحقق الهدف ('+res.salesPct+'%)</div></div>';
+    else if(res.incomplete)h+='<div class="ta-center c-warn"><div class="fs-14 fw-800">غير مكتمل</div><div class="fs-11">ينقص: '+res.need.join('، ')+'</div></div>';
     else h+='<div class="ta-center"><div style="font-size:28px;font-weight:900;color:'+bc+';">'+res.bonusPct+'%</div><div style="font-size:12px;color:'+bc+';">نسبة البونص'+(res.tier<1?' — يُصرف نصف المبلغ (المبيعات '+res.salesPct+'%)':'')+'</div></div>';
     h+='</div>';
 
     var sh=calcBonusShares({emp:curUser,branch:b,bid:bid},month,year);
-    if(res.salesAchieved&&sh.sales)h+='<div class="bg-ok-soft r-9 p-8-10 mb-8 fs-11 lh-1_8">'+
+    if(res.salesAchieved&&!res.incomplete&&sh.sales)h+='<div class="bg-ok-soft r-9 p-8-10 mb-8 fs-11 lh-1_8">'+
       'المبيعات: <b>'+_sar(sh.sales)+'</b><br>نصيب الموظفين: <b>'+_sar(sh.empPool)+'</b>'+(sh.empCount?' — <b>'+_sar(sh.perEmp)+'</b> لكل موظف ('+arC(sh.empCount,'موظف')+')':' <span class="c-text-3">(لم يُحدَّد عدد الموظفين)</span>')+
       '<br>نصيبك: <b class="c-ok">'+_sar(sh.primary)+'</b></div>';
-    if(res.salesAchieved){
+    if(res.salesAchieved&&!res.incomplete){
       h+='<div class="d-grid cols-repeat-3-1fr gap-6">';
       h+=_bonusBandCell('متوسط الفاتورة',res.avgPts,100,'🧾');
       h+=_bonusBandCell('رضا العملاء',res.satisfactionPts,100,'⭐');
@@ -599,8 +607,8 @@ function loadBonusEntryData(month,year){
 
   var key=bid+'_'+year+'_'+month;
   var d=_bonusData[key]||{};
-  var totalNeg=(parseInt(d.gmapNeg)||0)+(parseInt(d.excelNeg)||0);
-  var totalPos=(parseInt(d.gmapPos)||0)+(parseInt(d.excelPos)||0);
+  // الفاضي = لم يُكتب بعد. كل خانة ترجع برقمها هي (كانت خانة التقييمات تجمع معها شكاوى الخدمة)
+  var vNeg=_bonusHas(d.gmapNeg)?parseInt(d.gmapNeg)||0:'',vSrv=_bonusHas(d.excelNeg)?parseInt(d.excelNeg)||0:'';
 
   var html='<div id="bde-maps" class="mb-8"></div>';
   html+='<div class="bg-surface r-10 p-12">';
@@ -611,21 +619,21 @@ function loadBonusEntryData(month,year){
   html+='<div class="bg-bad-soft r-9 p-10 ta-center">';
   html+='<div class="fs-11 fw-700 c-bad mb-6">👎 تقييمات سلبية</div>';
   html+='<div class="fs-10 c-text-2 mb-6">كل تقييم سلبي يخصم 5 نقاط</div>';
-  html+='<input id="bde-neg" type="number" min="0" max="100" value="'+totalNeg+'" class="w-100p bd-2-solid-bad r-8 p-10 fs-22 fw-800 ta-center ol-none c-bad bg-surface"/>';
+  html+='<input id="bde-neg" type="number" min="0" max="100" placeholder="—" value="'+vNeg+'" class="w-100p bd-2-solid-bad r-8 p-10 fs-22 fw-800 ta-center ol-none c-bad bg-surface"/>';
   html+='</div>';
 
   // خانة 2: شكاوى الخدمة والجودة
   html+='<div class="bg-warn-soft r-9 p-10 ta-center">';
   html+='<div class="fs-11 fw-700 c-warn mb-6">'+ic('alert')+'شكاوى الخدمة والجودة</div>';
   html+='<div class="fs-10 c-text-2 mb-6">جودة التحضير والخدمة (كل شكوى −5)</div>';
-  html+='<input id="bde-srv" type="number" min="0" max="100" value="'+(parseInt(d.excelNeg)||0)+'" class="w-100p bd-2-solid-warn r-8 p-10 fs-22 fw-800 ta-center ol-none c-warn bg-surface"/>';
+  html+='<input id="bde-srv" type="number" min="0" max="100" placeholder="—" value="'+vSrv+'" class="w-100p bd-2-solid-warn r-8 p-10 fs-22 fw-800 ta-center ol-none c-warn bg-surface"/>';
   html+='</div>';
   html+='</div>';
 
   // معاينة النتيجة
   html+='<div id="bde-preview" class="mt-10 bg-surface r-8 p-10 ta-center bd-1-solid-border">';
   html+='<div class="fs-11 c-text-3 mb-4">معاينة التأثير</div>';
-  html+='<div class="fs-13 c-text-2">تُكتب الأرقام لعرض النتيجة</div>';
+  html+='<div class="fs-13 c-text-2">يُكتب الرقمان لعرض النتيجة. إذا لم توجد تقييمات سلبية أو شكاوى يُكتب 0</div>';
   html+='</div>';
   html+='</div>';
 
@@ -640,6 +648,7 @@ function loadBonusEntryData(month,year){
   updateBonusEntryPreview(month,year);
 }
 
+function _bdeBoth(){return ['bde-neg','bde-srv'].every(function(i){var v=(document.getElementById(i)||{value:''}).value;return v!==''&&+v>=0;});}
 function updateBonusEntryPreview(month,year){
   var bid=(document.getElementById('bde-branch')||{value:''}).value;
   var neg=parseInt((document.getElementById('bde-neg')||{value:0}).value)||0;
@@ -648,6 +657,7 @@ function updateBonusEntryPreview(month,year){
 
   var item=window._bdeQualified&&window._bdeQualified.find(function(x){return x.bid===bid;});
   if(!item){prev.innerHTML='';return;}
+  if(!_bdeBoth()){prev.innerHTML='<div class="fs-12 c-warn">غير مكتمل: يُكتب الرقمان. إذا لم توجد تقييمات سلبية أو شكاوى يُكتب 0</div>';return;}
 
   // احسب النتيجة المؤقتة
   var satisfPts=Math.max(0,100-neg*5); // كل تقييم سلبي −5
@@ -670,6 +680,7 @@ async function saveBonusEntry(month,year){
   if(!bid){alert('الرجاء اختيار فرع');return;}
   var item=window._bdeQualified&&window._bdeQualified.find(function(x){return x.bid===bid;});
   if(!item)return;
+  if(!_bdeBoth()){alert('يجب كتابة الرقمين. إذا لم توجد تقييمات سلبية أو شكاوى يُكتب 0');return;}
   var neg=parseInt((document.getElementById('bde-neg')||{value:0}).value)||0;
   var srv=parseInt((document.getElementById('bde-srv')||{value:0}).value)||0;
   var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ...';}
