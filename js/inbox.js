@@ -276,7 +276,7 @@ async function ibOpenRef(col,id){
   var no=function(){alert('غير موجود، أو لا توجد صلاحية عليه');};
   try{
     if(col==='requests'){if(!_reqList.some(function(r){return r.id===id;})||!_reqCfg)await _reqLoad(true);var r=_reqList.find(function(x){return x.id===id;});return r&&_reqVisible(r)?openRequest(id):no();}
-    if(col==='teamTasks'){if(!_ibHas('team_tasks'))return no();if(!_tt.list.some(function(t){return t.id===id;}))await _ttLoad();if(!_tt.list.some(function(t){return t.id===id;}))return no();ttOpenPage();return ttOpen(id);}
+    if(col==='teamTasks'){if(!_ibHas('team_tasks'))return no();if(!_tt.list.some(function(t){return t.id===id;}))await _ttLoad();if(!_tt.list.some(function(t){return t.id===id;}))return no();if(!_tt.peers.length)await _ttLoadPeers();ttOpenPage();return ttOpen(id);}
     if(col==='tasks'){if(!_tfFind(id)){_tasks=await tkFetch(true);_tasksLoaded=true;}var t=_tfFind(id);return t&&(curRole==='super'||t.empId===curUser.id||t.reviewerId===curUser.id||_tfMyReview(t))?tfDetails(id):no();}
     if(col==='complaints'){
       var c=null;try{c=await attDoc('complaints',id);}catch(e){}

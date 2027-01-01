@@ -605,6 +605,7 @@ html[data-theme=dark] .cal-c.unseen,html[data-theme=dark] .cal-row.unseen,html[d
 .tt-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:4px 0 10px;}
 .tt-filters .finp{margin:0;}
 .tt-card{cursor:pointer;}
+.tt-card[style] .ui-card{border-inline-start:5px solid var(--c);}
 .tt-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;}
 .tt-meta .ui-meta{margin:0;}
 .tt-brand{background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);}

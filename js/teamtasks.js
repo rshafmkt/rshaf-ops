@@ -36,8 +36,8 @@ function _ttActC(){var u=curUser,m='team_tasks';return (u.viewMods||[]).indexOf(
 function _ttCanEdit(t){return _ttCanManage(t)||_ttOwnNew(t);}
 // زملاء القسم: الموظف في قسم إداري يسند لزميل من قسمه (مو مدير القسم ولا نفسه). القائمة من بطاقات قسمه اللي يقدر يقراها
 async function _ttLoadPeers(){
-  var me=curUser&&curUser.id,dp=_ttMyDept();_tt.peers=[];
-  if(curRole!=='supervisor'||!me||curUser.deptHead===true||!_isAdmUser()||!dp)return _tt.peers;
+  var me=curUser&&curUser.id,dp=_ttMyDept();if(_tt.peersOf!==me+'|'+dp){_tt.peers=[];_tt.peersOf=me+'|'+dp;} // نفس الحساب: القائمة القديمة تبقى لين توصل الجديدة، عشان أزرار المهمة المفتوحة ما تختفي
+  if(curRole!=='supervisor'||!me||curUser.deptHead===true||!_isAdmUser()||!dp)return _tt.peers=[];
   var rows=[];try{rows=await opsQuery('employees',[['userType','EQUAL',dp]]);}catch(e){console.warn('tt peers',e);return _tt.peers;}
   if(!curUser||curUser.id!==me)return [];
   _tt.peers=rows.filter(function(e){return e&&e.id&&e.id!==me&&!e.deleted&&e.deptHead!==true&&isAdminKind(e);}).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');});
@@ -148,7 +148,7 @@ function _ttCardHtml(t,i){
   var right=UI.chip(st[0],st[1]);
   var inner=UI.head((unseen?'<span class="cal-new">جديد</span>':'')+esc(t.title),_ttWho(t),right)+
     '<div class="tt-meta">'+_ttBrandChip(t.brand)+UI.meta(_ttDueTxt(t),'clock')+(late?UI.chip('متأخرة','bad'):soon?UI.chip('اقترب موعد التسليم','warn'):'')+'</div>';
-  return '<div class="tt-card" data-id="'+UI.attr(t.id)+'" onclick="ttOpen(this.getAttribute(\'data-id\'))" role="button" tabindex="0">'+UI.card(inner,{i:i,tone:late?'bad':unseen?'info':''})+'</div>';
+  return '<div class="tt-card"'+(t.brand&&t.brand!=='all'?' style="--c:'+_ttBrand(t.brand).color+'"':'')+' data-id="'+UI.attr(t.id)+'" onclick="ttOpen(this.getAttribute(\'data-id\'))" role="button" tabindex="0">'+UI.card(inner,{i:i,tone:late?'bad':unseen?'info':''})+'</div>';
 }
 
 // ── الملخص الشهري: الجديدة والمكتملة والمتأخرة، ولكل موظف ──

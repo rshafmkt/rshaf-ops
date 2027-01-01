@@ -21,6 +21,10 @@ await c._ttLoadPeers();
 assert.deepEqual(c._tt.peers.map(e => e.id), ['G2']);
 assert(c._ttCanPeer() && c._ttCanAdd(), 'الموظف يقدر يسند لزميله');
 assert.deepEqual(c._ttPeople().map(e => e.id), ['G2']);
+// تحديث القائمة ما يفضّيها وقت الانتظار (أزرار المهمة المفتوحة من التقويم)، وتبديل الحساب يفضّيها
+const pl = c._ttLoadPeers(); assert.deepEqual(c._tt.peers.map(e => e.id), ['G2']); await pl;
+c.curUser = E('Z1', { userType: 'acc' }); c.opsQuery = async () => []; const pz = c._ttLoadPeers(); assert.equal(c._tt.peers.length, 0); await pz;
+c.curUser = emps[1]; c.opsQuery = async () => emps.filter(e => e.userType === 'mkt'); await c._ttLoadPeers(); assert.deepEqual(c._tt.peers.map(e => e.id), ['G2']);
 // المهمة الجديدة: باسمه، لقسمه، بحقول القاعدة بس
 Object.assign(els, { 'tt-t': { value: ' تصميم بوست ' }, 'tt-a': { value: 'G2' }, 'tt-d': { value: '2027-01-03T17:00' }, 'tt-b': { value: 'rshaf' }, 'tt-x': { value: '' }, 'tt-l': { value: 'https://drive.google.com/x' }, 'tt-save': { disabled: false } });
 await c.ttSave('');
@@ -83,6 +87,7 @@ assert.deepEqual(c.calTasksOn('2027-01-04').map(t => t.brand), ['perk', ''], 'ا
 // نسخة 111: المهمة في التقويم بلون براندها، والضغط عليها يفتحها هي
 const row = c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03', brand: 'perk' }); assert(/data-id="n1"/.test(row) && /style="background:#/.test(row) && /بيرك/.test(row));
 assert(!/style="background/.test(c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03', brand: '' })));
-const opened = []; c.window.ibOpenRef = (...a) => opened.push(a.join('/')); c.ibOpenRef = c.window.ibOpenRef; c.calTaskOpen('team', 'n1'); assert.deepEqual(opened, ['teamTasks/n1']);
+const opened = []; c.window.ibOpenRef = (...a) => opened.push(a.join('/')); c.ibOpenRef = c.window.ibOpenRef; let has = true; c._ibHas = () => has; c.calTaskOpen('team', 'n1'); assert.deepEqual(opened, ['teamTasks/n1']);
+let pg = 0; c.ttOpenPage = () => pg++; has = false; c.calTaskOpen('team', 'n1'); assert(pg === 1 && opened.length === 1, 'حساب بدون القسم: الصفحة كالسابق');
 c.curRole = 'super'; c.curUser = null; c.supEmps = () => []; assert.deepEqual(c.calTaskPeople().map(p => p.id), ['H'], 'المدير العام: مدراء الأقسام كالعادة');
 console.log('teampeer: كل الاختبارات ناجحة');

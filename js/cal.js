@@ -147,7 +147,7 @@ function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.sr
 function calTaskBar(t){var b=calBrand(t.brand);return b?' style="background:'+b.color+'"':'';}
 function calTaskOpen(src,id){
   closeM();
-  if(src==='team'){if(id&&window.ibOpenRef)return ibOpenRef('teamTasks',id);ttOpenPage();return;} // المهمة نفسها، مو القائمة كلها
+  if(src==='team'){if(id&&window.ibOpenRef&&_ibHas('team_tasks'))return ibOpenRef('teamTasks',id);ttOpenPage();return;} // المهمة نفسها، مو القائمة كلها
   if(curRole==='super'){modClick('tasks');return;}
   supModById('tasks');
 }
@@ -216,7 +216,7 @@ function calRender(){
     brs.map(function(b){return '<option value="'+UI.attr(b.id)+'"'+(_cal.brand===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>';
   h+='<div class="cal-legend">'+listItems('calKinds').map(function(x){var k=calKind(x.id);return '<span><i style="background:'+k[2]+'"></i>'+esc(en?k[1]:k[0])+'</span>';}).join('')+'</div>';
   // ألوان البراندات الموجودة في الشهر: خط اللون على جنب الفعالية أو المهمة
-  var used=listItems('brands').filter(function(b){return b.id!=='all'&&((_cal.tasks||[]).some(function(t){return t.brand===b.id&&calYm(t.date)===ym;})||(_cal.doc.events||[]).some(function(e){return e.brand===b.id&&calSees(e);}));});
+  var used=_listAll('brands').filter(function(b){return b.id!=='all'&&((_cal.tasks||[]).some(function(t){return t.brand===b.id&&calYm(t.date)===ym;})||(_cal.doc.events||[]).some(function(e){return e.brand===b.id&&calSees(e);}));});
   if(used.length)h+='<div class="cal-legend cal-blegend"><b>'+calL('لون البراند:','Brand color:')+'</b>'+used.map(function(x){var b=calBrand(x.id);return '<span><i style="background:'+b.color+'"></i>'+esc(b.name)+'</span>';}).join('')+'</div>';
   h+='<div class="cal-grid">'+CAL_DAYS.map(function(d){return '<div class="cal-dh">'+(en?d[1]:d[0])+'</div>';}).join('');
   for(var i=0;i<first;i++)h+='<div class="cal-c empty"></div>';
