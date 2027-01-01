@@ -44,15 +44,21 @@ assert(!('status' in e1) && !('createdBy' in e1) && !('createdAt' in e1)); asser
 for (const [x, ok] of [[{ modules: ['team_tasks'], acts: ['team_tasks:o'] }, false], [{ modules: ['team_tasks'], acts: ['team_tasks:c'] }, true], [{ acts: [] }, true], [{ viewMods: ['team_tasks'] }, false]]) { c.curUser = { ...emps[1], ...x }; assert.equal(c._ttCanEdit(T0), ok, 'الزر مثل القاعدة: ' + JSON.stringify(x)); } c.curUser = emps[1];
 for (const id of ['n2', 'n3', 'n4', 'n5', 'n6']) await assert.rejects(c.ttSave(id), /لمدير القسم/, id);
 assert.equal(saved.length, 1);
-// نموذج التعديل: يفتح لصاحبها بدون زر الحذف، وما يفتح بعد بدء التنفيذ. ومدير القسم كالسابق
+// نموذج التعديل: يفتح لصاحبها ومعه حذفها، وما يفتح بعد بدء التنفيذ. ومدير القسم كالسابق
 let html = ''; c.showM = h => { html = h; }; c.listItemsFor = () => []; c.orgHeadHint = () => ''; c.RS_FILE_TXT = ''; c.UI.icon = () => '';
-c.ttEdit('n1'); assert(/تعديل المهمة/.test(html) && !/ttDelete/.test(html));
+c.ttEdit('n1'); assert(/تعديل المهمة/.test(html) && /ttDelOwn/.test(html) && !/ttDelete/.test(html), 'حذف صاحب المهمة مستقل عن حذف المدير');
 assert(/<option value="">عام/.test(html), 'المهمة العامة تبقى عامة'); assert(!/— اختيار —/.test(html));
 c.listItemsFor = () => [{ id: 'rshaf', name: 'رشف' }, { id: 'all', name: 'عام' }]; c.ttEdit('n1'); assert(/value="all" selected/.test(html) && !/<option value="">عام/.test(html)); c.listItemsFor = () => [];
 // فشل رفع الملف بعد الحفظ: رسالته غير رسالة فشل الحفظ
 c._ttSaveFiles = async () => { throw new Error('x'); }; await assert.rejects(c.ttSave('n1'), /تم حفظ المهمة/); c._ttSaveFiles = async () => {}; saved.length = 1;
 html = ''; c.ttEdit('n2'); assert.equal(html, '');
 c.curUser = emps[0]; c.ORG.team = [emps[1], emps[2]]; c.ttEdit('n2'); assert(/ttDelete/.test(html), 'مدير القسم يعدّل ويحذف كالسابق'); c._tt.list.push({ ...T0, id: 'n7', assigneeId: 'ZZ' }); c.ttEdit('n7'); assert(/— اختيار —/.test(html), 'المسؤول غير الموجود ما ينتقل لغيره بصمت'); c.curUser = emps[1]; c.ORG.team = [];
+// نسخة 111: صاحبها يحذفها وهي جديدة بس، وبعد التأكيد
+const dels = []; let yes = false; c.confirm = () => yes; c.fbDel = async (col, id) => { dels.push(col + '/' + id); };
+await c.ttDelOwn('n1'); assert.equal(dels.length, 0, 'بدون تأكيد ما تنحذف'); yes = true;
+for (const id of ['n2', 'n3', 'n4', 'n5', 'n6', 'nope']) await c.ttDelOwn(id); assert.equal(dels.length, 0);
+await c.ttDelOwn('n1'); assert.deepEqual(dels, ['teamTasks/n1']);
+c.fbDel = async () => { throw new Error('x'); }; await assert.rejects(c.ttDelOwn('n1'), /لم تُحذف المهمة/);
 // مين أسندها لمين
 assert.equal(c._ttFrom({ createdBy: 'G1', createdByName: 'G1', assigneeId: 'G2', assigneeName: 'G2' }), 'G1');
 assert.equal(c._ttFrom({ createdBy: 'G2', createdByName: 'G2', assigneeId: 'G2', assigneeName: 'G2' }), '', 'أسندها لنفسه');
@@ -74,5 +80,9 @@ c._calVals = () => ['G2']; c._taskParseLinks = () => []; c.calTasks = async () =
 await c.calTaskSave(); assert.equal(saved.length, 1); assert.equal(saved[0][2].brand, 'perk');
 c._cal.tasks = ['perk', 'rshaf', ''].map(b => ({ date: '2027-01-04', brand: b })); c._cal.brand = 'perk';
 assert.deepEqual(c.calTasksOn('2027-01-04').map(t => t.brand), ['perk', ''], 'العام يظهر مع أي براند'); c._cal.brand = ''; assert.equal(c.calTasksOn('2027-01-04').length, 3);
+// نسخة 111: المهمة في التقويم بلون براندها، والضغط عليها يفتحها هي
+const row = c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03', brand: 'perk' }); assert(/data-id="n1"/.test(row) && /style="background:#/.test(row) && /بيرك/.test(row));
+assert(!/style="background/.test(c.calTaskRow({ src: 'team', id: 'n1', title: 'x', date: '2027-01-03', brand: '' })));
+const opened = []; c.window.ibOpenRef = (...a) => opened.push(a.join('/')); c.ibOpenRef = c.window.ibOpenRef; c.calTaskOpen('team', 'n1'); assert.deepEqual(opened, ['teamTasks/n1']);
 c.curRole = 'super'; c.curUser = null; c.supEmps = () => []; assert.deepEqual(c.calTaskPeople().map(p => p.id), ['H'], 'المدير العام: مدراء الأقسام كالعادة');
 console.log('teampeer: كل الاختبارات ناجحة');

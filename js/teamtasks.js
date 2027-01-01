@@ -29,7 +29,7 @@ function _ttCanReview(t){
   return _ttIsMgr()&&t.dept===_ttMyDept()&&t.assigneeId!==_ttMe()&&(t.submittedBy||'')!==_ttMe();
 }
 function _ttCanManage(t){return curRole==='super'||(_ttIsMgr()&&t.dept===_ttMyDept());}
-// الموظف اللي أسند مهمة لزميله يعدّلها وهي «جديدة» بس (نفس القاعدة في firestore.rules). الحذف والملاحظة والاعتماد لمدير القسم
+// الموظف اللي أسند مهمة لزميله يعدّلها أو يحذفها وهي «جديدة» بس (نفس القاعدة في firestore.rules). الملاحظة والاعتماد لمدير القسم
 function _ttOwnNew(t){return !!t&&curRole==='supervisor'&&!_ttIsMgr()&&_ttCanPeer()&&t.status==='new'&&t.createdBy===_ttMe()&&_tt.peers.some(function(e){return e.id===t.assigneeId;})&&t.dept===_ttMyDept()&&_ttActC();}
 // نفس noRo و act في القواعد: البطاقة بدون acts، أو القسم مو مكتوب فيها، زي ما كانت
 function _ttActC(){var u=curUser,m='team_tasks';return (u.viewMods||[]).indexOf(m)<0&&(!_acList(u)||(u.modules||[]).indexOf(m)<0||u.acts.indexOf(m+':c')>=0);}
@@ -197,8 +197,8 @@ function ttEdit(id){
     '<label class="flbl">التفاصيل (اختياري)</label><textarea class="finp" id="tt-x" rows="4" placeholder="المطلوب بالضبط، المقاسات، النص، المرجع">'+esc(t.details||'')+'</textarea>'+
     '<label class="flbl">روابط (اختياري، كل رابط في سطر، مثل درايف أو شيت)</label><textarea class="finp" id="tt-l" rows="2" dir="ltr">'+esc((t.links||[]).join('\n'))+'</textarea>'+
     _ttFilePickHtml()+
-    (id&&!_ttIsMgr()?'<div class="cal-sub mb-8">'+L('يمكن التعديل ما دامت المهمة جديدة. وبعد بدء التنفيذ يعدّلها مدير القسم.','You can edit while the task is new. After work starts, the department head edits it.')+'</div>':'')+
-    '<div class="fbrow">'+(id&&_ttIsMgr()?'<button class="fcancel c-bad" data-id="'+UI.attr(id)+'" onclick="ttDelete(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
+    (id&&!_ttIsMgr()?'<div class="cal-sub mb-8">'+L('يمكن التعديل أو الحذف ما دامت المهمة جديدة. وبعد بدء التنفيذ يكون ذلك لمدير القسم.','You can edit or delete while the task is new. After work starts, only the department head can.')+'</div>':'')+
+    '<div class="fbrow">'+(id?'<button class="fcancel c-bad" data-id="'+UI.attr(id)+'" onclick="'+(_ttIsMgr()?'ttDelete':'ttDelOwn')+'(this.getAttribute(\'data-id\'))">حذف</button>':'<button class="fcancel" onclick="closeM()">إلغاء</button>')+
     '<button class="fok" id="tt-save" data-id="'+UI.attr(id||'')+'" onclick="ttSave(this.getAttribute(\'data-id\'))">حفظ</button></div>');
 }
 function _ttLinks(txt){return String(txt||'').split(/\s+/).map(function(s){return s.trim();}).filter(function(s){return /^https?:\/\/\S+$/i.test(s);}).slice(0,10);}
@@ -231,6 +231,13 @@ async function ttSave(id){
     await _ttSaveFiles(id,'brief');
     closeM();await ttInit(_tt.el);
   }catch(e){btn.disabled=false;if(saved){closeM();alert(L('تم حفظ المهمة، ولم يُرفع الملف. يمكن إضافته من «تعديل».','The task was saved, but the file was not uploaded. Add it from Edit.'));ttInit(_tt.el);return;}alert('لم تُحفظ — '+(peer&&old?L('قد يكون المسؤول بدأ التنفيذ. الرجاء تحديث الصفحة. ','The assignee may have started. Please refresh. '):'')+(e.message||''));}
+}
+// حذف صاحب المهمة لمهمته الجديدة. اسم مستقل لأن زر ttDelete مربوط بصلاحية «حذف» في الأدوار (js/userroles.js). والحذف ينكتب في سجل التعديلات
+async function ttDelOwn(id){
+  var t=_tt.list.find(function(x){return x.id===id;});if(!_ttOwnNew(t))return;
+  if(!confirm(L('حذف المهمة نهائياً؟ ستختفي عند المسؤول أيضاً.','Delete this task for good? It will also disappear for the assignee.')))return;
+  try{await fbDel('teamTasks',id);fbInvalidate('teamTasks');closeM();await ttInit(_tt.el);}
+  catch(e){alert(L('لم تُحذف المهمة. قد يكون المسؤول بدأ التنفيذ. الرجاء تحديث الصفحة. ','The task was not deleted. The assignee may have started. Please refresh. ')+(e.message||''));}
 }
 async function ttDelete(id){
   if(!confirm('حذف المهمة نهائياً؟'))return;
@@ -300,6 +307,7 @@ async function ttOpen(id){
   if(_ttCanReview(t)&&t.status==='done')act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'reopen\')">إعادة فتحها</button>';
   if(_ttCanManage(t))act+='<button class="fcancel"'+idA+' onclick="ttReview(this.getAttribute(\'data-id\'),\'note\')">ملاحظة</button>';
   if(_ttCanEdit(t))act+='<button class="fcancel"'+idA+' onclick="ttEdit(this.getAttribute(\'data-id\'))">تعديل</button>';
+  if(_ttOwnNew(t))act+='<button class="fcancel c-bad"'+idA+' onclick="ttDelOwn(this.getAttribute(\'data-id\'))">'+L('حذف','Delete')+'</button>';
   h+=(_ttCanReview(t)&&(t.status==='review'||t.status==='done')||_ttCanManage(t)?'<label class="flbl mt-10">ملاحظتك (مطلوبة عند الإرجاع للتعديل)</label><textarea class="finp" id="tt-rn" rows="2"></textarea>':'');
   h+='<div class="fbrow wrap-wrap">'+act+'<button class="fcancel" onclick="closeM()">إغلاق</button></div>';
   showM(h);

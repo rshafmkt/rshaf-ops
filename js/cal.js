@@ -142,10 +142,12 @@ async function calTasks(){
   return out;
 }
 function calTasksOn(d){return (_cal.tasks||[]).filter(function(t){return t.date===d&&calBrandOk(t);});}
-function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'))"><span class="cal-bar cal-tbar"></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b>'+calBrandTag(t)+'<div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+(t.by?' · من '+esc(t.by):'')+'</div></div></div>';}
-function calTaskOpen(src){
+function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" data-id="'+UI.attr(t.id||'')+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'),this.getAttribute(\'data-id\'))"><span class="cal-bar cal-tbar"'+calTaskBar(t)+'></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b>'+calBrandTag(t)+'<div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+(t.by?' · من '+esc(t.by):'')+'</div></div></div>';}
+// لون البراند على خط المهمة
+function calTaskBar(t){var b=calBrand(t.brand);return b?' style="background:'+b.color+'"':'';}
+function calTaskOpen(src,id){
   closeM();
-  if(src==='team'){ttOpenPage();return;}
+  if(src==='team'){if(id&&window.ibOpenRef)return ibOpenRef('teamTasks',id);ttOpenPage();return;} // المهمة نفسها، مو القائمة كلها
   if(curRole==='super'){modClick('tasks');return;}
   supModById('tasks');
 }
@@ -213,13 +215,16 @@ function calRender(){
   if(brs.length)h+='<select class="finp" style="margin:6px 0 4px" onchange="calBrandSet(this.value)" aria-label="'+calL('البراند','Brand')+'"><option value="">'+calL('كل البراندات','All brands')+'</option>'+
     brs.map(function(b){return '<option value="'+UI.attr(b.id)+'"'+(_cal.brand===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>';
   h+='<div class="cal-legend">'+listItems('calKinds').map(function(x){var k=calKind(x.id);return '<span><i style="background:'+k[2]+'"></i>'+esc(en?k[1]:k[0])+'</span>';}).join('')+'</div>';
+  // ألوان البراندات الموجودة في الشهر: خط اللون على جنب الفعالية أو المهمة
+  var used=listItems('brands').filter(function(b){return b.id!=='all'&&((_cal.tasks||[]).some(function(t){return t.brand===b.id&&calYm(t.date)===ym;})||(_cal.doc.events||[]).some(function(e){return e.brand===b.id&&calSees(e);}));});
+  if(used.length)h+='<div class="cal-legend cal-blegend"><b>'+calL('لون البراند:','Brand color:')+'</b>'+used.map(function(x){var b=calBrand(x.id);return '<span><i style="background:'+b.color+'"></i>'+esc(b.name)+'</span>';}).join('')+'</div>';
   h+='<div class="cal-grid">'+CAL_DAYS.map(function(d){return '<div class="cal-dh">'+(en?d[1]:d[0])+'</div>';}).join('');
   for(var i=0;i<first;i++)h+='<div class="cal-c empty"></div>';
   for(var d=1;d<=days;d++){
     var ds=ym+'-'+String(d).padStart(2,'0'),evs=calEventsOn(ds),tks=calTasksOn(ds),room=Math.max(0,2-evs.length);
     h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length||tks.length?' has':'')+(evs.some(calIsNew)?' unseen':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+
       evs.slice(0,2).map(function(e){var b=calBrand(e.brand);return '<span class="cal-ev" style="background:'+calKind(e.kind)[2]+(b?';border-inline-start:4px solid '+b.color:'')+'">'+esc(e.title)+'</span>';}).join('')+
-      tks.slice(0,room).map(function(t){return '<span class="cal-ev cal-tk">'+esc(t.title)+'</span>';}).join('')+
+      tks.slice(0,room).map(function(t){var b=calBrand(t.brand);return '<span class="cal-ev cal-tk"'+(b?' style="border:1px solid '+b.color+';border-inline-start-width:5px"':'')+'>'+esc(t.title)+'</span>';}).join('')+
       (evs.length+tks.length>2?'<span class="cal-more">+'+(evs.length+tks.length-2)+'</span>':'')+'</div>';
   }
   h+='</div>';
