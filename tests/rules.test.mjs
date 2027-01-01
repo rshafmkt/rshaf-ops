@@ -657,6 +657,14 @@ await t('6: المالية (قسم المعدات) تقرا', getDoc(D(fin, 'equ
 await t('6: المالية ما تعدّل', updateDoc(D(fin, 'equipment/EQA'), { name: 'f' }), false);
 await t('6: التسويق ما يقرا المعدات', getDoc(D(m, 'equipment/EQA')), false);
 await t('6: المشرف ما يحذف جهاز', deleteDoc(D(a, 'equipment/EQA')), false);
+// الحفظ الآمن: التعديل وسجل التعديلات في عملية واحدة (صيانة ونقل جهاز للمشرف، ونقل فرع وزيارة للمدير العام)
+{ const wb = (d, log, f) => { const w = writeBatch(d); f(w); w.set(doc(collection(d, 'auditLog')), log); return w.commit(); }, AU = au('U_a', 'A', 'branch'), SU = au('U_super', 'admin', '');
+  await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); await S2(f, 'equipment/EQT', { name: 'x', branchId: 'BR1', ownerId: 'A', moves: [], maint: [] }); await S2(f, 'employees/TR1', { name: 'x', branches: [{ branchId: 'Z' }] }); await S2(f, 'employees/TR2', { name: 'y', branches: [] }); });
+  await t('حفظ آمن: المشرف يضيف صيانة مع السجل', wb(a, AU, w => w.update(D(a, 'equipment/EQT'), { maint: [{ cost: 1 }], updatedAt: 't' })), true);
+  await t('حفظ آمن: المشرف ينقل جهازه مع السجل', wb(a, AU, w => w.update(D(a, 'equipment/EQT'), { ownerId: 'B', branchId: 'BR2', moves: [{ to: 'BR2' }], updatedAt: 't' })), true);
+  const mv = d => w => { w.update(D(d, 'employees/TR1'), { branches: [] }); w.update(D(d, 'employees/TR2'), { branches: [{ branchId: 'Z' }] }); w.set(D(d, 'branchTransferLog/T1'), { branchId: 'Z', fromEmpId: 'TR1', toEmpId: 'TR2', date: rdy }); };
+  await t('حفظ آمن: المشرف ما ينقل فرع', wb(a, AU, mv(a)), false); await t('حفظ آمن: المدير العام ينقل فرع مع السجل', wb(sup, SU, mv(sup)), true);
+  await t('حفظ آمن: المدير العام يضيف زيارة مع السجل', wb(sup, SU, w => w.set(D(sup, 'adminVisits/T1'), { supId: 'A', note: 'x', deduct: true })), true); }
 // 7) الصيانة الوقائية
 const prev = { empId: 'A', title: 'p', createdBy: 'system', status: 'pending', importance: 0, source: { type: 'preventive', eqId: 'EQA' } };
 await t('7: السكربت يفتح مهمة صيانة وقائية', setDoc(D(integ, 'tasks/prev_EQA_20261220'), prev), true);

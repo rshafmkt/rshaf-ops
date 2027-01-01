@@ -86,7 +86,7 @@ function renderSupVisitNotes(){
 // ── نموذج الزيارة ──
 var AV_CK_ADD='إضافة قائمة تقييم الفرع',AV_CK_REMOVE='إزالة قائمة التقييم';
 function openAdminVisitForm(){
-  _avPhotos=[];window._avPhotos=_avPhotos;window._avCheck=false;
+  _avPhotos=[];window._avPhotos=_avPhotos;window._avDraft=null;window._avCheck=false;
   var brs=_bonusBranchList();
   var h='<div class="shtitle">زيارة جديدة — ملاحظات المشرف</div>'+
     '<label class="flbl">الفرع *</label><select class="finp" id="av-br" onchange="_avMarkPrev()"><option value="">— اختيار —</option>'+
@@ -145,15 +145,24 @@ async function saveAdminVisit(){
   try{
     var v={date:date,time:vtime,shift:_avShiftOf(vtime),branchId:x.bid||x.branch.name,branchName:x.branch.name,supId:x.emp.id,supName:x.emp.name,
       checklist:checklist,score:score,total:total,note:note,deduct:deduct,photoCount:_avPhotos.length,createdAt:new Date().toISOString()};
-    var res=await fbAdd('adminVisits',v);
-    v.id=res&&res.name?res.name.split('/').pop():'';
-    for(var i=0;i<_avPhotos.length;i++)await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});
-    if(v.id)_avPhotoCache[v.id]=_avPhotos.slice();
-    if(!_avList.some(function(z){return z.id===v.id;}))_avList.push(v);
-    if(deduct)await _avSyncSupNotes(v.supId,v.supName,date);
+    // «إعادة المحاولة» بعد فشل صورة تكمّل نفس الزيارة: ما تنضاف زيارة ثانية (ولا خصم ثاني)، والصورة المرفوعة ما تتكرر
+    var dr=window._avDraft=window._avDraft||{id:_auId(),at:v.createdAt,up:[]};v.createdAt=dr.at;
+    if(!dr.saved)try{await fbTx([{col:'adminVisits',id:dr.id,add:v}]);dr.saved=1;if(window.pushPing)pushPing('adminVisits',dr.id);}catch(e){if(!e||!e.conflict)throw e;} // conflict = انحفظت وانقطع الرد
+    if(!dr.saved||dr.again)await fbUp('adminVisits',dr.id,v);
+    dr.saved=dr.again=1;v.id=dr.id;
+    _avList=_avList.filter(function(z){return z.id!==v.id;}).concat([v]);
+    // الخصم ينحسب للمشرف الحالي، ولأي مشرف أو شهر سبق اختياره قبل الإعادة. فشله ما يوقف الصور، والإعادة تكمله
+    var dq=dr.ded=dr.ded||[],de=null,now=[v.supId,v.supName,date];
+    if(deduct&&!dq.some(function(q){return String(q)===String(now);}))dq.push(now);
+    for(var q=dq.length-1;q>=0;q--)try{await _avSyncSupNotes(dq[q][0],dq[q][1],dq[q][2]);}catch(x){de=x;}
+    for(var j=dr.up.length-1;j>=0;j--)if(_avPhotos.indexOf(dr.up[j].data)<0){await fbDel('adminVisitPhotos',dr.up[j].id);dr.up.splice(j,1);}
+    for(var i=0;i<_avPhotos.length;i++){if(dr.up.some(function(p){return p.data===_avPhotos[i];}))continue;
+      var pr=await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});dr.up.push({data:_avPhotos[i],id:pr&&pr.name?pr.name.split('/').pop():''});}
+    _avPhotoCache[v.id]=_avPhotos.slice();if(de)throw de;
     var d=new Date(date+'T00:00:00');window._avM={y:d.getFullYear(),m:d.getMonth()+1};
     closeM();renderSupNotes();
-  }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';throw e;}
+  }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';if(!(window._avDraft&&window._avDraft.saved))throw e;
+    alert('حُفظت الزيارة، ولم يكتمل حفظ الصور أو الخصم: '+(e&&e.message||'')+'. زر «إعادة المحاولة» يكمل الزيارة نفسها بدون تكرار.');renderSupNotes();}
 }
 async function _avToggleDeduct(id){
   var v=_avList.find(function(x){return x.id===id;});if(!v)return;

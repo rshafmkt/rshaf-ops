@@ -911,74 +911,11 @@ function transferBranch(fromEmpId,branchIdx){
   var opts=orgSups().filter(function(e){return e.id!==fromEmpId;}).map(function(e){return'<option value="'+e.id+'">'+e.name+'</option>';}).join('');
   showM('<div class="shtitle">نقل فرع</div>'+
     '<div class="ta-center fs-14 fw-700 c-brand mb-14">'+b.name+'</div>'+
-    '<div class="fs-11 c-text-3 ta-center mb-12">سيتم نقل جميع السجلات التاريخية تلقائياً</div>'+
+    '<div class="fs-11 c-text-3 ta-center mb-12">تنتقل السجلات من تاريخ اليوم، والأقدم تبقى باسم المشرف السابق</div>'+
     '<label class="flbl">نقل إلى</label><select class="finp" id="tbto"><option value="">— اختيار —</option>'+opts+'</select>'+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button>'+
     '<button class="fok" id="fok" onclick="doTransferBranch(window._tfFromId,window._tfIdx)">نقل ✓</button></div>');
 }
-
-// سجلات الفرع من تاريخ النقل فصاعداً تنتقل للمشرف الجديد، والأقدم تبقى باسم القديم
-async function trRecs(branchId,fromId,toId,toName,day){
-  if(branchId){
-    try{
-      // visits2 — فقط من تاريخ النقل
-      var visits=await fbGet('visits2');
-      var toUpdate=visits.filter(function(v){return v.branchId===branchId&&v.empId===fromId&&(v.date||'')>=day;});
-      for(var v=0;v<toUpdate.length;v++){await fbUp('visits2',toUpdate[v].id,{empId:toId});}
-      // branchEvals — فقط من تاريخ النقل
-      var bEvals=await fbGet('branchEvals');
-      var bToUp=bEvals.filter(function(e){return e.branchId===branchId&&e.supervisorId===fromId&&(e.date||'')>=day;});
-      for(var b2=0;b2<bToUp.length;b2++){await fbUp('branchEvals',bToUp[b2].id,{supervisorId:toId,supervisorName:toName});}
-      // housingEvals — فقط من تاريخ النقل
-      var hEvals=await fbGet('housingEvals');
-      var hToUp=hEvals.filter(function(e){return e.branchId===branchId&&e.supervisorId===fromId&&(e.date||'')>=day;});
-      for(var h2=0;h2<hToUp.length;h2++){await fbUp('housingEvals',hToUp[h2].id,{supervisorId:toId,supervisorName:toName});}
-    }catch(err){console.warn('Transfer records update error:',err);return false;}
-  }
-  return true;
-}
-
-async function doTransferBranch(fromEmpId,branchIdx){
-  var toEmpId=document.getElementById('tbto').value;if(!toEmpId){alert('الرجاء اختيار مشرف');return;}
-  var fromEmp=emps.find(function(e){return e.id===fromEmpId;});
-  var toEmp=emps.find(function(e){return e.id===toEmpId;});if(!fromEmp||!toEmp)return;
-  var btn=document.getElementById('fok');if(btn){btn.disabled=true;btn.textContent='جارٍ النقل...';}
-  var fromBranches=[].concat(fromEmp.branches||[]);
-  var branch=fromBranches[branchIdx];
-  if(!branch){alert('الفرع غير موجود');if(btn){btn.disabled=false;btn.textContent='نقل';}return;}
-  if(!branch.branchId){branch=Object.assign({},branch,{branchId:genBranchId()});fromBranches[branchIdx]=branch;} // بدون معرّف لا يمكن تتبع الملكية
-  var branchId=branch.branchId;
-  // ── نقل الفرع ──
-  var toBranches=[].concat(toEmp.branches||[],[branch]);
-  await fbUp('employees',toEmpId,{branches:toBranches});
-  var ti=emps.findIndex(function(x){return x.id===toEmpId;});if(ti!==-1)emps[ti].branches=toBranches;
-  fromBranches.splice(branchIdx,1);
-  await fbUp('employees',fromEmpId,{branches:fromBranches});
-  var fi=emps.findIndex(function(x){return x.id===fromEmpId;});if(fi!==-1)emps[fi].branches=fromBranches;
-  // ── تحديث السجلات من تاريخ النقل فصاعداً فقط ──
-  var transferDateStr=bizDate(); // اليوم التشغيلي (قبل 4 فجراً = اليوم السابق)
-  await trRecs(branchId,fromEmpId,toEmpId,toEmp.name,transferDateStr);
-  // حفظ سجل النقل
-  await fbAdd('branchTransferLog',{
-    branchId:branchId,
-    branchName:branch.name,
-    branchData:branch,
-    fromEmpId:fromEmpId,
-    fromEmpName:fromEmp.name,
-    toEmpId:toEmpId,
-    toEmpName:toEmp.name,
-    date:transferDateStr,
-    ts:Date.now()
-  });
-  window._branchTransferLog=(window._branchTransferLog||[]).concat([{
-    branchId:branchId,branchName:branch.name,branchData:branch,
-    fromEmpId:fromEmpId,toEmpId:toEmpId,date:transferDateStr,ts:Date.now()
-  }]);
-  closeM();
-  alert('✓ تم نقل '+branch.name+' إلى '+toEmp.name+' من '+transferDateStr);
-  openVisitSettings(fromEmpId);
-}
-
 
 // ── WEEK HELPERS ──
 function _satOf(d){
