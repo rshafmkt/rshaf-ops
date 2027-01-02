@@ -35,7 +35,7 @@ function tmPin(){
   for(;;){
     var b=new Uint8Array(40),s='';
     while(s.length<10){crypto.getRandomValues(b);for(var i=0;i<b.length&&s.length<10;i++)if(b[i]<250)s+=b[i]%10;}
-    if(!pcCheck(s)&&!pcTmpOk(s))return s;
+    if(!pcCheck(s)&&!/^[12]/.test(s))return s; // 1 و2: شكل الكلمة المؤقتة (pcTmpOk)
   }
 }
 // حساب دخول جديد للكلمة. الكلمة اللي لها حساب من قبل ما تنفع، بدون ما نقول لمين.
