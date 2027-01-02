@@ -31,7 +31,8 @@ async function fpUid(x){
   try{return await pcAccount(x.iq);}catch(e){if(!e||!e.pc)throw e;}
   var j;try{j=await _idt('accounts:signInWithPassword',{email:await pinEmail(x.iq),password:_pinPw(x.iq),returnSecureToken:true});}catch(e){if(_isBadLogin(e))return '';throw e;}
   var r=await attDoc('roles',j.localId);
-  return !r||(x.emp?r.role==='supervisor'&&r.empId===x.o.id:r.role==='staff'&&r.subId===x.o.id)?j.localId:'';
+  if(r&&!(x.emp?r.role==='supervisor'&&r.empId===x.o.id:r.role==='staff'&&r.subId===x.o.id))return '';
+  _pcTmp[j.localId]=1;return j.localId;
 }
 // شخص واحد. البطاقة تُقرأ من جديد: لو صارت له كلمة سر أو خرج أثناء العمل لا نلمسه
 async function fpOne(x){
@@ -41,7 +42,6 @@ async function fpOne(x){
   if(x.emp?o.authUid==='':o.att&&o.att.enabled===false){x.st='off';return;}
   var uid=await fpUid(x);if(!uid){x.st='used';return;}
   window._pcWho=x.name;
-  await fbUp(x.emp?'employees':'subEmployees',x.o.id,{firstUid:uid}); // قبل الصلاحية: لا يوجد وقت يُفتح فيه الحساب بدون إلزام التغيير
   try{if(x.emp)await pcLinkEmp(o,uid);else await pcLinkSub(Object.assign({},o,{att:fpAtt(o)}),uid);}finally{window._pcWho='';}
   x.st='done';x.iq='';
 }
@@ -104,10 +104,10 @@ function fpLang(){if(FP.saving)return;var n=FP.next;rsToggleLang();fpForm(n);}
 function fpOut(){if(FP.saving)return;fpClear();doLogout();}
 // عند الخروج من أي حساب: لا يبقى شيء من بيانات الموظفين في ذاكرة الصفحة
 function fpWipe(){fpClear();FP.list=[];FP.msg='';if(window.SI){SI.docs={};SI.cards=[];SI.rows=[];}if(window.PF){PF.docs={};PF.list=[];}}
-// انقطع الاتصال في آخر الحفظ: هل صارت الكلمة الجديدة هي الفعلية؟ لو لا، ترجع الجلسة كما كانت
+// انقطع الاتصال في آخر الحفظ: هل صارت الكلمة الجديدة هي الفعلية، ولصاحب الجلسة نفسه؟ لو لا، ترجع الجلسة كما كانت
 async function fpTook(pin){
-  var was=_auth;
-  try{await authSignIn(pin);if(await authRoleOf(_auth.uid))return true;}catch(e){}
+  var was=_auth,r;
+  try{await authSignIn(pin);r=await authRoleOf(_auth.uid);if(r&&(curRole==='staff'?r.role==='staff'&&r.subId===curStaff.subId:r.role==='supervisor'&&r.empId===curUser.id))return true;}catch(e){}
   _auth=was;return false;
 }
 async function fpSave(){

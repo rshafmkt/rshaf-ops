@@ -40,12 +40,17 @@ db.employees.e3 = { name: 'موقوف', authUid: '' }; db.empProfiles.emp_e3 = {
 log.length = 0; await c.fpOne({ ...P.emp_e3, st: 'ok' }); await c.fpOne({ ...P.o2, st: 'ok' }); assert.equal(log.length, 0);
 // الحفظ: لا خروج أثناءه، وانقطاع آخر خطوة يُكمل بالكلمة التي حُفظت
 { const el = {}; c.document = { getElementById: k => el[k] ||= { textContent: '', innerHTML: '' } }; c.alert = m => { c.al = m; }; c.doLogout = () => { c.out = 1; }; c.setTimeout = () => {};
-  let typed = '4829175306', opened = 0, real = '', go; c.pcRead = () => ({ pin: typed, err: '' }); c.authSignIn = async p => { if (c.net) throw new Error('net'); c._auth = { uid: 'r' + p }; }; c.authRoleOf = async u => u === 'r' + real ? {} : null;
+  let typed = '4829175306', opened = 0, real = '', go; c.pcRead = () => ({ pin: typed, err: '' }); c.authSignIn = async p => { if (c.net) throw new Error('net'); c._auth = { uid: 'r' + p }; }; c.curRole = 'staff'; c.curStaff = { subId: 's1' }; let whose = 's1'; c.authRoleOf = async u => u === 'r' + real ? { role: 'staff', subId: whose } : null;
   const start = () => { c.FP.iq = 'cur'; c.FP.next = () => { opened++; }; c.FP.saving = false; c.FP.sent = ''; c._auth = { uid: 'old' }; };
   start(); c._pcSwap = () => new Promise(r => { go = r; }); let w = c.fpSave(); c.fpOut(); assert.equal(c.out, undefined); await c.fpSave(); go(); await w; assert.equal(opened, 1);
   start(); c.net = 1; c._pcSwap = async () => { real = typed; throw new Error('net'); }; await c.fpSave(); assert.equal(opened, 1); assert.equal(c._auth.uid, 'old'); c.net = 0; typed = '7301846295'; await c.fpSave(); assert.equal(opened, 2); assert.match(c.al, /المحاولة الأولى/);
   start(); real = ''; c._pcSwap = async () => { throw new Error('net'); }; await c.fpSave(); assert.equal(opened, 2); assert.equal(c._auth.uid, 'old'); c.fpOut(); assert.equal(c.out, 1); assert.equal(c.FP.iq, '');
-  c.FP.list = [1]; c.window.SI = c.SI; c.SI.docs = { a: 1 }; c.fpWipe(); assert.equal(c.FP.list.length, 0); assert.equal(Object.keys(c.SI.docs).length, 0); }
+  start(); real = typed; whose = 's2'; c._pcSwap = async () => { throw Object.assign(new Error('net')); }; await c.fpSave(); assert.equal(opened, 2); assert.equal(c._auth.uid, 'old'); // حساب شخص آخر لا يُفتح
+  c.curRole = 'super'; c.FP.list = [1]; c.window.SI = c.SI; c.SI.docs = { a: 1 }; c.fpWipe(); assert.equal(c.FP.list.length, 0); assert.equal(Object.keys(c.SI.docs).length, 0); }
+// كلمة مؤقتة كُتبت باليد من أي شاشة: تُلزم بالتغيير. والعشوائية لا. ومن لا يقدر يضع العلامة تُرفض له
+{ db.employees.h1 = { name: 'س' }; log.length = 0; let u = await c.pcAccount(Q(40)); await c.pcLinkEmp({ id: 'h1' }, u); assert.equal(db.employees.h1.firstUid, u);
+  u = await c.pcAccount('7391846295'); await c.pcLinkEmp({ id: 'h1' }, u); assert.notEqual(db.employees.h1.firstUid, u); for (let i = 0; i < 200; i++) assert(!/^[12]/.test(c.tmPin()));
+  const up = c.fbUp; c.fbUp = async () => { throw Object.assign(new Error('x'), { status: 403 }); }; u = await c.pcAccount(Q(41)); await assert.rejects(c.pcLinkEmp({ id: 'h1' }, u), e => e.pc); c.fbUp = up; }
 // غير الرئيس التنفيذي لا يفتحها
 c.curRole = 'supervisor'; c.PF.body = null; await c.fpOpen(); await c.fpRun();
 const core = src('js/core.js'); assert.equal((core.match(/if\(fpDue\(/g) || []).length, 3);
