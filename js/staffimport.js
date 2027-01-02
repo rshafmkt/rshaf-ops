@@ -311,6 +311,6 @@ async function siSave(){
       var p=L[n];say('جارٍ الحفظ '+(n+1)+' من '+L.length);await siWrite(p);
       p.done=true;p.iq='';
     }
-    SI.busy=false;SI.msg=UI.note('تم حفظ '+arC(n,'موظف',1)+'. كلمة السر لكل موظف من زر «كلمة السر» في القائمة، ويغيّرها الموظف بعد أول دخول.','ok');siRender();
+    SI.busy=false;SI.msg=UI.note('تم حفظ '+arC(n,'موظف',1)+'. لإنشاء الدخول لهم: «كلمات السر الأولى» في القائمة.','ok');siRender();
   }catch(e){SI.busy=false;SI.msg=UI.note(esc(e.xs?e.message:'تم حفظ '+n+' من '+L.length+' وتوقف الحفظ: '+(e.message||'')+'. يمكن الضغط على «حفظ» مرة أخرى، ولا يتكرر المحفوظ.'),'bad');siRender();}
 }

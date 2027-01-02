@@ -35,16 +35,23 @@ function tmPin(){
   for(;;){
     var b=new Uint8Array(40),s='';
     while(s.length<10){crypto.getRandomValues(b);for(var i=0;i<b.length&&s.length<10;i++)if(b[i]<250)s+=b[i]%10;}
-    if(!pcCheck(s))return s;
+    if(!pcCheck(s)&&!/^[12]/.test(s))return s; // 1 و2: شكل الكلمة المؤقتة (pcTmpOk)
   }
 }
 // حساب دخول جديد للكلمة. الكلمة اللي لها حساب من قبل ما تنفع، بدون ما نقول لمين.
 // _pcNew: لو انقطع الحفظ بعد إنشاء الحساب، نفس الكلمة تنفع في المحاولة الثانية
 var _pcNew={};
+// كلمة مؤقتة (js/firstpass.js) كتبها مدير: صاحبها يغيّرها عند أول دخول، من أي شاشة انكتبت. العلامة تسبق الصلاحية
+var _pcTmp={};
+function pcTmpOk(pin){return /^[12]\d{9}$/.test(pin);}
+async function _pcMark(col,id,uid){
+  if(!_pcTmp[uid])return;
+  try{await fbUp(col,id,{firstUid:uid});}catch(e){if(e&&e.status===403)throw _pcE(PC_NO);throw e;}
+}
 async function pcAccount(pin){
   var email=await pinEmail(pin);
   if(_pcNew[email])return _pcNew[email];
-  try{var j=await _idt('accounts:signUp',{email:email,password:_pinPw(pin),returnSecureToken:true});_pcNew[email]=j.localId;return j.localId;}
+  try{var j=await _idt('accounts:signUp',{email:email,password:_pinPw(pin),returnSecureToken:true});_pcNew[email]=j.localId;if(pcTmpOk(pin))_pcTmp[j.localId]=1;return j.localId;}
   catch(e){if(!/EMAIL_EXISTS/.test(e.code||''))throw e;throw _pcE(PC_NO);}
 }
 function _pcE(m){var e=new Error(m);e.pc=true;return e;}
@@ -89,7 +96,7 @@ function pcOpen(id){
     t.name=t.o.name;t.on=!!(t.o.att&&t.o.att.uid);t.phones=[t.o.phone];
     if(!t.on&&!(t.o.att&&t.o.att.enabled)){alert('تفعيل حضور '+t.name+' أولاً، من «الحضور والإجازات» ثم «ضبط»، وتُكتب كلمة السر من المكان نفسه.');return;}
   }
-  var d=(PF.docs||{})[id];if(d&&d.vals)t.phones=t.phones.concat(Object.keys(d.vals).map(function(k){return String(d.vals[k]);}).filter(function(v){return /^\+?\d{8,15}$/.test(v);}));
+  var d=(PF.docs||{})[id];if(d&&d.vals)t.phones=t.phones.concat(Object.keys(d.vals).filter(function(k){return k!==siIqField();}).map(function(k){return String(d.vals[k]);}).filter(function(v){return /^\+?\d{8,15}$/.test(v);}));
   _pc=t;
   var own=t.k==='me'||t.k==='self';
   showM('<div class="shtitle">'+(t.k==='self'?L('تغيير كلمة السر','Change passcode'):'كلمة سر '+esc(t.name))+'</div>'+
@@ -140,12 +147,14 @@ async function _pcNow(col,o,get,def){try{var d=await attDoc(col,o.id);if(d)retur
 function _pcSet(list,o,k,v){o[k]=v;(list||[]).forEach(function(x){if(x.id===o.id)x[k]=v;});}
 async function pcLinkEmp(e,uid,mods){
   var old=await _pcNow('employees',e,function(d){return d.authUid;},e.authUid);
+  await _pcMark('employees',e.id,uid);
   await fbUp('roles',uid,{role:'supervisor',empId:e.id,inc:(mods||e.modules||[]).indexOf('income')!==-1?'yes':''});
   await fbUp('employees',e.id,{authUid:uid});_pcSet(emps,e,'authUid',uid);pcUsed(uid);
   await pcKill(await _pcOld('supervisor','empId',e.id,old,uid));
 }
 async function pcLinkSub(s,uid){
   var a=Object.assign({},s.att||{}),old=await _pcNow('subEmployees',s,function(d){return d.att&&d.att.uid;},a.uid);
+  await _pcMark('subEmployees',s.id,uid);
   await fbUp('roles',uid,{role:'staff',subId:s.id,name:s.name||'',supervisorId:s.supervisorId||'',branchId:a.branchId||'',branchName:a.branchName||'',start:a.start||'',end:a.end||''});
   a.uid=uid;await fbUp('subEmployees',s.id,{att:a});_pcSet(subs,s,'att',a);pcUsed(uid);
   await pcKill(await _pcOld('staff','subId',s.id,old,uid));

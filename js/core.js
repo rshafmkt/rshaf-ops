@@ -94,7 +94,7 @@ var _loggingIn=false;
 async function doLogin(how){
   if(_loggingIn)return;_loggingIn=true;
   var btn=document.getElementById('lbtn');btn.disabled=true;
-  var pin=p;
+  var pin=p,_fp=0;
   try{
     try{await (how?how():authSignIn(pin));}
     catch(e){_loginErr(e&&e.bl?e.message:_isBadLogin(e)?L('كلمة السر غير صحيحة','Wrong passcode'):L('تعذّر الاتصال بالخادم — ','Could not reach the server — ')+(e&&e.message||'')+L('. الرجاء المحاولة بعد قليل','. Try again shortly'));return;}
@@ -116,7 +116,10 @@ async function doLogin(how){
     }
     if(r&&r.role==='staff'&&r.subId){
       curRole='staff';curUser=null;curStaff=r;
-      go('pg-att-me');attMeInit();return;
+      var _me=function(){go('pg-att-me');attMeInit();};
+      var _cd=null;try{_cd=await attDoc('subEmployees',r.subId);}catch(e){authSignOut();curStaff=null;curRole='super';_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
+      if(fpDue(_cd,how?'':pin)){_fp=1;fpForm(_me);return;} // دخل بكلمة السر الأولى: يغيّرها قبل أي شيء
+      _me();return;
     }
     if(r&&r.role==='accountant'){
       curRole='accountant';curUser=null;curAcc=r;
@@ -129,25 +132,25 @@ async function doLogin(how){
       try{me=await attDoc('employees',r.empId);}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
       if(me&&isAdminKind(me)){
         curRole='supervisor';curUser=me;
-        document.getElementById('sup-title').textContent='مرحباً، '+me.name;
-        go('pg-sup');loadAdminKindAll().then(function(){loadBadges();});
-        return;
+        var _ad=function(){document.getElementById('sup-title').textContent='مرحباً، '+me.name;go('pg-sup');loadAdminKindAll().then(function(){loadBadges();});};
+        if(fpDue(me,how?'':pin)){_fp=1;fpForm(_ad);return;}
+        _ad();return;
       }
       try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
       var emp=emps.find(function(e){return e.id===r.empId;});
       if(emp){
         curRole='supervisor';curUser=emp;
-        document.getElementById('sup-title').textContent='مرحباً، '+emp.name;
-        go('pg-sup');loadAll().then(function(){loadBadges();});
-        return;
+        var _sp=function(){document.getElementById('sup-title').textContent='مرحباً، '+emp.name;go('pg-sup');loadAll().then(function(){loadBadges();});};
+        if(fpDue(emp,how?'':pin)){_fp=1;fpForm(_sp);return;}
+        _sp();return;
       }
     }
     authSignOut();
     _loginErr(L('هذا الحساب غير مفعّل — الرجاء مراجعة المدير','This account is not active — contact your manager'));
-  }finally{_loggingIn=false;upd();if(!how&&_auth.uid&&window.blOffer)setTimeout(blOffer,400);}
+  }finally{_loggingIn=false;upd();if(!how&&!_fp&&_auth.uid&&window.blOffer)setTimeout(blOffer,400);}
 }
 
-function doLogout(){if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();if(window.ltWipe)ltWipe();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
+function doLogout(){if(window.fpWipe)fpWipe();if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();if(window.ltWipe)ltWipe();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
 function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.uxPage)uxPage(el);if(window.rsApplyLang)rsApplyLang();}

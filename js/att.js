@@ -146,7 +146,7 @@ function attStatus(sub,log,date,now){
   if(!(log&&log.in)&&typeof isOnLeave==='function'&&isOnLeave(sub,date))return 'leave';
   if(!attIsWork(sub,date))return log&&log.in?(log.out?'out':'on'):'off';
   if(log&&log.in){if(log.out)return 'out';return (log.in.lateMin>0)?'late':'on';}
-  if(sub.emp&&!a.start)return 'wait';
+  if(!a.start)return 'wait'; // بدون وقت دوام: لا تأخير ولا غياب
   var st=opsMin(a.start||'08:00')+((_att.cfg&&_att.cfg.grace)||ATT_DEF.grace);
   if(date<now.date||(date===now.date&&now.min>st))return 'absent';
   return 'wait';
@@ -223,7 +223,7 @@ function attRenderStaff(){
   var h='<div class="fs-12 c-text-2 lh-1_7 mb-10">'+(curRole==='super'||attAll()?'كل الموظفين.':'الموظفون التابعون لك فقط.')+(attAll()?' هنا مكان الدوام والساعات وأيام الإجازة الأسبوعية. كلمة سر الموظف وربط جواله عند مديره المباشر أو الرئيس التنفيذي.':_isAdmUser()?' هنا مكان الدوام ووقته وأيام الإجازة لكل موظف. طلبات الإجازة في تبويب «الإجازات»، ودوامك يضبطه الرئيس التنفيذي. لنقل موظف إلى مدير آخر: «ضبط».':' الأقسام والمشرفون: الحضور مفعّل من أول دخول، والمطلوب المكان والوقت فقط. موظف الفرع: المطلوب تفعيل الحضور والفرع ووقت الدوام وكلمة سر، ثم يسجل حضوره ببصمة جواله.')+'</div>';
   if(!list.length)h+='<div class="empty-st">لا يوجد موظفون</div>';
   list.forEach(function(s){var a=s.att||{},on=attOn(s);
-    h+='<div class="mb-8 card rs-in list-row"><span class="list-ico" style="'+(on?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+(on?(s.emp&&!a.branchName?'بدون مكان دوام':esc(a.branchName||''))+' · '+(s.emp&&!a.start?'بدون وقت دوام':'<span class="dir-ltr">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>')+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
+    h+='<div class="mb-8 card rs-in list-row"><span class="list-ico" style="'+(on?'background:#ECFDF5;color:#16A34A;':'')+'">'+(window.rsIcon?rsIcon(a.uid?'lock':'employees',20):'')+'</span><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.name)+'</b><div class="fs-12 c-text-2 mt-2">'+(on?(s.emp&&!a.branchName?'بدون مكان دوام':esc(a.branchName||''))+' · '+(!a.start?'بدون وقت دوام':'<span class="dir-ltr">'+esc(a.start||'')+'–'+esc(a.end||'')+'</span>')+(a.uid?' · الدخول مفعّل':' · بدون كلمة سر'):'الحضور غير مفعّل')+'</div></div>'+
       (attIsSelf(s)?'<span class="fs-11 c-text-3">يضبطه الرئيس التنفيذي</span>':acRo('att_all')&&!attDirect(s)?'':'<button data-id="'+esc(s.id)+'" onclick="attEditStaff(this.getAttribute(\'data-id\'))" class="p-8-13 bg-brand-soft c-brand bd-none r-8 fs-12 fw-700 cur-pointer">ضبط</button>')+'</div>';
   });
   el.innerHTML=h;
@@ -436,7 +436,8 @@ async function attMeInit(){
   }catch(e){body.innerHTML='<div class="empty-st">'+L('تعذّر التحميل، الرجاء المحاولة مرة أخرى','Could not load, try again')+'</div><button onclick="attMeInit()" class="w-100p p-10">↻</button>';}
 }
 // انصراف بعد نص الليل من حضور أمس: دوام يعدّي نص الليل (لين 4 ساعات بعد نهايته)، أو دوام ينتهي من 6 المغرب وتأخر (لين 4 الفجر)
-function _attLateOut(st,en,now){var a=opsMin(st||'0:0'),b=opsMin(en||'0:0');return b<a?now<=b+240:b>=1080&&now<240;}
+function _attLateOut(st,en,now){if(!st&&!en)return now<240; // بدون وقت دوام: انصراف أمس متاح حتى 4 الفجر
+  var a=opsMin(st||'0:0'),b=opsMin(en||'0:0');return b<a?now<=b+240:b>=1080&&now<240;}
 // السجل المفتوح (حضور بدون انصراف): اليوم، أو أمس لو الدوام يعدّي نص الليل
 function attOpenLog(){
   var s=curStaff;
