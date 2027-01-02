@@ -1,11 +1,12 @@
 // ══ نقاط الزيارة ══
 // كل سطر في ملاحظات زيارة المدير نقطة (مفتاحها n+رقم السطر)، وكل بند ✗ في التشيك ليست نقطة (مفتاحها i+رقم البند).
 // المشرف يرد على كل نقطة: «تمت» أو «لم تتم» مع ملاحظة، والرد ينحفظ في الزيارة نفسها: fixes.{المفتاح} = {status,note,at,by}.
-// نقطة «لم تتم»، أو بدون رد من 5 أيام ← مهمة للمشرف مدتها يوم وخصمها 5 نقاط، برقم ثابت avtask_{الزيارة}_{المفتاح} عشان ما تتكرر.
+// كل نقطة في زيارة جديدة ← مهمة فور الحفظ (قاعدة الإدارة). الزيارات الأقدم: «لم تتم»، أو بدون رد من 5 أيام ← مهمة للمشرف مدتها يوم وخصمها 5 نقاط، برقم ثابت avtask_{الزيارة}_{المفتاح} عشان ما تتكرر.
 // كل مهمة منها تنكتب في سجل التعديلات وقت فتحها، وكل تغيير لحالتها كذلك (js/audit.js).
 // AV_FIX_FROM = وقت تشغيل الردود. فاضي = الردود والخصم موقفين، والنقاط للقراءة بس.
 // أي زيارة انكتبت قبله ما عليها رد ولا خصم أبداً. لا ينقدّم لتاريخ قديم. وقواعد فايربيس (adminVisits و tasks) لازم تنزل قبله.
 var AV_FIX_FROM=window.RS_TRIAL?window.RS_AV_FROM||'':'2026-12-28T11:00:00.000Z';
+var AV_NOW_FROM='2027-01-02T17:00:00.000Z'; // من هذا الوقت: المهمة فور حفظ الزيارة. ما قبله على القاعدة القديمة
 var AV_MAX_PHOTOS=20,AV_TASK_AFTER_DAYS=5,AV_TASK_DAYS=1,AV_TASK_DEDUCT=5;
 function _avLive(v){return !!AV_FIX_FROM&&(v.createdAt||'')>=AV_FIX_FROM;}
 function _avNoteLines(note){
@@ -18,7 +19,9 @@ function _avPoints(v){
   (v.checklist||[]).forEach(function(c,i){if(c&&c.ok===false)o.push({k:'i'+i,item:c.item||'',fx:fx['i'+i]||null});});
   return o;
 }
-function _avPending(v){return _avLive(v)?_avPoints(v).filter(function(f){return !f.fx||!f.fx.status;}).length:0;}
+function _avNow(v){return (v.createdAt||'')>=AV_NOW_FROM;} // نقاطها مهام: بدون رد على البطاقة
+function _avPending(v){return _avLive(v)&&!_avNow(v)?_avPoints(v).filter(function(f){return (!f.fx||!f.fx.status)&&!(v.tasked||{})[f.k];}).length:0;}
+function _avInTasks(v,L){return L.some(function(f){return (_avNow(v)||(v.tasked||{})[f.k])&&(!f.fx||f.fx.status!=='done');});}
 // ── التكرار: كم مرة طلعت نفس النقطة في زيارات نفس الفرع لين هالزيارة ──
 function _avNorm(t){return String(t||'').replace(/[\s\u0640.,،؛:!؟?()\-]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');}
 function _avStamp(v){return (v.date||'')+'|'+(v.createdAt||'');}
@@ -48,16 +51,16 @@ function _avPointsHtml(v,ro){
   var L=_avPoints(v);if(!L.length)return '';
   var live=_avLive(v),pend=_avPending(v),reps=L.filter(function(f){return _avRepOf(v,f)>1;}).length;
   var h='<div class="ui-group mt-8"><b class="d-flex jc-space-between ai-center gap-8"><span>'+(live?'نقاط تحتاج معالجة':'ملاحظات الزيارة')+' ('+L.length+')</span>'+
-    (live?UI.chip(pend?'بانتظار الرد: '+pend:'تم الرد على الكل',pend?'bad':'ok'):'')+'</b>'+
+    (live?UI.chip(pend?'بانتظار الرد: '+pend:_avInTasks(v,L)?'محوّلة إلى مهام':'تم الرد على الكل',pend?'bad':_avInTasks(v,L)?'warn':'ok'):'')+'</b>'+
     (reps?UI.note(reps===1?'نقطة تكررت من زيارة سابقة لنفس الفرع':(reps===2?'نقطتان تكررتا':arC(reps,'نقطة')+' تكررت')+' من زيارات سابقة لنفس الفرع','bad','refresh'):'');
   L.forEach(function(f){
     var st=f.fx&&f.fx.status,rep=_avRepOf(v,f);
     h+='<div class="av-pt'+(rep>1?' av-rep':'')+'"><div class="d-flex gap-7 ai-flex-start"><span class="flex-1 fs-13 fw-600 lh-1_7">'+esc(f.item)+'</span>'+(rep>1?UI.chip('تكررت، المرة '+_avOrd(rep),'bad'):'')+'</div>';
     if(st)h+='<div class="fs-12 mt-4 lh-1_7"><b class="'+(st==='done'?'c-ok':'c-warn')+'">'+(st==='done'?'تمت المعالجة':'لم تتم المعالجة')+'</b>'+(f.fx.at?' <span class="c-text-3">'+esc(_tfTime(f.fx.at))+'</span>':'')+
       (f.fx.note?'<div class="c-text-2">'+esc(f.fx.note)+'</div>':'')+'</div>';
-    else if(live&&!ro)h+='<div class="fs-12 c-bad mt-4">لم يرد المشرف بعد</div>';
+    else if(live&&!ro&&!_avNow(v)&&!(v.tasked||{})[f.k])h+='<div class="fs-12 c-bad mt-4">لم يرد المشرف بعد</div>';
     if((v.tasked||{})[f.k])h+='<div class="mt-4">'+UI.chip('تحولت إلى مهمة: مدتها يوم، وخصمها '+AV_TASK_DEDUCT+' نقاط','warn')+'</div>';
-    if(ro&&live)h+=UI.row(UI.btn({label:'تمت المعالجة',variant:st==='done'?'ok':'soft',small:true,grow:true,onclick:"_avFixOpen('"+v.id+"','"+f.k+"','done')"})+
+    if(ro&&live&&!_avNow(v)&&!(v.tasked||{})[f.k])h+=UI.row(UI.btn({label:'تمت المعالجة',variant:st==='done'?'ok':'soft',small:true,grow:true,onclick:"_avFixOpen('"+v.id+"','"+f.k+"','done')"})+
       UI.btn({label:'لم تتم',variant:st==='not_done'?'danger':'danger-soft',small:true,grow:true,onclick:"_avFixOpen('"+v.id+"','"+f.k+"','not_done')"}));
     h+='</div>';
   });
@@ -94,11 +97,13 @@ async function _avFixSave(){
 function _avNeedsTask(v,f){
   if(!_avLive(v)||(v.tasked||{})[f.k])return '';
   var st=f.fx&&f.fx.status;if(st==='done')return '';if(st==='not_done')return 'not_done';
+  // جهاز المشرف ينتظر 10 دقائق: قد تكون الإدارة ما زالت تعيد حفظ الزيارة بعد تعذّر رفع الصور
+  if((v.createdAt||'')>=AV_NOW_FROM)return typeof curRole!=='undefined'&&curRole==='supervisor'&&Date.now()-Date.parse(v.createdAt)<6e5?'':'new';
   var c=Date.parse(v.createdAt||'');
   return !isNaN(c)&&Date.now()-c>=AV_TASK_AFTER_DAYS*864e5?'late':'';
 }
 async function _avMakeTask(v,f,why){
-  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'كتب المشرف أنها لم تتم':'لم يُكتب عليها رد منذ '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
+  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='new'?'من ملاحظات الإدارة على الفرع':why==='not_done'?'كتب المشرف أنها لم تتم':'لم يُكتب عليها رد منذ '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
   var t={empId:v.supId,title:'معالجة ملاحظة زيارة: '+(v.branchName||''),description:f.item+'\n'+reason+'. الزيارة '+(v.date||''),deadlineDays:AV_TASK_DAYS,importance:AV_TASK_DEDUCT,
     status:'pending',createdAt:srvIso(),date:opsNow().date,createdBy:'system',avVisitId:v.id,avKey:f.k,branchName:v.branchName||''};
   var log=auEntry('tasks',id,'create',null,t);
@@ -125,6 +130,13 @@ async function _avSweep(list){
   }finally{_avSweeping=false;}
   return n;
 }
+// حذف الزيارة يلغي مهامها المفتوحة، حتى لا يبقى خصم على زيارة محذوفة
+async function _avCancelTasks(id){
+  var L=await opsQuery('tasks',[['avVisitId','EQUAL',id]]),now=new Date().toISOString();
+  for(var i=0;i<L.length;i++){var t=L[i];if(['done','cancelled'].indexOf(t.status)>=0)continue;
+    await fbUp('tasks',t.id,{status:'cancelled',cancelReason:'حُذفت الزيارة',updatedAt:now,log:tfLogAdd(t,'cancelled','حُذفت الزيارة')});}
+  _tasksLoaded=false;
+}
 // المدير العام اعتمد المهمة ← النقطة تصير «تمت» في الزيارة
 async function _avTaskDone(t){
   if(!t||!t.avVisitId||!t.avKey||curRole!=='super')return;
@@ -135,7 +147,7 @@ async function _avTaskDone(t){
 function _avLastVisit(bid){return _avList.filter(function(o){return o.branchId===bid;}).sort(function(a,b){return _avStamp(a)<_avStamp(b)?1:-1;})[0]||null;}
 function _avFxTxt(v,f){
   var st=f.fx&&f.fx.status;
-  return st?(st==='done'?'رد المشرف: تمت':'رد المشرف: لم تتم')+(f.fx.note?'. '+esc(f.fx.note):''):_avLive(v)?'لم يرد المشرف':'';
+  return st?(st==='done'?'رد المشرف: تمت':'رد المشرف: لم تتم')+(f.fx.note?'. '+esc(f.fx.note):''):_avLive(v)&&!_avNow(v)?'لم يرد المشرف':'';
 }
 function _avMarkPrev(){
   var sel=document.getElementById('av-br'),pv=document.getElementById('av-prev');if(!sel||!pv)return;

@@ -15,3 +15,18 @@ const off = load(''); assert.deepEqual(off._avPoints(late).map(f => off._avNeeds
 const live = vm.createContext({ console, window: {}, Date }); vm.runInContext(fs.readFileSync('js/avpoints.js', 'utf8'), live);
 assert.ok(live.AV_FIX_FROM === '' || live.AV_FIX_FROM >= '2026-12-28');
 console.log('نقاط الزيارات: كل الفحوصات نجحت');
+
+// زيارة جديدة: كل نقطة مهمة فوراً؛ المحوّلة لا تُعد «بانتظار الرد»
+{
+  const n = load('2026-12-28T11:00:00.000Z');
+  const v = { id: 'z', createdAt: n.AV_NOW_FROM, note: 'أ\nب', fixes: { n1: { status: 'done' } } };
+  assert.deepEqual(n._avPoints(v).map(f => n._avNeedsTask(v, f)), ['new', '']);
+  assert.equal(n._avPending(v), 0); // لا رد على البطاقة: النقطة مهمة
+  console.log('avpoints immediate ✓');
+}
+{
+  const n = load('2026-12-28T11:00:00.000Z'); n.curRole = 'supervisor';
+  const t = new Date(Math.max(Date.now(), Date.parse(n.AV_NOW_FROM))).toISOString(); n.Date = class extends Date { static now() { return Date.parse(t) + 60000; } };
+  assert.equal(n._avNeedsTask({ id: 'q', createdAt: t, note: 'أ' }, { k: 'n0' }), '', 'المشرف ينتظر');
+  assert.equal(n._avInTasks({ tasked: { n0: 'x' } }, [{ k: 'n0', fx: null }]), true);
+}

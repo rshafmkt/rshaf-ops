@@ -159,6 +159,7 @@ async function saveAdminVisit(){
     for(var i=0;i<_avPhotos.length;i++){if(dr.up.some(function(p){return p.data===_avPhotos[i];}))continue;
       var pr=await fbAdd('adminVisitPhotos',{visitId:v.id,data:_avPhotos[i],at:new Date().toISOString()});dr.up.push({data:_avPhotos[i],id:pr&&pr.name?pr.name.split('/').pop():''});}
     _avPhotoCache[v.id]=_avPhotos.slice();if(de)throw de;
+    try{await _avSweep([v]);}catch(x){console.warn('avtask',x);} // كل نقطة تتحول إلى مهمة فوراً. فشلها يُعاد عند فتح الصفحة
     var d=new Date(date+'T00:00:00');window._avM={y:d.getFullYear(),m:d.getMonth()+1};
     closeM();renderSupNotes();
   }catch(e){btn.disabled=false;btn.textContent='إعادة المحاولة';if(!(window._avDraft&&window._avDraft.saved))throw e;
@@ -174,7 +175,8 @@ async function _avToggleDeduct(id){
 }
 async function _avDelete(id){
   var v=_avList.find(function(x){return x.id===id;});if(!v)return;
-  if(!confirm('حذف هذه الزيارة'+(v.deduct?' (وإلغاء خصمها)':'')+'؟'))return;
+  if(!confirm('حذف هذه الزيارة'+(v.deduct?' (وإلغاء خصمها)':'')+(v.tasked?' وإلغاء مهامها المفتوحة':'')+'؟'))return;
+  try{await _avCancelTasks(id);}catch(e){alert('تعذّر إلغاء مهام الزيارة، ولم تُحذف: '+(e.message||''));return;}
   try{
     var body={structuredQuery:{from:[{collectionId:'adminVisitPhotos'}],where:{fieldFilter:{field:{fieldPath:'visitId'},op:'EQUAL',value:{stringValue:id}}}}};
     var res=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
