@@ -57,7 +57,7 @@ var IB_SRC={
       var logs=(r.log||[]).filter(function(x){return !/💬/.test(x.act||'');}),l=_ibLast(logs),od=_reqOverdue(r),nm='#'+(r.no||'')+' '+(r.title||''),open=function(){ibOpenRef('requests',r.id);};
       if(_reqNeedsMe(r,me)&&W[r.status])out.push({k:'rq:'+r.id+':'+r.status+':'+(r.step||0)+(od?':late':''),at:l.at||r.createdAt||'',title:W[r.status]+(od?' (متأخر)':''),text:nm+(r.branchName?' · '+r.branchName:''),tone:od?'bad':'warn',home:od?'late':'wait',open:open});
       else if(curRole==='super'&&/^(pending|in_progress)$/.test(r.status)&&!(r.certSubId&&r.taskId)&&ntGone(_reqCurrentWho(r)))out.push({k:'rg:'+r.id+':'+r.status+':'+(r.step||0),at:l.at||r.createdAt||'',title:'طلب متوقف: دخول المسؤول عنه موقوف',text:nm+' · '+_reqWhoName(_reqCurrentWho(r)),tone:'warn',home:'wait',open:open});
-      else if(r.requesterId===me&&l.by&&l.by!==me&&(l.at||'')>since)out.push({k:'rm:'+r.id+':'+l.at,at:l.at,title:'طلبك: '+((REQ_ST[r.status]||{}).n||l.act||''),text:nm+(l.byName?' · '+l.byName:''),tone:r.status==='rejected'?'bad':'ok',open:open});
+      else if(r.requesterId===me&&!(curRole==='super'&&r.auto)&&l.by&&l.by!==me&&(l.at||'')>since)out.push({k:'rm:'+r.id+':'+l.at,at:l.at,title:'طلبك: '+((REQ_ST[r.status]||{}).n||l.act||''),text:nm+(l.byName?' · '+l.byName:''),tone:r.status==='rejected'?'bad':'ok',open:open});
       if(_reqCmtUnreadFor(r,me))out.push({k:'rc:'+r.id+':'+(r.lastCommentAt||''),at:r.lastCommentAt||'',title:'تعليق جديد على طلب',text:nm,tone:'info',open:open});
     });
     return out;
@@ -193,7 +193,7 @@ function ibStart(){
   var me=_nfMe();if(!me)return;
   if(_ib.me!==me){ibStop();_ib.me=me;}
   document.documentElement.classList.add('ib-on');
-  if(!_ib.timer)_ib.timer=setInterval(function(){if(!document.hidden)ibRefresh();},IB_EVERY);
+  if(!_ib.timer)_ib.timer=setInterval(function(){if(!document.hidden&&!(window.idleNow&&idleNow()))ibRefresh();},IB_EVERY);
   // الرئيسية تنرسم من جديد كل رجوع لها: نعرض اللي عندنا، ونحدّث لو مر عليه 5 دقايق
   if(Date.now()-_ib.last>5*60000)ibRefresh();else ibPaint();
   if(window.chStart)chStart();
@@ -201,6 +201,7 @@ function ibStart(){
 }
 function ibStop(){clearInterval(_ib.timer);_ib={me:'',src:{},seen:null,timer:null,last:0,busy:{}};document.documentElement.classList.remove('ib-on');var c=document.getElementById('ib-home');if(c)c.remove();if(window.chStop)chStop();if(window.psStop)psStop();}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&_ib.me&&Date.now()-_ib.last>5*60000)ibRefresh();});
+if(window.idleOnBack)idleOnBack(function(){if(_ib.me&&Date.now()-_ib.last>5*60000)ibRefresh();});
 // only: مصدر واحد بعد أي حركة عليه (ibRefresh('tt'))
 async function ibRefresh(only){
   var st=_ib,me=st.me;if(!me)return;

@@ -213,8 +213,8 @@ async function opsShowRun(id){
 }
 // حذف صور المهام الأقدم من 14 يوم (opsPhotos بس: السجل والصور المرجعية وباقي الصور ما تنلمس). الحذف نهائي.
 // يشتغل لما المدير العام يفتح صفحة المهام، ولين 200 كل مرة. يقرا التاريخ بس وما ينزّل الصور
-// PG_AUTO: حذف يومي لحاله أول ما يدخل المدير العام، ولين PG_MAX. موقف، وما يتشغّل إلا بموافقة صريحة من فاطمة
-var PG_AUTO=false,PG_MAX=5000;
+// PG_AUTO: حذف يومي لحاله أول ما يدخل المدير العام، ولين PG_MAX. شغّال بموافقة فاطمة (2/1/2027)
+var PG_AUTO=true,PG_MAX=5000;
 // اليوم من الخادم، عشان جوال تاريخه غلط ما يحذف صور جديدة. لو ما عرفناه ما نحذف شي
 async function opsSrvDay(){
   var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsLists'}],select:{fields:[{fieldPath:'active'}]},limit:1}})});
@@ -984,18 +984,28 @@ async function opsAlertSeenAll(btn){
 // يحسب مهام اليوم اللي فاتت لكل الفروع ويعرض عددها في أعلى الصفحة الرئيسية، ويتحدّث كل 10 دقائق
 var _opsBellT=null;
 // مهام اليوم للجرس: أول مرة كاملة، وبعدها المهام اللي خلصت من آخر مرة بس (بهامش نص ساعة لو ساعة الجوال مختلفة)
-var _opsDay=null;
-async function opsDayRuns(date){
-  var t0=Date.now(),u=_auth.uid,D=_opsDay&&_opsDay.date===date&&_opsDay.uid===u?_opsDay:null;
+// والنسخة محفوظة في الجهاز، فإعادة فتح التطبيق ما تقرا مهام اليوم كلها من جديد. وكل 3 ساعات قراءة كاملة احتياطاً
+var OPS_DAY_FULL=3*36e5,_opsDay=null,_opsDayP={};
+function _opsDayKey(){return 'lt1|'+FB+'|'+_auth.uid+'|opsDay';} // تنمسح مع الخروج مثل باقي النسخ (js/light.js)
+function opsDayRuns(date){
+  var k=date+'|'+_auth.uid;
+  if(!_opsDayP[k])_opsDayP[k]=_opsDayLoad(date).then(function(r){delete _opsDayP[k];return r;},function(e){delete _opsDayP[k];throw e;});
+  return _opsDayP[k];
+}
+async function _opsDayLoad(date){
+  var t0=Date.now(),u=_auth.uid,D=_opsDay;
+  var ok=function(x){return x&&x.date===date&&x.uid===u&&x.runs&&x.at<=t0&&t0-x.full<OPS_DAY_FULL;};
+  if(!ok(D)){D=null;try{D=await _idbGet(_opsDayKey());}catch(e){}if(!ok(D))D=null;}
   var L=D?await opsQuery('opsRuns',[['doneAt','GREATER_THAN',new Date(D.at-30*60000).toISOString()]]):await opsQuery('opsRuns',[['date','EQUAL',date]]);
-  if(!D)D={date:date,uid:u,runs:{}};
-  L.forEach(function(r){if(r.date===date)D.runs[r.id]=r;});D.at=t0;_opsDay=D;
+  if(!D)D={date:date,uid:u,runs:{},full:t0};
+  L.forEach(function(r){if(r.date===date)D.runs[r.id]=r;});D.at=t0;
+  if(_auth&&_auth.uid===u){_opsDay=D;try{await _idbSet(_opsDayKey(),D);}catch(e){}}
   return D.runs;
 }
 async function opsBellRefresh(){
   clearTimeout(_opsBellT);
   var el=document.getElementById('ops-bell');if(!el||curRole!=='super')return;
-  if(document.hidden){_opsBellT=setTimeout(opsBellRefresh,10*60*1000);return;} // الصفحة مو مفتوحة قدامه
+  if(document.hidden||(window.idleNow&&idleNow())){_opsBellT=setTimeout(opsBellRefresh,10*60*1000);return;} // الصفحة مو مفتوحة قدامه، أو الجهاز متروك
   opsAlertsRefresh();
   try{
     var now=opsNow();await ntReady();

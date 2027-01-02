@@ -121,7 +121,7 @@ async function hkSupOps(){
   try{
     var now=opsNow(),B=hkSupBranches();await opsLoadDefs(false);
     var ids={};B.forEach(function(b){ids[b.id]=1;});
-    var runs={};(await opsQuery('opsRuns',[['date','EQUAL',now.date]])).forEach(function(r){if(ids[r.branchId])runs[r.id]=r;});
+    var runs={},all=await opsDayRuns(now.date);Object.keys(all).forEach(function(k){if(ids[all[k].branchId])runs[k]=all[k];});
     var items=opsItemsFor(now.date,B,runs,now);
     HK.sup={at:Date.now(),t:hkOpsCount(items),missed:items.filter(function(x){return x.status==='missed';}),err:''};
   }catch(e){console.warn('hk ops',e);HK.sup={at:Date.now(),t:null,missed:[],err:e&&e.status===403?'لا توجد صلاحية على مهام الفروع لهذا الحساب':'تعذّر تحميل مهام الفروع'};}
