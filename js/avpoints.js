@@ -6,7 +6,7 @@
 // AV_FIX_FROM = وقت تشغيل الردود. فاضي = الردود والخصم موقفين، والنقاط للقراءة بس.
 // أي زيارة انكتبت قبله ما عليها رد ولا خصم أبداً. لا ينقدّم لتاريخ قديم. وقواعد فايربيس (adminVisits و tasks) لازم تنزل قبله.
 var AV_FIX_FROM=window.RS_TRIAL?window.RS_AV_FROM||'':'2026-12-28T11:00:00.000Z';
-var AV_NOW_FROM='2027-01-02T16:30:00.000Z'; // من هذا الوقت: المهمة فور حفظ الزيارة. ما قبله على القاعدة القديمة
+var AV_NOW_FROM='2027-01-02T17:00:00.000Z'; // من هذا الوقت: المهمة فور حفظ الزيارة. ما قبله على القاعدة القديمة
 var AV_MAX_PHOTOS=20,AV_TASK_AFTER_DAYS=5,AV_TASK_DAYS=1,AV_TASK_DEDUCT=5;
 function _avLive(v){return !!AV_FIX_FROM&&(v.createdAt||'')>=AV_FIX_FROM;}
 function _avNoteLines(note){
