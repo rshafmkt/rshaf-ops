@@ -4,8 +4,8 @@
 //     كل تغيير حالة ينحفظ في سجل المهمة (log) بالوقت ومين سواه.
 //  3) التصعيد: المتأخرة بعد مدة السماح (الإعدادات ← المبالغ والنِّسب) تطلع «تصعّدت تلقائياً»،
 //     والسكربت (escalateOverdue في RshafOpsSync.gs) يرسل تنبيه لمدير المسؤول في notifications.
-//  2) الإجراء التصحيحي: كل بند ما نجح في تقييم الفرع يفتح مهمة لمشرف الفرع، ما تنرسل إلا بصورة إثبات،
-//     واللي قيّم يراجعها ويعتمدها أو يرجّعها (لو هو نفسه مشرف الفرع، الاعتماد للمدير العام).
+//  2) الإجراء التصحيحي: تقييم الفرع لا يفتح مهاماً (المهام من «ملاحظات المشرفين» فقط — js/avpoints.js).
+//     المهام المفتوحة من قبل: ما تنرسل إلا بصورة إثبات، ويراجعها اللي قيّم.
 // ══════════════════════════════════════════════════════════════
 var TASK_ST={
   pending:         {n:'جديدة',            c:'#D97706',bg:'#FEF3C7'},
@@ -214,30 +214,6 @@ function tfOpenMine(keep){
   var ov=document.getElementById('ov');
   if(keep&&!(ov&&ov.style.display==='flex')){window._tfListOpen=false;return;}
   showM(h);
-}
-
-// ── الإضافة 2: فتح مهام التصحيح بعد حفظ تقييم الفرع ──
-// كل بند قيمته 0 (✗) يفتح مهمة لمشرف الفرع، برقم ثابت cor_<التقييم>_<البند> (ما تتكرر لو انحفظ مرتين).
-async function corCreateFromEval(ev){
-  if(!ev||!ev.id||!ev.branchId||!Array.isArray(ev.scores))return 0;
-  var fails=[];ev.scores.forEach(function(v,i){if(v===0)fails.push(i);});
-  if(!fails.length)return 0;
-  var br=typeof _reqBranchInfo==='function'?_reqBranchInfo(ev.branchId):null;
-  var owner=(br&&br.owner)||ev.supervisorId;
-  var me=curUser&&curUser.id;
-  var days=1;try{days=amt('corrDays');}catch(e){}
-  var labels=ev.itemLabels||[],made=0,now=new Date().toISOString();
-  for(var k=0;k<fails.length;k++){
-    var i=fails[k],item=labels[i]||('بند '+(i+1));
-    var id='cor_'+ev.id+'_'+i;
-    var data={empId:owner,title:'تصحيح: '+item,description:'من تقييم فرع '+(ev.branchName||'')+' ('+ev.date+')'+(ev.notes?'\nملاحظات التقييم: '+ev.notes:''),
-      links:[],deadlineDays:days,importance:0,status:'pending',createdAt:now,date:ev.date,createdBy:me,createdByName:curUser.name||'',
-      needsProof:true,reviewerId:owner===me?'admin':me,branchId:ev.branchId,branchName:ev.branchName||'',
-      source:{type:'visit',evalId:ev.id,visitId:ev.visitId||'',itemIdx:i,item:item},log:[]};
-    try{await fbUp('tasks',id,data);data.id=id;if(window._tasks&&!_tasks.some(function(x){return x.id===id;}))_tasks.push(data);made++;}
-    catch(e){console.warn('corrective',e);}
-  }
-  return made;
 }
 
 // ══ التنبيهات (notifications): التصعيد وتذكير التعاميم — شريط أحمر في الرئيسية لين تطّلع عليها ══

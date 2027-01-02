@@ -35,3 +35,9 @@ vm.createContext(p); vm.runInContext(fs.readFileSync(new URL('../js/push.js', im
 let sent = 0; p.sent = () => sent++; vm.runInContext("_ps.t.requestsa=setTimeout(sent,20);psHold('requests','a')", p);
 await new Promise(r => setTimeout(r, 60)); assert.equal(sent, 0, 'التنبيه المؤجل يُلغى');
 console.log('renewexec ✓');
+
+// تقييم الفرع لا يفتح مهاماً تلقائياً؛ «ملاحظات المشرفين» وحدها تفتحها
+const rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+assert.doesNotMatch(rd('js/evals.js') + rd('js/taskflow.js') + rd('js/lists.js'), /corCreateFromEval|corrDays|'cor_'/);
+assert.match(rd('js/avpoints.js'), /'avtask_'\+v\.id/);
+console.log('no auto corrective ✓');
