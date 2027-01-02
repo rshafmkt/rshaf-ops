@@ -115,9 +115,10 @@ service cloud.firestore {
       // subId لازم يكون موظف تحته فعلاً: غير كذا يقدر يفتح حساب برقم شخص ثاني ويقرا بياناته ويسجّل حضور باسمه
       function ownStaff() { return request.resource.data.role == 'staff' && request.resource.data.supervisorId == myEmp()
         && !request.resource.data.subId.matches('emp_.*') && subDoc(request.resource.data.subId).get('supervisorId', '') == myEmp(); }
-      allow create: if isSupervisor() && ownStaff();
+      // own = «صاحبه اختار كلمته بنفسه»: يكتبها تغيير صاحبها فقط (تحت). المدير لا يكتبها ولا يغيّرها، فكل حساب ينشئه يُلزم صاحبه بالتغيير
+      allow create: if isSupervisor() && ownStaff() && !('own' in request.resource.data);
       allow update: if isSupervisor() && resource.data.role == 'staff' && resource.data.supervisorId == myEmp()
-        && ownStaff();
+        && ownStaff() && request.resource.data.get('own', '') == resource.data.get('own', '');
       allow delete: if isSupervisor() && resource.data.role == 'staff' && resource.data.supervisorId == myEmp();
     }
 
@@ -835,7 +836,8 @@ service cloud.firestore {
     function pcDev(uid) { return !exists(/databases/$(database)/documents/attDevices/$(request.auth.uid))
       || getAfter(/databases/$(database)/documents/attDevices/$(uid)).data == get(/databases/$(database)/documents/attDevices/$(request.auth.uid)).data; }
     match /roles/{uid} {
-      allow create: if pcWho() && uid != request.auth.uid && request.resource.data == get(roleDoc()).data && pcPtr(uid) && pcDev(uid);
+      allow create: if pcWho() && uid != request.auth.uid && pcPtr(uid) && pcDev(uid) && (request.resource.data == get(roleDoc()).data
+        || (request.resource.data.get('own', '') == 'yes' && request.resource.data.diff(get(roleDoc()).data).affectedKeys().hasOnly(['own'])));
       allow delete: if uid == request.auth.uid && pcWho();
     }
     match /employees/{empId} {

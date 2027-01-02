@@ -1462,6 +1462,17 @@ await t('كلمتي: مدير قسم أو مشرف يغيّرها', swapE(ctx('P
 const swapA = (d, name) => { const b = writeBatch(d); b.set(D(d, 'roles/nA'), { role: 'accountant', name: 'م' }); b.delete(D(d, 'roles/P_a')); b.update(D(d, 'appConfig/main'), { accountants: { nA: name, Z: 'ثاني' } }); return b.commit(); };
 await t('كلمتي: المحاسب ما يغيّر الاسم', swapA(ctx('P_a'), 'غيره'), false); await t('كلمتي: المحاسب يغيّرها', swapA(ctx('P_a'), 'م'), true);
 { const d = ctx('P_b'), b = writeBatch(d); b.set(D(d, 'roles/nS2'), { role: 'branch', branchId: 'BR1' }); b.delete(D(d, 'roles/P_b')); await t('كلمتي: الشفت المشترك ما يغيّرها', b.commit(), false); }
+// own = «صاحبه اختار كلمته» (js/firstpass.js fpDue): يكتبها تغييره هو فقط، فلا يقدر مديره يلغي إلزامه
+await seedSelf(); await t('كلمتي: تغييره يكتب own', swapS(ctx('P_st'), { role: { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A', own: 'yes' } }), true);
+await seedSelf(); await t('كلمتي: own بقيمة ثانية يرفض', swapS(ctx('P_st'), { role: { role: 'staff', subId: 'PS', name: 'هند', supervisorId: 'A', own: 'no' } }), false);
+await seedSelf(); await t('كلمتي: own ما يمرر تغيير الصلاحية', swapS(ctx('P_st'), { role: { role: 'staff', subId: 'S2', name: 'هند', supervisorId: 'A', own: 'yes' } }), false);
+{ const r = { role: 'staff', subId: 'OW', name: 'و', supervisorId: 'A' };
+  await env.withSecurityRulesDisabled(async c => { const d = c.firestore(); await deleteDoc(doc(d, 'roles/U_ow')); await deleteDoc(doc(d, 'roles/U_ow2')); await setDoc(doc(d, 'subEmployees/OW'), { name: 'و', supervisorId: 'A' }); });
+  await t('own: المشرف ما ينشئ حساباً بها', setDoc(D(a, 'roles/U_ow'), { ...r, own: 'yes' }), false); await t('own: وينشئه بدونها', setDoc(D(a, 'roles/U_ow'), r), true);
+  await t('own: المشرف ما يضيفها بعدين', updateDoc(D(a, 'roles/U_ow'), { own: 'yes' }), false);
+  await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'roles/U_ow2'), { ...r, own: 'yes' }); });
+  await t('own: المشرف يعدّل مكان دوام من اختار كلمته', updateDoc(D(a, 'roles/U_ow2'), { branchId: 'z' }), true);
+  await t('own: وما يغيّرها', updateDoc(D(a, 'roles/U_ow2'), { own: '' }), false); }
 // ── الأدوار (js/userroles.js): «اطلاع فقط» يقرا وما يكتب، و«اطلاع وتعديل» يكتب، والقسم اللي مو في الدور مقفول ──
 const RLV = ['emp_rating', 'branch_rate', 'housing', 'warehouse', 'complaints', 'circulars', 'purchasing_mgr', 'att_all', 'equipment', 'income', 'visits', 'daily', 'tasks', 'branch_ops', 'employees', 'x_tr'];
 await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), S = (p, v) => setDoc(doc(d, p), v);

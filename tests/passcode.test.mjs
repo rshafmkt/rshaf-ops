@@ -41,7 +41,11 @@ Object.assign(c, { _setTok() {}, _auRoot: () => 'R', _auCut: x => x, _auId: () =
 await assert.rejects(c._pcSwap('nope', '6172839405'), /غير صحيحة/); assert.equal(posted.length, 0);
 await c._pcSwap('cur2', '6172839405'); const W = posted[0], nu = known.h6172839405; assert.equal(posted.length, 1);
 assert.deepEqual(W.map(x => x.delete || x.update.name), ['R/roles/' + nu, 'R/roles/su', 'R/employees/s1', 'R/attDevices/' + nu, 'R/attDevices/su', 'R/auditLog/L1']);
-assert.deepEqual(W[0].update.fields, roleF); assert(!JSON.stringify(W).includes('6172839405')); assert.equal(c.curUser.authUid, nu);
+assert.deepEqual(W[0].update.fields, { ...roleF, own: { stringValue: 'yes' } }); assert(!JSON.stringify(W).includes('6172839405')); assert.equal(c.curUser.authUid, nu);
+// قواعد قديمة ترفض own: تُحفظ بدونها، فلا يبقى أحد خارج النظام. وأي رفض آخر لا يُبلع
+{ const f0 = c._fbFetch, sent = []; c.console = { warn() {} }; c._fbFetch = async (u, o) => { const w = JSON.parse(o.body).writes; sent.push(w[0].update.fields); if (w[0].update.fields.own) throw Object.assign(new Error('x'), { status: 403 }); };
+  c._auth.uid = 'su'; known.hcur3 = 'su'; await c._pcSwap('cur3', '5162839405'); assert.deepEqual(sent.map(x => !!x.own), [true, false]);
+  c._fbFetch = async () => { throw Object.assign(new Error('net'), { status: 500 }); }; c._auth.uid = 'su'; known.hcur4 = 'su'; await assert.rejects(c._pcSwap('cur4', '5262839405'), /net/); c._fbFetch = f0; }
 // ما فيه مكان ثاني يفحص كلمة السر لحاله أو يولّدها غصب
 for (const f of ['team', 'employees', 'att', 'ops', 'income']) { const s = src('js/' + f + '.js'); assert(!/authAccountFor|Math\.floor\(Math\.random\(\)\*10\)|\\d\{10\}\$/.test(s), f); }
 assert(src('index.html').includes('js/passcode.js') && src('sw.js').includes('./js/passcode.js'));

@@ -117,14 +117,15 @@ async function doLogin(how){
     if(r&&r.role==='staff'&&r.subId){
       curRole='staff';curUser=null;curStaff=r;
       var _me=function(){go('pg-att-me');attMeInit();};
-      var _cd=null;try{_cd=await attDoc('subEmployees',r.subId);}catch(e){authSignOut();curStaff=null;curRole='super';_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
-      if(fpDue(_cd,how?'':pin)){_fp=1;fpForm(_me);return;} // دخل بكلمة السر الأولى: يغيّرها قبل أي شيء
+      if(fpDue(r,how?'':pin)){_fp=1;fpForm(_me);return;} // كلمة لم يخترها: يغيّرها قبل أي شيء
       _me();return;
     }
     if(r&&r.role==='accountant'){
       curRole='accountant';curUser=null;curAcc=r;
       document.getElementById('inc-back').style.display='none';document.getElementById('inc-out').style.display='';
-      await loadLists();go('pg-income');incInit();return;
+      var _ac=async function(){await loadLists();go('pg-income');incInit();};
+      if(fpDue(r,how?'':pin)){_fp=1;fpForm(_ac);return;}
+      await _ac();return;
     }
     if(r&&r.role==='supervisor'&&r.empId){
       // البطاقة أول: القسم الإداري (تسويق، محاسب...) ما يقرا كل الموظفين، يقرا بطاقته وقسمه بس
@@ -133,7 +134,7 @@ async function doLogin(how){
       if(me&&isAdminKind(me)){
         curRole='supervisor';curUser=me;
         var _ad=function(){document.getElementById('sup-title').textContent='مرحباً، '+me.name;go('pg-sup');loadAdminKindAll().then(function(){loadBadges();});};
-        if(fpDue(me,how?'':pin)){_fp=1;fpForm(_ad);return;}
+        if(fpDue(r,how?'':pin)){_fp=1;fpForm(_ad);return;}
         _ad();return;
       }
       try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
@@ -141,7 +142,7 @@ async function doLogin(how){
       if(emp){
         curRole='supervisor';curUser=emp;
         var _sp=function(){document.getElementById('sup-title').textContent='مرحباً، '+emp.name;go('pg-sup');loadAll().then(function(){loadBadges();});};
-        if(fpDue(emp,how?'':pin)){_fp=1;fpForm(_sp);return;}
+        if(fpDue(r,how?'':pin)){_fp=1;fpForm(_sp);return;}
         _sp();return;
       }
     }
