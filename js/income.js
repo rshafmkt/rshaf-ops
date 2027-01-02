@@ -66,7 +66,6 @@ async function incCloseForm(){
   var dDef=/مسا|even|pm/i.test((curBranch.shiftName||'')+' '+(curBranch.shiftNameEn||'')+' '+(curBranch.shiftId||''))&&attRiyadhHM(attNowIso())<'11:00'?opsAddDays(now.date,-1):now.date;
   var h='<div class="run-head"><div class="mb-4 shtitle">'+L('إقفال الشفت','Close shift')+'</div><div class="run-meta">'+esc(curBranch.name)+(curBranch.shiftName?' · '+esc(L(curBranch.shiftName,curBranch.shiftNameEn)):'')+'</div></div>'+
     '<label class="flbl">'+L('تاريخ الشفت','Shift date')+'</label><input type="date" class="finp" id="ic-date" value="'+dDef+'" max="'+now.date+'" min="'+opsAddDays(now.date,-2)+'"/>'+
-    '<label class="flbl">'+L('اسمك','Your name')+' <span class="c-bad">*</span></label><input class="finp" id="ic-by" value="'+esc((_opsNames()[0])||'')+'" autocomplete="off"/>'+
     '<div class="sechd">'+L('المبالغ حسب طريقة الدفع','Amounts by payment method')+'</div><div class="inc-grid">'+
     incMethods().map(function(m){return '<label class="inc-m"><span>'+esc(incMName(m))+'</span><input type="number" inputmode="decimal" min="0" step="0.01" class="finp ic-amt" data-id="'+esc(m.id)+'" placeholder="0" oninput="incTotal()"/></label>';}).join('')+
     '</div><div class="inc-total">'+L('الإجمالي','Total')+': <b id="ic-total">0</b> '+L('ر.س','SAR')+'</div>'+
@@ -97,8 +96,7 @@ async function incShot(cat){
 function incShots(cat){var c=window._incCur,box=document.getElementById('ic-sh-'+cat);if(!box)return;
   box.innerHTML=c.photos[cat].map(function(d,i){return '<div class="ref-cell"><img src="'+d+'" alt=""/><button type="button" onclick="window._incCur.photos[\''+cat+'\'].splice('+i+',1);incShots(\''+cat+'\')">✕</button></div>';}).join('');}
 async function incSubmit(){
-  var c=window._incCur,date=document.getElementById('ic-date').value,by=document.getElementById('ic-by').value.trim();
-  if(!by){alert(L('الاسم مطلوب','Enter your name'));return;}
+  var c=window._incCur,date=document.getElementById('ic-date').value;
   var now=opsNow();if(!date||date>now.date){alert(L('لا يمكن اختيار تاريخ مستقبلي','The date cannot be in the future'));return;}
   if(date<opsAddDays(now.date,-2)){alert(L('يُرسل الإقفال لآخر يومين فقط. للأقدم الرجاء التواصل مع المحاسب','You can only send the last two days. For older days, contact the accountant'));return;}
   var pay={},bad=false;document.querySelectorAll('.ic-amt').forEach(function(i){if(i.value==='')return;var v=Number(i.value);if(isNaN(v)||v<0)bad=true;else if(v)pay[i.getAttribute('data-id')]=incR2(v);});
@@ -122,9 +120,8 @@ async function incSubmit(){
       var pk=id+'|'+k+'|'+c.photos[k][i]; // الصورة المرفوعة ما تنرفع مرة ثانية عند الإعادة
       if(!up[pk]){var r=await fbAdd('incomePhotos',{shiftDoc:id,branchId:curBranch.id,cat:k,date:date,data:c.photos[k][i],at:attNowIso()});up[pk]=r&&r.name?r.name.split('/').pop():'';}
       ids[k].push(up[pk]);}}
-    await fbUp('incomeShifts',id,{branchId:curBranch.id,branchName:curBranch.name,shiftId:curBranch.shiftId||'',shiftName:curBranch.shiftName||'',date:date,by:by,payments:pay,total:incSum(pay),
+    await fbUp('incomeShifts',id,{branchId:curBranch.id,branchName:curBranch.name,shiftId:curBranch.shiftId||'',shiftName:curBranch.shiftName||'',date:date,by:'',payments:pay,total:incSum(pay),
       notes:document.getElementById('ic-notes').value.trim(),photos:ids,status:'new',isSurprise:isSurprise,at:attNowIso(),ai:null,review:null});
-    try{var nm=_opsNames().filter(function(x){return x!==by;});nm.unshift(by);localStorage.setItem('opsNames_'+curBranch.id,JSON.stringify(nm.slice(0,8)));}catch(e){}
     closeM();opsCelebrate(L('إقفال الشفت','Shift close'));
   }catch(e){btn.disabled=false;btn.textContent=L('إعادة المحاولة','Retry');alert(L('تعذّر الحفظ: ','Could not save: ')+(e&&e.message||''));}
 }
@@ -163,7 +160,7 @@ async function incRenderList(){
   if(!show.length)h+='<div class="empty-st">لا توجد إقفالات في هذه الفترة</div>';
   show.forEach(function(s){
     h+='<div class="mb-8 cur-pointer card rs-in list-row" data-id="'+esc(s.id)+'" onclick="incOpen(this.getAttribute(\'data-id\'))"><div class="flex-1 minw-0"><b class="fs-14">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+(s.isSurprise?' <span class="shift-tag">جرد مفاجئ</span>':'')+'</b>'+
-      '<div class="fs-12 c-text-2 mt-2">'+rsD(s.date)+' · '+esc(s.by||'')+'</div></div><div class="ta-left flex-none"><b class="fs-15">'+incFmt(s.total)+'</b><div class="mt-3">'+incChip(incState(s))+'</div></div></div>';
+      '<div class="fs-12 c-text-2 mt-2">'+rsD(s.date)+(s.by?' · '+esc(s.by):'')+'</div></div><div class="ta-left flex-none"><b class="fs-15">'+incFmt(s.total)+'</b><div class="mt-3">'+incChip(incState(s))+'</div></div></div>';
   });
   document.getElementById('inc-list').innerHTML=h;
 }
@@ -173,7 +170,7 @@ async function incOpen(id){
   var ph=[];try{ph=await opsQuery('incomePhotos',[['shiftDoc','EQUAL',id]]);}catch(e){}
   var cmp=incCompare(s),ai=s.ai,p=s.review&&s.review.payments||s.payments||{};
   var cell=function(v,d){return '<td style="text-align:center;padding:6px 4px;'+(d!=null&&Math.abs(d)>=amt('incTol')?'color:#DC2626;font-weight:700;':'')+'">'+incFmt(v)+'</td>';};
-  var h='<div class="shtitle">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+'</div><div class="fs-12 c-text-2 mb-8">'+rsD(s.date)+' · '+esc(s.by||'')+(s.isSurprise?' · جرد مفاجئ':'')+' · '+incChip(incState(s))+'</div>';
+  var h='<div class="shtitle">'+esc(s.branchName)+(s.shiftName?' · '+esc(s.shiftName):'')+'</div><div class="fs-12 c-text-2 mb-8">'+rsD(s.date)+(s.by?' · '+esc(s.by):'')+(s.isSurprise?' · جرد مفاجئ':'')+' · '+incChip(incState(s))+'</div>';
   if(cmp.alerts.length)h+='<div class="inc-alerts">'+cmp.alerts.map(function(a){return '<div>'+ic('alert')+esc(a)+'</div>';}).join('')+'</div>';
   else if(ai)h+='<div class="inc-ok">✓ المكتوب يطابق فودكس والصور</div>';
   else h+='<div class="inc-wait">لم تُقرأ الصور بالذكاء الاصطناعي بعد (تُقرأ خلال دقائق)</div>';

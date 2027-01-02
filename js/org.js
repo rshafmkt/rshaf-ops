@@ -109,7 +109,7 @@ function _orgTree(e,lvl,seen){
 }
 function orgRender(){
   var seen={},loose=orgLoose(),ids={};loose.forEach(function(e){ids[e.id]=1;});
-  var h=orgDeptsHtml()+rlHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">الرئيس التنفيذي يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. مكان كل شخص يتحدد بالضغط على اسمه.</div>';
+  var h=orgDeptsHtml()+rlHtml()+UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'soft',block:true,onclick:'uxOpen()'})+'<div class="mb-12"></div>'+orgLvHtml()+'<div class="fs-13 c-text-2 lh-1_7 mb-10">الرئيس التنفيذي يوجّه مدراء الأقسام، ومدير القسم يوجّه المشرف أو الموظف مباشرة. يُحدَّد مكان كل شخص بالضغط على اسمه.</div>';
   if(loose.length)h+='<div class="card p-12 mb-12"><b class="fs-14 c-warn">بدون مدير قسم ('+loose.length+')</b><div class="fs-12 c-text-2 mb-6">يتبعون الرئيس التنفيذي مباشرة حتى تحديد مدير لهم.</div>'+
     loose.filter(function(e){return !ids[orgMgrId(e)];}).map(function(e){return _orgTree(e,0,seen);}).join('')+'</div>';
   var hs=orgHeads(),top=hs.filter(function(e){var m=orgMgrId(e);return m==='admin'||ids[m];});
@@ -249,7 +249,7 @@ function orgDeptEdit(id){
     (n?'<div class="ui-hint">لا يمكن تغيير طريقة العمل مع وجود موظفين في القسم، لأن شاشاتهم مبنية عليها.</div>':'')+
     _orgParentSel(d,id)+
     '<label class="flbl">الأيقونات الظاهرة له</label><div class="ui-hint">'+fieldModsHint()+'</div><div class="ut-mods mb-10" id="od-m">'+_utModsPick().map(function(m){return '<label class="ut-m"><input type="checkbox" value="'+UI.attr(m.id)+'"'+(md.indexOf(m.id)>=0?' checked':'')+'/> '+esc(m.n)+'</label>';}).join('')+'</div>'+
-    (n?'<label class="ui-check"><span>تطبيق تغيير الأيقونات على الموجودين في القسم ('+n+')</span><input type="checkbox" id="od-all"/></label><div class="ui-hint">بدونها ينطبق على المضافين لاحقاً فقط. «الدخل اليومي» يتعدّل من بطاقة كل موظف، لأنه يعرض أرقام الدخل.</div>':'')+
+    (n?'<label class="ui-check"><span>تطبيق تغيير الأيقونات على الموجودين في القسم ('+n+')</span><input type="checkbox" id="od-all"/></label><div class="ui-hint">بدونها ينطبق على المضافين لاحقاً فقط. «الدخل اليومي» يُعدَّل من بطاقة كل موظف، لأنه يعرض أرقام الدخل.</div>':'')+
     (id?UI.btn({label:'إخفاء القسم',icon:'trash',variant:'danger-soft',small:true,onclick:"orgDeptHide('"+id+"',true)"}):'')+
     '<div class="fbrow"><button class="fcancel" onclick="closeM()">إلغاء</button><button class="fok" id="fok" onclick="orgDeptSave()">حفظ</button></div>');
 }

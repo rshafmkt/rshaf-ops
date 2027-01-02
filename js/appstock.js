@@ -85,19 +85,44 @@ async function stkExtraSave(){
   var ex=Array.prototype.map.call(document.querySelectorAll('.stk-ex:checked'),function(c){return c.value;});
   try{await stkSaveCfg({extra:ex});closeM();fbToast('تم الحفظ');}catch(e){alert('تعذّر الحفظ: '+(e.message||''));}
 }
-// شاشة الفرع: بطاقة حمرا بالمتوقف الحين في التطبيق (يقرا حالة فرعه بس)
+// بطاقة حمرا بالمتوقف الحين في التطبيق، حتى 12 منتجاً والباقي عدد: لشاشة الفرع (فرعه) ولرئيسية المشرف (فروعه)
+var STK_BOX_MAX=12;
+// صندوق حساب سابق في نفس التبويب ينشال قبل القراءة، حتى لو تعذّرت
+function _stkOld(id,who){var o=document.getElementById(id);if(o&&o._who!==who)o.remove();}
+function _stkBox(host,id,who,iss,foot){
+  var old=document.getElementById(id);
+  if(!iss.length){if(old)old.remove();return null;}
+  var el=old||document.createElement('div');el.id=id;el.className='alert-red';el.setAttribute('role','alert');
+  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('alert',17):'')+L_('متوقف في تطبيق رشف حالياً: '+iss.length,'Unavailable in the Rshaf app now: '+iss.length)+'</div>'+
+    iss.slice(0,STK_BOX_MAX).map(function(x){return '<div class="ar-i"><span class="ar-dot"></span><div><b>'+(x.branch?esc(x.branch)+' · ':'')+esc(x.kind==='item'?x.item:x.option+' ← '+x.item)+'</b><small>'+(x.state==='oos'?L_('نفدت الكمية','Out of stock'):L_('مخفي','Hidden'))+' · '+_stkAge(x.since)+'</small></div></div>';}).join('')+
+    (iss.length>STK_BOX_MAX?'<div class="ar-i"><span class="bg-transparent ar-dot"></span><small>+'+(iss.length-STK_BOX_MAX)+'</small></div>':'')+
+    '<div class="fs-11 mt-6">'+foot+'</div>';
+  el._who=who;
+  if(!old)host.parentNode.insertBefore(el,host);
+  return el;
+}
+var STK_FOOT=['عند توفره، يجب تفعيله في الكاشير/أوردر. الفحص كل 4 ساعات.','If it is back, re-enable it in the POS/Order. Checked every 4 hours.'];
+// شاشة الفرع (تقرا حالة فرعها بس)
 async function stkBranchAlert(){
   if(curRole!=='branch'||!curBranch)return;
   var host=document.getElementById('br-body');if(!host||!host.parentNode)return;
+  _stkOld('stk-alert',curBranch.id);
   var docs;try{docs=await opsQuery('appStock',[['opsBranchId','EQUAL',curBranch.id]]);}catch(e){return;}
   var iss=[];(docs||[]).forEach(function(d){iss=iss.concat(d.issues||[]);});
-  var old=document.getElementById('stk-alert');
-  if(!iss.length){if(old)old.remove();return;}
-  var el=old||document.createElement('div');el.id='stk-alert';el.className='alert-red';el.setAttribute('role','alert');
-  el.innerHTML='<div class="ar-h">'+(window.rsIcon?rsIcon('alert',17):'')+L_('متوقف في تطبيق رشف حالياً: '+iss.length,'Unavailable in the Rshaf app now: '+iss.length)+'</div>'+
-    iss.slice(0,8).map(function(x){return '<div class="ar-i"><span class="ar-dot"></span><div><b>'+esc(x.kind==='item'?x.item:x.option+' ← '+x.item)+'</b><small>'+(x.state==='oos'?L_('نفدت الكمية','Out of stock'):L_('مخفي','Hidden'))+' · '+_stkAge(x.since)+'</small></div></div>';}).join('')+
-    (iss.length>8?'<div class="ar-i"><span class="bg-transparent ar-dot"></span><small>+'+(iss.length-8)+'</small></div>':'')+
-    '<div class="fs-11 mt-6">'+L_('عند توفره، يجب تفعيله في الكاشير/أوردر. الفحص كل 4 ساعات.','If it is back, re-enable it in the POS/Order. Checked every 4 hours.')+'</div>';
-  if(!old)host.parentNode.insertBefore(el,host);
+  _stkBox(host,'stk-alert',curBranch.id,iss,L_(STK_FOOT[0],STK_FOOT[1]));
+}
+// رئيسية مشرف الفروع: الفرع والمنتج، والتفاصيل داخل «توفر منتجات التطبيق»
+async function stkSupAlert(){
+  var me=curUser,host=document.getElementById('sup-body');if(!host||!host.parentNode)return;
+  var drop=function(){var o=document.getElementById('stk-sup');if(o)o.remove();};
+  if(curRole!=='supervisor'||!me||isAdminKind(me)||supType(me)==='quality'||uxHidden('app_stock')){drop();return;}
+  var mine=_stkMyBranchIds();if(!Object.keys(mine).length){drop();return;}
+  _stkOld('stk-sup',me.id);
+  var docs;try{docs=await fbGet('appStock');}catch(e){return;}
+  if(curUser!==me||curRole!=='supervisor')return; // تبدّل الحساب وقت الانتظار
+  var iss=[];(docs||[]).forEach(function(d){if(String(d.id).charAt(0)==='_'||!mine[d.opsBranchId])return;
+    (d.issues||[]).forEach(function(x){iss.push(Object.assign({branch:d.opsBranchName||d.name||''},x));});});
+  var el=_stkBox(host,'stk-sup',me.id,iss,L_('للتفاصيل: «توفر منتجات التطبيق».','Details: “App product availability”.'));
+  if(el){el.style&&(el.style.cursor='pointer');el.onclick=function(){supModById('app_stock');};}
 }
 function L_(ar,en){return typeof L==='function'?L(ar,en):ar;}

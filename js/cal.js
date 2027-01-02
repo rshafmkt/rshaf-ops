@@ -131,24 +131,43 @@ async function calTasks(){
   var out=[];
   if(curRole!=='super'&&curRole!=='supervisor')return out;
   var sup=curRole==='super',me=sup?'':curUser.id,nm=function(id){var e=(emps||[]).find(function(x){return x.id===id;});return e?e.name||'':'';};
-  if(sup||!_isAdmUser()){
-    try{await loadTasks();(_tasks||[]).forEach(function(t){
-      if(_taskClosed(t)||t.status==='pending_approval'||(!sup&&t.empId!==me)||(sup&&t.needsProof))return; // إجراءات التقييم التصحيحية لها شريطها
+  // الموظف الإداري كذلك: loadTasks تجيب له مهامه هو (منها الشهرية الثابتة)
+  try{await loadTasks();(_tasks||[]).forEach(function(t){
+      if(_taskClosed(t)||t.status==='pending_approval'||(!sup&&t.empId!==me)||(sup&&(t.needsProof||!_calCeoSees(t))))return; // إجراءات التقييم التصحيحية لها شريطها
       out.push({src:'tasks',id:t.id,title:t.title||'',date:_calRiyadhDay(_taskDue(t).due),who:nm(t.empId),mine:t.empId===me});});}catch(e){console.warn('cal tasks',e);}
-  }
   try{(await _ttFetch(_ttMe(),_ttMyDept())).forEach(function(t){
-    if(t.status==='done'||t.status==='review'||!t.due)return;
+    if(t.status==='done'||t.status==='review'||!t.due||(sup&&!_calCeoSees(t)))return;
     out.push({src:'team',brand:t.brand||'',id:t.id,title:t.title||'',date:t.due.slice(0,10),who:t.assigneeName||'',by:_ttFrom(t),mine:t.assigneeId===me,soon:ttIsSoon(t)});});}catch(e){console.warn('cal team tasks',e);}
   return out;
 }
-function calTasksOn(d){return (_cal.tasks||[]).filter(function(t){return t.date===d&&calBrandOk(t);});}
-function calTaskRow(t){return '<div class="cal-row" role="button" data-s="'+t.src+'" data-id="'+UI.attr(t.id||'')+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'),this.getAttribute(\'data-id\'))"><span class="cal-bar cal-tbar"'+calTaskBar(t)+'></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b>'+calBrandTag(t)+'<div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+(t.by?' · من '+esc(t.by):'')+'</div></div></div>';}
+// تقويم الرئيس التنفيذي: ما أسنده هو أو أُسند إليه، وما يمر بين قسمين. مهام القسم الواحد (مدير وفريقه، أو الزملاء) لا تظهر له هنا، وتبقى في «مهام الفريق»
+function _calCeoSees(t){
+  var by=t.createdBy,to=t.assigneeId||t.empId;if(!by||by==='super'||by==='admin'||to===CAL_GM.id)return true;
+  var c=orgCard(by);if(!c)return true;
+  var dp=t.dept;if(dp===undefined){var a=orgCard(to);if(!a)return true;dp=userTypeOf(a).id;} // مهام «المهام» ما فيها قسم: قسم بطاقة المسند إليه
+  return userTypeOf(c).id!==dp;
+}
+// المهمة نفسها (العنوان واليوم والبراند) على أكثر من شخص: بطاقة واحدة، وتحتها أسماء المسند إليهم
+function calGroup(list){
+  var by={},out=[];
+  list.forEach(function(t){
+    var k=[t.src,t.date,t.brand||'',String(t.title||'').trim()].join('|'),g=by[k];
+    if(!g){by[k]=g={first:t,all:[t],at:out.length};out.push(t);return;}
+    g.all.push(t);out[g.at]=Object.assign({},g.first,{group:g.all});
+  });
+  return out;
+}
+function calTasksOn(d){return calGroup((_cal.tasks||[]).filter(function(t){return t.date===d&&calBrandOk(t);}));}
+function calTaskRow(t){
+  if(t.group)return '<details class="cal-row cal-grp"><summary><span class="cal-bar cal-tbar"'+calTaskBar(t)+'></span><span class="flex-1 minw-0"><b>'+esc(t.title)+'</b>'+calBrandTag(t)+'<div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+' · '+calL(arC(t.group.length,'شخص'),t.group.length+' people')+(t.by?' · من '+esc(t.by):'')+'</div></span></summary>'+
+    t.group.map(function(x){return '<div class="cal-sub cal-who" role="button" tabindex="0" data-s="'+x.src+'" data-id="'+UI.attr(x.id||'')+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'),this.getAttribute(\'data-id\'))">'+esc(x.who||'')+'</div>';}).join('')+'</details>';
+  return '<div class="cal-row" role="button" data-s="'+t.src+'" data-id="'+UI.attr(t.id||'')+'" onclick="calTaskOpen(this.getAttribute(\'data-s\'),this.getAttribute(\'data-id\'))"><span class="cal-bar cal-tbar"'+calTaskBar(t)+'></span><div class="flex-1 minw-0"><b>'+esc(t.title)+'</b>'+calBrandTag(t)+'<div class="cal-sub">مهمة · التسليم '+calFmt(t.date)+(t.who&&!t.mine?' · '+esc(t.who):'')+(t.by?' · من '+esc(t.by):'')+'</div></div></div>';}
 // لون البراند على خط المهمة
 function calTaskBar(t){var b=calBrand(t.brand);return b?' style="background:'+b.color+'"':'';}
 function calTaskOpen(src,id){
   closeM();
   if(src==='team'){if(id&&window.ibOpenRef&&_ibHas('team_tasks'))return ibOpenRef('teamTasks',id);ttOpenPage();return;} // المهمة نفسها، مو القائمة كلها
-  if(curRole==='super'){modClick('tasks');return;}
+  if(curRole==='super'){if(id&&window.ibOpenRef)return ibOpenRef('tasks',id);modClick('tasks');return;} // المهمة نفسها
   supModById('tasks');
 }
 // مين يقدر يضيف مهمة من التقويم: المدير العام لأي مشرف أو موظف، ومدير القسم لفريقه في «مهام الفريق»، والموظف الإداري لزملاء قسمه
@@ -226,7 +245,7 @@ function calRender(){
   for(var i=0;i<first;i++)h+='<div class="cal-c empty"></div>';
   for(var d=1;d<=days;d++){
     var ds=ym+'-'+String(d).padStart(2,'0'),evs=calEventsOn(ds),tks=calTasksOn(ds),room=Math.max(0,2-evs.length);
-    h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length||tks.length?' has':'')+(evs.some(calIsNew)?' unseen':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+
+    h+='<div class="cal-c'+(ds===today?' today':'')+(evs.length||tks.length?' has':'')+(evs.some(calIsNew)?' unseen':'')+'" data-d="'+ds+'" onclick="calDay(this.getAttribute(\'data-d\'))" role="button" tabindex="0"><span class="cal-n">'+d+'</span>'+(ds===today?'<span class="cal-today">'+calL('اليوم','Today')+'</span>':'')+
       evs.slice(0,2).map(function(e){var b=calBrand(e.brand);return '<span class="cal-ev" style="background:'+calKind(e.kind)[2]+(b?';border-inline-start:4px solid '+b.color:'')+'">'+esc(e.title)+'</span>';}).join('')+
       tks.slice(0,room).map(function(t){var b=calBrand(t.brand);return '<span class="cal-ev cal-tk"'+(b?' style="border:1px solid '+b.color+';border-inline-start-width:5px"':'')+'>'+esc(t.title)+'</span>';}).join('')+
       (evs.length+tks.length>2?'<span class="cal-more">+'+(evs.length+tks.length-2)+'</span>':'')+'</div>';
@@ -239,7 +258,7 @@ function calRender(){
     return '<div class="cal-row'+(calIsNew(e)?' unseen':'')+'" data-id="'+esc(e.id)+'" onclick="calSeenRow(this.getAttribute(\'data-id\'))"><span class="cal-bar" style="background:'+k[2]+'"></span><div class="flex-1 minw-0"><b>'+(calIsNew(e)?'<span class="cal-new">'+calL('جديد','New')+'</span>':'')+esc(e.title)+'</b>'+calBrandTag(e)+'<div class="cal-sub">'+esc(en?k[1]:k[0])+' · '+calRange(e)+calRepTag(e)+'</div>'+calAudTag(e)+(e.desc?'<div class="cal-desc">'+esc(e.desc)+'</div>':'')+calExtra(e)+'</div>'+
       (_cal.edit?'<button class="cal-edit" data-id="'+esc(e.id)+'" onclick="calEdit(this.getAttribute(\'data-id\'))">تعديل</button>':'')+'</div>';}).join('')
     :'<div class="p-14 empty-st">'+calL('لا توجد فعاليات أو عروض لهذا الشهر','No events or offers this month')+'</div>';
-  var mt=(_cal.tasks||[]).filter(function(t){return calYm(t.date)===ym&&calBrandOk(t);}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  var mt=calGroup((_cal.tasks||[]).filter(function(t){return calYm(t.date)===ym&&calBrandOk(t);}).sort(function(a,b){return a.date.localeCompare(b.date);}));
   if(mt.length)h+='<div class="mt-16 sechd">'+(curRole==='super'||_ttIsMgr()?'مهام الشهر المفتوحة':'مهامي هذا الشهر')+'</div>'+mt.map(calTaskRow).join('');
   if(_cal.edit||_cal.doc.notes)h+='<div class="sechd">'+calL('ملاحظات الشهر','Month notes')+'</div>';
   if(_cal.edit)h+='<textarea class="finp" id="cal-notes" rows="4" placeholder="مثال: كل العروض تبدأ 12 ظهراً، ويُكتب الكود على الفاتورة">'+esc(_cal.doc.notes||'')+'</textarea><button class="w-100p mb-10 fok" id="cal-nsave" onclick="calSaveNotes()">حفظ الملاحظات</button>';
@@ -381,7 +400,8 @@ async function calReminders(){
   var coming=evs.filter(function(e){return inR(e.from);}).map(function(e){return {date:e.from,title:e.title,type:'event'};})
     .concat(r[1].filter(function(t){return t.mine&&!t.soon&&inR(t.date);}).map(function(t){return {date:t.date,title:t.title,type:'task',src:t.src};}));
   var ids={};
-  return {fresh:evs.filter(function(e){if(!calIsNew(e)||ids[e.id])return false;ids[e.id]=1;return true;}),coming:coming.sort(function(a,b){return a.date.localeCompare(b.date);})};
+  // الرئيس التنفيذي لا يحتاج تنبيه «جديد غير مقروء» (الشريط والجرس)
+  return {fresh:curRole==='super'?[]:evs.filter(function(e){if(!calIsNew(e)||ids[e.id])return false;ids[e.id]=1;return true;}),coming:coming.sort(function(a,b){return a.date.localeCompare(b.date);})};
 }
 async function calHomeAlert(){
   var host=curRole==='branch'?document.getElementById('br-body'):curRole==='super'?document.getElementById('mgrid'):document.getElementById('sup-body');

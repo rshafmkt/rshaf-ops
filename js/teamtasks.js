@@ -344,7 +344,7 @@ async function ttSubmit(id){
 // «تم الإنجاز»: المسؤول يرسلها للمراجعة بضغطة، بدون مرفق إجباري. الاعتماد والإغلاق للمراجع كالسابق
 async function ttFinish(id,b){
   var t=_tt.list.find(function(x){return x.id===id;});if(!t||t.assigneeId!==_ttMe()||['new','doing','fix'].indexOf(t.status)===-1)return;
-  if(!confirm(L('هل أُنجزت المهمة؟ سترسل للمراجعة والاعتماد.','Is the task done? It will be sent for review and approval.')))return;
+  if(!confirm(L('هل أُنجزت المهمة؟ ستُرسل للمراجعة والاعتماد.','Is the task done? It will be sent for review and approval.')))return;
   if(b)b.disabled=true;
   try{await _ttPatch(id,{status:'review',submittedAt:new Date().toISOString(),submittedBy:_ttMe()},'submit');closeM();ttRender();ttHomeAlert();}
   catch(e){if(b)b.disabled=false;alert(L('لم تُرسل — ','Not sent — ')+(e.message||''));}

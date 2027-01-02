@@ -53,6 +53,6 @@ function spShow(ok,bad){
 }
 async function spCopy(){
   var b=document.getElementById('sp-cp');
-  try{await navigator.clipboard.writeText(_sp.txt);if(b)b.textContent='تم النسخ';}catch(e){if(b)b.textContent='انسخ من القائمة';}
+  try{await navigator.clipboard.writeText(_sp.txt);if(b)b.textContent='تم النسخ';}catch(e){if(b)b.textContent='يجب النسخ من القائمة';}
 }
 function spClose(){_sp.txt='';closeM();if(window.renderOpsAdmin)renderOpsAdmin();}

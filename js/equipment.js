@@ -110,7 +110,7 @@ function eqTypePick(keep){
   var t=eqType((document.getElementById('eq-t')||{}).value),l=document.getElementById('eq-l'),hint=document.getElementById('eq-lh');if(!l)return;
   var def=t&&+t.lifeYears||0;
   if(!keep&&def)l.value=def;
-  if(hint)hint.textContent=def?'الافتراضي لهذا النوع (بالسنوات): '+def+' (يمكن تغييره لهذا الجهاز).':'لا يوجد عمر افتراضي لهذا النوع في الإعدادات. ممكن كتابته هنا أو تركه فارغاً (الإهلاك غير متوفر).';
+  if(hint)hint.textContent=def?'الافتراضي لهذا النوع (بالسنوات): '+def+' (يمكن تغييره لهذا الجهاز).':'لا يوجد عمر افتراضي لهذا النوع في الإعدادات. يمكن كتابته هنا أو تركه فارغاً (الإهلاك غير متوفر).';
 }
 async function eqSave(id){
   var g=function(k){return (document.getElementById(k)||{}).value||'';};
