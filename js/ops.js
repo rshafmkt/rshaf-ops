@@ -213,36 +213,44 @@ async function opsShowRun(id){
 }
 // حذف صور المهام الأقدم من 14 يوم (opsPhotos بس: السجل والصور المرجعية وباقي الصور ما تنلمس). الحذف نهائي.
 // يشتغل لما المدير العام يفتح صفحة المهام، ولين 200 كل مرة. يقرا التاريخ بس وما ينزّل الصور
-// PG_AUTO: حذف يومي لحاله أول ما يدخل المدير العام، ولين PG_MAX. موقف، وما يتشغّل إلا بموافقة صريحة من فاطمة
-var PG_AUTO=false,PG_MAX=5000;
+// PG_AUTO: حذف يومي لحاله أول ما يدخل المدير العام، ولين PG_MAX. شغّال بموافقة فاطمة (2/1/2027)
+var PG_AUTO=true,PG_MAX=5000,_pgErr=false;
 // اليوم من الخادم، عشان جوال تاريخه غلط ما يحذف صور جديدة. لو ما عرفناه ما نحذف شي
 async function opsSrvDay(){
   var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsLists'}],select:{fields:[{fieldPath:'active'}]},limit:1}})});
   var t=Date.parse(((r||[])[0]||{}).readTime||'');return isNaN(t)?'':new Date(t+3*36e5).toISOString().slice(0,10);
 }
+// فشل المسح يظهر، وما ينحسب إنه تم اليوم
+function _pgFail(e){_pgErr=true;console.warn('purge',e);if(typeof fbToast==='function'){fbToast('تعذّر مسح صور المهام القديمة، وستُعاد المحاولة','err');setTimeout(function(){fbToast('');},5000);}}
 async function opsPurgeCut(){
-  if(typeof _listsOk!=='undefined'&&!_listsOk)return '';
-  var srv=await opsSrvDay(),me=opsNow().date;if(!srv)return '';
+  // مدة الحفظ من الإعدادات لازم تنقرا فعلاً: لو القراءة فشلت ما نمسح على الافتراضي (14) وهي ممكن تكون أطول
+  try{var lists=await attDoc('appLists','main');if(lists)_lists=lists;}catch(e){_pgFail(e);return '';}
+  var srv=await opsSrvDay(),me=opsNow().date;if(!srv){_pgFail('no server date');return '';}
   return opsAddDays(srv<me?srv:me,-Math.max(14,amt('opsKeepDays')));
 }
 async function opsPurgeOld(max){
   if(curRole!=='super')return 0;
-  var n=0;max=max||200;
+  var n=0;max=max||200;_pgErr=false;
   try{
     var cut=await opsPurgeCut();if(!/^\d{4}-\d{2}-\d{2}$/.test(cut))return 0;
     while(n<max){
       var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsPhotos'}],select:{fields:[{fieldPath:'date'}]},where:_ltF('date','LESS_THAN',cut),orderBy:[{field:{fieldPath:'date'},direction:'ASCENDING'}],limit:Math.min(200,max-n)}})});
       var old=(r||[]).filter(function(x){var d=x&&x.document&&_rawDate(x.document);return d&&d<cut;}).map(function(x){return {delete:x.document.name};});
       if(!old.length)break;
-      await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:old})});n+=old.length;
+      // الحذف وسطره في سجل التعديلات مع بعض: ما ينحذف شي بدون ما ينكتب
+      var k=old.length,log={uid:_auth.uid,by:'admin',byName:'الرئيس التنفيذي',byDept:'',act:'delete',col:'opsPhotos',doc:'before_'+cut,label:'مسح '+arC(k,'صورة',1)+' قبل '+cut,ch:[],day:opsNow().date};
+      old.push({update:{name:_auRoot()+'/auditLog/'+_auId(),fields:toF(log)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]});
+      await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:old})});n+=k;
     }
-  }catch(e){console.warn('purge',e);}
+  }catch(e){_pgFail(e);}
   return n;
 }
 async function opsPurgeAuto(){
   if(!PG_AUTO||curRole!=='super')return 0;
-  var d=opsNow().date;try{if(localStorage.getItem('pgDay')===d)return 0;localStorage.setItem('pgDay',d);}catch(e){}
-  return opsPurgeOld(PG_MAX);
+  var d=opsNow().date;try{if(localStorage.getItem('pgDay')===d)return 0;}catch(e){}
+  var n=await opsPurgeOld(PG_MAX);
+  if(!_pgErr)try{localStorage.setItem('pgDay',d);}catch(e){} // فشل؟ نعيد المحاولة مع الدخول الجاي
+  return n;
 }
 
 // ── التقرير ──
@@ -984,18 +992,29 @@ async function opsAlertSeenAll(btn){
 // يحسب مهام اليوم اللي فاتت لكل الفروع ويعرض عددها في أعلى الصفحة الرئيسية، ويتحدّث كل 10 دقائق
 var _opsBellT=null;
 // مهام اليوم للجرس: أول مرة كاملة، وبعدها المهام اللي خلصت من آخر مرة بس (بهامش نص ساعة لو ساعة الجوال مختلفة)
-var _opsDay=null;
-async function opsDayRuns(date){
-  var t0=Date.now(),u=_auth.uid,D=_opsDay&&_opsDay.date===date&&_opsDay.uid===u?_opsDay:null;
+// والنسخة محفوظة في الجهاز، فإعادة فتح التطبيق ما تقرا مهام اليوم كلها من جديد. وكل 3 ساعات قراءة كاملة احتياطاً
+var OPS_DAY_FULL=3*36e5,_opsDay=null,_opsDayP={};
+function _opsDayKey(){return 'lt1|'+FB+'|'+_auth.uid+'|opsDay';} // تنمسح مع الخروج مثل باقي النسخ (js/light.js)
+function opsDayRuns(date){
+  var k=date+'|'+_auth.uid;
+  if(!_opsDayP[k])_opsDayP[k]=_opsDayLoad(date).then(function(r){delete _opsDayP[k];return r;},function(e){delete _opsDayP[k];throw e;});
+  return _opsDayP[k];
+}
+async function _opsDayLoad(date){
+  var t0=typeof srvNow==='function'?srvNow():Date.now(),u=_auth.uid,D=_opsDay; // وقت الخادم، عشان ساعة الجهاز الغلط ما تخلينا نفوّت مهام
+  var ok=function(x){return x&&x.date===date&&x.uid===u&&x.runs&&x.at<=t0&&t0-x.full<OPS_DAY_FULL;};
+  if(!ok(D)){D=null;try{D=await _idbGet(_opsDayKey());}catch(e){}if(!ok(D))D=null;}
   var L=D?await opsQuery('opsRuns',[['doneAt','GREATER_THAN',new Date(D.at-30*60000).toISOString()]]):await opsQuery('opsRuns',[['date','EQUAL',date]]);
-  if(!D)D={date:date,uid:u,runs:{}};
-  L.forEach(function(r){if(r.date===date)D.runs[r.id]=r;});D.at=t0;_opsDay=D;
+  if(!D)D={date:date,uid:u,runs:{},full:t0};
+  L.forEach(function(r){if(r.date===date)D.runs[r.id]=r;});D.at=t0;
+  if(_auth&&_auth.uid===u){_opsDay=D;try{await _idbSet(_opsDayKey(),D);}catch(e){}}
   return D.runs;
 }
+if(typeof idleOnBack==='function')idleOnBack(function(){if(_auth&&_auth.uid)opsBellRefresh();}); // مو في صفحة الدخول
 async function opsBellRefresh(){
   clearTimeout(_opsBellT);
   var el=document.getElementById('ops-bell');if(!el||curRole!=='super')return;
-  if(document.hidden){_opsBellT=setTimeout(opsBellRefresh,10*60*1000);return;} // الصفحة مو مفتوحة قدامه
+  if(document.hidden||(window.idleNow&&idleNow())){_opsBellT=setTimeout(opsBellRefresh,10*60*1000);return;} // الصفحة مو مفتوحة قدامه، أو الجهاز متروك
   opsAlertsRefresh();
   try{
     var now=opsNow();await ntReady();

@@ -69,4 +69,8 @@ EM = off('MH', 'M1'); assert.equal(J(g.pushPeople_('t', ['dept:mkt'])).join(), '
 // 87-4: شريط المدير العام ما يخفي أي نوع
 { const o = src('js/ops.js'), i = o.indexOf('async function opsAlertsRefresh'), f = o.slice(i, o.indexOf('\n}', i) + 2), el = { style: {} }, A = [{ id: '1', kind: 'missed', at: '2', title: 'فائتة' }, { id: '2', kind: 'photo', at: '1', title: 'صورة' }];
   const k = vm.createContext({ console, window: {}, _opsAlerts: [], curRole: 'super', document: { getElementById: () => el }, opsQuery: async () => A, esc: x => x, opsAlertTime: x => x, ntReady: async () => {}, ntOps: () => true }); vm.runInContext(f, k); await k.opsAlertsRefresh(); assert(/فائتة/.test(el.innerHTML) && /صورة/.test(el.innerHTML) && el.style.display === 'block'); }
+// تجديد أنشأه النظام: ليس «طلبك» عند الرئيس التنفيذي، ويبقى ما ينتظر قراره
+{ const L = [{ id: 'q1', no: 1, requesterId: 'admin', auto: true, status: 'pending', log: [{ by: 'system', at: H(1) }] }, { id: 'q2', no: 2, requesterId: 'admin', status: 'pending', log: [{ by: 'X', at: H(1) }] }];
+  c.curRole = 'super'; c.curUser = null; c.emps = E; Object.assign(c, { _fbCacheDocs: () => null, _reqCfg: null, _reqList: [], _reqLoad: async () => { c._reqList = L; }, _reqScoped: () => false, _reqOverdue: () => false, _reqNeedsMe: () => false, _reqCmtUnreadFor: () => false, _reqCurrentWho: () => 'SV', REQ_ST: {} });
+  assert.deepEqual(J(await c.IB_SRC.req('admin')).map(x => x.k.split(':')[1]), ['q2']); }
 console.log('الإشعارات لأصحابها: كل الفحوصات نجحت');

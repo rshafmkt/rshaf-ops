@@ -18,11 +18,14 @@ function _chPeople(){
 function chStart(){
   var me=_nfMe();if(!me||_ch.off)return;
   if(_ch.me!==me){chStop();_ch.me=me;}
-  if(!_ch.timer){chLoad();_ch.timer=setInterval(function(){if(!document.hidden)chLoad();},2*60000);}
+  if(!_ch.timer){chLoad();_ch.timer=setInterval(chTick,2*60000);}
 }
 function chStop(){clearInterval(_ch.timer);clearInterval(_ch.poll);_ch={list:[],me:'',open:'',msgs:[],timer:null,poll:null,off:false,file:null,link:null,img:{},back:''};document.documentElement.classList.remove('ch-off');}
+// القائمة: كل دقيقتين وهو في صفحة المحادثات، وبرّاها كل 10 دقايق. ولا شي والجهاز متروك
+function chTick(){if(!document.hidden&&!(window.idleNow&&idleNow())&&(_chOn()||Date.now()-(_ch.at||0)>=10*60000))chLoad();}
+if(window.idleOnBack)idleOnBack(function(){if(_ch.timer){chTick();chPoll();}});
 async function chLoad(){
-  var st=_ch;if(!st.me||st.off)return;
+  var st=_ch;if(!st.me||st.off)return;st.at=Date.now();
   try{var L=await opsQuery('chats',[['members','ARRAY_CONTAINS',st.me]]);if(st!==_ch)return;
     _ch.list=L.sort(function(a,b){return _chMs(b.lastAt)-_chMs(a.lastAt);});}
   catch(e){if(e&&e.status===403&&st===_ch){_ch.off=true;clearInterval(_ch.timer);document.documentElement.classList.add('ch-off');}return;} // القواعد الجديدة ما انتشرت: نخفي الزر
@@ -117,10 +120,10 @@ async function chOpen(id){
   try{var L=await _chMsgs(id,'','','DESCENDING',40);if(_ch.open!==id)return;_ch.msgs=L.reverse();_ch.more=L.length===40;}
   catch(e){var box=document.getElementById('ch-msgs');if(box)box.innerHTML=UI.empty('alert','تعذّر التحميل');return;}
   chPaint(true);chMarkRead();
-  _ch.poll=setInterval(chPoll,8000);
+  _ch.poll=setInterval(chPoll,20000);
 }
 async function chPoll(){
-  var id=_ch.open;if(!id||document.hidden||!_chOn()||_ch.polling)return;
+  var id=_ch.open;if(!id||document.hidden||!_chOn()||_ch.polling||(window.idleNow&&idleNow()))return;
   _ch.polling=true;
   try{
     var l=_ch.msgs[_ch.msgs.length-1],L=l?await _chMsgs(id,'GREATER_THAN',l.at,'ASCENDING',50):(await _chMsgs(id,'','','DESCENDING',40)).reverse();

@@ -41,7 +41,7 @@ async function mkFresh(){
 // نفس البيانات: نعيد الرسم بس لو تنبيه التأخير تغيّر (عدّى وقت وصول التقرير)
 function _mkReNote(){if(MK.d&&_mkLate()!==MK.late)mkRender();}
 if(typeof document!=='undefined'&&document.addEventListener){
-  document.addEventListener('visibilitychange',mkFresh);window.addEventListener('focus',mkFresh);setInterval(mkFresh,6e5);
+  document.addEventListener('visibilitychange',mkFresh);window.addEventListener('focus',mkFresh);setInterval(function(){if(!(window.idleNow&&idleNow()))mkFresh();},6e5);
 }
 // التقرير يوصل كل يوم حوالي 9 الصبح بتوقيت الرياض. قبل 10: ملاحظة عادية، بعدها: تنبيه أصفر.
 var MK_DUE=10;

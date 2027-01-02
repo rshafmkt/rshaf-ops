@@ -312,7 +312,7 @@ function dueToday_(token, date, nowMin, minEnd) {
   if (!names) {
     names = {};
     plainDocs_(listCollection_(token, 'employees')).forEach(function (e) { (e.branches || []).forEach(function (b) { if (b && b.name) names[b.branchId || b.name] = b.name; }); });
-    cache.put('opsBranchNames', JSON.stringify(names), 3600);
+    cache.put('opsBranchNames', JSON.stringify(names), 21600); // أسماء الفروع نادراً تتغير
   }
   var dow = new Date(date + 'T12:00:00Z').getUTCDay(), out = [];
   scheds.forEach(function (s) {
@@ -836,6 +836,8 @@ function oncePerDay_(key, hour, fn, name) {
   try { fn(); props.setProperty(key, t.date); return true; } catch (e) { Logger.log(name + ': ' + e.message); return false; }
 }
 function escalateOverdue() {
+  var hr = Math.floor(riyadhNow_().min / 60);
+  if (hr >= 1 && hr < 7) return 0; // بالليل ما أحد يتابع: ما نقرا شي. المهلة بالساعات الطويلة، فتنحسب من 7 الصبح
   var token = opsSignIn_(), now = Date.now(), made = 0;
   var lists = getDoc_(token, 'appLists', 'main') || {};
   var graceMs = amtNow_(lists, 'escGraceH', 24) * 36e5;

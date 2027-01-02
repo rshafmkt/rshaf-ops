@@ -312,11 +312,13 @@ function _fbTouchDated(col,date){
   if(date&&date>=_fbRecentSince())return;
   _idbDel(_fbCacheKey(col));
 }
+// قوائم نادراً تتغير: تبقى 15 دقيقة قبل ما تنقرا من جديد
+var FB_SLOW={formDefs:9e5,branchTransferLog:9e5,subTransferLog:9e5,waRecords:9e5,empIssues:9e5,warehouseSettings:9e5,labSettings:9e5};
 // fbGet(col) — يعيد نسخة من القائمة (الكائنات نفسها مشتركة مع الكاش). {fresh:true} لتجاوز الكاش.
 async function fbGet(col,opt){
   var c=_fbCache[col];
   var out=function(d){return col==='subEmployees'&&window.fxSplit?fxSplit(d):col==='tasks'&&window.tkSplit?tkSplit(d):d.slice();}; // اللي خرجوا نهائي يتفصلون (js/finalexit.js)
-  if(c&&c.docs&&!(opt&&opt.fresh)&&Date.now()-c.t<FB_TTL)return out(c.docs);
+  if(c&&c.docs&&!(opt&&opt.fresh)&&Date.now()-c.t<(FB_SLOW[col]||FB_TTL))return out(c.docs);
   if(c&&c.p)return out(await c.p);
   var p=(col==='requests'&&_reqScoped()?_reqListScoped():window.ltHas&&ltHas(col)?ltGet(col).then(function(L){return L.map(_fbDoc);}):FB_DATED[col]?_fbQueryDated(col):_fbList(col)).then(function(docs){
     _fbCache[col]={t:Date.now(),docs:docs};return docs;
