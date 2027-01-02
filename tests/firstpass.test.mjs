@@ -31,8 +31,10 @@ P = plan(); assert.equal(P.s1.st, 'has'); log.length = 0; await c.fpOne({ ...P.s
 S.s3b = { name: 'ك' }; S.s3c = { name: 'ل' }; db.empProfiles.s3b = { vals: { id: Q(20) } }; db.empProfiles.s3c = { vals: { id: Q(21) } };
 users[await c.pinEmail(Q(20))] = 'orphan'; users[await c.pinEmail(Q(21))] = 'busy'; db.roles.busy = { role: 'staff', subId: 'zz' }; P = plan();
 await c.fpOne(P.s3b); assert.equal(db.subEmployees.s3b.att.uid, 'orphan'); await c.fpOne(P.s3c); assert.equal(P.s3c.st, 'used'); assert.equal(db.subEmployees.s3c.att, undefined); assert.equal(db.roles.busy.subId, 'zz');
-// أول دخول: الحساب المؤقت يُلزم بالتغيير، وغيره لا. ولا يعتمد على بيانات الموظف بعد الإنشاء
-c._auth.uid = a1.uid; assert.equal(db.subEmployees.s1.firstUid, a1.uid); assert.equal(c.fpDue(db.subEmployees.s1, 'p'), true); assert.equal(c.FP.iq, 'p'); c._auth.uid = 'new'; assert.equal(c.fpDue(db.subEmployees.s1, 'p'), false); assert.equal(c.fpDue(null, 'p'), false); assert.equal(c.fpDue({}, 'p'), false);
+// أول دخول: أي حساب لم يختر صاحبه كلمته يُلزم بالتغيير، ولو مُسحت العلامة من البطاقة (تغيير مقصود عن 122)
+assert.equal(db.subEmployees.s1.firstUid, a1.uid); assert.equal(db.roles[a1.uid].own, undefined);
+for (const role of ['staff', 'supervisor', 'accountant']) { assert.equal(c.fpDue({ role }, 'p'), true); assert.equal(c.FP.iq, 'p'); assert.equal(c.fpDue({ role, own: 'yes' }, 'p'), false); }
+for (const r of [null, {}, { role: 'super' }, { role: 'branch' }, { role: 'integration' }]) assert.equal(c.fpDue(r, 'p'), false);
 // الترتيب: علامة التغيير قبل الصلاحية
 { S.o1 = { name: 'م' }; db.empProfiles.o1 = { vals: { id: Q(30) } }; log.length = 0; await c.fpOne(plan().o1); assert.deepEqual(Object.keys(log[0][2]), ['firstUid']); assert.equal(log[1][0], 'roles'); }
 // دخول أوقفه الرئيس التنفيذي لا يُفتح
@@ -53,5 +55,5 @@ log.length = 0; await c.fpOne({ ...P.emp_e3, st: 'ok' }); await c.fpOne({ ...P.o
   const up = c.fbUp; c.fbUp = async () => { throw Object.assign(new Error('x'), { status: 403 }); }; u = await c.pcAccount(Q(41)); await assert.rejects(c.pcLinkEmp({ id: 'h1' }, u), e => e.pc); c.fbUp = up; }
 // غير الرئيس التنفيذي لا يفتحها
 c.curRole = 'supervisor'; c.PF.body = null; await c.fpOpen(); await c.fpRun();
-const core = src('js/core.js'); assert.equal((core.match(/if\(fpDue\(/g) || []).length, 3);
+const core = src('js/core.js'); assert.equal((core.match(/if\(fpDue\(r,/g) || []).length, 4);
 console.log('كلمة السر الأولى: كل الفحوصات نجحت');

@@ -2,8 +2,8 @@
 // 1) الرئيس التنفيذي: «بيانات الموظفين» ← «كلمات السر الأولى»: ينشئ الدخول لكل من ليس له كلمة سر، لكل الفروع أو لفرع واحد.
 //    تُقرأ في متصفحه فقط، ولا تظهر في الشاشة ولا في السجل ولا في الرسالة.
 //    من له كلمة سر لا يتغيّر عليه شيء. والإعادة بعد انقطاع تكمل الباقي فقط.
-// 2) صاحب الحساب: من دخل بالكلمة المؤقتة لا يفتح له شيء قبل أن يكتب كلمة جديدة (fpDue ثم fpForm).
-//    firstUid في بطاقته = الحساب المؤقت. بعد التغيير يصير له حساب آخر، فلا يُطلب منه مرة ثانية.
+// 2) صاحب الحساب: كلمة لم يخترها بنفسه لا تفتح شيئاً قبل أن يغيّرها (fpDue ثم fpForm).
+//    العلامة في صلاحية حسابه (roles.own) ولا يكتبها إلا تغييره هو، فلا يقدر غيره يلغي الإلزام. الرئيس التنفيذي وحسابات الشفتات خارجها.
 var FP={list:[],br:'',busy:false,msg:'',next:null,iq:'',saving:false,sent:''};
 var FP_T={ok:['جاهز','ok'],done:['تم الإنشاء','ok'],has:['لديه كلمة سر','neutral'],none:['بياناته ناقصة','warn'],bad:['بياناته غير صحيحة','bad'],dup:['له بطاقتان','bad'],off:['الدخول أو الحضور موقوف','neutral'],used:['له حساب آخر','bad']};
 function fpIq(d){var f=siIqField();return f&&d&&d.vals?siDig(d.vals[f]||''):'';}
@@ -85,8 +85,8 @@ async function fpRun(){
 }
 
 // ── 2) أول دخول ──
-// دخل بالكلمة المؤقتة؟ card: بطاقته هو. pin: الكلمة التي دخل بها ('' مع بصمة الجوال)
-function fpDue(card,pin){FP.iq='';if(!card||!card.firstUid||card.firstUid!==_auth.uid)return false;FP.iq=pin||'';return true;}
+// كلمته ليست من اختياره؟ r: صلاحية حسابه. pin: الكلمة التي دخل بها ('' مع بصمة الجوال)
+function fpDue(r,pin){FP.iq='';if(!r||r.own==='yes'||!/^(staff|supervisor|accountant)$/.test(r.role))return false;FP.iq=pin||'';return true;}
 function fpForm(next){
   FP.next=next;FP.saving=false;FP.sent='';
   var g=document.getElementById('pg-fp');
@@ -107,7 +107,7 @@ function fpWipe(){fpClear();FP.list=[];FP.msg='';if(window.SI){SI.docs={};SI.car
 // انقطع الاتصال في آخر الحفظ: هل صارت الكلمة الجديدة هي الفعلية، ولصاحب الجلسة نفسه؟ لو لا، ترجع الجلسة كما كانت
 async function fpTook(pin){
   var was=_auth,r;
-  try{await authSignIn(pin);r=await authRoleOf(_auth.uid);if(r&&(curRole==='staff'?r.role==='staff'&&r.subId===curStaff.subId:r.role==='supervisor'&&r.empId===curUser.id))return true;}catch(e){}
+  try{await authSignIn(pin);r=await authRoleOf(_auth.uid);if(r&&(curRole==='staff'?r.role==='staff'&&r.subId===curStaff.subId:curRole==='accountant'?r.role==='accountant'&&r.name===curAcc.name:r.role==='supervisor'&&r.empId===curUser.id))return true;}catch(e){}
   _auth=was;return false;
 }
 async function fpSave(){

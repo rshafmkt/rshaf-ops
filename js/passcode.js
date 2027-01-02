@@ -41,8 +41,7 @@ function tmPin(){
 // حساب دخول جديد للكلمة. الكلمة اللي لها حساب من قبل ما تنفع، بدون ما نقول لمين.
 // _pcNew: لو انقطع الحفظ بعد إنشاء الحساب، نفس الكلمة تنفع في المحاولة الثانية
 var _pcNew={};
-// أي كلمة يكتبها مدير لموظف مؤقتة: صاحبها يغيّرها عند أول دخول (js/firstpass.js)، فلا يعرفها أحد غيره. العلامة تسبق الصلاحية.
-// تغيير صاحبها لها لا يمر من هنا (_pcSwap)، فلا يُطلب منه مرة ثانية
+// firstUid في البطاقة: سطر «من أُعطي كلمة ومتى». الإلزام بالتغيير من roles.own (js/firstpass.js)، وتغيير صاحبها يكتبه (_pcSwap)
 function pcTmpOk(pin){return /^[12]\d{9}$/.test(pin);}
 async function _pcMark(col,id,uid){
   try{await fbUp(col,id,{firstUid:uid});}catch(e){if(e&&e.status===403)throw _pcE(PC_NO);throw e;}
@@ -190,7 +189,7 @@ async function _pcSwap(cur,pin){
   _setTok(j.idToken,j.refreshToken,j.expiresIn,j.localId); // القواعد تطلب دخول من أقل من 5 دقايق
   var N=function(c,id){return _auRoot()+'/'+c+'/'+id;},role=await attRaw('roles',old),dev=null,me=curRole==='staff'?curStaff:curRole==='accountant'?curAcc:curUser,q=function(k){return '`'+k+'`';};
   if(!role||!role.fields)throw new Error('');
-  var W=[{update:{name:N('roles',uid),fields:role.fields},currentDocument:{exists:false}},{delete:N('roles',old),currentDocument:{exists:true}}];
+  var W=[{update:{name:N('roles',uid),fields:Object.assign({},role.fields,{own:{stringValue:'yes'}})},currentDocument:{exists:false}},{delete:N('roles',old),currentDocument:{exists:true}}];
   if(curRole==='supervisor')W.push({update:{name:N('employees',me.id),fields:toF({authUid:uid})},updateMask:{fieldPaths:['authUid']},currentDocument:{exists:true}});
   else if(curRole==='staff')W.push({update:{name:N('subEmployees',me.subId),fields:toF({att:{uid:uid}})},updateMask:{fieldPaths:['att.uid']},currentDocument:{exists:true}});
   else{var a={};a[uid]=me.name||'';W.push({update:{name:N('appConfig','main'),fields:toF({accountants:a})},updateMask:{fieldPaths:['accountants.'+q(old),'accountants.'+q(uid)]},currentDocument:{exists:true}});}
@@ -201,7 +200,9 @@ async function _pcSwap(cur,pin){
   var sup=curRole==='supervisor',en={uid:old,by:sup?me.id:curRole==='staff'?'sub_'+me.subId:'acc',byName:_auCut(me.name||'',80)||'موظف',byDept:sup?String(me.userType!=null?me.userType:me.supType!=null?me.supType:'branch'):'',
     act:'update',col:'roles',doc:uid,label:_auCut(me.name||'حساب دخول',150),ch:[{f:'كلمة السر',b:'',a:'غيّرها صاحبها'}],day:opsNow().date};
   W.push({update:{name:_auRoot()+'/auditLog/'+_auId(),fields:toF(en)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]});
-  await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:W})});
+  var send=function(){return _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:W})});};
+  // قواعد لم تُنشر بعد ترفض own: تُحفظ بدونها حتى لا يبقى أحد خارج النظام، ويُطلب منه التغيير في الدخول القادم
+  try{await send();}catch(x){if(!x||x.status!==403)throw x;console.warn('pc own',x);W[0].update.fields=role.fields;await send();}
   pcUsed(uid);if(sup)me.authUid=uid;
   if(window.blGet&&blGet())blClear();
   await authSignIn(pin);
