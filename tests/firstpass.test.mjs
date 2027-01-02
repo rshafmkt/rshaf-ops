@@ -47,9 +47,9 @@ log.length = 0; await c.fpOne({ ...P.emp_e3, st: 'ok' }); await c.fpOne({ ...P.o
   start(); real = ''; c._pcSwap = async () => { throw new Error('net'); }; await c.fpSave(); assert.equal(opened, 2); assert.equal(c._auth.uid, 'old'); c.fpOut(); assert.equal(c.out, 1); assert.equal(c.FP.iq, '');
   start(); real = typed; whose = 's2'; c._pcSwap = async () => { throw Object.assign(new Error('net')); }; await c.fpSave(); assert.equal(opened, 2); assert.equal(c._auth.uid, 'old'); // حساب شخص آخر لا يُفتح
   c.curRole = 'super'; c.FP.list = [1]; c.window.SI = c.SI; c.SI.docs = { a: 1 }; c.fpWipe(); assert.equal(c.FP.list.length, 0); assert.equal(Object.keys(c.SI.docs).length, 0); }
-// كلمة مؤقتة كُتبت باليد من أي شاشة: تُلزم بالتغيير. والعشوائية لا. ومن لا يقدر يضع العلامة تُرفض له
+// أي كلمة يكتبها مدير، بشكل رقم الهوية أو غيره، تُلزم بالتغيير. ومن لا يقدر يضع العلامة تُرفض له
 { db.employees.h1 = { name: 'س' }; log.length = 0; let u = await c.pcAccount(Q(40)); await c.pcLinkEmp({ id: 'h1' }, u); assert.equal(db.employees.h1.firstUid, u);
-  u = await c.pcAccount('7391846295'); await c.pcLinkEmp({ id: 'h1' }, u); assert.notEqual(db.employees.h1.firstUid, u); for (let i = 0; i < 200; i++) assert(!/^[12]/.test(c.tmPin()));
+  u = await c.pcAccount('7391846295'); await c.pcLinkEmp({ id: 'h1' }, u); assert.equal(db.employees.h1.firstUid, u); for (let i = 0; i < 200; i++) assert(!/^[12]/.test(c.tmPin()));
   const up = c.fbUp; c.fbUp = async () => { throw Object.assign(new Error('x'), { status: 403 }); }; u = await c.pcAccount(Q(41)); await assert.rejects(c.pcLinkEmp({ id: 'h1' }, u), e => e.pc); c.fbUp = up; }
 // غير الرئيس التنفيذي لا يفتحها
 c.curRole = 'supervisor'; c.PF.body = null; await c.fpOpen(); await c.fpRun();
