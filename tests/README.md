@@ -201,6 +201,12 @@ node tests/prevdata.test.mjs
 
 ويشمل (نسخة 115): اختلاف ترتيب الحقول بين قراءتين لا يُعدّ تغييراً، والتغيّر الفعلي فيما سيُحفظ يوقف الحفظ.
 
+## اختبار hook منع push على main
+
+```
+node tests/hook.test.mjs
+```
+
 ```
 node tests/clarity.test.mjs
 ```
