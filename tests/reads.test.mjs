@@ -38,4 +38,14 @@ ok(/idleNow\(\)\)\)return;/.test(src('js/chat.js')), 'المحادثة تقف و
 ok(src('js/homekpi.js').includes('await opsDayRuns(now.date)'), 'مربع الرئيسية والجرس يشتركون في نفس القراءة');
 ok(/if \(hr >= 1 && hr < 7\) return 0;/.test(src('RshafOpsSync.gs')), 'السكربت: التصعيد ما يقرا من 1 لين 7 الصبح');
 ok(/var PG_AUTO=true,/.test(ops) && /Math\.max\(14,/.test(ops), 'المسح اليومي شغّال، وما يمسح أحدث من 14 يوم');
+// المسح: ما يمسح لو ما انقرت مدة الحفظ، وكل دفعة معها سطر في السجل
+const purge = ops.slice(ops.indexOf('var PG_AUTO'), ops.indexOf('// ── التقرير ──'));
+const run = async (listsFail) => { const ls = {}, commits = []; let left = 1;
+  const p = vm.createContext({ console: { warn() {} }, curRole: 'super', FB: 'https://x/v1/d', KEY: 'k', _auth: { uid: 'u' }, _lists: {}, Date, localStorage: { getItem: k => ls[k] || null, setItem: (k, v) => { ls[k] = v; } },
+    attDoc: async () => { if (listsFail) throw new Error('429'); return {}; }, amt: () => 14, opsNow: () => ({ date: '2027-03-01' }), opsAddDays: () => '2027-02-15', arC: n => n + ' صورة', toF: o => o, _auId: () => 'id', _auRoot: () => 'r', _ltF: () => ({}), _rawDate: () => '2027-01-01',
+    _fbFetch: async (u, o) => { const b = JSON.parse(o.body); if (u.includes(':commit')) { commits.push(b.writes); return {}; } if (b.structuredQuery.from[0].collectionId === 'opsLists') return [{ readTime: '2027-03-01T10:00:00Z' }]; return left-- > 0 ? [{ document: { name: 'r/opsPhotos/1' } }] : []; } });
+  vm.runInContext(purge, p); const n = await p.opsPurgeAuto(); return { n, commits, ls }; };
+const bad = await run(true); ok(bad.n === 0 && bad.commits.length === 0, 'تعذّرت قراءة مدة الحفظ: ما ينمسح شي');
+const good = await run(false); ok(good.n === 1 && good.commits[0].some(w => w.update?.name.includes('auditLog')) && good.ls.pgDay, 'المسح معه سطر في سجل التعديلات');
+ok(!src('js/idle.js').includes("addEventListener('scroll'"), 'التمرير التلقائي مو لمسة');
 process.exit(fail ? 1 : 0);

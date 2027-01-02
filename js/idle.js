@@ -7,6 +7,6 @@ function idleTouch(){
   var was=idleNow();_idleAt=Date.now();
   if(was)_idleBack.forEach(function(fn){try{fn();}catch(e){console.warn('idle',e);}});
 }
+// بدون scroll: المحادثة تمرر نفسها لحالها لما توصل رسالة، وهذا مو لمسة من المستخدم
 ['pointerdown','keydown','touchstart','wheel','mousemove'].forEach(function(ev){document.addEventListener(ev,idleTouch,{passive:true,capture:true});});
-document.addEventListener('scroll',idleTouch,{passive:true,capture:true});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)idleTouch();});
