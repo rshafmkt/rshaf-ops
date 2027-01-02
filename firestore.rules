@@ -787,6 +787,8 @@ service cloud.firestore {
         // اللي ينضاف من عند المدير هو، والباقي زي ما كتبه المدير العام. وبطاقة فيها acts ما ترجع بدونها (يعني ما تنفتح كاملة)
         && ('acts' in request.resource.data ? tmLow(request.resource.data.acts.toSet().difference(resource.data.get('acts', []).toSet()))
           : (!('acts' in resource.data) && tmOld(request.resource.data.modules.toSet().difference(resource.data.get('modules', []).toSet())) && tmSee(request.resource.data.modules, resource.data.get('modules', []), [])));
+      // علامة «كلمة مؤقتة» (js/passcode.js _pcMark): تُلزم صاحب البطاقة بتغيير كلمته عند أول دخول
+      allow update: if onlyKeys(['firstUid']) && tmHead() && tmLogin(empId) && request.resource.data.firstUid is string;
       allow update: if onlyKeys(['authUid']) && tmHead() && tmLogin(empId)
         && (request.resource.data.authUid == '' || get(/databases/$(database)/documents/roles/$(request.resource.data.authUid)).data.empId == empId);
     }

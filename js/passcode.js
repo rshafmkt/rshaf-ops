@@ -41,17 +41,16 @@ function tmPin(){
 // حساب دخول جديد للكلمة. الكلمة اللي لها حساب من قبل ما تنفع، بدون ما نقول لمين.
 // _pcNew: لو انقطع الحفظ بعد إنشاء الحساب، نفس الكلمة تنفع في المحاولة الثانية
 var _pcNew={};
-// كلمة مؤقتة (js/firstpass.js) كتبها مدير: صاحبها يغيّرها عند أول دخول، من أي شاشة انكتبت. العلامة تسبق الصلاحية
-var _pcTmp={};
+// أي كلمة يكتبها مدير لموظف مؤقتة: صاحبها يغيّرها عند أول دخول (js/firstpass.js)، فلا يعرفها أحد غيره. العلامة تسبق الصلاحية.
+// تغيير صاحبها لها لا يمر من هنا (_pcSwap)، فلا يُطلب منه مرة ثانية
 function pcTmpOk(pin){return /^[12]\d{9}$/.test(pin);}
 async function _pcMark(col,id,uid){
-  if(!_pcTmp[uid])return;
   try{await fbUp(col,id,{firstUid:uid});}catch(e){if(e&&e.status===403)throw _pcE(PC_NO);throw e;}
 }
 async function pcAccount(pin){
   var email=await pinEmail(pin);
   if(_pcNew[email])return _pcNew[email];
-  try{var j=await _idt('accounts:signUp',{email:email,password:_pinPw(pin),returnSecureToken:true});_pcNew[email]=j.localId;if(pcTmpOk(pin))_pcTmp[j.localId]=1;return j.localId;}
+  try{var j=await _idt('accounts:signUp',{email:email,password:_pinPw(pin),returnSecureToken:true});_pcNew[email]=j.localId;return j.localId;}
   catch(e){if(!/EMAIL_EXISTS/.test(e.code||''))throw e;throw _pcE(PC_NO);}
 }
 function _pcE(m){var e=new Error(m);e.pc=true;return e;}
@@ -103,6 +102,7 @@ function pcOpen(id){
     (own?'<label class="flbl" for="pc-cur">'+L('كلمة السر الحالية','Current passcode')+'</label><input class="fs-18 fw-700 ta-center dir-ltr finp" id="pc-cur" type="password" inputmode="numeric" maxlength="14" autocomplete="off"/>':
       '<div class="fs-13 c-text-2 mb-11">'+(t.on?'الدخول مفعّل. تحل الكلمة الجديدة محل القديمة.':'لا توجد كلمة سر. يجب إدخال كلمة جديدة.')+'</div>')+
     pcField('pc-new',{phones:t.phones,label:own?L('كلمة السر الجديدة','New passcode'):''})+
+    (own||t.k==='acc'?'':'<div class="ui-hint mb-11">كلمة مؤقتة: يطلب النظام من صاحبها تغييرها عند أول دخول.</div>')+
     UI.note(own?L('تتوقف الكلمة القديمة على كل الأجهزة، ويتوقف الدخول بالبصمة حتى إعادة تفعيله.','The old one stops on every device. Phone sign-in turns off until you turn it on again.'):t.on?'تتوقف الكلمة القديمة فوراً، ويجب إعادة تفعيل الدخول بالبصمة.':'تُسلّم لصاحبها على الخاص فقط.','neutral','lock')+
     '<div id="pc-err" class="fs-13 c-bad mt-8" role="alert"></div>'+
     (t.on&&t.k==='emp'?'<div class="mt-8">'+UI.btn({label:'إيقاف الدخول',variant:'danger-soft',small:true,onclick:'pcStop()'})+'</div>':'')+

@@ -22,7 +22,7 @@ for (let i = 0; i < 500; i++) assert.equal(c.pcCheck(c.tmPin()), '');
 // الجديدة أول، بعدها البطاقة، وبعدها القديمة تتوقف، ومعها أي حساب قديم ثاني لنفس الشخص بنفس الدور
 rolesDocs = [{ id: 'old1', role: 'supervisor' }, { id: 'old2', role: 'supervisor' }, { id: 'st', role: 'staff' }];
 const u = await c.pcAccount(A); await c.pcLinkEmp(c.emps[0], u, ['income']);
-assert.deepEqual(log, ['up roles/' + u, 'up employees/e1', 'del roles/old1', 'del roles/old2']); assert.equal(c.emps[0].authUid, u);
+assert.deepEqual(log, ['up employees/e1', 'up roles/' + u, 'up employees/e1', 'del roles/old1', 'del roles/old2']); assert.equal(c.emps[0].authUid, u);
 // مستخدمة: ترفض بدون ما نقول لمين
 await assert.rejects(c.pcAccount(A), e => e.pc === true && e.message === c.PC_NO);
 // القديمة ما توقفت بعد 3 محاولات: يطلع الخطأ، مو سكوت

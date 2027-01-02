@@ -1032,6 +1032,10 @@ await t('قسم: موظف عادي ما يضيف', setDoc(D(tm1, 'employees/NY')
 await t('قسم: مشرف فروع ما يضيف', setDoc(D(a, 'employees/NZ'), NE({ createdBy: 'A', managerId: 'A' })), false);
 await t('قسم: يصدر دخول للموظف الجديد', setDoc(D(th2, 'roles/U_N1'), { role: 'supervisor', empId: 'N1', inc: '' }), true);
 await t('قسم: يربط الدخول بالبطاقة', updateDoc(D(th2, 'employees/N1'), { authUid: 'U_N1' }), true);
+await t('قسم: يعلّم كلمته مؤقتة', updateDoc(D(th2, 'employees/N1'), { firstUid: 'U_N1' }), true);
+await t('قسم: ما يعلّم كلمة مؤقتة لمدير قسم', updateDoc(D(th2, 'employees/TM4'), { firstUid: 'x' }), false);
+await t('قسم: ما يعلّم معها شي ثاني', updateDoc(D(th2, 'employees/N1'), { firstUid: 'U_N2', points: 5 }), false);
+await t('قسم: موظف عادي ما يعلّم', updateDoc(D(tm1, 'employees/N1'), { firstUid: 'y' }), false);
 await t('قسم: ما يربط دخول شخص ثاني', updateDoc(D(th2, 'employees/N1'), { authUid: 'U_TMO' }), false);
 await t('قسم: الموظف الجديد يقرا بطاقته', getDoc(D(db('U_N1'), 'employees/N1')), true);
 await t('قسم: الموظف الجديد يعبي بياناته', setDoc(D(db('U_N1'), 'empProfiles/emp_N1'), PF('emp_N1')), true);

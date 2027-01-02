@@ -32,7 +32,7 @@ async function fpUid(x){
   var j;try{j=await _idt('accounts:signInWithPassword',{email:await pinEmail(x.iq),password:_pinPw(x.iq),returnSecureToken:true});}catch(e){if(_isBadLogin(e))return '';throw e;}
   var r=await attDoc('roles',j.localId);
   if(r&&!(x.emp?r.role==='supervisor'&&r.empId===x.o.id:r.role==='staff'&&r.subId===x.o.id))return '';
-  _pcTmp[j.localId]=1;return j.localId;
+  return j.localId;
 }
 // شخص واحد. البطاقة تُقرأ من جديد: لو صارت له كلمة سر أو خرج أثناء العمل لا نلمسه
 async function fpOne(x){
