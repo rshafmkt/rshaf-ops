@@ -89,7 +89,7 @@ function pcOpen(id){
     t.name=t.o.name;t.on=!!(t.o.att&&t.o.att.uid);t.phones=[t.o.phone];
     if(!t.on&&!(t.o.att&&t.o.att.enabled)){alert('تفعيل حضور '+t.name+' أولاً، من «الحضور والإجازات» ثم «ضبط»، وتُكتب كلمة السر من المكان نفسه.');return;}
   }
-  var d=(PF.docs||{})[id];if(d&&d.vals)t.phones=t.phones.concat(Object.keys(d.vals).map(function(k){return String(d.vals[k]);}).filter(function(v){return /^\+?\d{8,15}$/.test(v);}));
+  var d=(PF.docs||{})[id];if(d&&d.vals)t.phones=t.phones.concat(Object.keys(d.vals).filter(function(k){return k!==siIqField();}).map(function(k){return String(d.vals[k]);}).filter(function(v){return /^\+?\d{8,15}$/.test(v);}));
   _pc=t;
   var own=t.k==='me'||t.k==='self';
   showM('<div class="shtitle">'+(t.k==='self'?L('تغيير كلمة السر','Change passcode'):'كلمة سر '+esc(t.name))+'</div>'+
