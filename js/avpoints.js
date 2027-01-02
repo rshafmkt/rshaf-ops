@@ -98,7 +98,7 @@ function _avNeedsTask(v,f){
   return !isNaN(c)&&Date.now()-c>=AV_TASK_AFTER_DAYS*864e5?'late':'';
 }
 async function _avMakeTask(v,f,why){
-  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'كتب المشرف أنها لم تتم':'لم يُكتب عليها رد من '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
+  var id='avtask_'+v.id+'_'+f.k,now=new Date().toISOString(),reason=why==='not_done'?'كتب المشرف أنها لم تتم':'لم يُكتب عليها رد منذ '+AV_TASK_AFTER_DAYS+' أيام',tk={};tk[f.k]=id;
   var t={empId:v.supId,title:'معالجة ملاحظة زيارة: '+(v.branchName||''),description:f.item+'\n'+reason+'. الزيارة '+(v.date||''),deadlineDays:AV_TASK_DAYS,importance:AV_TASK_DEDUCT,
     status:'pending',createdAt:srvIso(),date:opsNow().date,createdBy:'system',avVisitId:v.id,avKey:f.k,branchName:v.branchName||''};
   var log=auEntry('tasks',id,'create',null,t);

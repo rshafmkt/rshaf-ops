@@ -139,7 +139,7 @@ function advCamps(d,sel){
   var on=d.camps.filter(function(c){return c.state==='on';});
   return '<div class="adv-camps">'+L.map(function(c){
     var i=d.camps.indexOf(c),n=d.people.filter(function(p){return p.camp===c.id;}).length;
-    return '<div><p><b>'+esc(c.name)+'</b> '+UI.chip(ADV_CAMP[c.state][0],ADV_CAMP[c.state][1])+'<small>'+(c.last?(c.state==='ended'?'كان آخر يوم ':'آخر يوم ')+advDay(c.last):'بدون آخر يوم')+' · سجلوا '+n+'</small></p>'+
+    return '<div><p><b>'+esc(c.name)+'</b> '+UI.chip(ADV_CAMP[c.state][0],ADV_CAMP[c.state][1])+'<small>'+(c.last?(c.state==='ended'?'كان آخر يوم ':'آخر يوم ')+advDay(c.last):'بدون آخر يوم')+' · المسجلون: '+n+'</small></p>'+
       UI.row(UI.btn({label:'نسخ الرابط',icon:'link',small:true,variant:'soft',onclick:'advCopy('+i+')'})+UI.btn({label:'تعديل الاسم',icon:'edit',small:true,variant:'soft',onclick:'advCampEdit('+i+')'}))+'</div>';
   }).join('')+(on.length>1&&!sel?UI.note('توجد '+(on.length===2?'حملتان نشطتان':on.length+' حملات نشطة')+'. لكل حملة رابطها، لأن الرابط القديم بدون اسم يفتح «'+esc(on[0].name)+'».','warn','info'):'')+'</div>';
 }

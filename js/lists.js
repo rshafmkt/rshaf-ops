@@ -249,8 +249,8 @@ function jtField(id,cur,ph){
   var items=listItems('jobTitles');
   if(!items.length)return '<input class="finp" id="'+id+'" value="'+UI.attr(cur||'')+'"'+(ph?' placeholder="'+UI.attr(ph)+'"':'')+'/>';
   var has=items.some(function(x){return x.name===cur;});
-  return '<select class="finp" id="'+id+'">'+(cur&&!has?'<option selected>'+esc(cur)+'</option>':(cur?'':'<option value="">— اختيار المسمى —</option>'))+
-    items.map(function(x){return '<option'+(x.name===cur?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>';
+  return '<select class="finp" id="'+id+'">'+(cur&&!has?'<option selected value="'+UI.attr(cur)+'">'+esc(cur)+'</option>':(cur?'':'<option value="">— اختيار المسمى —</option>'))+
+    items.map(function(x){return '<option value="'+UI.attr(x.name)+'"'+(x.name===cur?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>';
 }
 // عدد الموظفين على كل مسمى (المشرفين + موظفين الفروع)
 function jtCounts(){var m={};(emps||[]).concat(subs||[]).forEach(function(e){if(e.role)m[e.role]=(m[e.role]||0)+1;});return m;}

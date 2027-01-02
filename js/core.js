@@ -150,7 +150,7 @@ async function doLogin(how){
   }finally{_loggingIn=false;upd();if(!how&&!_fp&&_auth.uid&&window.blOffer)setTimeout(blOffer,400);}
 }
 
-function doLogout(){if(window.fpWipe)fpWipe();if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();if(window.ltWipe)ltWipe();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
+function doLogout(){if(typeof _tasksLoaded!=='undefined'){_tasks=[];_tasksLoaded=false;}if(window.fpWipe)fpWipe();if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();if(window.ltWipe)ltWipe();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
 function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.uxPage)uxPage(el);if(window.rsApplyLang)rsApplyLang();}
@@ -434,7 +434,9 @@ async function fbDel(col,id){
 var _SAFE_MAP={'<':'\u2039','>':'\u203A','"':'\u201D',"'":'\u2019','\\':'\u2216','`':'\u02CB'};
 function _safeStr(x){return typeof x==='string'?x.replace(/[<>"'\\`]/g,function(c){return _SAFE_MAP[c];}):x;}
 // للنصوص التي يُدخلها المستخدم وتُعرض قبل إعادة التحميل
-function esc(x){return x==null?'':String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// المسمى القديم المحفوظ في السجلات والمحادثات يظهر بالمسمى المعتمد. للعرض فقط، والمحفوظ ما يتغيّر
+function gmName(x){return x==='المدير العام'?'الرئيس التنفيذي':x;}
+function esc(x){return x==null?'':String(gmName(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function parseVal(v){
   if(!v)return '';
   if(v.stringValue!==undefined)return _safeStr(v.stringValue);

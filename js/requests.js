@@ -1561,7 +1561,7 @@ async function _reqSaveSla(){
 // نفس سلسلة «طلب لقسم»: الطلب يروح لمشرفه (toDept='sup')، والمشرف يخلّصه أو يوجّهه لمدير القسم، ومدير القسم لقسم ثاني.
 // يطلع في صفحة حضوره، ويشوف عند مين صار، ويأكد إنه خلص أو يرجّعه. requesterId = رقم موظف الفرع (subEmployees).
 var _rqs={list:[],open:''};
-function rqsCard(){return curUser?'':'<button class="att-leave-btn" onclick="rqsForm()">'+ic('requests')+L('طلب لمديري','Request to my manager')+'</button><div id="att-me-reqs"></div>';}
+function rqsCard(){return curUser?'':'<div id="att-me-reqs"></div>';} // طلبات الفرع تُرفع من حساب الشفت؛ وتبقى هنا متابعة ما رفعه الموظف سابقاً
 async function rqsLoad(){
   var s=curStaff,box=document.getElementById('att-me-reqs');if(!box||curUser||!s)return;
   try{_rqs.list=(await opsQuery('requests',[['requesterId','EQUAL',s.subId]])).sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});}
@@ -1576,26 +1576,6 @@ function _rqsState(r){
   return r.status==='in_progress'?[r.workAt?L('قيد التنفيذ','In progress'):r.seenAt?L('تم الاطلاع','Seen'):L('وصل','Sent'),w,'#2563EB']
     :r.status==='needs_info'?[L('يحتاج ردك','Needs your reply'),w,'#7C3AED']:r.status==='done'?[L('اكتمل، تأكيد','Done, please confirm'),w,'#0D9488']
     :r.status==='closed'?[L('مغلق','Closed'),'','#16A34A']:r.status==='rejected'?[L('مرفوض','Rejected'),'','#DC2626']:[L('ملغى','Cancelled'),'','#636366'];
-}
-function rqsForm(){
-  showM('<div class="shtitle">'+L('طلب لمديري','Request to my manager')+'</div>'+
-    '<label class="flbl" for="rs-t">'+L('المطلوب','What do you need?')+'</label><input class="finp" id="rs-t" maxlength="80"/>'+
-    '<label class="flbl" for="rs-d">'+L('التفاصيل (اختياري)','Details (optional)')+'</label><textarea class="finp" id="rs-d" rows="4" maxlength="1000"></textarea>'+
-    '<div class="ui-hint mb-11">'+L('يصل إلى مديرك، ويمكنه تحويله إلى قسم آخر. وتظهر هنا حالة الطلب.','It goes to your manager, who can pass it to another department. You can see here who has it.')+'</div>'+
-    '<div class="fbrow"><button class="fcancel" onclick="closeM()">'+L('إلغاء','Cancel')+'</button><button class="fok" id="fok" onclick="rqsSend()">'+L('إرسال','Send')+'</button></div>');
-}
-async function rqsSend(){
-  var s=curStaff,t=document.getElementById('rs-t').value.trim(),d=document.getElementById('rs-d').value.trim(),b=document.getElementById('fok');
-  if(!t){alert(L('وصف الطلب مطلوب','Write what you need'));return;}b.disabled=true;
-  try{
-    var tk=await _reqTakeNo(0),ct=tk?null:await attDoc('reqConfig','counter').catch(function(){return null;}),no=tk||((ct&&+ct.n)||0)+1,now=new Date().toISOString(),sup=s.supervisorId||'';
-    await fbAdd('requests',{no:no,typeId:'dept',typeName:'طلب لمديري',typeIcon:'📨',branchId:s.branchId||'',branchName:s.branchName||'',title:t,desc:d,priority:'normal',
-      levelId:'dept',levelName:'طلب لمديري',chain:[],step:0,executor:{who:sup||'admin',name:sup?'مديري المباشر':'الرئيس التنفيذي'},status:'in_progress',execAt:now,curWho:sup||'admin',
-      requesterId:s.subId,requesterName:s.name||'',staffReq:true,supId:sup,fromDept:'',toDept:sup?REQ_SUP:REQ_GM,links:[],photoCount:0,fileCount:0,
-      createdAt:now,updatedAt:now,date:bizDate(),log:[{at:now,by:s.subId,byName:s.name||'',act:'إنشاء الطلب',note:''}]});
-    if(ct)await fbUp('reqConfig','counter',{n:no}).catch(function(){});
-    closeM();opsCelebrate(L('تم إرسال طلبك','Request sent'));rqsLoad();
-  }catch(e){alert(L('لم يُرسل: ','Could not send: ')+(e&&e.message||''));b.disabled=false;}
 }
 function rqsOpen(id){
   var r=_rqs.list.find(function(x){return x.id===id;});if(!r)return;_rqs.open=id;var st=_rqsState(r),b='';

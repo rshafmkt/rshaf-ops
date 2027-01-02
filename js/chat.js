@@ -8,7 +8,7 @@ var _ch={list:[],me:'',open:'',msgs:[],timer:null,poll:null,off:false,file:null,
 function _chName(){return curRole==='super'?'الرئيس التنفيذي':(curUser&&curUser.name)||'';}
 function _chMs(x){return Date.parse(x||'')||0;}
 function chGet(id){return _ch.list.find(function(c){return c.id===id;});}
-function chTitle(c){if(c.type==='group')return c.name||'مجموعة';var o=(c.members||[]).find(function(m){return m!==_ch.me;});return (c.names||{})[o]||'محادثة';}
+function chTitle(c){if(c.type==='group')return c.name||'مجموعة';var o=(c.members||[]).find(function(m){return m!==_ch.me;});return o==='admin'?'الرئيس التنفيذي':(c.names||{})[o]||'محادثة';}
 function chUnread(c){return !!c.lastBy&&c.lastBy!==_ch.me&&_chMs(c.lastAt)>_chMs((c.readAt||{})[_ch.me]);}
 function _chPeople(){
   var L=curRole==='super'||!_isAdmUser()?(emps||[]).map(function(e){return {id:e.id,name:e.name||'',dept:_ciDeptOf(e)};}):((_brDir&&_brDir.people)||[]);

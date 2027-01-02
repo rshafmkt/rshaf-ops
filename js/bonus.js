@@ -31,7 +31,7 @@ async function initBonusPage(){
   renderBonusAdminPage(body);
 }
 
-// ── حاسبة توزيع البونص: ريال لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع ──
+// ── حاسبة توزيع البونص: ريال لكل 1000 ر.س من مبيعات الفرع × نسبة بونص الفرع ──
 // نِسب البونص وخصم الملاحظة من الإعدادات ← القوائم ← المبالغ (amt في js/lists.js)، بقيمة الشهر المحسوب
 function _sar(n){return (Math.round((n||0)*100)/100).toLocaleString(RS_LOC,{minimumFractionDigits:0,maximumFractionDigits:2})+' ر.س';}
 // الفروع الأساسية فقط (بدون نسخ «زيارات فقط» المكررة وبدون مدير الجودة)
@@ -77,7 +77,7 @@ function bonusCalculatorHtml(list,month,year){
   var h='<div class="bg-surface r-13 bd-1_5-solid-brand p-13 mt-14">';
   h+='<div class="d-flex jc-space-between ai-center mb-4"><div class="fs-14 fw-800">'+ic('calculator')+'حاسبة توزيع البونص</div>'+
     '<button onclick="exportBonusCalcPDF('+month+','+year+')" class="p-7-12 bg-dc2626 c-fff bd-none r-8 fs-12 fw-700 cur-pointer">'+ic('file')+'PDF</button></div>';
-  h+='<div class="fs-10 c-text-3 mb-10 lh-1_7">لكل 1000 ريال من مبيعات الفرع × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ر.س (تُقسم بالتساوي)، المشرف '+amt('bonusSup',year,month)+' ر.س، مدير التشغيل '+amt('bonusOps',year,month)+' ر.س. يُدخل عدد موظفي كل فرع، وعدد ملاحظات كل مشرف خلال الشهر (كل ملاحظة تخصم '+amt('noteDeduct',year,month)+' ر.س من نصيبه).</div>';
+  h+='<div class="fs-10 c-text-3 mb-10 lh-1_7">لكل 1000 ر.س من مبيعات الفرع × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ر.س (تُقسم بالتساوي)، المشرف '+amt('bonusSup',year,month)+' ر.س، مدير التشغيل '+amt('bonusOps',year,month)+' ر.س. يُدخل عدد موظفي كل فرع، وعدد ملاحظات كل مشرف خلال الشهر (كل ملاحظة تخصم '+amt('noteDeduct',year,month)+' ر.س من نصيبه).</div>';
   h+='<div class="ofx-auto"><table class="w-100p bc-collapse ta-center"><tr>'+
     ['الفرع','المبيعات','البونص','الموظفون','نصيب الموظفين','للموظف','المشرف','مدير التشغيل'].map(function(x){return '<th style="'+th+'">'+x+'</th>';}).join('')+'</tr>';
   var shown=0,inc=[];
@@ -145,7 +145,7 @@ function exportBonusCalcPDF(month,year){
     'table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;}th{background:#003B72;color:#fff;padding:7px 5px;}td{border-bottom:1px solid #E5E5EA;padding:7px 5px;text-align:center;}small{color:#8E8E93;}'+
     'h2{font-size:15px;margin:10px 0 6px;}.tot{font-size:13px;}@media print{body{padding:8px;}}</style></head><body>'+
     '<h1>'+ic('calculator')+'حاسبة توزيع البونص — '+_monthName(month)+' '+year+'</h1>'+
-    '<p>لكل 1000 ريال من المبيعات × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ر.س، المشرف '+amt('bonusSup',year,month)+' ر.س، مدير التشغيل '+amt('bonusOps',year,month)+' ر.س. فروع 95%–99.99% يُصرف لها نصف المبلغ. كل ملاحظة على المشرف خلال الشهر تخصم '+amt('noteDeduct',year,month)+' ر.س من نصيبه.</p>'+
+    '<p>لكل 1000 ر.س من المبيعات × نسبة بونص الفرع: الموظفون '+amt('bonusEmp',year,month)+' ر.س، المشرف '+amt('bonusSup',year,month)+' ر.س، مدير التشغيل '+amt('bonusOps',year,month)+' ر.س. فروع 95%–99.99% يُصرف لها نصف المبلغ. كل ملاحظة على المشرف خلال الشهر تخصم '+amt('noteDeduct',year,month)+' ر.س من نصيبه.</p>'+
     (rows?'<table><tr><th>الفرع</th><th>المبيعات</th><th>البونص</th><th>الموظفون</th><th>نصيب الموظفين</th><th>للموظف</th><th>المشرف</th><th>مدير التشغيل</th></tr>'+rows+'</table>':inc.length?'':'<p>لا توجد فروع مستحقة للبونص هذا الشهر.</p>')+
     (inc.length?'<p><b>غير مكتمل، ولم يُحسب له مبلغ:</b> '+inc.map(esc).join('، ')+'</p>':'')+
     '<h2>نصيب المشرفين</h2><table><tr><th>المشرف</th><th>من فروعه</th><th>مدير التشغيل</th><th>الملاحظات</th><th>الصافي</th></tr>'+(sups||'<tr><td colspan="5">—</td></tr>')+'</table>'+

@@ -185,7 +185,7 @@ function hkPaint(){
   var G=hkGroups();if(!G.length)return;
   var items=hkItems(),opsT=hkOpsTile();
   if(curRole==='super'){
-    document.querySelectorAll('#mgrid .hk-slot').forEach(function(s){var g=G.find(function(x){return x.id===s.getAttribute('data-g');});s.innerHTML=g?hkCardHtml(g,G,items,opsT):'';});
+    var top=document.getElementById('hk-top');if(top)top.innerHTML=G.map(function(g){return hkCardHtml(g,G,items,opsT);}).join('');
     if(hkOn('sales'))hkSalesLoad();
     return;
   }

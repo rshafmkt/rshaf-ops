@@ -359,6 +359,7 @@ function initMonthSel(){
 function renderSupHome(){
   var body=document.getElementById('sup-body');if(!body||!curUser)return;
   if(window.calHomeAlert)setTimeout(calHomeAlert,300);
+  if(window.stkSupAlert)setTimeout(stkSupAlert,320);
   if(window.mlLoad)setTimeout(mlLoad,400);
   if(window.ibStart)setTimeout(ibStart,350);
   if(window.nfHomeAlert)setTimeout(nfHomeAlert,380);

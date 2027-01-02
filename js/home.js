@@ -16,10 +16,10 @@ function buildHome(){
   var sp={leaves:function(){return '<div class="mcard rs-in" style="--i:'+(k++)+'" data-sec="leaves" onclick="initLeavesAdmin()"><div class="mico">'+modIco('leaves','🌴')+'</div><div class="mname">'+esc(uxName('leaves',UX_SP.leaves))+'</div></div>';},
     visit_notes:function(){return '<div class="mcard rs-in" style="--i:'+(k++)+'" onclick="UX.next=\'visit_notes\';go(\'pg-supnotes\');initSupNotesPage();"><div class="mico">'+modIco('visit_notes','📝')+'</div><div class="mname">'+esc(uxName('visit_notes',UX_SP.visit_notes))+'</div></div>';},
     settings:function(){return '<div class="mcard mcard-set rs-in" style="--i:'+(k++)+'" onclick="openSettings()"><div class="mico">'+modIco('settings','⚙️')+'</div><div class="mname">'+esc(uxName('settings',UX_SP.settings))+'</div></div>';}};
+  h+='<div id="hk-top"></div>'; // ملخصات كل المجموعات فوق الأيقونات (js/homekpi.js)، تتعبّى بعد وصول البيانات
   uxGroups().forEach(function(g){
     var c=g.m.filter(function(id){return !uxHidden(id)&&(byId[id]||sp[id]);}).map(function(id){return sp[id]?sp[id]():_modCard(byId[id],k++);}).join('');
-    // hk-slot: ملخص المجموعة (js/homekpi.js)، يتعبّى بعد ما توصل البيانات
-    if(c)h+='<section class="mgroup"><div class="mgroup-h">'+esc(g.n)+'</div><div class="hk-slot" data-g="'+UI.attr(g.id)+'"></div><div class="mgrid">'+c+'</div></section>';
+    if(c)h+='<section class="mgroup"><div class="mgroup-h">'+esc(g.n)+'</div><div class="mgrid">'+c+'</div></section>';
   });
   h+=UI.btn({label:'تعديل الأيقونات والأسماء',icon:'edit',variant:'ghost',block:true,onclick:'uxOpen()'});
   if(window.hkSettings)h+=UI.btn({label:'تخصيص الملخص',icon:'edit',variant:'ghost',block:true,onclick:'hkSettings()'});

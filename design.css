@@ -489,11 +489,20 @@ html[data-theme=dark] .inc-m{color:#E5E5EA;}
 .cal-dh{font-size:12px;text-align:center;color:var(--text-2);padding:4px 0;font-weight:700;}
 .cal-c{min-height:64px;background:var(--surface,#fff);border:1px solid var(--border,#E5E5EA);border-radius:9px;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden;}
 .cal-c.empty{background:transparent;border:none;cursor:default;}
-.cal-c.today{border:2px solid #003B72;}
+.cal-c.today{border:2px solid #003B72;background:#003B72;color:#fff;box-shadow:0 0 0 2px rgba(0,59,114,.28);}
+.cal-today{font-size:12px;font-weight:800;line-height:1.2;}
+.cal-c.today .cal-more{color:#fff;}
+.cal-c.today .cal-ev{outline:1px solid rgba(255,255,255,.9);outline-offset:-1px;}
+.cal-c.today .cal-tk{background:#fff;color:#003B72;}
 .cal-n{font-size:12px;font-weight:700;}
 .cal-ev{display:block;font-size:12px;line-height:1.35;color:#fff;border-radius:4px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cal-more{font-size:12px;color:var(--text-2);}
 .cal-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border,#E5E5EA);}
+.cal-grp{display:block;}
+.cal-grp summary{display:flex;gap:10px;align-items:flex-start;cursor:pointer;list-style:none;}
+.cal-grp summary::-webkit-details-marker{display:none;}
+.cal-grp .cal-bar{min-height:20px;}
+.cal-who{padding:8px 14px 2px;cursor:pointer;}
 .cal-bar{width:4px;align-self:stretch;border-radius:2px;flex:none;}
 .cal-sub{font-size:12px;color:var(--text-2);}
 .cal-desc{font-size:13px;margin-top:3px;white-space:pre-wrap;}
@@ -614,6 +623,8 @@ html[data-theme="dark"] .ui-btn-ok{color:#06240F;}
 /* تقويم الشهر: الجديد اللي ما انفتح + تنبيه الرئيسية */
 .cal-c.unseen{border:2px solid #DC2626;background:#FEF2F2;}
 .cal-row.unseen{background:#FEF2F2;border-radius:10px;cursor:pointer;}
+.cal-c.today.unseen,html[data-theme=dark] .cal-c.today.unseen{background:#003B72;color:#fff;}
+html[data-theme=dark] .cal-c.today{background:#1D5FA8;border-color:#93C5FD;}
 .cal-new{display:inline-block;background:#DC2626;color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:1px 7px;margin-inline-end:6px;}
 .cal-alert{background:#FEF2F2;border:1.5px solid #DC2626;color:#991B1B;border-radius:12px;padding:10px 13px;margin:0 0 12px;font-size:13px;line-height:1.7;cursor:pointer;}
 .cal-alert b{display:flex;align-items:center;gap:6px;font-size:14px;}
