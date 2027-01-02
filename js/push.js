@@ -58,6 +58,7 @@ async function psTest(){
   _ps.busy='';psBox();
 }
 // بعد أي حركة: السكربت يقرا السجل ويقرر مين ينبَّه. لو تعطل ما يأثر على الحفظ
+function psHold(col,id){clearTimeout(_ps.t[col+id]);delete _ps.t[col+id];}
 function pushPing(col,id){
   if(!_ps.cfg||!PS_COLS[col]||!id||_ps.me!==_nfMe())return;
   clearTimeout(_ps.t[col+id]);

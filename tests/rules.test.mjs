@@ -1568,6 +1568,10 @@ await t('قراءة الكل: مدير التشغيل يقرا موظف غيره
   await t('S1: طلب مدير التشغيل، والموافق هو نفسه', addDoc(collection(zo, 'requests'), { requesterId: 'ZO', status: 'in_progress', step: 0, chain: [], executor: { who: 'admin' }, typeId: 'op', levelId: 'L4', estCost: 90, log: [] }), true); await t('S1: غيره ما يستفيد منها', rqN({ typeId: 'op', levelId: 'L4', estCost: 90 }), false);
   const au = (x = {}) => addDoc(collection(za, 'requests'), { auto: true, requesterId: 'admin', status: 'pending', step: 0, chain: ch('ZA'), executor: { who: 'admin' }, licenseKey: 'k', estCost: 0, log: [], ...x });
   await t('S1: التجديد التلقائي ماشي', au(), true); await t('S1: تلقائي وفيه تكلفة', au({ estCost: 9000 }), false); await t('S1: تلقائي والمنفّذ هو الموافق', au({ executor: { who: 'ZA' } }), false);
+  const own = (w, x = {}) => au({ chain: ch(w), executor: { who: w }, ...x });
+  await env.withSecurityRulesDisabled(async c => { for (const [k, d] of [['ZOPS', { opsMgr: true }], ['ZOV', { supType: 'branch_oversight' }]]) await setDoc(doc(c.firestore(), 'employees/' + k), d); });
+  await t('تجديد: مدير التشغيل يعتمد وينفّذ', own('ZOPS'), true); await t('تجديد: والإشراف مثله', own('ZOV'), true); await t('تجديد: مشرف عادي لا', own('ZA'), false); await t('تجديد: رقم غير موجود', own('nobody'), false);
+  await t('تجديد: بتكلفة لا', own('ZOPS', { estCost: 5 }), false); await t('تجديد: بدون رخصة ولا شهادة لا', own('ZOPS', { licenseKey: '' }), false);
   await env.withSecurityRulesDisabled(c => deleteDoc(doc(c.firestore(), 'reqConfig/main'))); await t('S1: بدون إعدادات محفوظة: صيانة بتكلفة', rqN({ estCost: 300 }), true); await t('S1: بدون إعدادات محفوظة: شراء بدون موافقة', rqN({ typeId: 'purchase', levelId: 'L2', estCost: 300 }), false);
   // S2
   const ct = { empId: 'ZB', createdBy: 'system', status: 'pending', importance: 5, reqId: 'ZC', certSubId: 'ZS2', certField: 'healthCertExpiry', title: 'x' }, mk = (d, x = {}, id = 'reqtask_ZC') => setDoc(D(d, 'tasks/' + id), { ...ct, ...x });

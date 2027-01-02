@@ -1076,16 +1076,13 @@ async function saveBranchEvalForm(){
     try{var vr=await fbAdd('visits2',vd);var vid=vr&&vr.name?vr.name.split('/').pop():'';if(vid)data.visitId=vid;visitsList.push(Object.assign({id:vid||'v'+Date.now()},vd));}
     catch(e){alert('تم حفظ التقييم لكن تعذّر تسجيل الزيارة: '+(e.message||''));}
   }
-  // الإضافة 2: كل بند ما نجح يفتح مهمة تصحيح لمشرف الفرع
-  var corN=0;if(newId&&typeof corCreateFromEval==='function'){try{corN=await corCreateFromEval(data);}catch(e){console.warn('corrective',e);}}
   // ── حفظ PDF ──
   var pdfData=buildBranchEvalPDF(data);
   await savePDFRecord('branchEvalPDFs',pdfData);
   closeM();
   var body=document.getElementById('sup-mod-body');
   if(body){if(isQualityUser()){if(window._beFromVisit)renderSupVisitsPage(body,window._supPeriodKey);else renderQBranchPage(body);}else renderBranchEvalsList(body);}
-  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')'+(corN?'\nمهام تصحيح فُتحت لمشرف الفرع (تُغلق بصورة إثبات): '+corN:''));
-  if(corN&&typeof tkHomeAlert==='function')tkHomeAlert();
+  alert('✓ تم الحفظ: '+window._beBranchName+'\n'+yes+'/'+total+' ('+grade+')');
 }
 
 // ══════════════════════════════════════════════════════════
