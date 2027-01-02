@@ -117,7 +117,8 @@ async function doLogin(how){
     if(r&&r.role==='staff'&&r.subId){
       curRole='staff';curUser=null;curStaff=r;
       var _me=function(){go('pg-att-me');attMeInit();};
-      if(window.fpDue&&await fpDue(r.subId)){_fp=1;fpForm(_me);return;} // دخل بكلمة السر الأولى: يغيّرها قبل أي شيء
+      var _cd=null;try{_cd=await attDoc('subEmployees',r.subId);}catch(e){authSignOut();curStaff=null;curRole='super';_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
+      if(fpDue(_cd,how?'':pin)){_fp=1;fpForm(_me);return;} // دخل بكلمة السر الأولى: يغيّرها قبل أي شيء
       _me();return;
     }
     if(r&&r.role==='accountant'){
@@ -132,7 +133,7 @@ async function doLogin(how){
       if(me&&isAdminKind(me)){
         curRole='supervisor';curUser=me;
         var _ad=function(){document.getElementById('sup-title').textContent='مرحباً، '+me.name;go('pg-sup');loadAdminKindAll().then(function(){loadBadges();});};
-        if(window.fpDue&&await fpDue('emp_'+me.id)){_fp=1;fpForm(_ad);return;}
+        if(fpDue(me,how?'':pin)){_fp=1;fpForm(_ad);return;}
         _ad();return;
       }
       try{await loadEmpsOnly();}catch(e){authSignOut();_loginErr('تعذّر الاتصال بالخادم — '+(e&&e.message||'')+'. الرجاء المحاولة بعد قليل');return;}
@@ -140,7 +141,7 @@ async function doLogin(how){
       if(emp){
         curRole='supervisor';curUser=emp;
         var _sp=function(){document.getElementById('sup-title').textContent='مرحباً، '+emp.name;go('pg-sup');loadAll().then(function(){loadBadges();});};
-        if(window.fpDue&&await fpDue('emp_'+emp.id)){_fp=1;fpForm(_sp);return;}
+        if(fpDue(emp,how?'':pin)){_fp=1;fpForm(_sp);return;}
         _sp();return;
       }
     }
@@ -149,7 +150,7 @@ async function doLogin(how){
   }finally{_loggingIn=false;upd();if(!how&&!_fp&&_auth.uid&&window.blOffer)setTimeout(blOffer,400);}
 }
 
-function doLogout(){if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();if(window.ltWipe)ltWipe();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
+function doLogout(){if(window.fpWipe)fpWipe();if(window.ibStop)ibStop();clearTimeout(_opsBellT);var _b=document.getElementById('ops-bell');if(_b)_b.style.display='none';var _tc=document.getElementById('ops-today-card');if(_tc)_tc.style.display='none';p='';upd();if(window.ltWipe)ltWipe();authSignOut();fbInvalidate();emps=[];curRole='super';curUser=null;curBranch=null;curStaff=null;curAcc=null;_brDir=null;clearTimeout(_brDirT);var _oa=document.getElementById('ops-alerts');if(_oa)_oa.style.display='none';var _ib=document.getElementById('inc-back');if(_ib){_ib.style.display='';document.getElementById('inc-out').style.display='none';}closeM();go('pg-login');}
 
 // ── NAV ──
 function _go(el){document.querySelectorAll('.pg').forEach(function(x){x.classList.remove('on');});el.classList.add('on');if(window.uxPage)uxPage(el);if(window.rsApplyLang)rsApplyLang();}

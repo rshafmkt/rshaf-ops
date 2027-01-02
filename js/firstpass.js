@@ -2,9 +2,10 @@
 // 1) الرئيس التنفيذي: «بيانات الموظفين» ← «كلمات السر الأولى»: ينشئ الدخول لكل من ليس له كلمة سر، لكل الفروع أو لفرع واحد.
 //    تُقرأ في متصفحه فقط، ولا تظهر في الشاشة ولا في السجل ولا في الرسالة.
 //    من له كلمة سر لا يتغيّر عليه شيء. والإعادة بعد انقطاع تكمل الباقي فقط.
-// 2) صاحب الحساب: من دخل بالكلمة المؤقتة لا يفتح له شيء قبل أن يكتب كلمة جديدة (fpDue ثم fpForm)، بدون حقل جديد في القاعدة.
-var FP={list:[],br:'',busy:false,msg:'',next:null,iq:''};
-var FP_T={ok:['جاهز','ok'],done:['تم الإنشاء','ok'],has:['لديه كلمة سر','neutral'],none:['بياناته ناقصة','warn'],bad:['بياناته غير صحيحة','bad'],dup:['له بطاقتان','bad'],off:['الحضور موقوف من «ضبط»','neutral'],used:['له حساب آخر','bad']};
+// 2) صاحب الحساب: من دخل بالكلمة المؤقتة لا يفتح له شيء قبل أن يكتب كلمة جديدة (fpDue ثم fpForm).
+//    firstUid في بطاقته = الحساب المؤقت. بعد التغيير يصير له حساب آخر، فلا يُطلب منه مرة ثانية.
+var FP={list:[],br:'',busy:false,msg:'',next:null,iq:'',saving:false,sent:''};
+var FP_T={ok:['جاهز','ok'],done:['تم الإنشاء','ok'],has:['لديه كلمة سر','neutral'],none:['بياناته ناقصة','warn'],bad:['بياناته غير صحيحة','bad'],dup:['له بطاقتان','bad'],off:['الدخول أو الحضور موقوف','neutral'],used:['له حساب آخر','bad']};
 function fpIq(d){var f=siIqField();return f&&d&&d.vals?siDig(d.vals[f]||''):'';}
 
 // ── 1) الإنشاء ──
@@ -13,7 +14,7 @@ function fpPlan(cards,docs,day){
   var L=cards.filter(function(c){return !c.o.deleted&&!bzGone(c.o,day);}).map(function(c){
     var emp=c.col==='employees',a=c.o.att||{},b=emp?{name:''}:bzOf(c.o),iq=fpIq(docs[c.pid]);
     return {pid:c.pid,name:c.name,o:c.o,emp:emp,br:emp?'الأقسام والمشرفون':c.o.isLabEmp?'المعمل':b.name||'بدون فرع',iq:iq,
-      st:(emp?c.o.authUid:a.uid)?'has':!emp&&a.enabled===false&&a.branchName?'off':!iq?'none':/^[12]\d{9}$/.test(iq)?'ok':'bad'};
+      st:(emp?c.o.authUid:a.uid)?'has':(emp?c.o.authUid==='':a.enabled===false)?'off':!iq?'none':/^[12]\d{9}$/.test(iq)?'ok':'bad'};
   });
   var n=Object.create(null);L.forEach(function(x){if(x.iq)n[x.iq]=(n[x.iq]||0)+1;});
   L.forEach(function(x){if(x.st==='ok'&&n[x.iq]>1)x.st='dup';});
@@ -37,8 +38,10 @@ async function fpOne(x){
   var o=await attDoc(x.emp?'employees':'subEmployees',x.o.id);
   if(!o||o.deleted||bzGone(o,bizDate())){x.st='gone';return;}
   if(x.emp?o.authUid:o.att&&o.att.uid){x.st='has';return;}
+  if(x.emp?o.authUid==='':o.att&&o.att.enabled===false){x.st='off';return;}
   var uid=await fpUid(x);if(!uid){x.st='used';return;}
   window._pcWho=x.name;
+  await fbUp(x.emp?'employees':'subEmployees',x.o.id,{firstUid:uid}); // قبل الصلاحية: لا يوجد وقت يُفتح فيه الحساب بدون إلزام التغيير
   try{if(x.emp)await pcLinkEmp(o,uid);else await pcLinkSub(Object.assign({},o,{att:fpAtt(o)}),uid);}finally{window._pcWho='';}
   x.st='done';x.iq='';
 }
@@ -82,35 +85,46 @@ async function fpRun(){
 }
 
 // ── 2) أول دخول ──
-function _fpMail(){try{return JSON.parse(new TextDecoder().decode(attUnB64(_auth.idToken.split('.')[1]))).email||'';}catch(e){return '';}}
-// دخل بالكلمة المؤقتة؟ لو تعذّرت القراءة لا نمنعه من الدخول، ويُطلب منه في الدخول القادم
-async function fpDue(who){
-  FP.iq='';
-  try{
-    var r=await Promise.all([loadLists(),attDoc('empProfiles',who)]),iq=fpIq(r[1]);
-    if(iq.length!==PC_LEN||(await pinEmail(iq)).toLowerCase()!==_fpMail().toLowerCase())return false;
-    FP.iq=iq;return true;
-  }catch(e){return false;}
-}
+// دخل بالكلمة المؤقتة؟ card: بطاقته هو. pin: الكلمة التي دخل بها ('' مع بصمة الجوال)
+function fpDue(card,pin){FP.iq='';if(!card||!card.firstUid||card.firstUid!==_auth.uid)return false;FP.iq=pin||'';return true;}
 function fpForm(next){
-  FP.next=next;
+  FP.next=next;FP.saving=false;FP.sent='';
   var g=document.getElementById('pg-fp');
   if(!g){g=document.createElement('div');g.id='pg-fp';g.className='pg';document.getElementById('pg-login').parentNode.appendChild(g);}
-  g.innerHTML='<div class="topbar"><div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle">'+L('كلمة سر جديدة','New passcode')+'</div></div></div><div class="d-flex ai-center gap-9"><button type="button" class="xbtn lang-btn" onclick="rsToggleLang();fpForm(FP.next)">'+(rsEn()?'عربي':'English')+'</button><span class="xbtn" role="button" tabindex="0" onclick="fpOut()">'+L('خروج','Log out')+'</span></div></div>'+
+  g.innerHTML='<div class="topbar"><div class="tb-brand"><div class="tb-mark"><img src="icons/mark-white.png" alt="" width="24" height="14"/></div><div><div class="tbtitle">'+L('كلمة سر جديدة','New passcode')+'</div></div></div><div class="d-flex ai-center gap-9"><button type="button" class="xbtn lang-btn" onclick="fpLang()">'+(rsEn()?'عربي':'English')+'</button><span class="xbtn" role="button" tabindex="0" onclick="fpOut()">'+L('خروج','Log out')+'</span></div></div>'+
     '<div class="body"><div class="card"><b class="fs-16">'+L('يجب اختيار كلمة سر خاصة بك','Choose your own passcode')+'</b>'+
     '<div class="fs-13 c-text-2 lh-1_7 mb-12 mt-4">'+L('كلمة السر الأولى مؤقتة. الكلمة الجديدة 10 أرقام، وتتوقف الأولى بعد الحفظ. يجب حفظها في مكان آمن وعدم مشاركتها.','Your first passcode is temporary. Choose a new one with 10 digits. The first one stops working after you save. Keep it safe and do not share it.')+'</div>'+
-    pcField('fp-new',{label:L('كلمة السر الجديدة','New passcode'),phones:[FP.iq,(curUser||curStaff||{}).phone]})+
+    pcField('fp-new',{label:L('كلمة السر الجديدة','New passcode'),phones:[(curUser||curStaff||{}).phone]})+
     '<div id="fp-err" class="fs-13 c-bad mb-8" role="alert"></div><button class="fok w-100p" id="fp-ok" onclick="fpSave()">'+L('حفظ ومتابعة','Save and continue')+'</button></div></div>';
   go('pg-fp');
 }
-function fpClear(){FP.iq='';FP.next=null;var g=document.getElementById('pg-fp');if(g)g.innerHTML='';}
-function fpOut(){fpClear();doLogout();}
+function fpClear(){FP.iq='';FP.sent='';FP.saving=false;FP.next=null;var g=document.getElementById('pg-fp');if(g)g.innerHTML='';}
+// أثناء الحفظ لا خروج ولا تبديل لغة: الجلسة تنتقل إلى الحساب الجديد في آخر خطوة
+function fpLang(){if(FP.saving)return;var n=FP.next;rsToggleLang();fpForm(n);}
+function fpOut(){if(FP.saving)return;fpClear();doLogout();}
+// عند الخروج من أي حساب: لا يبقى شيء من بيانات الموظفين في ذاكرة الصفحة
+function fpWipe(){fpClear();FP.list=[];FP.msg='';if(window.SI){SI.docs={};SI.cards=[];SI.rows=[];}if(window.PF){PF.docs={};PF.list=[];}}
+// انقطع الاتصال في آخر الحفظ: هل صارت الكلمة الجديدة هي الفعلية؟ لو لا، ترجع الجلسة كما كانت
+async function fpTook(pin){
+  var was=_auth;
+  try{await authSignIn(pin);if(await authRoleOf(_auth.uid))return true;}catch(e){}
+  _auth=was;return false;
+}
 async function fpSave(){
-  var r=pcRead('fp-new'),e=document.getElementById('fp-err'),b=document.getElementById('fp-ok'),cur=FP.iq,next=FP.next;if(!cur||!next||b.disabled)return;
-  e.textContent=r.err?(r.pin===cur?L('يجب اختيار رقم مختلف عن الكلمة الأولى','Choose a number different from the first passcode'):r.err):r.pin?'':L('كلمة السر الجديدة مطلوبة','Type the new passcode');
+  if(FP.saving||!FP.next)return;
+  var r=pcRead('fp-new'),e=document.getElementById('fp-err'),b=document.getElementById('fp-ok'),cur=FP.iq,next=FP.next,ok=false;
+  if(!cur){e.textContent=L('الرجاء الخروج، ثم الدخول بكلمة السر وليس ببصمة الجوال','Log out, then sign in with your passcode, not your phone lock');return;}
+  e.textContent=r.pin===cur?L('يجب اختيار رقم مختلف عن الكلمة الأولى','Choose a number different from the first passcode'):r.err||(r.pin?'':L('كلمة السر الجديدة مطلوبة','Type the new passcode'));
   if(e.textContent)return;
-  b.disabled=true;
-  try{await _pcSwap(cur,r.pin);}
-  catch(x){b.disabled=false;e.textContent=x&&x.pc?x.message:L('لم يكتمل الحفظ. الرجاء المحاولة مرة أخرى. إذا تكرر ذلك: خروج، ثم الدخول بالكلمة الجديدة.','Not finished. Try again. If it happens again, log out and sign in with the new passcode.');return;}
+  FP.saving=true;b.disabled=true;
+  try{
+    if(FP.sent&&await fpTook(FP.sent)){ok=true;if(FP.sent!==r.pin)alert(L('كلمة السر المحفوظة هي الرقم الذي كُتب في المحاولة الأولى، وليس الرقم الأخير.','Your saved passcode is the number you typed the first time, not the last one.'));}
+    else{FP.sent=r.pin;await _pcSwap(cur,r.pin);ok=true;}
+  }catch(x){
+    if(x&&x.pc){FP.sent='';e.textContent=x.message;}
+    else if(await fpTook(r.pin))ok=true;
+    else e.textContent=L('لم يكتمل الحفظ. الرجاء التأكد من الإنترنت، ثم الضغط على «حفظ» مرة أخرى بالرقم نفسه.','Not finished. Check your connection, then press Save again with the same number.');
+  }
+  FP.saving=false;b.disabled=false;if(!ok)return;
   fpClear();next();if(window.blOffer)setTimeout(blOffer,400);
 }

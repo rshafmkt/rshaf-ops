@@ -117,6 +117,7 @@ async function pcSave(){
       return;
     }
     var uid=await pcAccount(r.pin);
+    if(curRole==='super'&&(t.k==='emp'||t.k==='sub')&&r.pin===fpIq((PF.docs||{})[t.id]))await fbUp(t.k==='emp'?'employees':'subEmployees',t.o.id,{firstUid:uid}); // كلمة مؤقتة: تتغيّر عند أول دخول (js/firstpass.js)
     if(t.k==='emp')await pcLinkEmp(t.o,uid);else if(t.k==='acc')await pcLinkAcc(t.uid,t.name,uid);else await pcLinkSub(t.o,uid);
     tmDone(t.name,r.pin,t.on);tmRefresh();if(t.k==='acc'&&window.incLoadAccs)incLoadAccs();
   }catch(e){_pcErr(e&&e.pc?e.message:L('لم تتغيّر: ','Not changed: ')+(e&&e.message||''));}

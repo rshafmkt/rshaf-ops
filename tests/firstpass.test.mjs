@@ -31,12 +31,22 @@ P = plan(); assert.equal(P.s1.st, 'has'); log.length = 0; await c.fpOne({ ...P.s
 S.s3b = { name: 'ك' }; S.s3c = { name: 'ل' }; db.empProfiles.s3b = { vals: { id: Q(20) } }; db.empProfiles.s3c = { vals: { id: Q(21) } };
 users[await c.pinEmail(Q(20))] = 'orphan'; users[await c.pinEmail(Q(21))] = 'busy'; db.roles.busy = { role: 'staff', subId: 'zz' }; P = plan();
 await c.fpOne(P.s3b); assert.equal(db.subEmployees.s3b.att.uid, 'orphan'); await c.fpOne(P.s3c); assert.equal(P.s3c.st, 'used'); assert.equal(db.subEmployees.s3c.att, undefined); assert.equal(db.roles.busy.subId, 'zz');
-// أول دخول: الكلمة المؤقتة تُلزم بالتغيير، وكلمة أخرى لا. وتعذّر القراءة لا يمنع الدخول
-const tok = async p => { c._auth.idToken = 'x.' + Buffer.from(JSON.stringify({ email: await c.pinEmail(p) })).toString('base64url') + '.y'; };
-await tok(Q(1)); assert.equal(await c.fpDue('s1'), true); await tok('4829175306'); assert.equal(await c.fpDue('s1'), false); assert.equal(await c.fpDue('none'), false);
-const ad = c.attDoc; c.attDoc = async () => { throw new Error('net'); }; await tok(Q(1)); assert.equal(await c.fpDue('s1'), false); c.attDoc = ad;
-assert.notEqual(c.pcCheck(Q(1), [Q(1)]), ''); // لا يختار الكلمة المؤقتة مرة أخرى
+// أول دخول: الحساب المؤقت يُلزم بالتغيير، وغيره لا. ولا يعتمد على بيانات الموظف بعد الإنشاء
+c._auth.uid = a1.uid; assert.equal(db.subEmployees.s1.firstUid, a1.uid); assert.equal(c.fpDue(db.subEmployees.s1, 'p'), true); assert.equal(c.FP.iq, 'p'); c._auth.uid = 'new'; assert.equal(c.fpDue(db.subEmployees.s1, 'p'), false); assert.equal(c.fpDue(null, 'p'), false); assert.equal(c.fpDue({}, 'p'), false);
+// الترتيب: علامة التغيير قبل الصلاحية
+{ S.o1 = { name: 'م' }; db.empProfiles.o1 = { vals: { id: Q(30) } }; log.length = 0; await c.fpOne(plan().o1); assert.deepEqual(Object.keys(log[0][2]), ['firstUid']); assert.equal(log[1][0], 'roles'); }
+// دخول أوقفه الرئيس التنفيذي لا يُفتح
+db.employees.e3 = { name: 'موقوف', authUid: '' }; db.empProfiles.emp_e3 = { vals: { id: Q(31) } }; S.o2 = { name: 'ن', att: { enabled: false } }; db.empProfiles.o2 = { vals: { id: Q(32) } }; P = plan(); assert.deepEqual([P.emp_e3.st, P.o2.st], ['off', 'off']);
+log.length = 0; await c.fpOne({ ...P.emp_e3, st: 'ok' }); await c.fpOne({ ...P.o2, st: 'ok' }); assert.equal(log.length, 0);
+// الحفظ: لا خروج أثناءه، وانقطاع آخر خطوة يُكمل بالكلمة التي حُفظت
+{ const el = {}; c.document = { getElementById: k => el[k] ||= { textContent: '', innerHTML: '' } }; c.alert = m => { c.al = m; }; c.doLogout = () => { c.out = 1; }; c.setTimeout = () => {};
+  let typed = '4829175306', opened = 0, real = '', go; c.pcRead = () => ({ pin: typed, err: '' }); c.authSignIn = async p => { if (c.net) throw new Error('net'); c._auth = { uid: 'r' + p }; }; c.authRoleOf = async u => u === 'r' + real ? {} : null;
+  const start = () => { c.FP.iq = 'cur'; c.FP.next = () => { opened++; }; c.FP.saving = false; c.FP.sent = ''; c._auth = { uid: 'old' }; };
+  start(); c._pcSwap = () => new Promise(r => { go = r; }); let w = c.fpSave(); c.fpOut(); assert.equal(c.out, undefined); await c.fpSave(); go(); await w; assert.equal(opened, 1);
+  start(); c.net = 1; c._pcSwap = async () => { real = typed; throw new Error('net'); }; await c.fpSave(); assert.equal(opened, 1); assert.equal(c._auth.uid, 'old'); c.net = 0; typed = '7301846295'; await c.fpSave(); assert.equal(opened, 2); assert.match(c.al, /المحاولة الأولى/);
+  start(); real = ''; c._pcSwap = async () => { throw new Error('net'); }; await c.fpSave(); assert.equal(opened, 2); assert.equal(c._auth.uid, 'old'); c.fpOut(); assert.equal(c.out, 1); assert.equal(c.FP.iq, '');
+  c.FP.list = [1]; c.window.SI = c.SI; c.SI.docs = { a: 1 }; c.fpWipe(); assert.equal(c.FP.list.length, 0); assert.equal(Object.keys(c.SI.docs).length, 0); }
 // غير الرئيس التنفيذي لا يفتحها
 c.curRole = 'supervisor'; c.PF.body = null; await c.fpOpen(); await c.fpRun();
-const core = src('js/core.js'); assert.equal((core.match(/await fpDue\(/g) || []).length, 3);
+const core = src('js/core.js'); assert.equal((core.match(/if\(fpDue\(/g) || []).length, 3);
 console.log('كلمة السر الأولى: كل الفحوصات نجحت');
