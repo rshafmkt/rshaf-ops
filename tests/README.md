@@ -247,3 +247,11 @@ node tests/purrecent.test.mjs
 ```
 node tests/reads.test.mjs
 ```
+
+## اختبار منفّذ التجديد التلقائي
+
+مدير التشغيل ينفّذ تجديدات فروعه بنفسه، وتجديد الرخصة يُغلق عند «تم التنفيذ» بتاريخ الانتهاء الجديد.
+
+```
+node tests/renewexec.test.mjs
+```

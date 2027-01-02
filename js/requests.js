@@ -768,7 +768,7 @@ async function reqAutoRenewals(){
     for(var i=0;i<items.length;i++){
       var it=items[i],id=_reqAutoId(it);
       if(_reqList.some(function(x){return x.id===id;})||_reqOpenForItem(it))continue;
-      await _reqCreateAuto(t,it,id);
+      try{await _reqCreateAuto(t,it,id);}catch(e){console.warn('auto renewal',id,e);} // فشل واحد ما يوقف الباقي
     }
   }catch(e){console.warn('auto renewals',e);}
 }
@@ -905,7 +905,7 @@ function openTaskFile(taskId){return fileOpen('taskFiles',taskId);}
 // طلب تجديد تلقائي مفتوح وتم تحديث تاريخ الانتهاء (من صفحة التراخيص أو بيانات الموظف) لأكثر من 30 يوماً → يُغلق تلقائياً
 async function _reqAutoCloseRenewed(licDocs){
   var licMap={};(licDocs||[]).forEach(function(d){licMap[d.branchId]=d;});
-  var open=_reqList.filter(function(r){return r.auto&&REQ_ST[r.status]&&REQ_ST[r.status].open;});
+  var open=_reqList.filter(function(r){return r.auto&&REQ_ST[r.status]&&(REQ_ST[r.status].open||r.status==='done');});
   for(var i=0;i<open.length;i++){
     var r=open[i],cur='';
     if(r.licenseKey&&r.branchId)cur=(licMap[r.branchId]||{})[r.licenseKey]||'';
@@ -919,11 +919,19 @@ async function _reqAutoCloseRenewed(licDocs){
     try{await _reqUp(r,upd);Object.assign(r,upd);}catch(e){console.warn('auto close',e);}
   }
 }
+// مدير التشغيل ينفّذ تجديدات فروعه بنفسه ولو هو اللي اعتمدها، بدل ما تروح للرئيس التنفيذي (نفس شرط القواعد rqSelfOps)
+function _reqRenewSelf(sup,rt){
+  var e=(emps||[]).find(function(x){return x.id===sup;});
+  if(!e||!(e.opsMgr===true||supType(e)==='branch_oversight'))return false;
+  var who=rt.executor&&rt.executor.who;
+  return who===sup||(who==='admin'&&rt.level.executor==='oversight'); // الشهادة الصحية بدون فرع
+}
 async function _reqCreateAuto(t,it,id){
   var sup=it.supId||'admin',supName=_reqWhoName(sup);
   var levelId=_reqLevelForCost(t.level,0),rt=_reqBuildRoute(levelId,it.branchId||'',sup);
   var ex=rt.executor&&rt.executor.who&&rt.executor.who!==sup?rt.executor:{who:'admin',name:_reqWhoName('admin')};
   if(sup==='admin')ex=rt.executor&&rt.executor.who?rt.executor:ex;
+  else if(_reqRenewSelf(sup,rt))ex={who:sup,name:supName};
   var br=_reqBranchInfo(it.branchId),c=it.kind==='cert'?_reqCertOf(it.key):null;
   var no=_reqList.reduce(function(m,x){return Math.max(m,parseInt(x.no)||0);},_reqNo)+1;
   var now=new Date().toISOString();
@@ -1307,6 +1315,9 @@ async function reqActSave(act){
   var r=_reqList.find(function(x){return x.id===window._reqOpenId;});if(!r)return;
   var note=((document.getElementById('ra-note')||{}).value||'').trim();
   if({reject:1,info:1,reply:1,reopen:1}[act]&&!note){alert('الملاحظة مطلوبة');return;}
+  // التجديد التلقائي للرخصة: التاريخ الجديد مطلوب، وبه يُغلق الطلب بدون تأكيد الرئيس التنفيذي
+  var nd=document.getElementById('ra-lic');
+  if(act==='done'&&r.auto&&nd&&!(certDaysLeft(nd.value)>30)){alert('تاريخ الانتهاء الجديد مطلوب، ويجب أن يكون بعد أكثر من 30 يوماً من اليوم');return;}
   var btn=document.getElementById('fok');btn.disabled=true;btn.textContent='جارٍ...';
   try{
     // تأكد أن الطلب ما تغيّر من شخص آخر
@@ -1362,8 +1373,15 @@ async function reqActSave(act){
       upd.cmtUnread=cu.filter(function(x){return x!==me;});upd.lastCommentAt=now;
     }
     await _reqUp(r,upd);
-    if(_reqActPhotos.length)await _reqSavePhotos(r.id,_reqActPhotos,act==='done'?'after':'info');
     Object.assign(r,upd);
+    if(act==='done'&&r.auto&&r.licenseKey&&upd.newLicenseDate){ // قبل الصور: الإغلاق يسبق تنبيه «بانتظار التأكيد»
+      if(window.psHold)psHold('requests',r.id); // لا يُرسل تنبيه «تم التنفيذ» لطلب سيُغلق حالاً
+      var nl={branchId:r.branchId};nl[r.licenseKey]=upd.newLicenseDate;
+      await _reqAutoCloseRenewed([nl]);
+      if(r.status==='closed')msg='✓ تم التجديد وأُغلق الطلب';
+      else if(window.pushPing)pushPing('requests',r.id); // تعذّر الإغلاق: يُرسل التنبيه المعتاد
+    }
+    if(_reqActPhotos.length)await _reqSavePhotos(r.id,_reqActPhotos,act==='done'?'after':'info');
     _reqAfterChange();
     if(next&&next!==me&&next!=='admin')_reqOfferWA(r,next,msg);
     else{closeM();fbToast(msg,'ok');setTimeout(function(){fbToast('');},2500);}

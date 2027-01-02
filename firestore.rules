@@ -656,6 +656,9 @@ service cloud.firestore {
     function rqLog() { return lnMe('log') && lnMe('comments'); }
     // التجديد التلقائي يقفل باسم النظام، للطلب التلقائي بس
     function rqSys() { return rq().get('auto', false) == true && rqn().status == 'closed' && keepL('log') && rqn().log.size() == rq().get('log', []).size() + 1 && lnBy(rqn().log[rqn().log.size() - 1], 'system', 'النظام'); }
+    // التجديد التلقائي فقط: مدير التشغيل يعتمد وينفّذ تجديدات فروعه (js/requests.js ← _reqRenewSelf)
+    function rqSelfOps() { let x = rqn().chain[0].who; return x != 'admin' && exists(/databases/$(database)/documents/employees/$(x))
+      && (empCard(x).get('opsMgr', false) == true || empCard(x).get('supType', '') == 'branch_oversight'); }
     function rqNewL() { return rqn().get('auto', false) == true && rqn().get('requesterId', '') == 'admin' ? (rqn().get('log', []).size() == 0 || (rqn().log.size() == 1 && lnBy(rqn().log[0], 'system', 'النظام'))) : lnNew(); }
     // مسار الموافقة نفسه: ما يتبدل ولا شخص فيه
     function rqAt(i) { return rq().chain.size() <= i || rqn().chain[i].who == rq().chain[i].who; }
@@ -704,7 +707,7 @@ service cloud.firestore {
             && (rqn().chain.size() == 0 ? (rqn().status == 'in_progress' && rqFree()) : (rqn().status == 'pending' && rqn().chain[0].who != myEmp()
               && (rqn().chain.size() < 2 || rqn().chain[1].who != myEmp()) && (rqn().chain.size() < 3 || rqn().chain[2].who != myEmp()))))
           || (rqn().get('auto', false) == true && rqn().requesterId == 'admin' && rqn().status == 'pending' && rqn().chain.size() == 1
-            && rqn().get('estCost', 0) == 0 && rqn().executor.who != rqn().chain[0].who
+            && rqn().get('estCost', 0) == 0 && (rqn().executor.who != rqn().chain[0].who || rqSelfOps())
             && (rqn().get('licenseKey', '') != '' || rqn().get('certSubId', '') != '')));
       // الأرخص أول: فايربيس يوقف القاعدة بعد 1000 خطوة
       // التجديد التلقائي يقفل لحاله باسم النظام لما التاريخ يتحدّث، من شاشة أي مشرف
