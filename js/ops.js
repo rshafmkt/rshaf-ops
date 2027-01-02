@@ -220,10 +220,12 @@ async function opsSrvDay(){
   var r=await _fbFetch(FB+':runQuery?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'opsLists'}],select:{fields:[{fieldPath:'active'}]},limit:1}})});
   var t=Date.parse(((r||[])[0]||{}).readTime||'');return isNaN(t)?'':new Date(t+3*36e5).toISOString().slice(0,10);
 }
+// فشل المسح يظهر، وما ينحسب إنه تم اليوم
+function _pgFail(e){_pgErr=true;console.warn('purge',e);if(typeof fbToast==='function'){fbToast('تعذّر مسح صور المهام القديمة، وستُعاد المحاولة','err');setTimeout(function(){fbToast('');},5000);}}
 async function opsPurgeCut(){
   // مدة الحفظ من الإعدادات لازم تنقرا فعلاً: لو القراءة فشلت ما نمسح على الافتراضي (14) وهي ممكن تكون أطول
-  try{var lists=await attDoc('appLists','main');if(lists)_lists=lists;}catch(e){return '';}
-  var srv=await opsSrvDay(),me=opsNow().date;if(!srv)return '';
+  try{var lists=await attDoc('appLists','main');if(lists)_lists=lists;}catch(e){_pgFail(e);return '';}
+  var srv=await opsSrvDay(),me=opsNow().date;if(!srv){_pgFail('no server date');return '';}
   return opsAddDays(srv<me?srv:me,-Math.max(14,amt('opsKeepDays')));
 }
 async function opsPurgeOld(max){
@@ -240,7 +242,7 @@ async function opsPurgeOld(max){
       old.push({update:{name:_auRoot()+'/auditLog/'+_auId(),fields:toF(log)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]});
       await _fbFetch(FB+':commit?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:old})});n+=k;
     }
-  }catch(e){_pgErr=true;console.warn('purge',e);if(window.fbToast){fbToast('تعذّر مسح صور المهام القديمة، وستُعاد المحاولة','err');setTimeout(function(){fbToast('');},5000);}}
+  }catch(e){_pgFail(e);}
   return n;
 }
 async function opsPurgeAuto(){
@@ -1008,7 +1010,7 @@ async function _opsDayLoad(date){
   if(_auth&&_auth.uid===u){_opsDay=D;try{await _idbSet(_opsDayKey(),D);}catch(e){}}
   return D.runs;
 }
-if(typeof idleOnBack==='function')idleOnBack(function(){opsBellRefresh();});
+if(typeof idleOnBack==='function')idleOnBack(function(){if(_auth&&_auth.uid)opsBellRefresh();}); // مو في صفحة الدخول
 async function opsBellRefresh(){
   clearTimeout(_opsBellT);
   var el=document.getElementById('ops-bell');if(!el||curRole!=='super')return;
