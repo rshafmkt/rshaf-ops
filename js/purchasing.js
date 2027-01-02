@@ -52,7 +52,13 @@ function purRender(){
   PUR.body.innerHTML=h;
 }
 function purMoney(n){return (Math.round((+n||0)*100)/100).toLocaleString('en-US')+' ر.س';}
-function purItemOpts(sel){return '<option value="">— اختيار المادة —</option>'+listItems('inventoryItems').map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+(x.unit?' ('+esc(x.unit)+')':'')+'</option>';}).join('');}
+// الشراء = طلب معتمد أو مطلوب من المورد أو واصل. غير المدير يُرتَّب له من طلباته هو
+function purBought(L){return (L||[]).filter(function(r){return ['approved','ordered','received'].indexOf(r.status)>=0;});}
+function purRecent(items){
+  var last={};purBought(PUR.list).forEach(function(r){(r.items||[]).forEach(function(x){if((r.date||'')>(last[x.itemId]||''))last[x.itemId]=r.date;});});
+  return items.map(function(x,i){return [x,i];}).sort(function(a,b){return (last[b[0].id]||'').localeCompare(last[a[0].id]||'')||a[1]-b[1];}).map(function(p){return p[0];});
+}
+function purItemOpts(sel){return '<option value="">— اختيار المادة —</option>'+purRecent(listItems('inventoryItems')).map(function(x){return '<option value="'+UI.attr(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+(x.unit?' ('+esc(x.unit)+')':'')+'</option>';}).join('');}
 function purForm(){
   var items=listItems('inventoryItems');
   var h='<div class="shtitle">طلب شراء جديد</div>';
@@ -177,8 +183,12 @@ function purPrices(){
     var it=r.items[0],q=r.quotes.slice().sort(function(a,b){return (+a.total||0)-(+b.total||0);})[0],qty=+it.qty||0;if(!qty)return;
     (rows[it.itemId]=rows[it.itemId]||{name:it.name,unit:it.unit,pts:[]}).pts.push({date:r.date,price:(+q.total||0)/qty,supplier:q.supplier});
   });
-  var keys=Object.keys(rows);
+  var lastOf=function(k){return rows[k].pts.reduce(function(a,p){return (p.date||'')>a?p.date:a;},'');};
+  var keys=Object.keys(rows).sort(function(a,b){return lastOf(b).localeCompare(lastOf(a));});
   var h=UI.note('من طلبات الشراء المعتمدة ذات المادة الواحدة (سعر الوحدة = أقل عرض ÷ الكمية). آخر سعر شراء: غير متوفر حتى ربط مخزون فودكس.','info','info');
+  var t=opsNow().date;
+  h+='<div class="d-grid cols-1fr-1fr gap-10"><div><label class="flbl" for="px-f">من</label><input class="finp" id="px-f" type="date" value="'+t.slice(0,8)+'01"/></div><div><label class="flbl" for="px-t">إلى</label><input class="finp" id="px-t" type="date" value="'+t+'"/></div></div>'+
+    UI.btn({label:'تصدير مشتريات المدة إلى Excel',variant:'soft',block:true,onclick:'purExport()'});
   if(!keys.length){el.innerHTML=h+UI.empty('chart','لا توجد أسعار كافية للمقارنة بعد');return;}
   h+='<table class="w-100p fs-12"><tr><th class="ta-right">المادة</th><th>آخر سعر</th><th>السابق</th><th>الفرق</th></tr>';
   keys.forEach(function(k){var p=rows[k].pts.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');}),last=p[p.length-1],prev=p.length>1?p[p.length-2]:null;
@@ -186,4 +196,23 @@ function purPrices(){
     h+='<tr><td>'+esc(rows[k].name)+(rows[k].unit?' / '+esc(rows[k].unit):'')+'<div class="fs-10 c-text-3">'+esc(last.supplier||'')+' · '+esc(last.date||'')+'</div></td><td class="ta-center">'+purMoney(last.price)+'</td><td class="ta-center">'+(prev?purMoney(prev.price):'—')+'</td>'+
       '<td class="ta-center '+(diff>0?'c-bad':diff<0?'c-ok':'')+'">'+(diff===null?'—':(diff>0?'+':'')+purMoney(diff)+(pct===null?'':' ('+(pct>0?'+':'')+pct.toFixed(1)+'%)'))+'</td></tr>';});
   el.innerHTML=h+'</table>';
+}
+// ── تصدير مشتريات مدة محددة (حسب تاريخ الطلب). إجمالي الطلب يُكتب مرة واحدة حتى لا يتكرر في المجموع ──
+function purExportRows(L,from,to){
+  var rows=[['تاريخ الطلب','رقم الطلب','المادة','الوحدة','الكمية','المورد','إجمالي الطلب (ر.س)','سعر الوحدة (ر.س)']];
+  purBought(L).filter(function(r){return (r.date||'')>=from&&(r.date||'')<=to;}).sort(function(a,b){return (a.date||'').localeCompare(b.date||'');}).forEach(function(r){
+    var q=(r.quotes||[]).slice().sort(function(a,b){return (+a.total||0)-(+b.total||0);})[0],one=(r.items||[]).length===1;
+    var sup=(r.delivery&&r.delivery.supplierName)||(q&&q.supplier)||'غير متوفر'; // من ورّد فعلاً إن سُجّل
+    (r.items||[]).forEach(function(it,i){var qty=+it.qty||0;
+      rows.push([r.date,String(r.no||''),it.name||'',it.unit||'',qty,sup,i?'':q?+q.total||0:'غير متوفر',one&&q&&qty?Math.round((+q.total||0)/qty*100)/100:'غير متوفر']);});
+  });
+  return rows;
+}
+function purExport(){
+  var from=document.getElementById('px-f').value,to=document.getElementById('px-t').value;
+  if(!from||!to||from>to){alert('يجب اختيار تاريخ البداية ثم النهاية');return;}
+  if(typeof XLSX==='undefined'){alert('تعذّر تحميل مكتبة Excel. الرجاء التحقق من الإنترنت وتحديث الصفحة.');return;}
+  var rows=purExportRows(PUR.list,from,to);if(rows.length<2){alert('لا توجد مشتريات معتمدة في هذه المدة');return;}
+  var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[12,12,26,10,8,22,16,14].map(function(n){return {wch:n};});wb.Workbook={Views:[{RTL:true}]};
+  XLSX.utils.book_append_sheet(wb,ws,'المشتريات');XLSX.writeFile(wb,'المشتريات_'+from+'_'+to+'.xlsx');
 }
